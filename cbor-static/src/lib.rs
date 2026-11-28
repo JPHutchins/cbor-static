@@ -316,7 +316,7 @@ pub use error::{Error, ErrorKind};
 pub use half::F16;
 pub use schema::{ByteString, Decode, Encode, Other};
 pub use sizes::{MaxEncodedLen, encode_into, encoded_len};
-pub use slices::{from_slice, from_slice_partial};
+pub use slices::{from_slice, from_slice_partial, from_slice_partial_strict};
 #[cfg(any(feature = "embedded-io", feature = "std"))]
 pub use streams::IoError;
 pub use tags::{DateTime, Embedded, Epoch, SelfDescribed, Tagged};

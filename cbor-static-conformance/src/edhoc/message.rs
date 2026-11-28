@@ -1,7 +1,7 @@
 use cbor_static::{Cbor, Error, RawCbor};
 
 use super::identifier::{ConnectionId, IdCred, Suites};
-use super::sequence::{Eads, Sequence, group, item, put};
+use super::sequence::{Eads, Profile, Sequence, group, item, put};
 
 /// RFC 9528 §5.2.1's `message_1`.
 ///
@@ -26,12 +26,12 @@ pub struct Message1<'a> {
 }
 
 impl<'a> Sequence<'a> for Message1<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (method, rest) = item(input, input)?;
-        let (suites_i, rest) = item(input, rest)?;
-        let (g_x, rest) = item(input, rest)?;
-        let (c_i, rest) = item(input, rest)?;
-        let (ead_1, rest) = group::<Eads>(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (method, rest) = item(profile, input, input)?;
+        let (suites_i, rest) = item(profile, input, rest)?;
+        let (g_x, rest) = item(profile, input, rest)?;
+        let (c_i, rest) = item(profile, input, rest)?;
+        let (ead_1, rest) = group::<Eads>(profile, input, rest)?;
         Ok((
             Self {
                 method,
@@ -105,11 +105,11 @@ pub struct Plaintext2<'a> {
 }
 
 impl<'a> Sequence<'a> for Plaintext2<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (c_r, rest) = item(input, input)?;
-        let (id_cred_r, rest) = item(input, rest)?;
-        let (signature_or_mac_2, rest) = item(input, rest)?;
-        let (ead_2, rest) = group::<Eads>(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (c_r, rest) = item(profile, input, input)?;
+        let (id_cred_r, rest) = item(profile, input, rest)?;
+        let (signature_or_mac_2, rest) = item(profile, input, rest)?;
+        let (ead_2, rest) = group::<Eads>(profile, input, rest)?;
         Ok((
             Self {
                 c_r,
@@ -146,10 +146,10 @@ pub struct Plaintext3<'a> {
 }
 
 impl<'a> Sequence<'a> for Plaintext3<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (id_cred_i, rest) = item(input, input)?;
-        let (signature_or_mac_3, rest) = item(input, rest)?;
-        let (ead_3, rest) = group::<Eads>(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (id_cred_i, rest) = item(profile, input, input)?;
+        let (signature_or_mac_3, rest) = item(profile, input, rest)?;
+        let (ead_3, rest) = group::<Eads>(profile, input, rest)?;
         Ok((
             Self {
                 id_cred_i,
@@ -181,8 +181,8 @@ pub struct Plaintext4<'a> {
 }
 
 impl<'a> Sequence<'a> for Plaintext4<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        group::<Eads>(input, input).map(|(ead_4, rest)| (Self { ead_4 }, rest))
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        group::<Eads>(profile, input, input).map(|(ead_4, rest)| (Self { ead_4 }, rest))
     }
 
     fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
@@ -206,9 +206,9 @@ pub struct ErrorMessage<'a> {
 }
 
 impl<'a> Sequence<'a> for ErrorMessage<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (err_code, rest) = item(input, input)?;
-        let (err_info, rest) = item(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (err_code, rest) = item(profile, input, input)?;
+        let (err_info, rest) = item(profile, input, rest)?;
         Ok((Self { err_code, err_info }, rest))
     }
 

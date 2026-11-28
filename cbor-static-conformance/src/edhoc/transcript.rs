@@ -1,7 +1,7 @@
 use cbor_static::Error;
 
 use super::identifier::{ConnectionId, Cred, IdCred};
-use super::sequence::{Eads, Sequence, group, item, last_item, placed, put};
+use super::sequence::{Eads, Profile, Sequence, group, item, last_item, placed, put};
 
 /// RFC 9528 §4.1.2's `info`, the input of `EDHOC_Expand`.
 ///
@@ -21,10 +21,10 @@ pub struct Info<'a> {
 }
 
 impl<'a> Sequence<'a> for Info<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (label, rest) = item(input, input)?;
-        let (context, rest) = item(input, rest)?;
-        let (length, rest) = item(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (label, rest) = item(profile, input, input)?;
+        let (context, rest) = item(profile, input, rest)?;
+        let (length, rest) = item(profile, input, rest)?;
         Ok((
             Self {
                 label,
@@ -65,12 +65,12 @@ pub struct Context2<'a> {
 }
 
 impl<'a> Sequence<'a> for Context2<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (c_r, rest) = item(input, input)?;
-        let (id_cred_r, rest) = item(input, rest)?;
-        let (th_2, rest) = item(input, rest)?;
-        let (cred_r, rest) = item(input, rest)?;
-        let (ead_2, rest) = group::<Eads>(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (c_r, rest) = item(profile, input, input)?;
+        let (id_cred_r, rest) = item(profile, input, rest)?;
+        let (th_2, rest) = item(profile, input, rest)?;
+        let (cred_r, rest) = item(profile, input, rest)?;
+        let (ead_2, rest) = group::<Eads>(profile, input, rest)?;
         Ok((
             Self {
                 c_r,
@@ -112,11 +112,11 @@ pub struct Context3<'a> {
 }
 
 impl<'a> Sequence<'a> for Context3<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (id_cred_i, rest) = item(input, input)?;
-        let (th_3, rest) = item(input, rest)?;
-        let (cred_i, rest) = item(input, rest)?;
-        let (ead_3, rest) = group::<Eads>(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (id_cred_i, rest) = item(profile, input, input)?;
+        let (th_3, rest) = item(profile, input, rest)?;
+        let (cred_i, rest) = item(profile, input, rest)?;
+        let (ead_3, rest) = group::<Eads>(profile, input, rest)?;
         Ok((
             Self {
                 id_cred_i,
@@ -152,9 +152,9 @@ pub struct Th2Input<'a> {
 }
 
 impl<'a> Sequence<'a> for Th2Input<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (g_y, rest) = item(input, input)?;
-        let (hash_message_1, rest) = item(input, rest)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (g_y, rest) = item(profile, input, input)?;
+        let (hash_message_1, rest) = item(profile, input, rest)?;
         Ok((
             Self {
                 g_y,
@@ -197,12 +197,12 @@ pub struct TranscriptInput<'a, Plaintext> {
 }
 
 impl<'a, Plaintext: Sequence<'a>> Sequence<'a> for TranscriptInput<'a, Plaintext> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        let (th, rest) = item(input, input)?;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        let (th, rest) = item(profile, input, input)?;
         let (plaintext_items, cred_item) = rest.split_at(rest.len() - last_item(rest).len());
-        let plaintext =
-            Plaintext::from_sequence(plaintext_items).map_err(|e| placed(e, input, rest))?;
-        let (cred, rest) = item(input, cred_item)?;
+        let plaintext = Plaintext::from_sequence_under(plaintext_items, profile)
+            .map_err(|e| placed(e, input, rest))?;
+        let (cred, rest) = item(profile, input, cred_item)?;
         Ok((
             Self {
                 th,

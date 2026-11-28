@@ -88,11 +88,14 @@ fn an_identifier_is_a_map_bytes_or_an_int() {
 /// when the next item's head says it is.
 #[test]
 fn an_optional_item_in_a_sequence_is_read_by_its_head() {
-    use cbor_static_conformance::edhoc::Ead;
+    use cbor_static_conformance::edhoc::{Ead, Profile};
 
     assert_eq!(
-        [b"\x00\x41\x00".as_slice(), b"\x00\x01"]
-            .map(|input| Ead::decode_front(input).map(|(ead, rest)| (ead, rest.len()))),
+        [b"\x00\x41\x00".as_slice(), b"\x00\x01"].map(|input| Ead::decode_front(
+            input,
+            Profile::Default
+        )
+        .map(|(ead, rest)| (ead, rest.len()))),
         [
             Ok((
                 Ead {

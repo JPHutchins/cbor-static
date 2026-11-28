@@ -1,12 +1,20 @@
 use cbor_static::{Decode, Encode, Error, ErrorKind};
 use heapless::Vec;
 
+/// The decoding profile a sequence's items are each read under.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile {
+    Default,
+    Strict,
+}
+
 /// The most EAD items one message carries.
 pub(crate) const EAD_ITEMS: usize = 4;
 
 /// A group of items written one after another, as in an RFC 8742 CBOR sequence, with no array
 /// around them. The derive writes a struct as one item, so each group composes its items with
-/// [`cbor_static::from_slice_partial`]. An error's offset is into the whole sequence.
+/// [`cbor_static::from_slice_partial`], or under the Strict profile
+/// [`cbor_static::from_slice_partial_strict`]. An error's offset is into the whole sequence.
 ///
 /// ```
 /// use cbor_static::ErrorKind;
@@ -26,15 +34,20 @@ pub(crate) const EAD_ITEMS: usize = 4;
 ///     Message1::from_sequence(b"\x03\x02\x61a\x0e").map_err(|e| (e.kind, e.offset)),
 ///     Err((ErrorKind::TypeMismatch, 4))
 /// );
+/// assert!(Info::from_sequence(b"\x0a\x40\x18\x20").is_ok());
+/// assert_eq!(
+///     Info::from_sequence_strict(b"\x0a\x40\x19\x00\x20").map_err(|e| (e.kind, e.offset)),
+///     Err((ErrorKind::NotDeterministic, 5))
+/// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 pub trait Sequence<'a>: Sized {
-    /// The group at the front of `input`, and the bytes after it.
+    /// The group at the front of `input`, each item read under `profile`, and the bytes after it.
     ///
     /// # Errors
     ///
     /// When an item is malformed or of the wrong type, or input ends inside the group.
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error>;
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error>;
 
     /// Writes the group's items into `out` from `at`, and returns where they end.
     ///
@@ -58,7 +71,26 @@ pub trait Sequence<'a>: Sized {
     ///
     /// As [`Sequence::decode_front`], and when items follow the group.
     fn from_sequence(input: &'a [u8]) -> Result<Self, Error> {
-        Self::decode_front(input).and_then(|(group, rest)| {
+        Self::from_sequence_under(input, Profile::Default)
+    }
+
+    /// [`Sequence::from_sequence`] under the Strict profile, which RFC 9528 §9.8 lets a receiver
+    /// apply.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sequence::from_sequence`], and when an item is not deterministically encoded.
+    fn from_sequence_strict(input: &'a [u8]) -> Result<Self, Error> {
+        Self::from_sequence_under(input, Profile::Strict)
+    }
+
+    /// The group that is the whole of `input`, each item read under `profile`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sequence::from_sequence`].
+    fn from_sequence_under(input: &'a [u8], profile: Profile) -> Result<Self, Error> {
+        Self::decode_front(input, profile).and_then(|(group, rest)| {
             if rest.is_empty() {
                 Ok(group)
             } else {
@@ -80,11 +112,11 @@ pub trait Sequence<'a>: Sized {
 /// RFC 9528 §3.8's `ead`: a label, and a value when a byte string follows it.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{Ead, Sequence};
+/// use cbor_static_conformance::edhoc::{Ead, Profile, Sequence};
 ///
-/// let (padding, rest) = Ead::decode_front(b"\x00\x41\xe9\x20")?;
+/// let (padding, rest) = Ead::decode_front(b"\x00\x41\xe9\x20", Profile::Default)?;
 /// assert_eq!((padding, rest), (Ead { label: 0, value: Some(b"\xe9") }, b"\x20".as_slice()));
-/// assert_eq!(Ead::decode_front(b"\x20")?.0, Ead { label: -1, value: None });
+/// assert_eq!(Ead::decode_front(b"\x20", Profile::Default)?.0, Ead { label: -1, value: None });
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,10 +126,10 @@ pub struct Ead<'a> {
 }
 
 impl<'a> Sequence<'a> for Ead<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        item::<i64>(input, input).and_then(|(label, rest)| {
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        item::<i64>(profile, input, input).and_then(|(label, rest)| {
             if starts_with(rest, 2) {
-                item::<&[u8]>(input, rest).map(|(value, rest)| {
+                item::<&[u8]>(profile, input, rest).map(|(value, rest)| {
                     (
                         Self {
                             label,
@@ -123,10 +155,10 @@ impl<'a> Sequence<'a> for Ead<'a> {
 /// and an empty one are the same bytes.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{Eads, Sequence};
+/// use cbor_static_conformance::edhoc::{Eads, Profile, Sequence};
 ///
 /// assert!(Eads::from_sequence(b"")?.is_empty());
-/// let (eads, rest) = Eads::decode_front(b"\x00\x40\x01\xa0")?;
+/// let (eads, rest) = Eads::decode_front(b"\x00\x40\x01\xa0", Profile::Default)?;
 /// assert_eq!((eads.len(), rest), (2, b"\xa0".as_slice()));
 /// assert_eq!(
 ///     Eads::from_sequence(b"\x00\x01\x02\x03\x04").map_err(|e| (e.kind, e.offset)),
@@ -137,8 +169,8 @@ impl<'a> Sequence<'a> for Ead<'a> {
 pub type Eads<'a> = Vec<Ead<'a>, EAD_ITEMS>;
 
 impl<'a> Sequence<'a> for Eads<'a> {
-    fn decode_front(input: &'a [u8]) -> Result<(Self, &'a [u8]), Error> {
-        eads_after(Self::new(), input, input)
+    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+        eads_after(Self::new(), profile, input, input)
     }
 
     fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
@@ -149,34 +181,41 @@ impl<'a> Sequence<'a> for Eads<'a> {
 /// `read`, then the EAD items at the front of `rest`.
 fn eads_after<'a>(
     mut read: Eads<'a>,
+    profile: Profile,
     whole: &'a [u8],
     rest: &'a [u8],
 ) -> Result<(Eads<'a>, &'a [u8]), Error> {
     if starts_with(rest, 0) || starts_with(rest, 1) {
-        group::<Ead>(whole, rest).and_then(move |(ead, after)| {
+        group::<Ead>(profile, whole, rest).and_then(move |(ead, after)| {
             read.push(ead)
                 .map_err(|_| placed(Error::from(ErrorKind::LimitExceeded), whole, rest))?;
-            eads_after(read, whole, after)
+            eads_after(read, profile, whole, after)
         })
     } else {
         Ok((read, rest))
     }
 }
 
-/// One item at `rest`, which `whole` ends with.
+/// One item at `rest`, which `whole` ends with, read under `profile`.
 pub(crate) fn item<'a, T: Decode<'a>>(
+    profile: Profile,
     whole: &'a [u8],
     rest: &'a [u8],
 ) -> Result<(T, &'a [u8]), Error> {
-    cbor_static::from_slice_partial(rest).map_err(|error| placed(error, whole, rest))
+    match profile {
+        Profile::Default => cbor_static::from_slice_partial(rest),
+        Profile::Strict => cbor_static::from_slice_partial_strict(rest),
+    }
+    .map_err(|error| placed(error, whole, rest))
 }
 
 /// One group at `rest`, which `whole` ends with.
 pub(crate) fn group<'a, T: Sequence<'a>>(
+    profile: Profile,
     whole: &'a [u8],
     rest: &'a [u8],
 ) -> Result<(T, &'a [u8]), Error> {
-    T::decode_front(rest).map_err(|error| placed(error, whole, rest))
+    T::decode_front(rest, profile).map_err(|error| placed(error, whole, rest))
 }
 
 /// Writes one item into `out` from `at`, and returns where it ends.
