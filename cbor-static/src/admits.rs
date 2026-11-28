@@ -10,6 +10,7 @@ use crate::engine::{
 };
 use crate::int::Int;
 use crate::schema::{DecKind, Decode, EncKind};
+use crate::simple::Simple;
 
 /// Whether a field's `range` or `literal` admits a value of the field's type `T`.
 pub trait Admits<T> {
@@ -33,7 +34,7 @@ pub trait Admits<T> {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "`literal` does not take `{Self}`",
-    note = "it takes integers, `Int`, `bool`, `&str` and `&[u8]`, and an `Option` of one"
+    note = "it takes integers, `Int`, `bool`, `Simple`, `&str` and `&[u8]`, and an `Option` of one"
 )]
 pub trait Admissible: Copy + sealed::Admissible {
     type Leaf;
@@ -118,7 +119,7 @@ macro_rules! ranged {
 }
 
 ranged!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, Int);
-admissible!([] bool, ['a,] &'a str, ['a,] &'a [u8]);
+admissible!([] bool, ['a,] &'a str, ['a,] &'a [u8], [] Simple);
 
 impl<T: Admissible<Leaf = T>> sealed::Admissible for Option<T> {}
 

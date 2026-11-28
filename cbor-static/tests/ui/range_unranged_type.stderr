@@ -35,9 +35,9 @@ error[E0277]: `range` and `literal` do not take this field's type
             cbor_static::__private::Admitted<Option<T>, M>
             cbor_static::__private::Admitted<bool, M>
             cbor_static::__private::Admitted<cbor_static::Int, M>
+            cbor_static::__private::Admitted<cbor_static::Simple, M>
             cbor_static::__private::Admitted<i16, M>
             cbor_static::__private::Admitted<i32, M>
-            cbor_static::__private::Admitted<i64, M>
           and $N others
   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 

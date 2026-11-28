@@ -292,6 +292,7 @@ mod scalar;
 mod schema;
 #[cfg(feature = "serde")]
 pub mod serde;
+mod simple;
 mod sizes;
 mod slices;
 mod stack;
@@ -319,6 +320,7 @@ pub use error::{Error, ErrorKind};
 pub use half::F16;
 pub use int::Int;
 pub use schema::{ByteString, Decode, Encode, Other};
+pub use simple::{Simple, Undefined};
 pub use sizes::{MaxEncodedLen, encode_into, encoded_len};
 pub use slices::{from_slice, from_slice_partial, from_slice_partial_strict};
 #[cfg(any(feature = "embedded-io", feature = "std"))]

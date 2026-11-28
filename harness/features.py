@@ -233,6 +233,16 @@ FEATURES: Final = (
 		tuple(f"{LEAF}::{kind}_scalar::<{ty}>" for kind in ("enc", "dec") for ty in ("u8", "i64")),
 	),
 	Feature(
+		"`Simple` and `Undefined`",
+		"simple",
+		"struct",
+		tuple(
+			f"{LEAF}::{kind}_scalar::<cbor_static::simple::{ty}>"
+			for kind in ("enc", "dec")
+			for ty in ("Simple", "Undefined")
+		),
+	),
+	Feature(
 		"`Int`, CDDL's `int`",
 		"cddl_int",
 		"struct",

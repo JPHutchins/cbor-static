@@ -319,8 +319,9 @@
 //! `#[cbor(range = a..=b)]` admits only the values in a range, as CDDL's `a..b` does, and
 //! `#[cbor(literal = v)]` only one value, as a CDDL rule written as a value does. Encoding or
 //! decoding any other value fails with `OutOfRange`. A `range` takes an integer or an
-//! [`crate::Int`]; a `literal` takes those, `bool`, `&str` and `&[u8]`. Either takes an `Option` of
-//! one, which admits `None`, and either applies to a positional field too, such as a newtype's.
+//! [`crate::Int`]; a `literal` takes those, `bool`, [`crate::Simple`], `&str` and `&[u8]`. Either
+//! takes an `Option` of one, which admits `None`, and either applies to a positional field too,
+//! such as a newtype's.
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
