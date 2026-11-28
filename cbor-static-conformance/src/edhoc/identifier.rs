@@ -51,7 +51,7 @@ pub enum ConnectionId<'a> {
 /// use cbor_static_conformance::edhoc::IdCred;
 ///
 /// let IdCred::Map(map) = cbor_static::from_slice(b"\xa1\x04\x41\x32")? else { panic!("a map") };
-/// assert_eq!(map.get(&Label::Int(4)).map(|kid| kid.as_bytes()), Some(b"\x41\x32".as_slice()));
+/// assert_eq!(map.get(&Label::int(4)).map(|kid| kid.as_bytes()), Some(b"\x41\x32".as_slice()));
 /// assert_eq!(cbor_static::from_slice::<IdCred>(b"\x32")?, IdCred::Int(-19));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```

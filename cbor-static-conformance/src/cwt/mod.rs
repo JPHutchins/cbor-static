@@ -14,7 +14,7 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 
-use cbor_static::{Cbor, RawEntry, Wrapped};
+use cbor_static::{Cbor, Int, RawEntry, Wrapped};
 use heapless::Vec;
 
 use crate::cose::Message;
@@ -56,10 +56,11 @@ pub type Tagged<'a> = cbor_static::Tagged<61, Message<'a>>;
 /// RFC 8392 §3's claims set: the claims §4 registers, and every other claim as written.
 ///
 /// ```
+/// use cbor_static::Int;
 /// use cbor_static_conformance::cwt::{Claims, NumericDate};
 ///
 /// let claims: Claims = cbor_static::from_slice(b"\xa3\x02\x61\x61\x06\x01\x08\xa0")?;
-/// assert_eq!((claims.sub, claims.iat, claims.other.len()), (Some("a"), Some(NumericDate::Int(1)), 1));
+/// assert_eq!((claims.sub, claims.iat, claims.other.len()), (Some("a"), Some(NumericDate::Int(Int::new(1))), 1));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
@@ -131,9 +132,10 @@ pub enum Audience<'a> {
 /// RFC 8392 §2's `NumericDate`: seconds since the epoch, an integer or a float, without tag 1.
 ///
 /// ```
+/// use cbor_static::Int;
 /// use cbor_static_conformance::cwt::NumericDate;
 ///
-/// assert_eq!(cbor_static::from_slice::<NumericDate>(b"\x1a\x56\x12\xae\xb0")?, NumericDate::Int(1_444_064_944));
+/// assert_eq!(cbor_static::from_slice::<NumericDate>(b"\x1a\x56\x12\xae\xb0")?, NumericDate::Int(Int::new(1_444_064_944)));
 /// assert_eq!(cbor_static::from_slice::<NumericDate>(b"\xf9\x3e\x00")?, NumericDate::Float(1.5));
 /// assert!(cbor_static::from_slice::<NumericDate>(b"\xc1\x00").is_err());
 /// # Ok::<(), cbor_static::Error>(())
@@ -141,6 +143,6 @@ pub enum Audience<'a> {
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
 #[serde(untagged)]
 pub enum NumericDate {
-    Int(i64),
+    Int(Int),
     Float(f64),
 }

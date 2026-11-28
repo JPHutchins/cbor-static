@@ -65,7 +65,7 @@ fn kid(id_cred: &[u8]) -> &[u8] {
 
     cbor_static::from_slice::<HeaderMap>(id_cred)
         .ok()
-        .and_then(|map| map.get(&Label::Int(4)).map(cbor_static::RawCbor::as_bytes))
+        .and_then(|map| map.get(&Label::int(4)).map(cbor_static::RawCbor::as_bytes))
         .and_then(|kid| cbor_static::from_slice(kid).ok())
         .expect("a kid")
 }
@@ -89,7 +89,7 @@ fn confirms_its_kid(cred: &[u8], id_cred: &[u8]) {
             .find(|claim| claim.key.as_bytes() == b"\x08")
             .and_then(|cnf| cbor_static::from_slice::<HeaderMap>(cnf.value.as_bytes()).ok())
             .and_then(|methods| methods
-                .get(&Label::Int(1))
+                .get(&Label::int(1))
                 .and_then(|key| cbor_static::from_slice::<Key>(key.as_bytes()).ok()))
             .and_then(|key| key.kid),
         Some(kid(id_cred))
@@ -281,7 +281,7 @@ fn section_2_carries_its_identifier_map_whole() {
     assert!(matches!(
         Plaintext2::from_sequence(rfc9529!(section_2_2_plaintext_2)).map(|plaintext| plaintext.id_cred_r),
         Ok(IdCred::Map(map))
-            if map.keys().eq([Label::Int(34)].iter())
+            if map.keys().eq([Label::int(34)].iter())
                 && encode(&map).as_deref() == Ok(rfc9529!(section_2_2_id_cred_r))
     ));
     assert!(matches!(

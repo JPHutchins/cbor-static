@@ -76,7 +76,7 @@ fn an_identifier_is_a_map_bytes_or_an_int() {
 
     assert!(matches!(
         cbor_static::from_slice::<IdCred>(b"\xa1\x04\x41\x32"),
-        Ok(IdCred::Map(map)) if map.keys().eq([Label::Int(4)].iter())
+        Ok(IdCred::Map(map)) if map.keys().eq([Label::int(4)].iter())
     ));
     assert_eq!(
         [b"\x41\x32".as_slice(), b"\x32"].map(cbor_static::from_slice::<IdCred>),

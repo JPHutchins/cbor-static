@@ -280,6 +280,7 @@ pub mod embedded_io;
 mod engine;
 mod error;
 mod half;
+mod int;
 #[cfg(feature = "std")]
 pub mod io;
 mod keys;
@@ -315,6 +316,7 @@ pub use engine::{
 };
 pub use error::{Error, ErrorKind};
 pub use half::F16;
+pub use int::Int;
 pub use schema::{ByteString, Decode, Encode, Other};
 pub use sizes::{MaxEncodedLen, encode_into, encoded_len};
 pub use slices::{from_slice, from_slice_partial, from_slice_partial_strict};

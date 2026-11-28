@@ -199,6 +199,12 @@ FEATURES: Final = (
 		tuple(f"{LEAF}::{kind}_scalar::<{ty}>" for kind in ("enc", "dec") for ty in ("u8", "i64")),
 	),
 	Feature(
+		"`Int`, CDDL's `int`",
+		"cddl_int",
+		"struct",
+		tuple(f"{LEAF}::{kind}_scalar::<cbor_static::int::Int>" for kind in ("enc", "dec")),
+	),
+	Feature(
 		"`F16`",
 		"half",
 		"struct",
