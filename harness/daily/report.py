@@ -9,6 +9,8 @@ from typing import Final, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
+from harness.daily.findings import FINDINGS, Finding
+
 REPORT: Final = "report.json"
 SUMMARY: Final = "report.md"
 ANSI: Final = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
@@ -58,6 +60,10 @@ class Report(NamedTuple):
 	>>> counted = SAMPLE._replace(counts=Tally(rows={"refused": 2}))
 	>>> Report.loads(counted.dumps()) == counted
 	True
+	>>> from harness.daily.findings import Summary
+	>>> found = SAMPLE._replace(findings=(Finding(name="crash-0a", size=1, hex="00", summary=Summary(at="a", message="b")),))
+	>>> Report.loads(found.dumps()) == found
+	True
 	>>> print(SAMPLE._replace(result=Result.PASSED, output="").markdown().splitlines()[0])
 	### ✅ `camas properties` on a fresh seed: passed
 	"""
@@ -69,6 +75,7 @@ class Report(NamedTuple):
 	reproduce: str
 	output: str
 	counts: Tally = Tally(rows={})
+	findings: tuple[Finding, ...] = ()
 
 	def markdown(self, output_limit: int | None = None) -> str:
 		return (
@@ -138,7 +145,14 @@ class Report(NamedTuple):
 		)
 
 	def dumps(self) -> str:
-		return json.dumps({**self._asdict(), "counts": self.counts.model_dump()}, indent="\t")
+		return json.dumps(
+			{
+				**self._asdict(),
+				"counts": self.counts.model_dump(),
+				"findings": FINDINGS.dump_python(self.findings),
+			},
+			indent="\t",
+		)
 
 	@classmethod
 	def loads(cls, text: str) -> Report:
@@ -169,6 +183,7 @@ class Report(NamedTuple):
 					reproduce,
 					output,
 					Tally.model_validate(rest.get("counts", {"rows": {}})),
+					FINDINGS.validate_python(rest.get("findings", ())),
 				)
 			case other:
 				raise ValueError(f"not a daily report: {other!r}")

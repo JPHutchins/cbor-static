@@ -4,8 +4,11 @@ lazy from pathlib import Path
 from cyclopts import App, Parameter, validators
 
 import harness.daily.fuzz
+import harness.daily.post
 import harness.daily.seeded
 from harness.daily import issue
+from harness.daily.comment import comment
+from harness.daily.findings import Finding, Summary
 from harness.daily.report import SAMPLE, Result, to_step_summary
 
 app = App()
@@ -48,7 +51,7 @@ def rolling(
 	matrices: Annotated[issue.Matrices, Parameter(name="*")],
 	reports: Annotated[Path, Parameter(help="the downloaded artifacts, one directory per task")],
 	run: Annotated[issue.Run, Parameter(name="*")],
-	body: Annotated[Path, Parameter(help="where a failing verdict writes the issue body")],
+	written: Annotated[issue.Written, Parameter(name="*")],
 	label: Annotated[
 		str, Parameter(help="the rolling issue's label, which the job summary's issue link searches")
 	],
@@ -71,9 +74,34 @@ def rolling(
 	match verdict:
 		case issue.Clean():
 			print("verdict=clean")
-		case issue.Failing(title=title, body=text):
-			body.write_text(text)
+		case issue.Failing(title=title, body=text, jobs=jobs, run=failed):
+			written.body.write_text(text)
+			written.failing_inputs.write_text(comment(jobs, failed))
 			print(f"verdict=failing\ntitle={title}")
+	return 0
+
+
+@app.command
+def post(
+	repository: Annotated[str, Parameter(help="owner/name")],
+	label: Annotated[str, Parameter(help="the label that finds the rolling issue")],
+	title: Annotated[str, Parameter(help="the title `issue` gave a failing verdict")],
+	body: Annotated[Path, Parameter(help="the body `issue` wrote")],
+	failing_inputs: Annotated[Path, Parameter(help="the failing inputs' comment `issue` wrote")],
+) -> int:
+	"""Update the rolling issue, or open it, and comment a failing run's inputs on it."""
+	print(f"issue #{harness.daily.post.failing(repository, label, title, body, failing_inputs)}")
+	return 0
+
+
+@app.command
+def close(
+	repository: Annotated[str, Parameter(help="owner/name")],
+	label: Annotated[str, Parameter(help="the label that finds the rolling issue")],
+	run_url: Annotated[str, Parameter(help="the clean run, which the closing comment names")],
+) -> int:
+	"""Close every open rolling issue after a clean run."""
+	print(f"closed {harness.daily.post.clean(repository, label, run_url)}")
 	return 0
 
 
@@ -81,7 +109,7 @@ def rolling(
 def render(
 	label: Annotated[str, Parameter(help="the label the sample's issue link searches")] = "sample",
 ) -> int:
-	"""A dry run: a sample job summary, report job summaries and issue body.
+	"""A dry run: a sample job summary, report job summaries, issue body and failing inputs' comment.
 
 	Raises:
 		AssertionError: the sample reads as clean.
@@ -91,6 +119,31 @@ def render(
 			issue.Reported("daily_properties", SAMPLE),
 			issue.Reported("daily_other", SAMPLE._replace(result=Result.PASSED, output="")),
 			issue.Missing("daily_missing"),
+			issue.Reported(
+				"daily_fuzz-serde",
+				SAMPLE._replace(
+					findings=(
+						*(
+							Finding(
+								name=f"crash-{n}",
+								size=2,
+								hex="a1bf",
+								summary=Summary(
+									at="src/serde_layer.rs:59:38",
+									message=f"flat::both::Msg{n}: the layers refuse apart",
+								),
+							)
+							for n in range(2)
+						),
+						Finding(
+							name="oom-2",
+							size=1,
+							hex="00",
+							summary=Summary(at="libFuzzer", message="out-of-memory"),
+						),
+					)
+				),
+			),
 		),
 		issue.Run("https://github.com/JPHutchins/cbor-static", "1", "0123456789abcdef", "main"),
 	):
@@ -99,7 +152,8 @@ def render(
 				f"# Job summary\n\n{SAMPLE.markdown()}\n"
 				f"# Report job summary, failing\n\n{issue.summary(failing, label)}\n"
 				f"# Report job summary, clean\n\n{issue.summary(issue.Clean(), label)}\n"
-				f"# Issue: {failing.title}\n\n{failing.body}"
+				f"# Issue: {failing.title}\n\n{failing.body}\n"
+				f"# Failing inputs' comment\n\n{comment(failing.jobs, failing.run)}"
 			)
 		case issue.Clean():
 			raise AssertionError("a sample with a failing job reads as clean")
