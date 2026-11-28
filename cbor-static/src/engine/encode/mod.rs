@@ -41,7 +41,7 @@ pub use embedded::{EmbeddedEncoding, WrappedEncoding};
 pub use entries::ENTRIES;
 pub use enums::EXTERNAL;
 pub use index::INDEX;
-pub use limited::LIMITED;
+pub use limited::{ADMITTED, LIMITED};
 #[cfg(feature = "heapless")]
 pub use linear_map::LINEAR_MAP;
 pub use map::{MAP, MAP_OTHER};

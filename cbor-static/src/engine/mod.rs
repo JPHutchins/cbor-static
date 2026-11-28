@@ -2,6 +2,7 @@
 //! The one module that dereferences descriptor offsets. Every other module denies `unsafe`, except
 //! to declare or implement the codec traits (D-24a).
 
+mod admitted;
 #[cfg(feature = "heapless")]
 mod capacity;
 mod chunks;
@@ -25,6 +26,7 @@ use core::marker::PhantomData;
 use core::mem::MaybeUninit;
 use core::ptr;
 
+pub use admitted::{admitted, dec_admitted, dec_some_admitted};
 #[cfg(feature = "heapless")]
 pub(crate) use capacity::{assemble as assemble_map, at, entry, fresh, len_of, shadow_fits, view};
 pub use chunks::{Chunk, ChunkIter, Chunks};
@@ -57,11 +59,12 @@ pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use encode::SEQ as ENCODE_SEQ;
 pub use encode::{
-    ADJACENT as ENCODE_ADJACENT, ARRAY as ENCODE_ARRAY, BYTEWISE, CBOR_TAG as ENCODE_CBOR_TAG,
-    DeterministicOps, ELEMENTS as ENCODE_ELEMENTS, EXTERNAL as ENCODE_EXTERNAL, EncOps,
-    INDEX as ENCODE_INDEX, INTERNAL as ENCODE_INTERNAL, LENGTH_FIRST, LIMITED as ENCODE_LIMITED,
-    MAP as ENCODE_MAP, MAP_OTHER as ENCODE_MAP_OTHER, OPTION as ENCODE_OPTION, TAG as ENCODE_TAG,
-    UNTAGGED as ENCODE_UNTAGGED, WithEncode, WithEncoding,
+    ADJACENT as ENCODE_ADJACENT, ADMITTED as ENCODE_ADMITTED, ARRAY as ENCODE_ARRAY, BYTEWISE,
+    CBOR_TAG as ENCODE_CBOR_TAG, DeterministicOps, ELEMENTS as ENCODE_ELEMENTS,
+    EXTERNAL as ENCODE_EXTERNAL, EncOps, INDEX as ENCODE_INDEX, INTERNAL as ENCODE_INTERNAL,
+    LENGTH_FIRST, LIMITED as ENCODE_LIMITED, MAP as ENCODE_MAP, MAP_OTHER as ENCODE_MAP_OTHER,
+    OPTION as ENCODE_OPTION, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED, WithEncode,
+    WithEncoding,
 };
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 pub(crate) use encode::{EmbeddedEncoding, WrappedEncoding};

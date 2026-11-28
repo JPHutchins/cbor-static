@@ -24,6 +24,7 @@ DECODE: Final = "cbor_static::engine::decode"
 ENCODE: Final = "cbor_static::engine::encode"
 STRICT: Final = "cbor_static::engine::strict"
 LEAF: Final = "cbor_static::engine::leaf"
+ADMITTED: Final = "cbor_static::engine::admitted"
 STRINGS: Final = "cbor_static::engine::strings"
 NIGHTLY: Final = "nightly"
 HEAPLESS: Final = "heapless"
@@ -130,6 +131,39 @@ FEATURES: Final = (
 			f"{ENCODE}::limited::LIMITED",
 			"cbor_static::engine::limited::dec_limited::<4, true>",
 			"cbor_static::engine::limited::dec_limited::<4, false>",
+		),
+	),
+	Feature(
+		"`range`",
+		"range",
+		"struct",
+		(
+			f"{ENCODE}::limited::ADMITTED",
+			f"{ENCODE}::limited::open_admitted",
+			f"{ADMITTED}::admitted::<",
+			f"{ADMITTED}::dec_admitted::<",
+		),
+	),
+	Feature(
+		"`literal` on `&str`",
+		"literal",
+		"strings",
+		(
+			f"{ENCODE}::limited::ADMITTED",
+			f"{ENCODE}::limited::open_admitted",
+			f"{ADMITTED}::admitted::<",
+			f"{ADMITTED}::dec_admitted::<",
+		),
+	),
+	Feature(
+		"`literal` on `Option<&str>`",
+		"optional_literal",
+		"optional_strings",
+		(
+			f"{ENCODE}::limited::ADMITTED",
+			f"{ENCODE}::limited::open_admitted",
+			f"{ADMITTED}::admitted::<",
+			f"{ADMITTED}::dec_some_admitted::<",
 		),
 	),
 	Feature(

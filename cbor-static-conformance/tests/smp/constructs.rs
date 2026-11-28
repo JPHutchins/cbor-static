@@ -210,37 +210,54 @@ fn a_choice_between_maps_is_their_superset() {
     );
 }
 
-/// `"query": "mode"` and `"no-downgrade": true` are one-value ranges, and Zephyr refuses a
-/// `boot_mode` above 255 after decoding it as a `u32` (`os_mgmt.c:483, 493-495`). Today's
-/// vocabulary has no literal-valued or ranged field, so they are a `&str`, a `bool` and a `u32`,
-/// and any other value decodes; the range is a check after decoding (#64).
+/// `"query": "mode"` is a one-value literal: `MCUboot` answers no other query.
 #[test]
-fn a_literal_value_or_a_range_is_not_checked() {
-    use cbor_static_conformance::smp::os::{
-        MCUbootModeReadRequest, MCUbootModeReadResponse, ResetWriteRequest,
-    };
+fn a_query_other_than_mode_is_out_of_range() {
+    use cbor_static_conformance::smp::os::MCUbootModeReadRequest;
 
     assert_eq!(
-        cbor_static::from_slice::<MCUbootModeReadRequest>(
-            &encode(&MCUbootModeReadRequest { query: "other" }).expect("the request encodes")
-        )
-        .map(|request| request.query),
-        Ok("other")
+        cbor_static::from_slice::<MCUbootModeReadRequest>(b"\xa1\x65query\x65other")
+            .map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
     );
+}
+
+/// `"no-downgrade": true` is a one-value literal: `MCUboot` sends the key only as `true`.
+#[test]
+fn no_downgrade_as_false_is_out_of_range() {
+    use cbor_static_conformance::smp::os::MCUbootModeReadResponse;
+
     assert_eq!(
-        cbor_static::from_slice::<MCUbootModeReadResponse>(
-            &encode(&MCUbootModeReadResponse {
-                mode: 0,
-                no_downgrade: Some(false),
-            })
-            .expect("the response encodes")
-        )
-        .map(|response| response.no_downgrade),
-        Ok(Some(false))
+        encode(&MCUbootModeReadResponse {
+            mode: 0,
+            no_downgrade: Some(false),
+        })
+        .map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
     );
+}
+
+/// `"no-downgrade": true` is refused as `false` on decoding too.
+#[test]
+fn no_downgrade_as_false_is_refused_on_decoding() {
+    use cbor_static_conformance::smp::os::MCUbootModeReadResponse;
+
+    assert_eq!(
+        cbor_static::from_slice::<MCUbootModeReadResponse>(b"\xa2\x64mode\x00\x6cno-downgrade\xf4")
+            .map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// Reset's `boot_mode` is `0..=255`: Zephyr decodes it as a `u32` and refuses one above 255
+/// (`os_mgmt.c:483, 493-495`).
+#[test]
+fn a_boot_mode_above_255_is_out_of_range() {
+    use cbor_static_conformance::smp::os::ResetWriteRequest;
+
     assert_eq!(
         cbor_static::from_slice::<ResetWriteRequest>(b"\xa1\x69boot_mode\x19\x01\x2c")
-            .map(|request| request.boot_mode),
-        Ok(Some(300))
+            .map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
     );
 }

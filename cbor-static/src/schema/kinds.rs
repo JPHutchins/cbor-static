@@ -133,6 +133,20 @@ impl EncKind {
         }
     }
 
+    /// `inner`, behind the check `admitted` makes of a `range` or `literal` field's value: as
+    /// [`EncKind::limited`], refusing with `OutOfRange`.
+    #[must_use]
+    pub const fn admitted(inner: &'static Self, admitted: SomeFn) -> Self {
+        use crate::engine::ENCODE_ADMITTED;
+
+        Self::Option {
+            ops: &ENCODE_ADMITTED,
+            absent: inner.absent(),
+            some: inner,
+            some_ptr: admitted,
+        }
+    }
+
     const fn absent(&self) -> Option<AbsentFn> {
         match self {
             Self::Leaf { absent, .. } | Self::Option { absent, .. } => *absent,
@@ -391,6 +405,60 @@ impl DecKind {
                 allocate,
                 release,
             },
+        }
+    }
+
+    /// A leaf's decoder.
+    ///
+    /// # Panics
+    /// At compile time, for a kind that is not a leaf.
+    #[must_use]
+    pub const fn leaf_decode(&self) -> DecodeFn {
+        match self {
+            Self::Leaf { decode, .. } => *decode,
+            Self::Struct { .. }
+            | Self::Enum { .. }
+            | Self::Array { .. }
+            | Self::Option { .. }
+            | Self::Owned { .. }
+            | Self::Seq { .. }
+            | Self::Raw { .. }
+            | Self::Described { .. }
+            | Self::Map { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
+            #[cfg(feature = "alloc")]
+            Self::Boxed { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
+        }
+    }
+
+    /// This leaf, decoded by `decode` in place of its own decoder.
+    ///
+    /// # Panics
+    /// At compile time, for a kind that is not a leaf.
+    #[must_use]
+    pub const fn leaf_decoded_by(&self, decode: DecodeFn) -> Self {
+        match self {
+            Self::Leaf {
+                default,
+                drop,
+                payload,
+                ..
+            } => Self::Leaf {
+                decode,
+                default: *default,
+                drop: *drop,
+                payload: *payload,
+            },
+            Self::Struct { .. }
+            | Self::Enum { .. }
+            | Self::Array { .. }
+            | Self::Option { .. }
+            | Self::Owned { .. }
+            | Self::Seq { .. }
+            | Self::Raw { .. }
+            | Self::Described { .. }
+            | Self::Map { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
+            #[cfg(feature = "alloc")]
+            Self::Boxed { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
         }
     }
 

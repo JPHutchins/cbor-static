@@ -1,3 +1,4 @@
+mod admitted;
 mod contiguous;
 mod enums;
 mod flatten;
@@ -11,10 +12,9 @@ mod withs;
 
 use proc_macro2::{Ident, TokenStream};
 use quote::{ToTokens, format_ident, quote};
-use syn::Expr;
 
 use crate::Directions;
-use crate::model::{Fallback, Field, Item, Key, Mode, Shape, StructForm};
+use crate::model::{Bound, Fallback, Field, Item, Key, Mode, Shape, StructForm};
 use order::{Order, admitted, joined, ordered, part_order};
 use params::{Params, codec_generics, generic, params};
 use withs::{Site, via, withs};
@@ -294,16 +294,17 @@ fn field_child(
 }
 
 /// A field's descriptor under `which` trait at `path`: its type's own, or with `#[cbor(bytes)]`,
-/// its byte string's; under `max_len`, one that bounds its length too; for a `with` field, the
-/// one its module is called through, `via`.
+/// its byte string's; under `max_len`, one that bounds its length too, and under `range` or
+/// `literal`, one that checks its value; for a `with` field, the one its module is called through,
+/// `via`.
 fn field_kind(
     ty: &impl ToTokens,
-    (bytes, max_len): (bool, Option<&Expr>),
+    (bytes, bound): (bool, Option<&Bound>),
     via: Option<&TokenStream>,
     which: Trait,
     path: &TokenStream,
 ) -> TokenStream {
-    match (which, bytes, max_len) {
+    match (which, bytes, bound) {
         _ if let Some(via) = via => match which {
             Trait::Encode => quote!(__p::WithEncoding::<#via>::ENCODE),
             Trait::Decode => quote!(__p::WithDecoding::<'de, #via>::DECODE),
@@ -312,15 +313,25 @@ fn field_kind(
         (Trait::Decode, false, None) => quote!(<#ty as #path>::DECODE),
         (Trait::Encode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::ENCODE_BYTES),
         (Trait::Decode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::DECODE_BYTES),
-        (Trait::Encode, bytes, Some(max_len)) => {
+        (Trait::Encode, bytes, Some(Bound::MaxLen(max_len))) => {
             let own = field_kind(ty, (bytes, None), None, which, path);
             quote!(&const { __p::encode_limited::<#ty, { #max_len }>(#own) })
         }
-        (Trait::Decode, false, Some(max_len)) => {
+        (Trait::Decode, false, Some(Bound::MaxLen(max_len))) => {
             quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedDecode<'de>>::DECODE)
         }
-        (Trait::Decode, true, Some(max_len)) => {
+        (Trait::Decode, true, Some(Bound::MaxLen(max_len))) => {
             quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedBytes>::DECODE_BYTES)
+        }
+        (_, bytes, Some(Bound::Range(range))) => {
+            admitted::admitted(ty, &admitted::ranged(range), which, || {
+                field_kind(ty, (bytes, None), None, which, path)
+            })
+        }
+        (_, bytes, Some(Bound::Literal(literal))) => {
+            admitted::admitted(ty, &admitted::literal(literal), which, || {
+                field_kind(ty, (bytes, None), None, which, path)
+            })
         }
     }
 }

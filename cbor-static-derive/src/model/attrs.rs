@@ -5,7 +5,7 @@ use proc_macro2::Span;
 use syn::{Attribute, Expr, ExprLit, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
 
 use super::case::{Case, RULES};
-use super::{Fallback, Mode};
+use super::{Bound, Fallback, Mode};
 
 /// One attribute and where it was written.
 pub struct Spanned<T> {
@@ -38,8 +38,8 @@ pub enum Attr {
     Tag(String),
     Content(String),
     Untagged,
-    /// `max_len = N`: the field's `len()` is at most `N` (#5 Q15).
-    MaxLen(Expr),
+    /// `max_len = N`, `range = a..=b` or `literal = v`.
+    Bound(Bound),
     /// `max_encoded_len`: the item implements `MaxEncodedLen` (#5 Q2).
     MaxEncodedLen,
     /// `with = module`: the module's `encode` and `decode` write and read the field (#5 Q19).
@@ -97,7 +97,7 @@ pub struct FieldAttrs {
     pub bytes: Option<Bytes>,
     /// The lifetimes `borrow` names; empty for every one the field's type has.
     pub borrow: Option<Vec<String>>,
-    pub max_len: Option<Expr>,
+    pub bound: Option<Bound>,
     pub with_module: Option<Path>,
 }
 
@@ -242,10 +242,16 @@ impl FieldAttrs {
                 role: role(self.role, Role::Other, attr.span)?,
                 ..self
             }),
-            Attr::MaxLen(max_len) => Ok(Self {
-                max_len: Some(max_len),
-                ..self
-            }),
+            Attr::Bound(bound) => match self.bound {
+                None => Ok(Self {
+                    bound: Some(bound),
+                    ..self
+                }),
+                Some(_) => Err(syn::Error::new(
+                    attr.span,
+                    "cbor-static: a field takes at most one `max_len`, `range` or `literal`",
+                )),
+            },
             Attr::With(module) => Ok(Self {
                 with_module: Some(module),
                 ..self
@@ -344,7 +350,11 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                     ("other", true) => Attr::Other,
                     ("deterministic", true) => Attr::Order(Mode::Bytewise),
                     ("length_first", true) => Attr::Order(Mode::LengthFirst),
-                    ("max_len", true) => Attr::MaxLen(meta.value()?.parse::<Expr>()?),
+                    ("max_len", true) => Attr::Bound(Bound::MaxLen(meta.value()?.parse::<Expr>()?)),
+                    ("range", true) => Attr::Bound(Bound::Range(range(&meta)?)),
+                    ("literal", true) => {
+                        Attr::Bound(Bound::Literal(meta.value()?.parse::<Expr>()?))
+                    }
                     ("max_encoded_len", true) => Attr::MaxEncodedLen,
                     ("with", true) => Attr::With(meta.value()?.parse::<Path>()?),
                     ("with", false) => {
@@ -368,6 +378,26 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
             })?;
             Ok(parsed)
         })
+}
+
+/// A `range` attribute's value, which must be written as a range with a start, an end or both.
+fn range(meta: &syn::meta::ParseNestedMeta) -> syn::Result<Expr> {
+    bounded_range(meta.value()?.parse::<Expr>()?)
+        .ok_or_else(|| meta.error("cbor-static: `range` takes a range, such as `range = -24..=23`"))
+}
+
+/// `expr` if it is a range with a bound, looking through parentheses.
+fn bounded_range(expr: Expr) -> Option<Expr> {
+    match expr {
+        Expr::Paren(paren) => bounded_range(*paren.expr),
+        Expr::Range(syn::ExprRange {
+            start: None,
+            end: None,
+            ..
+        }) => None,
+        range @ Expr::Range(_) => Some(range),
+        _ => None,
+    }
 }
 
 /// A field key: a string, or an integer literal that may be negated.

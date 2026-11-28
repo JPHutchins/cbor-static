@@ -1,0 +1,42 @@
+error[E0277]: `literal` does not take `char`
+ --> tests/ui/literal_unadmissible_type.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::Admissible` is not implemented for `char`
+  |
+  = note: it takes integers, `Int`, `bool`, `&str` and `&[u8]`, and an `Option` of one
+  = help: the following other types implement trait `cbor_static::__private::Admissible`:
+            &'a [u8]
+            &'a str
+            Option<T>
+            bool
+            cbor_static::Int
+            i16
+            i32
+            i64
+          and $N others
+note: required by a bound in `cbor_static::__private::literal`
+ --> src/admits.rs
+  |
+  | pub fn literal<T: Admissible>(value: &T) -> Option<&T::Leaf> {
+  |                   ^^^^^^^^^^ required by this bound in `literal`
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `range` and `literal` do not take this field's type
+ --> tests/ui/literal_unadmissible_type.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+  = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<char, _::<impl Decode<'de> for Initial>::DECODE::__Pattern>`
+  = help: the following other types implement trait `cbor_static::__private::AdmittedDecode<'de>`:
+            cbor_static::__private::Admitted<&[u8], M>
+            cbor_static::__private::Admitted<&str, M>
+            cbor_static::__private::Admitted<Option<T>, M>
+            cbor_static::__private::Admitted<bool, M>
+            cbor_static::__private::Admitted<cbor_static::Int, M>
+            cbor_static::__private::Admitted<i16, M>
+            cbor_static::__private::Admitted<i32, M>
+            cbor_static::__private::Admitted<i64, M>
+          and $N others
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

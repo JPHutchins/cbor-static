@@ -266,6 +266,7 @@ extern crate self as cbor_static;
 #[cfg(any(test, feature = "std"))]
 extern crate std;
 
+mod admits;
 #[cfg(feature = "alloc")]
 mod allocated;
 pub mod attributes;
@@ -436,6 +437,9 @@ fn not_whole(fed: Result<Fed, Error>, input: &[u8]) -> Error {
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::admits::{
+        Admissible, Admits, Admitted, AdmittedDecode, Ranged, encode_admitted, literal, ranged,
+    };
     pub use crate::engine::{
         BYTEWISE, DECODE_ADJACENT, DECODE_ARRAY, DECODE_CBOR_TAG, DECODE_EXTERNAL, DECODE_INDEX,
         DECODE_INTERNAL, DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT, DECODE_MAP_INT_DENY,

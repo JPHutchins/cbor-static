@@ -1,0 +1,5 @@
+error: cbor-static: a field takes at most one `max_len`, `range` or `literal`
+ --> tests/ui/range_and_literal.rs:3:27
+  |
+3 |     #[cbor(range = 1..=2, literal = 1)]
+  |                           ^^^^^^^

@@ -7,7 +7,7 @@ use syn::{Attribute, Fields, FieldsUnnamed, Ident, Index, Member, Path, Type};
 use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role, VariantAttrs};
 use super::case::Case;
 use super::distinct;
-use super::{Fallback, Field, Key, MAX_FIELDS, Payload, StructForm, Unknown, Variant};
+use super::{Bound, Fallback, Field, Key, MAX_FIELDS, Payload, StructForm, Unknown, Variant};
 
 /// A variant, named by its `rename`, else by its identifier under the enum's `rename_all`, which
 /// by default keeps it as written.
@@ -103,14 +103,14 @@ pub fn fields_of<'a>(
                 check_name(text, field.span())?;
             }
             let absent_as_none = is_option && attrs.with_module.is_none();
+            let fallback = match (attrs.default, absent_as_none) {
+                (Fallback::Default, true) => Fallback::Type,
+                (fallback, _) => fallback,
+            };
             Ok(Field {
                 member: Member::Named(ident),
                 ty: field.ty.clone(),
                 key,
-                fallback: match (attrs.default, absent_as_none) {
-                    (Fallback::Default, true) => Fallback::Type,
-                    (fallback, _) => fallback,
-                },
                 omit_if_absent: match form {
                     StructForm::Map { .. } => attrs.skip_if_none,
                     StructForm::Array => absent_as_none,
@@ -120,12 +120,17 @@ pub fn fields_of<'a>(
                     attrs.with_module,
                     [
                         attrs.bytes.is_some(),
-                        attrs.max_len.is_some(),
+                        attrs.bound.is_some(),
                         attrs.skip_if_none,
                     ],
                 )?,
                 bytes: as_byte_string(attrs.bytes, &field.ty),
-                max_len: attrs.max_len,
+                bound: bounded(
+                    field,
+                    (as_byte_string(attrs.bytes, &field.ty), &fallback),
+                    attrs.bound,
+                )?,
+                fallback,
             })
         })
         .collect::<syn::Result<Vec<_>>>()?
@@ -182,7 +187,7 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
             skip_if_none: false,
             bytes: None,
             borrow: None,
-            max_len: None,
+            bound: None,
             with_module: None,
             role: _,
             default,
@@ -196,7 +201,7 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
             },
             omit_if_absent: true,
             bytes: false,
-            max_len: None,
+            bound: None,
             with_module: None,
         }),
         _ => Err(syn::Error::new(
@@ -229,7 +234,7 @@ fn flattened(
                 key: None,
                 bytes: None,
                 borrow: None,
-                max_len: None,
+                bound: None,
                 with_module: None,
             },
         ) => Ok(Field {
@@ -239,7 +244,7 @@ fn flattened(
             fallback: Fallback::Type,
             omit_if_absent: false,
             bytes: false,
-            max_len: None,
+            bound: None,
             with_module: None,
         }),
         (StructForm::Map { .. }, _) => Err(syn::Error::new(
@@ -272,7 +277,7 @@ fn other(
                 key: None,
                 bytes: None,
                 borrow: None,
-                max_len: None,
+                bound: None,
                 with_module: None,
             },
         ) => Ok(Field {
@@ -282,7 +287,7 @@ fn other(
             fallback: Fallback::Type,
             omit_if_absent: true,
             bytes: false,
-            max_len: None,
+            bound: None,
             with_module: None,
         }),
         (StructForm::Map { .. }, _) => Err(syn::Error::new(
@@ -305,7 +310,8 @@ pub fn positional(fields: &FieldsUnnamed) -> syn::Result<Vec<Field>> {
 }
 
 /// A field identified by its place alone: a tuple struct's, a newtype variant's, or a transparent
-/// struct's one field. It takes `#[cbor(bytes)]`, `max_len`, `with` and `borrow`, and nothing else.
+/// struct's one field. It takes `#[cbor(bytes)]`, `max_len`, `range`, `literal`, `with` and
+/// `borrow`, and nothing else.
 pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
     match attrs::parse(&field.attrs)?
         .into_iter()
@@ -319,7 +325,7 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
             key: None,
             bytes,
             borrow,
-            max_len,
+            bound,
             with_module,
         } => borrowed(field, borrow.as_deref()).and_then(|()| {
             Ok(Field {
@@ -328,21 +334,26 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
                 key: Key::Position,
                 fallback: Fallback::Type,
                 omit_if_absent: false,
-                with_module: coded_with(field, with_module, [bytes.is_some(), max_len.is_some()])?,
+                with_module: coded_with(field, with_module, [bytes.is_some(), bound.is_some()])?,
                 bytes: as_byte_string(bytes, &field.ty),
-                max_len,
+                bound: bounded(
+                    field,
+                    (as_byte_string(bytes, &field.ty), &Fallback::Type),
+                    bound,
+                )?,
             })
         }),
         _ => Err(syn::Error::new(
             field.span(),
-            "cbor-static: a positional field takes only `#[cbor(bytes)]`, `max_len`, `with` and \
-             `borrow`",
+            "cbor-static: a positional field takes only `#[cbor(bytes)]`, `max_len`, `range`, \
+             `literal`, `with` and `borrow`",
         )),
     }
 }
 
-/// A field's `with` module, which writes the field itself, so none of `bytes`, `max_len` and
-/// `skip_serializing_if` may say how, or whether: each of `others` says whether one is given.
+/// A field's `with` module, which writes the field itself, so none of `bytes`, `max_len`, `range`,
+/// `literal` and `skip_serializing_if` may say how, or whether: each of `others` says whether one
+/// is given.
 fn coded_with<const N: usize>(
     field: &syn::Field,
     with_module: Option<Path>,
@@ -351,10 +362,35 @@ fn coded_with<const N: usize>(
     match (with_module, others.contains(&true)) {
         (Some(_), true) => Err(syn::Error::new(
             field.span(),
-            "cbor-static: a `with` field's module writes it, so it takes no `bytes`, `max_len` or \
-             `skip_serializing_if`",
+            "cbor-static: a `with` field's module writes it, so it takes no `bytes`, `max_len`, \
+             `range`, `literal` or `skip_serializing_if`",
         )),
         (with_module, _) => Ok(with_module),
+    }
+}
+
+/// A field's bound. `range` and `literal` check the value as its own type writes and reads it, so
+/// a field written as its byte string takes neither, and nor does one given a `default` that
+/// decoding writes without reading it.
+fn bounded(
+    field: &syn::Field,
+    (bytes, fallback): (bool, &Fallback),
+    bound: Option<Bound>,
+) -> syn::Result<Option<Bound>> {
+    match (bytes, fallback, bound) {
+        (true, _, Some(Bound::Range(_) | Bound::Literal(_))) => Err(syn::Error::new(
+            field.span(),
+            "cbor-static: `range` and `literal` check a field as its own type writes it, so they \
+             take no `bytes`",
+        )),
+        (_, Fallback::Default | Fallback::Path(_), Some(Bound::Range(_) | Bound::Literal(_))) => {
+            Err(syn::Error::new(
+                field.span(),
+                "cbor-static: `range` and `literal` check each decoded value, and a `default` is \
+                 written without one, so they take no `default`",
+            ))
+        }
+        (_, _, bound) => Ok(bound),
     }
 }
 

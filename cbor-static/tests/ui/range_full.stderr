@@ -1,0 +1,5 @@
+error: cbor-static: `range` takes a range, such as `range = -24..=23`
+ --> tests/ui/range_full.rs:3:12
+  |
+3 |     #[cbor(range = ..)]
+  |            ^^^^^^^^^^

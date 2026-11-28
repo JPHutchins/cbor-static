@@ -57,14 +57,50 @@ fn suites_are_an_int_or_an_array_whose_minimum_is_checked_after_decoding() {
     assert!(one.len() < 2);
 }
 
-/// `C_I : bstr / -24..23`: an untagged enum; the range is a check after decoding (#64).
+/// `C_I : bstr / -24..23`: an untagged enum whose integer takes `range = -24..=23`, so -24 is its
+/// lowest.
 #[test]
-fn a_connection_identifier_range_is_checked_after_decoding() {
-    let Ok(ConnectionId::Int(outside)) = cbor_static::from_slice::<ConnectionId>(b"\x18\x18")
-    else {
-        panic!("24 decodes")
-    };
-    assert!(!(-24..=23).contains(&outside));
+fn a_connection_identifier_of_minus_24_is_in_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x37"),
+        Ok(ConnectionId::Int(-24))
+    );
+}
+
+/// `-24..23`'s highest.
+#[test]
+fn a_connection_identifier_of_23_is_in_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x17"),
+        Ok(ConnectionId::Int(23))
+    );
+}
+
+#[test]
+fn a_connection_identifier_of_minus_25_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x38\x18").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+#[test]
+fn a_connection_identifier_of_24_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x18\x18").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `ID_CRED_x`'s integer is `-24..23` too.
+#[test]
+fn an_identifier_integer_of_24_is_out_of_range() {
+    use cbor_static_conformance::edhoc::IdCred;
+
+    assert_eq!(
+        cbor_static::from_slice::<IdCred>(b"\x18\x18").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
 }
 
 /// `ID_CRED_R : header_map / bstr / -24..23`: three alternatives by major type, the map as
