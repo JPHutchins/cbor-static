@@ -20,7 +20,7 @@ SEEDS = f"{FUZZ_SEEDS}/{{TARGET}}"
 CORPUS = f"{FUZZ_CORPUS}/{{TARGET}}"
 ARTIFACTS = f"{FUZZ_TARGET_DIR}/artifacts"
 
-fixtures = Task("uv run python -m harness.fuzz fixtures", cwd=ROOT)
+fixtures = Task("uv run python -m harness.fuzz fixtures", cwd=ROOT, mutates=True)
 fix = Task("uv run ruff check --fix --exit-zero {paths}", paths="tasks.py", mutates=True) + Task(
 	"uv run ruff format {paths}", paths="tasks.py", mutates=True
 ) | fixtures + Task("cargo fmt", mutates=True)
@@ -43,7 +43,7 @@ test = Task(
 	env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/fuzz-test"},
 )
 build = Task(CARGO_FUZZ.format("build"), cwd=NIGHTLY, env=FUZZ_ENV)
-seeds = Task("uv run python -m harness.fuzz seeds", cwd=ROOT)
+seeds = Task("uv run python -m harness.fuzz seeds", cwd=ROOT, mutates=True)
 replay = Parallel(
 	Task(f"{CARGO_FUZZ.format('run')} {{TARGET}} {SEEDS} -- -runs=0", cwd=NIGHTLY, env=FUZZ_ENV),
 	matrix={"TARGET": FUZZ_TARGETS},
