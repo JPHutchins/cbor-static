@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! The reads of arrays, maps and variants.
 
-use super::token::{STRINGS, STRINGS_AND_MAPS};
+use super::token::{STRINGS_AND_ARRAYS, STRINGS_AND_MAPS};
 use super::{Entries, Keys, Remaining};
 use crate::ErrorKind;
 use crate::serde::{Deserializer, Error};
@@ -62,7 +62,7 @@ impl<'de> Deserializer<'de> {
         match self.tokens.initial() {
             Some(initial) if definite_text(initial) => Ok(()),
             Some(_) | None => {
-                let (_, at) = self.token_not(STRINGS)?;
+                let (_, at) = self.token_not(STRINGS_AND_ARRAYS)?;
                 Err(self.refused(at))
             }
         }
@@ -97,7 +97,7 @@ impl<'de> Deserializer<'de> {
     /// The head of a map, entered one level deeper (R-303).
     #[inline(never)]
     pub(in crate::serde::de) fn open_map(&mut self) -> Result<Remaining, Error> {
-        match self.token_not(STRINGS)? {
+        match self.token_not(STRINGS_AND_ARRAYS)? {
             (Token::Map(len), at) => self.enter(at, len),
             (_, at) => Err(self.refused(at)),
         }

@@ -324,6 +324,35 @@ enum Shape {
     Circle { r: u32 },
 }
 
+#[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
+struct Field<T> {
+    x: T,
+}
+
+/// `x` as an array whose count, added to the map entry still owed, overflows a `u64`.
+const X_COUNTED_2_64_MINUS_1: &[u8] = b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff";
+
+refused_alike! {
+    a_huge_array_into_a_bool: Field<bool>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_unit: Field<()>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_u32: Field<u32>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_u128: Field<u128>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_i128: Field<i128>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_f32: Field<f32>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_f64: Field<f64>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_char: Field<char>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_text: Field<&str>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_bytes: Field<&[u8]>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_struct: Field<Point>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_enum: Field<Shape>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_option: Field<Option<u32>>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    an_array_counted_2_64_minus_2_into_a_u32: Field<u32>, b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", TypeMismatch, 12;
+    an_array_counted_2_63_into_a_u32: Field<u32>, b"\xa2\x61x\x9b\x80\x00\x00\x00\x00\x00\x00\x00", TypeMismatch, 12;
+    a_huge_array_as_bignum_digits: Field<u128>, b"\xa2\x61x\xc2\x9b\xff\xff\xff\xff\xff\xff\xff\xff", TypeMismatch, 13;
+    a_huge_array_as_a_variants_name: Field<Shape>, b"\xa2\x61x\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff", TypeMismatch, 13;
+    a_huge_array_into_a_tuple: Field<(u32, u32)>, X_COUNTED_2_64_MINUS_1, LimitExceeded, 12;
+}
+
 #[test]
 fn variants_take_their_external_form_only() {
     accepted(b"\x65Empty", &Shape::Empty);

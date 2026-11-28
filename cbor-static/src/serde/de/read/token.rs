@@ -6,10 +6,13 @@ use crate::serde::{Deserializer, Error};
 use crate::token::Token;
 use crate::wire::{INDEFINITE, Major, header_len};
 
-/// The majors of the strings: a read neither satisfies refuses either at its head.
-pub(super) const STRINGS: &[Major] = &[Major::Bytes, Major::Text];
-/// The strings' majors and a map's: a scalar or an array refuses each at its head.
+/// The strings' majors and an array's: a map or a variant's name refuses each at its head.
+pub(super) const STRINGS_AND_ARRAYS: &[Major] = &[Major::Bytes, Major::Text, Major::Array];
+/// The strings' majors and a map's: an array refuses each at its head.
 pub(super) const STRINGS_AND_MAPS: &[Major] = &[Major::Bytes, Major::Text, Major::Map];
+/// The strings' majors and the containers': a scalar refuses each at its head.
+pub(super) const STRINGS_AND_CONTAINERS: &[Major] =
+    &[Major::Bytes, Major::Text, Major::Array, Major::Map];
 
 impl<'de> Deserializer<'de> {
     /// The next token, and the offset of its head. A struct's key that is not text, which
@@ -20,10 +23,10 @@ impl<'de> Deserializer<'de> {
         self.next_token(at)
     }
 
-    /// [`Self::token`] for a read that a definite string of a major in `refused` never satisfies,
-    /// which decides at the string's head as the native leaf does: once the head is whole, the
-    /// string is a type mismatch just past it, whatever its payload holds and however much of it
-    /// arrived. A head cut short is still the end of the input.
+    /// [`Self::token`] for a read that a definite item of a major in `refused` never satisfies,
+    /// which decides at the item's head as the native leaf does: once the head is whole, the item
+    /// is a type mismatch just past it, whatever its payload holds or its count would owe, and
+    /// however much of it arrived. A head cut short is still the end of the input.
     pub(super) fn token_not(&mut self, refused: &[Major]) -> Result<(Token<'de>, usize), Error> {
         let at = self.ready()?;
         match self.tokens.initial() {
