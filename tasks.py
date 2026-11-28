@@ -181,10 +181,12 @@ ci_jobs = (check - unit) | test | build | miri_doc | f32 | diagnostics | kani | 
 ci = ci_jobs | miri
 daily_properties = Task(
 	f"uv run python -m harness.daily seeded properties --axis {SEED} --out {shlex.quote(f'{TARGET_DIR}/daily')}",
+	mutates=True,
 	help="Q18: the property suites on a fresh seed, reported for the daily workflow",
 )
 daily_differential = Task(
 	f"uv run python -m harness.daily seeded differential_wide --axis {SEED} --out {shlex.quote(f'{TARGET_DIR}/daily')}",
+	mutates=True,
 	help="the differential oracles on a fresh seed and many more items, reported for the daily workflow",
 )
 DAILY_FUZZ_SECONDS = 900
@@ -192,7 +194,8 @@ RUNNER_CPUS = 4
 daily_fuzz = Parallel(
 	Task(
 		f"uv run python -m harness.daily fuzz {{TARGET}} --seconds {DAILY_FUZZ_SECONDS} --fork {RUNNER_CPUS} "
-		f"--out {shlex.quote(f'{TARGET_DIR}/daily')}"
+		f"--out {shlex.quote(f'{TARGET_DIR}/daily')}",
+		mutates=True,
 	),
 	matrix={"TARGET": FUZZ_TARGETS},
 	help=f"each fuzz target for {DAILY_FUZZ_SECONDS} s on a GitHub runner's {RUNNER_CPUS} CPUs, reported for the daily workflow",

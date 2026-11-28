@@ -1,6 +1,6 @@
 """cargo-fuzz targets on the pinned nightly: built, and each one's seeds replayed once, unmutated."""
 
-from camas import Claude, Config, Parallel, Task
+from camas import Claude, Config, Parallel, Sequential, Task
 
 from harness.manifests import RootManifest
 from harness.workspace import (
@@ -20,7 +20,7 @@ SEEDS = f"{FUZZ_SEEDS}/{{TARGET}}"
 CORPUS = f"{FUZZ_CORPUS}/{{TARGET}}"
 ARTIFACTS = f"{FUZZ_TARGET_DIR}/artifacts"
 
-fixtures = Task("uv run python -m harness.fuzz fixtures", cwd=ROOT)
+fixtures = Task("uv run python -m harness.fuzz fixtures", cwd=ROOT, mutates=True)
 fix = Task("uv run ruff check --fix --exit-zero {paths}", paths="tasks.py", mutates=True) + Task(
 	"uv run ruff format {paths}", paths="tasks.py", mutates=True
 ) | fixtures + Task("cargo fmt", mutates=True)
@@ -43,7 +43,7 @@ test = Task(
 	env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/fuzz-test"},
 )
 build = Task(CARGO_FUZZ.format("build"), cwd=NIGHTLY, env=FUZZ_ENV)
-seeds = Task("uv run python -m harness.fuzz seeds", cwd=ROOT)
+seeds = Task("uv run python -m harness.fuzz seeds", cwd=ROOT, mutates=True)
 replay = Parallel(
 	Task(f"{CARGO_FUZZ.format('run')} {{TARGET}} {SEEDS} -- -runs=0", cwd=NIGHTLY, env=FUZZ_ENV),
 	matrix={"TARGET": FUZZ_TARGETS},
@@ -52,26 +52,36 @@ replay = Parallel(
 reproduce = Parallel(
 	Task(f"{CARGO_FUZZ.format('run')} {{TARGET}} {{INPUT}} -- -runs=0", cwd=NIGHTLY, env=FUZZ_ENV),
 	matrix={"TARGET": FUZZ_TARGETS, "INPUT": (ARTIFACTS,)},
-	help="one target on the crash inputs fuzz.fuzz wrote, or with --INPUT=<file> on one the daily run uploaded",
+	help="one target on every input under ARTIFACTS, or with --INPUT=<file or ARTIFACTS/<TARGET>> on those, "
+	"such as one the daily run uploaded",
 )
-fuzz = Parallel(
-	fixtures
-	+ Task("uv run python -m harness.fuzz seeds {TARGET}", cwd=ROOT)
-	+ build
-	+ Task(
-		f"{CARGO_FUZZ.format('run')} {{TARGET}} {CORPUS} {SEEDS} -- -fork={{FORK}} -max_total_time={{SECONDS}} "
-		"-rss_limit_mb=2048 -artifact_prefix={ARTIFACTS}/",
-		cwd=NIGHTLY,
-		env=FUZZ_ENV,
-	)
-	+ Task(f"{CARGO_FUZZ.format('cmin')} {{TARGET}} {CORPUS}", cwd=NIGHTLY, env=FUZZ_ENV),
-	matrix={
-		"TARGET": FUZZ_TARGETS,
-		"SECONDS": ("60",),
-		"FORK": ("1",),
-		"ARTIFACTS": (ARTIFACTS,),
-	},
-	help="fuzz one target from its seeds and its corpus, which it minimizes after; crash inputs go to ARTIFACTS",
+fuzz = Sequential(
+	fixtures,
+	build,
+	Parallel(
+		Task(
+			"uv run python -m harness.fuzz seeds {TARGET} --artifacts {ARTIFACTS}/{TARGET}",
+			cwd=ROOT,
+			mutates=True,
+		)
+		+ Task(
+			f"uv run python -m harness.fuzz budgeted -- {CARGO_FUZZ.format('run')} {{TARGET}} {CORPUS} {SEEDS} -- -fork={{FORK}} -max_total_time={{SECONDS}} "
+			"-ignore_crashes=1 -ignore_timeouts=1 -ignore_ooms=1 -rss_limit_mb=2048 -artifact_prefix={ARTIFACTS}/{TARGET}/",
+			cwd=NIGHTLY,
+			env=FUZZ_ENV,
+			mutates=True,
+		)
+		+ Task(f"{CARGO_FUZZ.format('cmin')} {{TARGET}} {CORPUS}", cwd=NIGHTLY, env=FUZZ_ENV, mutates=True)
+		+ Task("uv run python -m harness.fuzz findings {ARTIFACTS}/{TARGET}", cwd=ROOT),
+		matrix={
+			"TARGET": FUZZ_TARGETS,
+			"SECONDS": ("60",),
+			"FORK": ("1",),
+			"ARTIFACTS": (ARTIFACTS,),
+		},
+	),
+	help="fuzz one target from its seeds and its corpus past every crash, then minimize the corpus; "
+	"fails while ARTIFACTS/<TARGET> holds any input libFuzzer wrote",
 )
 ci = fixtures + (static | lints | test | build) + seeds + replay
 all = fix + check

@@ -71,7 +71,7 @@ pub fn agree(
 #[must_use]
 pub fn refused_apart(input: &[u8], native: Refused, serde: Refused) -> bool {
     assembled_borrowed_string(native, serde)
-        || pending_items_overflow(input, native, serde)
+        || tokens_pending_overflow(input, native, serde)
         || fixed_array_count(input, native, serde)
 }
 
@@ -82,26 +82,22 @@ fn assembled_borrowed_string(native: Refused, serde: Refused) -> bool {
     native.kind == ErrorKind::IndefiniteString && serde.offset >= native.offset
 }
 
-/// `a_map_counted_past_2_63_into_a_struct` and `a_key_array_counted_2_64_minus_1_into_a_struct`,
-/// and their rows: both layers keep pending items in a `u64` and overflow at different places
-/// (the serde layer's tokens double a map's count; native adds the value to a skipped key's
-/// count), so one refuses at an array or map head counting at least 2^63 and the other later.
-fn pending_items_overflow(input: &[u8], native: Refused, serde: Refused) -> bool {
-    [(native, serde), (serde, native)]
-        .into_iter()
-        .any(|(limited, other)| {
-            limited.kind == ErrorKind::LimitExceeded
-                && other.offset >= limited.offset
-                && usize::try_from(limited.offset)
-                    .ok()
-                    .and_then(|end| input.get(end.checked_sub(9)?..end))
-                    .and_then(|head| head.split_first())
-                    .is_some_and(|(&initial, count)| {
-                        matches!(initial, 0x9b | 0xbb)
-                            && <[u8; 8]>::try_from(count)
-                                .is_ok_and(|count| u64::from_be_bytes(count) >= 1 << 63)
-                    })
-        })
+/// `a_map_counted_past_2_63_into_a_struct`, `an_array_counted_2_64_minus_2_into_a_vec` and their
+/// rows: the serde layer's tokens add a container's items (twice a map's count) to the items still
+/// owed, in a `u64`, so a reader that takes the container refuses at a head counting at least
+/// 2^63, where native refuses later or otherwise.
+fn tokens_pending_overflow(input: &[u8], native: Refused, serde: Refused) -> bool {
+    serde.kind == ErrorKind::LimitExceeded
+        && native.offset >= serde.offset
+        && usize::try_from(serde.offset)
+            .ok()
+            .and_then(|end| input.get(end.checked_sub(9)?..end))
+            .and_then(|head| head.split_first())
+            .is_some_and(|(&initial, count)| {
+                matches!(initial, 0x9b | 0xbb)
+                    && <[u8; 8]>::try_from(count)
+                        .is_ok_and(|count| u64::from_be_bytes(count) >= 1 << 63)
+            })
 }
 
 /// `a_long_array_into_a_fixed_array` and its rows: a native `[T; N]` checks an array's count at
@@ -238,8 +234,9 @@ mod tests {
         a_map_counted_past_2_63_with_an_invalid_key: b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63\x61\xff", refused(ErrorKind::InvalidUtf8, 11), refused(ErrorKind::LimitExceeded, 9), true;
         a_map_counted_below_2_63_is_not_apart: b"\xbb\x7f\xff\xff\xff\xff\xff\xff\xff", refused(ErrorKind::UnexpectedEnd, 9), refused(ErrorKind::LimitExceeded, 9), false;
         native_refusing_before_a_huge_maps_end_is_not_apart: HUGE_MAP, refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::LimitExceeded, 9), false;
-        a_key_array_counted_2_64_minus_1: b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\xff", refused(ErrorKind::LimitExceeded, 10), refused(ErrorKind::NotWellFormed, 11), true;
-        serde_refusing_before_a_huge_key_arrays_end_is_not_apart: b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\xff", refused(ErrorKind::LimitExceeded, 10), refused(ErrorKind::TypeMismatch, 1), false;
+        native_refusing_first_at_a_huge_maps_head_is_not_apart: HUGE_MAP, refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::UnexpectedEnd, 9), false;
+        an_array_counted_2_64_minus_2_into_a_vec: b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", refused(ErrorKind::UnexpectedEnd, 12), refused(ErrorKind::LimitExceeded, 12), true;
+        a_huge_key_array_is_not_apart: b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\xff", refused(ErrorKind::LimitExceeded, 10), refused(ErrorKind::NotWellFormed, 11), false;
         a_limit_not_at_a_huge_head_is_not_apart: b"\x82\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", refused(ErrorKind::LimitExceeded, 10), refused(ErrorKind::NotWellFormed, 11), false;
         a_long_array_into_a_fixed_array: b"\x83\x01\x02\x03", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::TypeMismatch, 3), true;
         native_refusing_inside_an_array_is_not_apart: b"\x83\x01\x02\x03", refused(ErrorKind::TypeMismatch, 2), refused(ErrorKind::TypeMismatch, 3), false;
@@ -248,5 +245,36 @@ mod tests {
         an_indefinite_string_into_a_borrowed_one: b"\x7f\xff", refused(ErrorKind::IndefiniteString, 1), refused(ErrorKind::TypeMismatch, 2), true;
         serde_refusing_before_an_indefinite_strings_head_is_not_apart: b"\x7f\xff", refused(ErrorKind::IndefiniteString, 1), refused(ErrorKind::UnexpectedEnd, 0), false;
         a_string_cut_short_is_not_apart: b"\x41", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::UnexpectedEnd, 1), false;
+    }
+
+    fn bytes(hex: &str) -> Vec<u8> {
+        (0..hex.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
+            .collect()
+    }
+
+    /// One test per input a serde fuzz run failed on: the layers agree on it as every fixture type.
+    macro_rules! layers_agree_on {
+        ($($name:ident: $hex:literal;)*) => {
+            $(
+                #[test]
+                fn $name() {
+                    let input = bytes($hex);
+                    fuzz_fixtures::each_flat!(crate::layers, &input);
+                    fuzz_fixtures::each_rich!(crate::layers, &input);
+                }
+            )*
+        };
+    }
+
+    layers_agree_on! {
+        the_input_a_local_run_found_before_the_nightlies: "a663657272a16143a26178176179f5bfbfbfbfbfbfbfbfbf80808080fb060000000f0000009f67000480808080a663657272a161421a86ffffff636d7475d4d4d4d4d4d4d4d4";
+        a_huge_array_into_a_text_field_from_a_local_run: "a666737461477573a1611942ffff6776657273697e6e18ff68626f6f7461626c659bffffffffffffffffffefa5627473617e41010000000001000000000017630000473bda3984dec51c";
+        a_huge_array_into_a_u32_field_from_a_local_run: "a46269649bffffffffffffffff6143a2617819ffff6179f564736c6f74181869636f6e6669726d656438ff63736571a36572739090915e9effffe1667141614f534f47dbdbdbd5dbdbdbdbdbdbdbdbdbdbdb7065726d616e676e74dbdbdbdbdbdb796167a09c71647859417847f85776ffffffffffffffffffffffffffffffffffff686a773f494f75646e616d65f4";
+        the_nightly_input_of_2026_11_25: "a5627473614100566f287461bfbfbfbfbfbfbfbf287461bfbfbfbfbfbfbfbf3abfbfbfbfbfbfbfbfbfbfbfbfbfa369626c20607665010063736ea161000000007567603abfbfbfbfbfbfbfbfbfbfbfbfbfa369626c20607665010063736ea16100000000756760766375204242176775";
+        the_nightly_input_of_2026_11_26: "a562747320a16143bfbfbfbfbfbfbfbf4823bfbfbfbfbfbfbfbfbfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfbfbfbfbfbfbf926178006111f56275669898989898009fee02627566989898989898989898989898989898989898989f98989898ffff";
+        the_nightly_input_of_2026_11_27: "a663736571182068626f6f7461626c656063727263a16142176775706772616465a465636f756e741b00000001000000006365727219fff76673505050505050171717301717171700000000736571bfbfbfbfbfbfbfbfbfbf00636fffbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfb7bfbfbfbfbfbf61666968a663736571181868626f6f7461626c65646372736ea1613b626c616f42176775706772616465a465636f756e001b74000001000000006365727219ffff667374616f61740042667374617419217573a365636fffff756e741aff5a7674757318ff6576616c7565a56576616c756518ff6362755b6658183a86e8ef7cc0811692157b6a2d0b36b302b9419fd7d752c1636c656e176372736e776f5880574a4b6e4a6941646c474f4b52504c7665654148646e616d65f565696d616765781e536f774d7064556b4170437255790000000000005a6b626964a1614219ffff";
+        the_nightly_input_of_2026_11_28: "a66570656e64696e6771717171717171717171717171714d5a5b7346776d55616161634f775861464c5849636c656e000000000821851868626f3a3a3a3a3a3a3a3a3a4f775861464c5849636c656e000000000821981868626f3a3a3a3a3a3a3a3a3a3a3a3a3a3a0e000000000000006e613a743a3a3a3a3a3a0e00000000000000bfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbf3a3a3a3a3a3a3a3a3a3a3a3a3abfbfbfbfbfbfbfbfbf2ebfbfbfbf3a3a3a3a3a3a3a3a3a3a3a3a6161616110007973746174c0ffffff";
     }
 }

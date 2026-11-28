@@ -1,16 +1,14 @@
 """The rolling daily-run issue: one body naming every job a run discovered, or nothing on a clean run."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Final, NamedTuple
+from typing import Annotated, Final, NamedTuple
 from urllib.parse import quote_plus
+lazy from pathlib import Path
 
 from cyclopts import Parameter
 from pydantic import BaseModel, ConfigDict
 
 from harness.daily.report import REPORT, Report, Result, cell, code
-
-if TYPE_CHECKING:
-	from pathlib import Path
 
 BODY_LIMIT: Final = 60000
 
@@ -28,6 +26,14 @@ class Matrices:
 
 	matrix: Annotated[str, Parameter(help='the {"task": [...]} matrix, as JSON')]
 	fuzz_matrix: Annotated[str, Parameter(help="the fuzz jobs' include matrix, as JSON")]
+
+
+@dataclass(frozen=True)
+class Written:
+	body: Annotated[Path, Parameter(help="where a failing verdict writes the issue body")]
+	failing_inputs: Annotated[
+		Path, Parameter(help="where a failing verdict writes the comment listing the run's failing inputs")
+	]
 
 
 class Reported(NamedTuple):

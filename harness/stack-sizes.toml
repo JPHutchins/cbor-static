@@ -209,7 +209,7 @@
 "<cbor_static::token::Tokens>::head_end" = 24
 "<cbor_static::token::Tokens>::initial" = 8
 "<cbor_static::token::Tokens>::payload" = 16
-"<cbor_static::token::Tokens>::skip_item" = 320
+"<cbor_static::token::Tokens>::skip_owing" = 320
 "<cbor_static::wire::Head>::new" = 32
 "<cbor_static::wire::float::Format>::widen" = 56
 "<cs_rich_cbor_static_serde_n32::Msg0 as serde_core::de::Deserialize>::deserialize::<&mut cbor_static::serde::de::Deserializer>" = 168
@@ -304,7 +304,7 @@
 "<cbor_static::serde::ser::compound::Compound>::field::<u32>" = 16
 "<cbor_static::token::Tokens as core::iter::traits::iterator::Iterator>::next" = 112
 "<cbor_static::token::Tokens>::head_end" = 8
-"<cbor_static::token::Tokens>::skip_item" = 320
+"<cbor_static::token::Tokens>::skip_owing" = 328
 "<cbor_static::wire::Head>::new" = 32
 "<cbor_static::wire::float::Format>::widen" = 36
 "<cs_rich_cbor_static_serde_n32::Msg0 as serde_core::de::Deserialize>::deserialize::<&mut cbor_static::serde::de::Deserializer>" = 144

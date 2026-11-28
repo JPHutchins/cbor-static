@@ -1,15 +1,13 @@
 import os
-from typing import TYPE_CHECKING
+lazy from pathlib import Path
 
 import pytest
 from cyclopts import CycloptsError
 
 from harness.daily import fuzz, issue, seeded
 from harness.daily.__main__ import app
+from harness.daily.comment import comment
 from harness.daily.report import REPORT, SAMPLE, Report, Result
-
-if TYPE_CHECKING:
-	from pathlib import Path
 
 FUZZED = fuzz.report(fuzz.Fuzzing("oracle", 900, 4), 0, "", (), 0)
 
@@ -77,6 +75,8 @@ def test_the_issue_command_writes_the_verdicts_summary_without_the_task_reports(
 				run.ref,
 				"--body",
 				str(tmp_path / "issue.md"),
+				"--failing-inputs",
+				str(tmp_path / "failing-inputs.md"),
 				"--label",
 				"rolling",
 			]
@@ -91,10 +91,12 @@ def test_the_issue_command_writes_the_verdicts_summary_without_the_task_reports(
 	match verdict:
 		case issue.Clean():
 			assert (capsys.readouterr().out, (tmp_path / "issue.md").exists()) == ("verdict=clean\n", False)
+			assert not (tmp_path / "failing-inputs.md").exists()
 			assert (tmp_path / "summary.md").read_text() == "### ✅ Daily run clean\n"
-		case issue.Failing(title=title, body=body):
+		case issue.Failing(title=title, body=body, jobs=jobs):
 			assert capsys.readouterr().out == f"verdict=failing\ntitle={title}\n"
 			assert (tmp_path / "issue.md").read_text() == body
+			assert (tmp_path / "failing-inputs.md").read_text() == comment(jobs, run)
 			assert "label%3A%22rolling%22" in (tmp_path / "summary.md").read_text()
 			assert "| daily_properties | ❌ failed |" in (tmp_path / "summary.md").read_text()
 
@@ -110,14 +112,15 @@ def test_a_fuzz_run_reports_its_findings_and_fails_on_any(
 	finding: str | None,
 	result: Result,
 ) -> None:
-	(tmp_path / "out" / "daily_fuzz-oracle").mkdir(parents=True)
-	(tmp_path / "out" / "daily_fuzz-oracle" / "crash-stale").write_bytes(b"\x00")
+	(tmp_path / "out" / "daily_fuzz-oracle" / "oracle").mkdir(parents=True)
+	(tmp_path / "out" / "daily_fuzz-oracle" / "oracle" / "crash-stale").write_bytes(b"\x00")
 	(tmp_path / "bin").mkdir()
 	(tmp_path / "bin" / "camas").write_text(
 		"#!/bin/sh\n"
 		'echo "camas $*"\n'
+		"case $1 in fuzz.reproduce) printf \"thread 'x' panicked at src/a.rs:1:2:\\nMsg3 refused [82, 01]\\n\"; exit 1;; esac\n"
 		+ (
-			f'for arg; do case $arg in --ARTIFACTS=*) printf "\\202\\001" > "${{arg#--ARTIFACTS=}}/{finding}";; esac; done\n'
+			f'for arg; do case $arg in --ARTIFACTS=*) mkdir -p "${{arg#--ARTIFACTS=}}/oracle"; printf "\\202\\001" > "${{arg#--ARTIFACTS=}}/oracle/{finding}";; esac; done\n'
 			if finding
 			else ""
 		)
@@ -132,8 +135,121 @@ def test_a_fuzz_run_reports_its_findings_and_fails_on_any(
 	assert written.result == result
 	assert "crash-stale" not in written.output
 	assert (f"{finding}, 2 bytes: 8201" in written.output) == (finding is not None)
+	assert [str(found.summary) for found in written.findings] == {
+		None: [],
+		"crash-0a1b": ["src/a.rs:1:2: Msg3 refused […]"],
+		"oom-0a1b": ["libFuzzer: out-of-memory"],
+	}[finding]
 	assert (tmp_path / "summary.md").read_text() == written.markdown()
 
 
 def test_a_fuzz_job_without_a_report_reads_as_missing(tmp_path: Path) -> None:
 	assert issue.jobs((fuzz.job("cose"),), tmp_path) == (issue.Missing("daily_fuzz-cose"),)
+
+
+@pytest.fixture
+def gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+	"""A fake `gh api` that logs its arguments and answers with the open issues `listed.json` holds,
+	or with the issue it opens.
+	"""
+	(tmp_path / "bin").mkdir()
+	(tmp_path / "bin" / "gh").write_text(
+		"#!/bin/sh\n"
+		f'echo "$*" >> "{tmp_path / "calls.log"}"\n'
+		f'case "$*" in *"-X GET"*) cat "{tmp_path / "listed.json"}";; *) echo \'{{"number": 9}}\';; esac\n'
+	)
+	(tmp_path / "bin" / "gh").chmod(0o755)
+	monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
+	return tmp_path
+
+
+@pytest.mark.parametrize(
+	("listed", "number", "writes"),
+	[
+		(
+			'[{"number": 3, "pull_request": {}}, {"number": 5, "title": "t"}]',
+			5,
+			"-X PATCH repos/o/r/issues/5 -f title=T",
+		),
+		('[{"number": 3, "pull_request": {}}]', 9, "repos/o/r/issues -f title=T"),
+	],
+)
+def test_a_failing_run_updates_or_opens_the_issue_and_comments_on_it(
+	gh: Path, listed: str, number: int, writes: str
+) -> None:
+	(gh / "listed.json").write_text(listed)
+	app(
+		[
+			"post",
+			"--repository",
+			"o/r",
+			"--label",
+			"daily",
+			"--title",
+			"T",
+			"--body",
+			"b.md",
+			"--failing-inputs",
+			"c.md",
+		],
+		result_action="return_value",
+	)
+	calls = (gh / "calls.log").read_text().splitlines()
+	assert calls[0] == "api -X GET repos/o/r/issues -f labels=daily -f state=open"
+	assert calls[1].startswith(f"api {writes}")
+	assert calls[2:] == [f"api repos/o/r/issues/{number}/comments -F body=@c.md"]
+
+
+def test_a_clean_run_closes_every_open_issue_but_pull_requests(gh: Path) -> None:
+	(gh / "listed.json").write_text('[{"number": 3, "pull_request": {}}, {"number": 5}, {"number": 7}]')
+	app(["close", "--repository", "o/r", "--label", "daily", "--run-url", "U"], result_action="return_value")
+	assert (gh / "calls.log").read_text().splitlines()[1:] == [
+		call
+		for number in (5, 7)
+		for call in (
+			f"api repos/o/r/issues/{number}/comments -f body=Closed by the clean run U.",
+			f"api -X PATCH repos/o/r/issues/{number} -f state=closed -f state_reason=completed",
+		)
+	]
+
+
+@pytest.fixture
+def camas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+	"""A fake camas whose replays panic at once, or, for an input named `crash-slow`, start a
+	child that outlives a short timeout.
+	"""
+	(tmp_path / "bin").mkdir()
+	(tmp_path / "bin" / "camas").write_text(
+		"#!/bin/sh\n"
+		'case "$*" in *crash-slow*) sleep 60 & echo $! > "' + str(tmp_path / "child.pid") + '"; wait;; esac\n'
+		"printf \"thread 'x' panicked at src/a.rs:1:2:\\nMsg3 refused\\n\"\n"
+	)
+	(tmp_path / "bin" / "camas").chmod(0o755)
+	monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
+	return tmp_path
+
+
+def test_only_the_first_crashes_are_replayed(camas: Path) -> None:
+	paths = (*(camas / f"crash-{n:03}" for n in range(fuzz.REPLAYED_AT_MOST + 1)), camas / "oom-0")
+	for path in paths:
+		path.write_bytes(b"\x00")
+	summaries = [str(found.summary) for found in fuzz.replayed("oracle", tuple(reversed(paths)))]
+	assert summaries == [
+		*["src/a.rs:1:2: Msg3 refused"] * fuzz.REPLAYED_AT_MOST,
+		f"replay: not replayed: past the first {fuzz.REPLAYED_AT_MOST}",
+		"libFuzzer: out-of-memory",
+	]
+
+
+def test_a_replay_past_its_time_is_killed_with_what_it_started(camas: Path) -> None:
+	(camas / "crash-slow").write_bytes(b"\x00")
+	assert str(fuzz.replay("oracle", camas / "crash-slow", 1)) == "replay: timed out after 1 s"
+	assert not running(int((camas / "child.pid").read_text()))
+
+
+def running(pid: int) -> bool:
+	"""Whether `pid` is a live process: a reaped one has no /proc entry, a zombie an empty cmdline."""
+	try:
+		return bool(Path(f"/proc/{pid}/cmdline").read_bytes())
+	except FileNotFoundError:
+		return False

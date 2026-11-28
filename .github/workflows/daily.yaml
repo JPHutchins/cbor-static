@@ -135,27 +135,15 @@ jobs:
           uv run --locked python -m harness.daily issue --matrix "$MATRIX" --fuzz-matrix "$FUZZ_MATRIX" --reports reports \
             --repository-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" \
             --ref "$GITHUB_REF_NAME" --label "$DAILY_LABEL" \
-            --body issue.md >> "$GITHUB_OUTPUT"
+            --body issue.md --failing-inputs failing-inputs.md >> "$GITHUB_OUTPUT"
       - run: gh label create "$DAILY_LABEL" --force --color B60205 --description "The daily workflow's rolling failure report"
       - if: steps.verdict.outputs.verdict == 'failing'
-        shell: bash
         env:
           TITLE: ${{ steps.verdict.outputs.title }}
         run: |
-          number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f labels="$DAILY_LABEL" -f state=open \
-            --jq 'map(select(.pull_request == null)) | .[0].number // ""')
-          if [ -n "$number" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f title="$TITLE" -F body=@issue.md --jq .html_url
-          else
-            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -F body=@issue.md -f "labels[]=$DAILY_LABEL" --jq .html_url
-          fi
+          uv run --locked python -m harness.daily post --repository "$GITHUB_REPOSITORY" --label "$DAILY_LABEL" \
+            --title "$TITLE" --body issue.md --failing-inputs failing-inputs.md
       - if: steps.verdict.outputs.verdict == 'clean' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        shell: bash
         run: |
-          numbers=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f labels="$DAILY_LABEL" -f state=open \
-            --jq '.[] | select(.pull_request == null) | .number')
-          for number in $numbers; do
-            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" \
-              -f body="Closed by the clean run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID." --jq .html_url
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$number" -f state=closed -f state_reason=completed --jq .html_url
-          done
+          uv run --locked python -m harness.daily close --repository "$GITHUB_REPOSITORY" --label "$DAILY_LABEL" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

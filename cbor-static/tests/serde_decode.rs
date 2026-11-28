@@ -287,11 +287,70 @@ fn unknown_values_are_skipped_whole_and_checked() {
     refused::<Point>(b"\xa2\x61y\x62\xc3\x28\x61x\x07", ErrorKind::InvalidUtf8, 6);
 }
 
+/// A non-text key spends one of the skip's saved outer counts on the value it owes, so it nests
+/// one indefinite level less than a value does, in both layers.
+#[test]
+fn a_key_eight_indefinite_maps_deep_is_skipped() {
+    accepted(
+        b"\xa2\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\x61x\x01",
+        &Point { x: 1 },
+    );
+}
+
+#[test]
+fn an_unknown_fields_value_nine_indefinite_maps_deep_is_skipped() {
+    accepted(
+        b"\xa2\x61y\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\xff\xff\xff\xff\xff\xff\xff\xff\xff\x61x\x01",
+        &Point { x: 1 },
+    );
+}
+
+refused_alike! {
+    a_key_nine_indefinite_maps_deep: Point, b"\xa2\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\x61x\x01", LimitExceeded, 10;
+    the_nightly_key_of_nine_open_indefinite_maps: Point, b"\xa1\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf", LimitExceeded, 10;
+    the_nightly_key_of_indefinite_maps_around_a_negative_key: Point, b"\xa1\xbf\xbf\xbf\xbf\xbf\xbf\x2e\xbf\xbf\xbf\xbf", LimitExceeded, 12;
+    a_key_of_nine_open_indefinite_arrays_owes_no_outer_count: Point, b"\xa1\x9f\x9f\x9f\x9f\x9f\x9f\x9f\x9f\x9f", UnexpectedEnd, 10;
+    a_key_of_nine_indefinite_arrays_each_owing_an_element: Point, b"\xa1\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f", LimitExceeded, 18;
+    a_key_array_counted_2_64_minus_1: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded, 10;
+    a_key_array_counted_2_64_minus_1_then_more: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\x00", LimitExceeded, 10;
+    a_key_array_counted_2_64_minus_1_cut_short: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded, 10;
+    a_key_of_indefinite_maps_around_an_indefinite_array: Point, b"\xa1\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\x9f", LimitExceeded, 10;
+}
+
 #[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
 enum Shape {
     Empty,
     Square(u32),
     Circle { r: u32 },
+}
+
+#[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
+struct Field<T> {
+    x: T,
+}
+
+/// `x` as an array whose count, added to the map entry still owed, overflows a `u64`.
+const X_COUNTED_2_64_MINUS_1: &[u8] = b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff";
+
+refused_alike! {
+    a_huge_array_into_a_bool: Field<bool>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_unit: Field<()>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_u32: Field<u32>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_u128: Field<u128>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_i128: Field<i128>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_f32: Field<f32>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_f64: Field<f64>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_char: Field<char>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_text: Field<&str>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_bytes: Field<&[u8]>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_a_struct: Field<Point>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_enum: Field<Shape>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    a_huge_array_into_an_option: Field<Option<u32>>, X_COUNTED_2_64_MINUS_1, TypeMismatch, 12;
+    an_array_counted_2_64_minus_2_into_a_u32: Field<u32>, b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", TypeMismatch, 12;
+    an_array_counted_2_63_into_a_u32: Field<u32>, b"\xa2\x61x\x9b\x80\x00\x00\x00\x00\x00\x00\x00", TypeMismatch, 12;
+    a_huge_array_as_bignum_digits: Field<u128>, b"\xa2\x61x\xc2\x9b\xff\xff\xff\xff\xff\xff\xff\xff", TypeMismatch, 13;
+    a_huge_array_as_a_variants_name: Field<Shape>, b"\xa2\x61x\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff", TypeMismatch, 13;
+    a_huge_array_into_a_tuple: Field<(u32, u32)>, X_COUNTED_2_64_MINUS_1, LimitExceeded, 12;
 }
 
 #[test]
