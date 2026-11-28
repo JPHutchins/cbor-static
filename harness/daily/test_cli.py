@@ -110,14 +110,14 @@ def test_a_fuzz_run_reports_its_findings_and_fails_on_any(
 	finding: str | None,
 	result: Result,
 ) -> None:
-	(tmp_path / "out" / "daily_fuzz-oracle").mkdir(parents=True)
-	(tmp_path / "out" / "daily_fuzz-oracle" / "crash-stale").write_bytes(b"\x00")
+	(tmp_path / "out" / "daily_fuzz-oracle" / "oracle").mkdir(parents=True)
+	(tmp_path / "out" / "daily_fuzz-oracle" / "oracle" / "crash-stale").write_bytes(b"\x00")
 	(tmp_path / "bin").mkdir()
 	(tmp_path / "bin" / "camas").write_text(
 		"#!/bin/sh\n"
 		'echo "camas $*"\n'
 		+ (
-			f'for arg; do case $arg in --ARTIFACTS=*) printf "\\202\\001" > "${{arg#--ARTIFACTS=}}/{finding}";; esac; done\n'
+			f'for arg; do case $arg in --ARTIFACTS=*) mkdir -p "${{arg#--ARTIFACTS=}}/oracle"; printf "\\202\\001" > "${{arg#--ARTIFACTS=}}/oracle/{finding}";; esac; done\n'
 			if finding
 			else ""
 		)

@@ -89,7 +89,7 @@ def job(target: str) -> str:
 def main(fuzzing: Fuzzing, out: Path) -> int:
 	directory = out.resolve() / job(fuzzing.target)
 	directory.mkdir(parents=True, exist_ok=True)
-	for stale in found(directory):
+	for stale in found(directory / fuzzing.target):
 		stale.unlink()
 	returncode = run(
 		(*fuzzing.invocation.split(), f"--ARTIFACTS={directory}", "--effects=(Status(output_mode='all'),)"),
@@ -100,7 +100,7 @@ def main(fuzzing: Fuzzing, out: Path) -> int:
 		fuzzing,
 		returncode,
 		(directory / LOG).read_text(errors="replace"),
-		found(directory),
+		found(directory / fuzzing.target),
 		sum(1 for _ in (Path(FUZZ_CORPUS) / fuzzing.target).glob("*")),
 	)
 	(directory / REPORT).write_text(written.dumps())
@@ -110,8 +110,14 @@ def main(fuzzing: Fuzzing, out: Path) -> int:
 
 
 def found(directory: Path) -> tuple[Path, ...]:
-	"""The inputs libFuzzer wrote to `directory`: crashes, leaks, timeouts, OOMs and slow units."""
-	return tuple(sorted(path for path in directory.iterdir() if path.name.startswith(FINDINGS)))
+	"""The inputs libFuzzer wrote to `directory`, if it wrote any: crashes, leaks, timeouts, OOMs and
+	slow units.
+	"""
+	return tuple(
+		sorted(path for path in directory.iterdir() if path.name.startswith(FINDINGS))
+		if directory.is_dir()
+		else ()
+	)
 
 
 def report(fuzzing: Fuzzing, returncode: int, log: str, findings: tuple[Path, ...], corpus: int) -> Report:

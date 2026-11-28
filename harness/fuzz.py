@@ -9,12 +9,14 @@ import shutil
 import subprocess
 import tomllib
 from typing import Annotated, Final
+lazy from collections.abc import Iterable
 lazy from pathlib import Path
 
 from cyclopts import App, Parameter
 
 from harness.backends.backend import serde_bytes_dependency, serde_dependency
 from harness.crosscheck import COUNT, VARIANTS, both
+from harness.daily.fuzz import found
 from harness.differential import CONFORMANCE, Lock, Manifest
 from harness.features import HEAPLESS, dependencies
 from harness.generate import messages
@@ -28,6 +30,7 @@ from harness.workspace import FUZZ_CORPUS, FUZZ_SEEDS, ROOT
 FUZZ: Final = ROOT / "fuzz"
 FIXTURES: Final = CRATES / "fuzz-fixtures"
 GENERATED: Final = "fixtures"
+BUDGET_SPENT: Final = "INFO: fuzzed for "
 
 
 app = App(help=__doc__)
@@ -50,9 +53,12 @@ def seeds(
 			negative_iterable=(),
 		),
 	] = (),
+	artifacts: Annotated[
+		Path | None, Parameter(help="the directory libFuzzer writes the inputs it finds to, made too")
+	] = None,
 ) -> int:
 	"""Gather each target's seed corpus from the vectors its manifest names, one file per input, and
-	make room for the corpus fuzzing grows.
+	make room for the corpus fuzzing grows and for the inputs it finds.
 
 	Raises:
 		SystemExit: a target names no seeds, or a source holds no input.
@@ -62,6 +68,8 @@ def seeds(
 		raise SystemExit(f"fuzz: fuzz/Cargo.toml names no seeds for {unknown}")
 	if any(source.split("/")[0] == GENERATED for target in targets or named for source in named[target]):
 		write_seeds()
+	if artifacts is not None:
+		artifacts.mkdir(parents=True, exist_ok=True)
 	for target in targets or tuple(named):
 		shutil.rmtree(Path(FUZZ_SEEDS) / target, ignore_errors=True)
 		(Path(FUZZ_SEEDS) / target).mkdir(parents=True)
@@ -98,6 +106,50 @@ def check() -> int:
 	):
 		raise SystemExit("\n".join(problems))
 	return 0
+
+
+@app.command
+def budgeted(*command: Annotated[str, Parameter(allow_leading_hyphen=True)]) -> int:
+	"""Run a fork-mode libFuzzer `command`, passing once it fuzzed for its whole time budget: it exits
+	with its last job's code, which a crash it fuzzed past sets, and `findings` judges the inputs.
+	"""
+	with subprocess.Popen(
+		command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
+	) as process:
+		spent = spent_budget(process.stdout or ())
+	return 0 if spent else process.returncode
+
+
+def spent_budget(lines: Iterable[str]) -> bool:
+	r"""Whether libFuzzer said it fuzzed for its whole budget, echoing every line.
+
+	>>> spent_budget(["#9: cov: 7\n", "INFO: fuzzed for 71 seconds, wrapping up soon\n"])
+	#9: cov: 7
+	INFO: fuzzed for 71 seconds, wrapping up soon
+	True
+	>>> spent_budget(["ERROR: The required directory does not exist\n"])
+	ERROR: The required directory does not exist
+	False
+	"""
+	return any(line.startswith(BUDGET_SPENT) for line in tuple(map(echoed, lines)))
+
+
+def echoed(line: str) -> str:
+	print(line, end="", flush=True)
+	return line
+
+
+@app.command
+def findings(
+	artifacts: Annotated[Path, Parameter(help="the directory libFuzzer's -artifact_prefix names")],
+) -> int:
+	"""Fail while `artifacts` holds an input libFuzzer wrote: in fork mode it fuzzes on past every
+	crash, timeout and OOM, and exits 0. Delete an input once a named test reproduces it.
+	"""
+	written = found(artifacts)
+	for path in written:
+		print(f"fuzz: {path}")
+	return int(bool(written))
 
 
 def unseeded(targets: tuple[str, ...], seeded: tuple[str, ...]) -> tuple[str, ...]:
