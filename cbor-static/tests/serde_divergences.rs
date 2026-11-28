@@ -54,9 +54,6 @@ refused_apart! {
     a_nested_indefinite_chunk_into_borrowed_bytes: Borrowed, b"\xa1\x61b\x5f\x5f\xff\xff", IndefiniteString @ 4, NotWellFormed @ 5;
     a_map_counted_past_2_63_into_a_struct: Point, b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63", UnexpectedEnd @ 9, LimitExceeded @ 9;
     a_map_counted_past_2_63_with_an_invalid_key_into_a_struct: Point, b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63\x61\xff\x00", InvalidUtf8 @ 11, LimitExceeded @ 9;
-    a_key_array_counted_2_64_minus_1_into_a_struct: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 10, NotWellFormed @ 11;
-    a_key_array_counted_2_64_minus_1_then_more_into_a_struct: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\x00", LimitExceeded @ 10, UnexpectedEnd @ 11;
-    a_key_array_counted_2_64_minus_1_cut_short_into_a_struct: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 10, UnexpectedEnd @ 10;
     a_long_array_into_a_fixed_array: [u8; 2], b"\x83\x01\x02\x03", TypeMismatch @ 1, TypeMismatch @ 3;
     a_short_array_into_a_fixed_array: [u8; 2], b"\x81\x01", TypeMismatch @ 1, MissingField @ 2;
     a_long_array_cut_short_into_a_fixed_array: [u8; 2], b"\x83\x01", TypeMismatch @ 1, UnexpectedEnd @ 2;

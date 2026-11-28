@@ -342,7 +342,7 @@ ANCHORED: Final = (
 				"<cbor_static::serde::ser::compound::Compound>::close",
 				"<cbor_static::serde::ser::compound::Compound>::close_declared",
 				"<cbor_static::serde::de::read::strings::Digits>::step",
-				*(f"<cbor_static::token::Tokens>::{name}" for name in ("head_end", "initial", "skip_item")),
+				*(f"<cbor_static::token::Tokens>::{name}" for name in ("head_end", "initial", "skip_owing")),
 			}
 		),
 		"a firmware that decodes and encodes every shape of serde's data model",

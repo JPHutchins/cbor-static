@@ -287,6 +287,36 @@ fn unknown_values_are_skipped_whole_and_checked() {
     refused::<Point>(b"\xa2\x61y\x62\xc3\x28\x61x\x07", ErrorKind::InvalidUtf8, 6);
 }
 
+/// A non-text key spends one of the skip's saved outer counts on the value it owes, so it nests
+/// one indefinite level less than a value does, in both layers.
+#[test]
+fn a_key_eight_indefinite_maps_deep_is_skipped() {
+    accepted(
+        b"\xa2\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\x61x\x01",
+        &Point { x: 1 },
+    );
+}
+
+#[test]
+fn an_unknown_fields_value_nine_indefinite_maps_deep_is_skipped() {
+    accepted(
+        b"\xa2\x61y\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\x00\xbf\xff\xff\xff\xff\xff\xff\xff\xff\xff\x61x\x01",
+        &Point { x: 1 },
+    );
+}
+
+refused_alike! {
+    a_key_nine_indefinite_maps_deep: Point, b"\xa2\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\xff\x00\x61x\x01", LimitExceeded, 10;
+    the_nightly_key_of_nine_open_indefinite_maps: Point, b"\xa1\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf", LimitExceeded, 10;
+    the_nightly_key_of_indefinite_maps_around_a_negative_key: Point, b"\xa1\xbf\xbf\xbf\xbf\xbf\xbf\x2e\xbf\xbf\xbf\xbf", LimitExceeded, 12;
+    a_key_of_nine_open_indefinite_arrays_owes_no_outer_count: Point, b"\xa1\x9f\x9f\x9f\x9f\x9f\x9f\x9f\x9f\x9f", UnexpectedEnd, 10;
+    a_key_of_nine_indefinite_arrays_each_owing_an_element: Point, b"\xa1\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f", LimitExceeded, 18;
+    a_key_array_counted_2_64_minus_1: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded, 10;
+    a_key_array_counted_2_64_minus_1_then_more: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\x00", LimitExceeded, 10;
+    a_key_array_counted_2_64_minus_1_cut_short: Point, b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded, 10;
+    a_key_of_indefinite_maps_around_an_indefinite_array: Point, b"\xa1\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\x9f", LimitExceeded, 10;
+}
+
 #[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
 enum Shape {
     Empty,

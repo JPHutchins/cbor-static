@@ -49,7 +49,7 @@ impl<'de> Deserializer<'de> {
                 if let Some(strict) = self.strict {
                     (strict.raw)(keys.previous).map_err(|kind| self.past_head(kind, at))?;
                 }
-                self.tokens.skip_item()?;
+                self.tokens.skip_key()?;
                 self.skipped_key = true;
             }
         }

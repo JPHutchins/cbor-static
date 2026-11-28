@@ -65,6 +65,16 @@ impl Skip {
             && self.walk.payload_left == 0
     }
 
+    /// How many whole items are left, once no level, chunked string or payload is open.
+    #[cfg(feature = "serde")]
+    pub const fn items_left(&self) -> Option<u64> {
+        if self.walk.levels == 0 && self.walk.chunked.is_none() && self.walk.payload_left == 0 {
+            Some(self.walk.pending)
+        } else {
+            None
+        }
+    }
+
     pub const fn payload_left(&self) -> u64 {
         self.walk.payload_left
     }

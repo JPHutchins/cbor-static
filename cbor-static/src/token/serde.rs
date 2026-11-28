@@ -51,8 +51,19 @@ impl<'de> Tokens<'de> {
     /// Moves past the next item, checked for well-formedness (D-12) with a skip state of its own
     /// (D-14a, D-14b), so nesting costs no stack. On failure the tokens stay where they were, and
     /// the error is where the native decoder's skip reports it.
-    #[inline(never)]
     pub(crate) fn skip_item(&mut self) -> Result<(), Error> {
+        self.skip_owing(0)
+    }
+
+    /// Moves past a map's key as [`Self::skip_item`] does, walked as the native decoder walks a key
+    /// no field claims: together with the value it owes, so it nests no deeper than natively. The
+    /// value stays unread.
+    pub(crate) fn skip_key(&mut self) -> Result<(), Error> {
+        self.skip_owing(1)
+    }
+
+    #[inline(never)]
+    fn skip_owing(&mut self, owed: u64) -> Result<(), Error> {
         use super::WHOLE_ITEM;
         use crate::engine::Skip;
         use crate::error::ErrorKind;
@@ -63,8 +74,8 @@ impl<'de> Tokens<'de> {
             .on_header(WHOLE_ITEM)
             .map_err(|kind| Error::new(kind, 0, self.input.at))?;
         let mut input = self.input.clone();
-        let mut item = Skip::started(1);
-        while !item.done() {
+        let mut item = Skip::started(owed + 1);
+        while item.items_left() != Some(owed) {
             match length(item.payload_left()) {
                 Ok(0) => input
                     .take_head()
@@ -92,6 +103,9 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::token::{Token, Tokens};
 
+    /// Nine indefinite maps, each a key of the one around it, the innermost closed.
+    const NINE_OPEN: &[u8] = b"\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xbf\xff";
+
     #[test]
     fn skipping_moves_past_exactly_one_item() {
         let mut tokens = Tokens::new(b"\x82\x9f\x01\xff\xbf\x61a\x5f\x41\x01\xff\xff\x07");
@@ -108,6 +122,33 @@ mod tests {
         assert_eq!(tokens.skip_item(), Ok(()));
         assert_eq!(tokens.next(), Some(Ok(Token::Unsigned(2))));
         assert_eq!(tokens.next(), None);
+    }
+
+    #[test]
+    fn skipping_a_key_leaves_its_value_unread() {
+        let mut tokens = Tokens::new(b"\xbf\x01\x9f\xff\xff\x07");
+        assert_eq!(tokens.skip_key(), Ok(()));
+        assert_eq!(tokens.offset(), 5);
+        assert_eq!(tokens.next(), Some(Ok(Token::Unsigned(7))));
+        assert_eq!(tokens.next(), None);
+    }
+
+    #[test]
+    fn an_item_nine_indefinite_maps_deep_has_room_to_open() {
+        assert_eq!(
+            Tokens::new(NINE_OPEN).skip_item().map_err(|e| e.kind),
+            Err(ErrorKind::UnexpectedEnd)
+        );
+    }
+
+    #[test]
+    fn a_key_nine_indefinite_maps_deep_runs_out_of_saved_counts() {
+        assert_eq!(
+            Tokens::new(NINE_OPEN)
+                .skip_key()
+                .map_err(|e| (e.kind, e.offset)),
+            Err((ErrorKind::LimitExceeded, 9))
+        );
     }
 
     #[test]
