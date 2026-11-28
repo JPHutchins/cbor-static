@@ -14,7 +14,7 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 
-use cbor_static::{Cbor, RawEntry};
+use cbor_static::{Cbor, RawEntry, Wrapped};
 use heapless::Vec;
 
 use crate::cose::Message;
@@ -82,6 +82,34 @@ pub struct Claims<'a> {
     #[cbor(other)]
     pub other: Vec<RawEntry<'a>, OTHER_CLAIMS>,
 }
+
+/// RFC 8392 §7.1's payload: the claims set's encoding, `bstr .cbor Claims-Set` without tag 24, or
+/// nil when COSE carries it detached. It keeps the claims, not the bytes a signature covers: they
+/// re-encode as written only when the issuer wrote them in this type's order with shortest heads,
+/// which a Strict decode ensures for the heads.
+///
+/// ```
+/// use cbor_static::Wrapped;
+/// use cbor_static_conformance::cwt::{Payload, Sign1};
+///
+/// let sign1: Sign1 = cbor_static::from_slice(b"\x84\x40\xa0\x43\xa1\x02\x60\x40")?;
+/// let Payload::Claims(Wrapped(claims)) = sign1.payload else { panic!("a claims set") };
+/// assert_eq!(claims.sub, Some(""));
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+#[derive(Cbor, Debug, PartialEq)]
+#[serde(untagged)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the crate is no_std without alloc, so a variant cannot be boxed"
+)]
+pub enum Payload<'a> {
+    Nil(()),
+    Claims(#[serde(borrow)] Wrapped<Claims<'a>>),
+}
+
+/// A `COSE_Sign1` whose payload is a claims set.
+pub type Sign1<'a> = crate::cose::Sign1<'a, Payload<'a>>;
 
 /// RFC 8392 §3.1.3's audience: one `StringOrURI`, or an array of them.
 ///

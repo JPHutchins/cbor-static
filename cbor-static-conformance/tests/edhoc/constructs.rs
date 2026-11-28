@@ -152,7 +152,8 @@ fn a_uint_rejects_a_negative_integer() {
 }
 
 /// RFC 9528 §5.3.2's `<< TH_2, CRED_R, ? EAD_2 >>`: a sequence wrapped in a byte string, without
-/// tag 24. The nearest form is the bytes and a second decode as a sequence (#64).
+/// tag 24. `Wrapped` holds one item, and a group sent as a sequence is hand-written, so the nearest
+/// form is the bytes and a second decode as a sequence.
 #[test]
 fn a_wrapped_sequence_is_decoded_a_second_time() {
     use cbor_static_conformance::cose::SigStructure1;

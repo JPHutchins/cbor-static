@@ -52,7 +52,6 @@ pub(crate) use decode::{
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use encode::ENTRIES as ENCODE_ENTRIES;
-pub(crate) use encode::EmbeddedEncoding;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -65,6 +64,7 @@ pub use encode::{
     UNTAGGED as ENCODE_UNTAGGED, WithEncode, WithEncoding,
 };
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
+pub(crate) use encode::{EmbeddedEncoding, WrappedEncoding};
 #[cfg(feature = "alloc")]
 pub use glue::{AfterFn, SettleFn};
 pub use glue::{
@@ -95,10 +95,10 @@ pub(crate) use leaf::{
 pub use limited::{append_string_limited, append_vec_limited, at_limited};
 pub use limited::{bytes_limited, limited, str_limited};
 pub use pending::Pending;
-pub(crate) use raw::EmbeddedDecoding;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,
 };
+pub(crate) use raw::{EmbeddedDecoding, WrappedDecoding};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use raw::{distinct, distinct_from};
 pub(crate) use skip::Skip;

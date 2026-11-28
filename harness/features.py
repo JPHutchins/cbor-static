@@ -264,6 +264,17 @@ FEATURES: Final = (
 		),
 	),
 	Feature(
+		"`Wrapped<T>`",
+		"wrapped",
+		"struct",
+		(
+			f"{DECODE}::raw::RAW",
+			f"{ENCODE}::embedded::open_wrapped::<u32>",
+			f"{ENCODE}::embedded::next",
+			"cbor_static::engine::raw::embedded::store_wrapped::<u32>",
+		),
+	),
+	Feature(
 		"`with = module`",
 		"with",
 		"struct",

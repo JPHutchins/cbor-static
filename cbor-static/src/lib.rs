@@ -302,6 +302,7 @@ mod vectors;
 #[cfg(test)]
 mod well_formed;
 mod wire;
+mod wrapped;
 
 use core::mem::MaybeUninit;
 
@@ -323,6 +324,7 @@ pub use tags::{DateTime, Embedded, Epoch, SelfDescribed, Tagged};
 pub use token::{Token, TokenWriter, Tokens};
 #[cfg(feature = "alloc")]
 pub use vectors::{to_vec, to_vec_in};
+pub use wrapped::Wrapped;
 
 /// Encodes `value` into `out` in one call, returning the bytes written.
 ///

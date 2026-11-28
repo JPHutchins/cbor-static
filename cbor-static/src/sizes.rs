@@ -8,6 +8,7 @@ use crate::half::F16;
 use crate::schema::Encode;
 use crate::tags::{Embedded, SelfDescribed, Tagged};
 use crate::wire::{ENCODED_CBOR, Head, Major, SELF_DESCRIBE};
+use crate::wrapped::Wrapped;
 
 /// The most bytes a value of this type encodes to: the longest of its preferred encodings
 /// (RFC 8949 §4.1), so `u64` counts 9 and `f64` counts 9 though most values take fewer.
@@ -183,6 +184,16 @@ impl<T: MaxEncodedLen> MaxEncodedLen for SelfDescribed<T> {
 
 impl<T: MaxEncodedLen> MaxEncodedLen for Embedded<T> {
     const MAX_ENCODED_LEN: usize = head_len(ENCODED_CBOR) + container_len(T::MAX_ENCODED_LEN, 1);
+}
+
+/// ```
+/// use cbor_static::{MaxEncodedLen, Wrapped};
+///
+/// assert_eq!(<Wrapped<u32> as MaxEncodedLen>::MAX_ENCODED_LEN, 6);
+/// assert_eq!(<Wrapped<[u8; 24]> as MaxEncodedLen>::MAX_ENCODED_LEN, 52);
+/// ```
+impl<T: MaxEncodedLen> MaxEncodedLen for Wrapped<T> {
+    const MAX_ENCODED_LEN: usize = container_len(T::MAX_ENCODED_LEN, 1);
 }
 
 /// As a map's `other` field, it writes no entries.

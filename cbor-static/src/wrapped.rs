@@ -1,0 +1,66 @@
+#![deny(unsafe_code)]
+//! A value carried as the contents of a byte string, with no tag: CDDL's `bstr .cbor T`, or
+//! `<< T >>` (RFC 8610 §3.8.4, Appendix G.3).
+
+use crate::engine::{DeterministicOps, WrappedDecoding, WrappedEncoding};
+use crate::lead::Lead;
+use crate::schema::{DecKind, Decode, EncKind, Encode, Order};
+use crate::stack::Level;
+
+/// A value encoded on its own and carried as the contents of a byte string, as [`crate::Embedded`]
+/// is but without tag 24: a COSE or CWT payload, for one. Decoding it needs contiguous input, and
+/// checks the contents under the decoder's own profile.
+///
+/// ```
+/// use cbor_static::Wrapped;
+///
+/// #[derive(cbor_static::Cbor, Debug, PartialEq)]
+/// struct Claims {
+///     sub: u8,
+/// }
+///
+/// let mut out = [0u8; 16];
+/// let len = cbor_static::to_slice(&Wrapped(Claims { sub: 7 }), &mut out)?;
+/// assert_eq!(&out[..len], b"\x46\xa1\x63sub\x07");
+///
+/// let mut slot = core::mem::MaybeUninit::uninit();
+/// assert_eq!(
+///     cbor_static::decode_into::<Wrapped<Claims>>(&out[..len], &mut slot)?.0,
+///     Claims { sub: 7 }
+/// );
+/// assert_eq!(
+///     cbor_static::decode_into::<Wrapped<Claims>>(b"\x47\xa1\x63sub\x07\x00", &mut slot)
+///         .map(|_| ())
+///         .map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::TrailingInput)
+/// );
+/// assert_eq!(
+///     cbor_static::decode_into::<Wrapped<Claims>>(b"\xd8\x18\x46\xa1\x63sub\x07", &mut slot)
+///         .map(|_| ())
+///         .map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::TypeMismatch)
+/// );
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct Wrapped<T>(pub T);
+
+#[allow(unsafe_code)]
+unsafe impl<T: Encode> Encode for Wrapped<T> {
+    const ENCODE: &'static EncKind = WrappedEncoding::<T>::ENCODE;
+    type Stack = Level<T::Stack>;
+    const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
+    const DETERMINISTIC: Option<&'static DeterministicOps> = T::DETERMINISTIC;
+    const ORDER: Order = T::ORDER;
+}
+
+#[allow(unsafe_code)]
+unsafe impl<'de, T: Decode<'de>> Decode<'de> for Wrapped<T> {
+    const DECODE: &'static DecKind = WrappedDecoding::<'de, T>::DECODE;
+    type Stack = ();
+    const MAX_DEPTH: usize = 0;
+    type OptionStack = Level<()>;
+    const LEAD: Lead = Lead::BYTES;
+    const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+}

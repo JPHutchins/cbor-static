@@ -141,21 +141,23 @@ fn fixed_tags_that_share_a_head_byte_are_told_apart() {
 }
 
 /// RFC 8392 §7.1: the payload is the claims set's encoding, `bstr .cbor Claims-Set` without tag
-/// 24. The nearest form is the payload's bytes and a second decode (#64).
+/// 24: a `Wrapped` claims set, which re-encodes byte for byte.
 #[test]
-fn a_claims_set_in_a_payload_is_decoded_a_second_time() {
-    use cbor_static_conformance::cose::{BytesOrNil, Sign1};
+fn a_claims_set_in_a_payload_is_wrapped() {
+    use cbor_static::Wrapped;
+    use cbor_static_conformance::cwt::{Payload, Sign1};
 
-    let Ok(Sign1 {
-        payload: BytesOrNil::Bytes(payload),
-        ..
-    }) = cbor_static::from_slice(b"\x84\x40\xa0\x43\xa1\x02\x60\x40")
-    else {
-        panic!("a Sign1 with a payload")
-    };
+    let written = b"\x84\x40\xa0\x43\xa1\x02\x60\x40";
+    assert!(matches!(
+        cbor_static::from_slice::<Sign1>(written),
+        Ok(Sign1 {
+            payload: Payload::Claims(Wrapped(Claims { sub: Some(""), .. })),
+            ..
+        })
+    ));
     assert_eq!(
-        cbor_static::from_slice::<Claims>(payload).map(|claims| claims.sub),
-        Ok(Some(""))
+        reencode::<Sign1>(written).as_deref(),
+        Ok(written.as_slice())
     );
 }
 

@@ -230,8 +230,10 @@ fn a_group_choice_is_options_and_a_check_after_decoding() {
     assert!(both.iv.is_some() && both.partial_iv.is_some());
 }
 
-/// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: there is no untagged
-/// `.cbor` type, so the bytes are kept and decoded a second time.
+/// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: `Wrapped` is `.cbor`, but
+/// nothing chooses it against the empty byte string, whose head is also a byte string's, and a
+/// signature covers the bytes as written (`40` and `41 a0` both hold no header). So the bytes are
+/// kept and decoded a second time.
 #[test]
 fn a_serialized_map_in_a_byte_string_is_decoded_a_second_time() {
     let protected: Protected = cbor_static::from_slice(b"\x43\xa1\x01\x26").expect("decodes");
