@@ -57,14 +57,50 @@ fn suites_are_an_int_or_an_array_whose_minimum_is_checked_after_decoding() {
     assert!(one.len() < 2);
 }
 
-/// `C_I : bstr / -24..23`: an untagged enum; the range is a check after decoding (#64).
+/// `C_I : bstr / -24..23`: an untagged enum whose integer takes `range = -24..=23`, so -24 is its
+/// lowest.
 #[test]
-fn a_connection_identifier_range_is_checked_after_decoding() {
-    let Ok(ConnectionId::Int(outside)) = cbor_static::from_slice::<ConnectionId>(b"\x18\x18")
-    else {
-        panic!("24 decodes")
-    };
-    assert!(!(-24..=23).contains(&outside));
+fn a_connection_identifier_of_minus_24_is_in_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x37"),
+        Ok(ConnectionId::Int(-24))
+    );
+}
+
+/// `-24..23`'s highest.
+#[test]
+fn a_connection_identifier_of_23_is_in_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x17"),
+        Ok(ConnectionId::Int(23))
+    );
+}
+
+#[test]
+fn a_connection_identifier_of_minus_25_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x38\x18").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+#[test]
+fn a_connection_identifier_of_24_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<ConnectionId>(b"\x18\x18").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `ID_CRED_x`'s integer is `-24..23` too.
+#[test]
+fn an_identifier_integer_of_24_is_out_of_range() {
+    use cbor_static_conformance::edhoc::IdCred;
+
+    assert_eq!(
+        cbor_static::from_slice::<IdCred>(b"\x18\x18").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
 }
 
 /// `ID_CRED_R : header_map / bstr / -24..23`: three alternatives by major type, the map as
@@ -76,7 +112,7 @@ fn an_identifier_is_a_map_bytes_or_an_int() {
 
     assert!(matches!(
         cbor_static::from_slice::<IdCred>(b"\xa1\x04\x41\x32"),
-        Ok(IdCred::Map(map)) if map.keys().eq([Label::Int(4)].iter())
+        Ok(IdCred::Map(map)) if map.keys().eq([Label::int(4)].iter())
     ));
     assert_eq!(
         [b"\x41\x32".as_slice(), b"\x32"].map(cbor_static::from_slice::<IdCred>),
@@ -88,11 +124,14 @@ fn an_identifier_is_a_map_bytes_or_an_int() {
 /// when the next item's head says it is.
 #[test]
 fn an_optional_item_in_a_sequence_is_read_by_its_head() {
-    use cbor_static_conformance::edhoc::Ead;
+    use cbor_static_conformance::edhoc::{Ead, Profile};
 
     assert_eq!(
-        [b"\x00\x41\x00".as_slice(), b"\x00\x01"]
-            .map(|input| Ead::decode_front(input).map(|(ead, rest)| (ead, rest.len()))),
+        [b"\x00\x41\x00".as_slice(), b"\x00\x01"].map(|input| Ead::decode_front(
+            input,
+            Profile::Default
+        )
+        .map(|(ead, rest)| (ead, rest.len()))),
         [
             Ok((
                 Ead {
@@ -149,7 +188,8 @@ fn a_uint_rejects_a_negative_integer() {
 }
 
 /// RFC 9528 §5.3.2's `<< TH_2, CRED_R, ? EAD_2 >>`: a sequence wrapped in a byte string, without
-/// tag 24. The nearest form is the bytes and a second decode as a sequence (#64).
+/// tag 24. `Wrapped` holds one item, and a group sent as a sequence is hand-written, so the nearest
+/// form is the bytes and a second decode as a sequence.
 #[test]
 fn a_wrapped_sequence_is_decoded_a_second_time() {
     use cbor_static_conformance::cose::SigStructure1;

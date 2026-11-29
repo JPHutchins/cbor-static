@@ -191,6 +191,8 @@ macro_rules! scalar {
 	)+};
 }
 
+pub(crate) use scalar;
+
 /// Any other leaf's `Option` decodes through one frame.
 macro_rules! leaf {
     ($ty:ty, $lead:expr, $encode:expr, $decode:expr) => {

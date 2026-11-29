@@ -1,0 +1,5 @@
+error: cbor-static: `range` and `literal` check a field as its own type writes it, so they take no `bytes`
+ --> tests/ui/literal_with_bytes.rs:3:5
+  |
+3 |     #[cbor(bytes, literal = [1, 2])]
+  |     ^

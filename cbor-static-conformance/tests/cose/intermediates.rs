@@ -326,7 +326,7 @@ fn countersigned(
 fn header(layer: &Layer, label: i64) -> Result<RawCbor<'static>, String> {
     layer
         .unprotected
-        .get(&Label::Int(label))
+        .get(&Label::int(label))
         .copied()
         .ok_or_else(|| format!("{at}: no header {label}", at = layer.at))
 }
@@ -366,7 +366,7 @@ fn context(vector: &Vector<Kind>, walked: &[Layer], at: &str) -> Result<Vec<Stri
     let checks = [
         (
             "AlgorithmID",
-            context.algorithm_id == Label::Int(derived_for),
+            context.algorithm_id == Label::int(derived_for),
         ),
         (
             "keyDataLength",
@@ -410,14 +410,14 @@ fn context(vector: &Vector<Kind>, walked: &[Layer], at: &str) -> Result<Vec<Stri
 fn sent(recipient: &Layer, label: i64) -> Option<Vec<u8>> {
     recipient
         .unprotected
-        .get(&Label::Int(label))
+        .get(&Label::int(label))
         .map(|raw| raw.as_bytes().to_vec())
         .or_else(|| {
             recipient
                 .protected
                 .headers()
                 .ok()?
-                .get(&Label::Int(label))
+                .get(&Label::int(label))
                 .map(|raw| raw.as_bytes().to_vec())
         })
 }
@@ -463,8 +463,8 @@ fn algorithm(layer: &Layer) -> Result<i64, String> {
         .headers()
         .map_err(|error| format!("{error:?}"))?;
     protected
-        .get(&Label::Int(1))
-        .or_else(|| layer.unprotected.get(&Label::Int(1)))
+        .get(&Label::int(1))
+        .or_else(|| layer.unprotected.get(&Label::int(1)))
         .ok_or_else(|| format!("{at}: no alg", at = layer.at))
         .and_then(|raw| {
             cbor_static::from_slice::<i64>(raw.as_bytes()).map_err(|error| format!("{error:?}"))

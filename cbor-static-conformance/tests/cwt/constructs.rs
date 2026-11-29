@@ -2,7 +2,7 @@
 //! and messages, which RFC 8392 itself predates. How the CWT types express each one, or, where the
 //! derive cannot yet, the nearest form.
 
-use cbor_static::ErrorKind;
+use cbor_static::{ErrorKind, Int};
 use cbor_static_conformance::cose::Message;
 use cbor_static_conformance::cwt::{Audience, Claims, NumericDate, Tagged};
 
@@ -77,20 +77,19 @@ fn a_time_without_its_tag_is_an_int_or_a_float() {
         [b"\x01".as_slice(), b"\xf9\x3c\x00", b"\xc1\x01"]
             .map(|input| cbor_static::from_slice::<NumericDate>(input).map_err(|e| e.kind)),
         [
-            Ok(NumericDate::Int(1)),
+            Ok(NumericDate::Int(Int::new(1))),
             Ok(NumericDate::Float(1.0)),
             Err(ErrorKind::TypeMismatch)
         ]
     );
 }
 
-/// `~time`'s integers span CBOR's `int`, beyond `i64`.
+/// `~time`'s integers span CBOR's `int`, beyond `i64`, and an `Int` holds them all.
 #[test]
-fn a_time_outside_i64_is_out_of_range() {
+fn a_time_spans_cddl_int() {
     assert_eq!(
-        cbor_static::from_slice::<NumericDate>(b"\x3b\xff\xff\xff\xff\xff\xff\xff\xff")
-            .map_err(|e| e.kind),
-        Err(ErrorKind::OutOfRange)
+        cbor_static::from_slice::<NumericDate>(b"\x3b\xff\xff\xff\xff\xff\xff\xff\xff"),
+        Ok(NumericDate::Int(Int::Negative(u64::MAX)))
     );
 }
 
@@ -141,21 +140,23 @@ fn fixed_tags_that_share_a_head_byte_are_told_apart() {
 }
 
 /// RFC 8392 §7.1: the payload is the claims set's encoding, `bstr .cbor Claims-Set` without tag
-/// 24. The nearest form is the payload's bytes and a second decode (#64).
+/// 24: a `Wrapped` claims set, which re-encodes byte for byte.
 #[test]
-fn a_claims_set_in_a_payload_is_decoded_a_second_time() {
-    use cbor_static_conformance::cose::{BytesOrNil, Sign1};
+fn a_claims_set_in_a_payload_is_wrapped() {
+    use cbor_static::Wrapped;
+    use cbor_static_conformance::cwt::{Payload, Sign1};
 
-    let Ok(Sign1 {
-        payload: BytesOrNil::Bytes(payload),
-        ..
-    }) = cbor_static::from_slice(b"\x84\x40\xa0\x43\xa1\x02\x60\x40")
-    else {
-        panic!("a Sign1 with a payload")
-    };
+    let written = b"\x84\x40\xa0\x43\xa1\x02\x60\x40";
+    assert!(matches!(
+        cbor_static::from_slice::<Sign1>(written),
+        Ok(Sign1 {
+            payload: Payload::Claims(Wrapped(Claims { sub: Some(""), .. })),
+            ..
+        })
+    ));
     assert_eq!(
-        cbor_static::from_slice::<Claims>(payload).map(|claims| claims.sub),
-        Ok(Some(""))
+        reencode::<Sign1>(written).as_deref(),
+        Ok(written.as_slice())
     );
 }
 
@@ -171,8 +172,8 @@ fn the_registered_claims_are_keys_one_to_seven() {
         iss: Some("i"),
         sub: Some("s"),
         aud: Some(Audience::One("a")),
-        exp: Some(NumericDate::Int(4)),
-        nbf: Some(NumericDate::Int(5)),
+        exp: Some(NumericDate::Int(Int::new(4))),
+        nbf: Some(NumericDate::Int(Int::new(5))),
         iat: Some(NumericDate::Float(6.5)),
         cti: Some(b"\x07"),
         other: heapless::Vec::new(),
@@ -181,7 +182,7 @@ fn the_registered_claims_are_keys_one_to_seven() {
     assert_eq!(
         cbor_static::from_slice::<LinearMap<Label, RawCbor, 8>>(&written)
             .map(|map| map.keys().copied().collect::<Vec<_>>()),
-        Ok((1..=7).map(Label::Int).collect())
+        Ok((1..=7).map(Label::int).collect())
     );
     assert_eq!(cbor_static::from_slice::<Claims>(&written), Ok(claims));
 }

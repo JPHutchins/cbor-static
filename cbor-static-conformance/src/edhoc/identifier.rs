@@ -25,20 +25,24 @@ pub enum Suites {
     Many(Vec<i64, SUITES>),
 }
 
-/// RFC 9528 §3.3.2's connection identifier, `bstr / -24..23`. Neither the range nor §3.3.2's rule
-/// that a byte string of one such integer's encoding is written as the integer is checked.
+/// RFC 9528 §3.3.2's connection identifier, `bstr / -24..23`. §3.3.2's rule that a byte string of
+/// one such integer's encoding is written as the integer is not checked.
 ///
 /// ```
 /// use cbor_static_conformance::edhoc::ConnectionId;
 ///
 /// assert_eq!(cbor_static::from_slice::<ConnectionId>(b"\x2d")?, ConnectionId::Int(-14));
 /// assert_eq!(cbor_static::from_slice::<ConnectionId>(b"\x41\x18")?, ConnectionId::Bytes(b"\x18"));
+/// assert_eq!(
+///     cbor_static::from_slice::<ConnectionId>(b"\x18\x18").map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::OutOfRange)
+/// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum ConnectionId<'a> {
-    Int(i64),
+    Int(#[cbor(range = -24..=23)] i64),
     Bytes(&'a [u8]),
 }
 
@@ -51,7 +55,7 @@ pub enum ConnectionId<'a> {
 /// use cbor_static_conformance::edhoc::IdCred;
 ///
 /// let IdCred::Map(map) = cbor_static::from_slice(b"\xa1\x04\x41\x32")? else { panic!("a map") };
-/// assert_eq!(map.get(&Label::Int(4)).map(|kid| kid.as_bytes()), Some(b"\x41\x32".as_slice()));
+/// assert_eq!(map.get(&Label::int(4)).map(|kid| kid.as_bytes()), Some(b"\x41\x32".as_slice()));
 /// assert_eq!(cbor_static::from_slice::<IdCred>(b"\x32")?, IdCred::Int(-19));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
@@ -64,7 +68,7 @@ pub enum ConnectionId<'a> {
 pub enum IdCred<'a> {
     Map(#[serde(borrow)] HeaderMap<'a>),
     Bytes(&'a [u8]),
-    Int(i64),
+    Int(#[cbor(range = -24..=23)] i64),
 }
 
 /// RFC 9528 §3.5.2's `CRED_x` as the traces carry it: an X.509 certificate's DER in a byte

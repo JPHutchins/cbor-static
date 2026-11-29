@@ -13,7 +13,7 @@ pub(crate) const KEYS: usize = 4;
 ///
 /// let input = b"\xa4\x01\x02\x20\x01\x21\x41\x00\x22\x41\x01";
 /// let key: Key = cbor_static::from_slice(input)?;
-/// assert_eq!((key.kty, key.parameters.len()), (Label::Int(2), 3));
+/// assert_eq!((key.kty, key.parameters.len()), (Label::int(2), 3));
 /// let mut out = [0u8; 16];
 /// let len = cbor_static::to_slice(&key, &mut out)?;
 /// assert_eq!(&out[..len], input);

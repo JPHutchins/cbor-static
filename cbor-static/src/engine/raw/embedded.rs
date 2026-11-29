@@ -1,5 +1,6 @@
 //! [`crate::Embedded`]: a value decoded from tag 24's byte string by a decoder of its own, under the
-//! outer decoder's profile (#5 Q18). The item is taken whole, as a raw item is.
+//! outer decoder's profile, and [`crate::Wrapped`]: one decoded from a byte string alone.
+//! The item is taken whole, as a raw item is.
 
 use core::marker::PhantomData;
 use core::mem::MaybeUninit;
@@ -22,9 +23,35 @@ impl<'de, T: Decode<'de>> EmbeddedDecoding<'de, T> {
     };
 }
 
-/// Decodes the byte string's contents, all of them, into the slot.
+/// The descriptor of a wrapped `T`, which `Wrapped<T>` holds alone.
+pub struct WrappedDecoding<'de, T>(PhantomData<(&'de (), T)>);
+
+impl<'de, T: Decode<'de>> WrappedDecoding<'de, T> {
+    pub const DECODE: &'static DecKind = &DecKind::Raw {
+        ops: &RAW,
+        store: store_wrapped::<T>,
+        drop: drop_fn::<T>(),
+    };
+}
+
 unsafe fn store<'de, T: Decode<'de>>(dst: *mut u8, item: &Item<'_>) -> Result<(), ErrorKind> {
-    let contents = unsafe { borrowed(contents(item)?) };
+    unsafe { decoded::<T>(dst, contents(item)?, item) }
+}
+
+unsafe fn store_wrapped<'de, T: Decode<'de>>(
+    dst: *mut u8,
+    item: &Item<'_>,
+) -> Result<(), ErrorKind> {
+    unsafe { decoded::<T>(dst, byte_string(item.payload)?, item) }
+}
+
+/// Decodes a byte string's contents, all of them, into the slot, under `item`'s profile.
+unsafe fn decoded<'de, T: Decode<'de>>(
+    dst: *mut u8,
+    contents: &[u8],
+    item: &Item<'_>,
+) -> Result<(), ErrorKind> {
+    let contents = unsafe { borrowed(contents) };
     let mut decoder = Decoder::under(unsafe { &mut *dst.cast::<MaybeUninit<T>>() }, item.strict);
     match decoder.feed(contents).map_err(|error| error.kind)? {
         Fed::Done(used) if used == contents.len() => {
@@ -38,18 +65,21 @@ unsafe fn store<'de, T: Decode<'de>>(dst: *mut u8, item: &Item<'_>) -> Result<()
 /// The contents of the definite byte string tag 24 wraps.
 fn contents<'a>(item: &Item<'a>) -> Result<&'a [u8], ErrorKind> {
     match (item.header.major, item.header.arg) {
-        (Major::Tag, ENCODED_CBOR) => {
-            let mut input = Input::new(after_head(item.payload));
-            let header = input.take_head()?.ok_or(ErrorKind::UnexpectedEnd)?;
-            match (header.major, header.indefinite()) {
-                (Major::Bytes, false) => input
-                    .take_exact(length(header.arg)?)
-                    .ok_or(ErrorKind::UnexpectedEnd),
-                (Major::Bytes, true) => Err(ErrorKind::IndefiniteString),
-                _ => Err(ErrorKind::TypeMismatch),
-            }
-        }
+        (Major::Tag, ENCODED_CBOR) => byte_string(after_head(item.payload)),
         (Major::Tag, _) => Err(ErrorKind::UnexpectedTag),
+        _ => Err(ErrorKind::TypeMismatch),
+    }
+}
+
+/// The contents of the definite byte string `encoded` starts with.
+fn byte_string(encoded: &[u8]) -> Result<&[u8], ErrorKind> {
+    let mut input = Input::new(encoded);
+    let header = input.take_head()?.ok_or(ErrorKind::UnexpectedEnd)?;
+    match (header.major, header.indefinite()) {
+        (Major::Bytes, false) => input
+            .take_exact(length(header.arg)?)
+            .ok_or(ErrorKind::UnexpectedEnd),
+        (Major::Bytes, true) => Err(ErrorKind::IndefiniteString),
         _ => Err(ErrorKind::TypeMismatch),
     }
 }

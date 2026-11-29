@@ -9,7 +9,7 @@ use syn::spanned::Spanned as _;
 use super::params::bounded;
 use super::{Trait, derives, forms, key};
 use crate::Directions;
-use crate::model::{EnumForm, Field, Item, Key, Payload, Shape, StructForm, Variant};
+use crate::model::{Bound, EnumForm, Field, Item, Key, Payload, Shape, StructForm, Variant};
 
 pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
     if !(item.max_encoded_len && derives(directions, Trait::Encode)) {
@@ -143,11 +143,11 @@ fn null() -> TokenStream {
 }
 
 /// The longest encoding of a field's value: its type's bound, or under `bytes` or `max_len`, that
-/// of the string or container they bound. A `with` field's module may write anything, so it has
-/// none.
+/// of the string or container they bound; `range` and `literal` leave it the type's. A `with`
+/// field's module may write anything, so it has none.
 fn value(field: &Field) -> TokenStream {
     let ty = &field.ty;
-    match (field.bytes, &field.max_len) {
+    match (field.bytes, &field.bound) {
         _ if field.with_module.is_some() => {
             let message = format!(
                 "cbor-static: `{member}` is written `with` a module, so it has no maximum encoded \
@@ -156,13 +156,15 @@ fn value(field: &Field) -> TokenStream {
             );
             quote_spanned!(field.ty.span()=> ::core::compile_error!(#message))
         }
-        (true, Some(max_len)) => quote!(__p::container_len({ #max_len }, 1)),
-        (true, None) => {
+        (true, Some(Bound::MaxLen(max_len))) => quote!(__p::container_len({ #max_len }, 1)),
+        (true, None | Some(Bound::Range(_) | Bound::Literal(_))) => {
             let capacity = quote_spanned!(field.ty.span()=> <#ty as __p::ByteCapacity>::CAPACITY);
             quote!(__p::container_len(#capacity, 1))
         }
-        (false, Some(max_len)) => bound(&quote!(__p::Limited<#ty, { #max_len }>), field),
-        (false, None) => bound(&quote!(#ty), field),
+        (false, Some(Bound::MaxLen(max_len))) => {
+            bound(&quote!(__p::Limited<#ty, { #max_len }>), field)
+        }
+        (false, None | Some(Bound::Range(_) | Bound::Literal(_))) => bound(&quote!(#ty), field),
     }
 }
 

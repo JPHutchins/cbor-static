@@ -41,7 +41,7 @@ fn typed(key: &Key) -> BTreeMap<Vec<u8>, Vec<u8>> {
     .filter_map(|(label, value)| {
         value.map(|value| {
             (
-                encode(&Label::Int(label)).expect("encodes"),
+                encode(&Label::int(label)).expect("encodes"),
                 value.expect("encodes"),
             )
         })
@@ -87,6 +87,6 @@ keys!(appendix_a_2_1, appendix_a_2_2, appendix_a_2_3);
 fn the_256_bit_key_is_read_as_its_hex_writes_it() {
     assert_eq!(
         cbor_static::from_slice::<Key>(rfc8392!(appendix_a_2_2)).map(|key| (key.kid, key.alg)),
-        Ok((Some(b"Symmetric256".as_slice()), Some(Label::Int(10))))
+        Ok((Some(b"Symmetric256".as_slice()), Some(Label::int(10))))
     );
 }

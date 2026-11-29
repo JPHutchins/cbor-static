@@ -19,14 +19,15 @@ enum Accepted {
     ProseEncodingRule,
     /// A public key or cryptographic length check.
     Cryptography,
-    /// A non-deterministic encoding: the default profile reads it, the Strict profile rejects the
-    /// item alone, and no Strict decode of a sequence exists yet (#64).
-    NotDeterministic,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Verdict {
     Rejected(ErrorKind),
+    /// Read under the default profile, and rejected under the Strict one, which RFC 9528 §9.8
+    /// lets a receiver apply to a non-deterministic encoding, at the end of the offending item's
+    /// head.
+    RejectedWhenStrict(ErrorKind, u32),
     Accepted(Accepted),
 }
 
@@ -44,8 +45,14 @@ const VERDICTS: [(&str, Verdict); 15] = [
     ("4.2.4", Verdict::Accepted(Accepted::Cryptography)),
     ("4.2.5", Verdict::Accepted(Accepted::Cryptography)),
     ("4.2.6", Verdict::Accepted(Accepted::Cryptography)),
-    ("4.3.1", Verdict::Accepted(Accepted::NotDeterministic)),
-    ("4.3.2", Verdict::Accepted(Accepted::NotDeterministic)),
+    (
+        "4.3.1",
+        Verdict::RejectedWhenStrict(ErrorKind::NotDeterministic, 3),
+    ),
+    (
+        "4.3.2",
+        Verdict::RejectedWhenStrict(ErrorKind::NotDeterministic, 2),
+    ),
 ];
 
 /// The typed layer's verdict on the whole item, as the type its caption names.
@@ -53,45 +60,27 @@ fn decoded(item: Item, input: &[u8]) -> Result<(), ErrorKind> {
     reencoded(item, input).map(|_| ()).map_err(|e| e.kind)
 }
 
-/// The Strict profile's verdict on each item of the sequence alone.
-fn strict_verdicts(input: &[u8]) -> Vec<Result<(), ErrorKind>> {
-    use cbor_static::RawCbor;
-
-    core::iter::successors(
-        cbor_static::from_slice_partial::<RawCbor>(input).ok(),
-        |(_, rest)| cbor_static::from_slice_partial::<RawCbor>(rest).ok(),
-    )
-    .map(|(raw, _)| {
-        cbor_static::decode_strict_into::<RawCbor>(
-            raw.as_bytes(),
-            &mut core::mem::MaybeUninit::uninit(),
-        )
-        .map(|_| ())
-        .map_err(|e| e.kind)
-    })
-    .collect()
-}
-
 fn verdict(section: &str, item: Item, input: &[u8]) {
+    use cbor_static_conformance::edhoc::Profile;
+
+    use crate::items::reencoded_under;
+
     match VERDICTS
         .iter()
         .find(|(listed, _)| *listed == section)
         .map(|(_, expected)| *expected)
     {
-        Some(Verdict::Rejected(kind)) => assert_eq!(decoded(item, input), Err(kind)),
-        Some(Verdict::Accepted(why)) => {
-            assert_eq!(decoded(item, input), Ok(()));
-            if why == Accepted::NotDeterministic {
-                assert!(matches!(reencoded(item, input), Ok(written) if written != input));
-                assert_eq!(
-                    strict_verdicts(input)
-                        .into_iter()
-                        .filter(|verdict| *verdict == Err(ErrorKind::NotDeterministic))
-                        .count(),
-                    1
-                );
-            }
+        Some(Verdict::Rejected(kind)) => {
+            assert_eq!(decoded(item, input), Err(kind));
         }
+        Some(Verdict::RejectedWhenStrict(kind, offset)) => {
+            assert!(matches!(reencoded(item, input), Ok(written) if written != input));
+            assert_eq!(
+                reencoded_under(item, input, Profile::Strict).map_err(|e| (e.kind, e.offset)),
+                Err((kind, offset))
+            );
+        }
+        Some(Verdict::Accepted(_)) => assert_eq!(decoded(item, input), Ok(())),
         None => panic!("no verdict for {section}"),
     }
 }
@@ -117,16 +106,16 @@ fn each_verdict_is_one_invalid_item() {
 }
 
 #[test]
-fn three_invalid_items_are_rejected_and_twelve_pinned() {
+fn five_invalid_items_are_rejected_two_only_when_strict_and_ten_pinned() {
     let count = |wanted: fn(&Verdict) -> bool| VERDICTS.iter().filter(|(_, v)| wanted(v)).count();
     assert_eq!(
         [
             count(|v| matches!(v, Verdict::Rejected(_))),
+            count(|v| matches!(v, Verdict::RejectedWhenStrict(..))),
             count(|v| *v == Verdict::Accepted(Accepted::MinimumCount)),
             count(|v| *v == Verdict::Accepted(Accepted::ProseEncodingRule)),
             count(|v| *v == Verdict::Accepted(Accepted::Cryptography)),
-            count(|v| *v == Verdict::Accepted(Accepted::NotDeterministic)),
         ],
-        [3, 1, 3, 6, 2]
+        [3, 2, 1, 3, 6]
     );
 }

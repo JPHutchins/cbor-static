@@ -31,9 +31,11 @@ pub fn maps(vector: &Vector<Kind>) -> Vec<(String, Vec<u8>)> {
 }
 
 /// The typed struct's field order: RFC 9052 §3.1's labels as declared, then everything else.
-fn declared(label: &Label) -> Option<i64> {
+fn declared(label: &Label) -> Option<u64> {
+    use cbor_static::Int;
+
     match label {
-        Label::Int(known @ 1..=6) => Some(*known),
+        Label::Int(Int::Unsigned(known @ 1..=6)) => Some(*known),
         Label::Int(_) | Label::Text(_) => None,
     }
 }
@@ -103,7 +105,7 @@ fn same_entries(at: &str, bytes: &[u8]) {
     assert_eq!(
         reencode::<Headers>(bytes).expect("typed") == bytes,
         map.keys()
-            .map(|label| declared(label).unwrap_or(i64::MAX))
+            .map(|label| declared(label).unwrap_or(u64::MAX))
             .is_sorted(),
         "{at}: {bytes:02x?}"
     );
@@ -140,7 +142,7 @@ fn a_raw_header_value_keeps_its_bytes() {
 
     let map: HeaderMap = cbor_static::from_slice(b"\xa1\x04\x42\x31\x31").expect("decodes");
     assert_eq!(
-        map.get(&Label::Int(4)).map(RawCbor::as_bytes),
+        map.get(&Label::int(4)).map(RawCbor::as_bytes),
         Some(b"\x42\x31\x31".as_slice())
     );
 }

@@ -146,16 +146,26 @@ pub struct Field {
     pub omit_if_absent: bool,
     /// `#[cbor(bytes)]`: the type's byte-string encoding, not its own (#12 Q21).
     pub bytes: bool,
-    /// `#[cbor(max_len = N)]`: the bound on the field's `len()` (#5 Q15).
-    pub max_len: Option<Expr>,
+    /// `#[cbor(max_len = N)]`, `range` or `literal`.
+    pub bound: Option<Bound>,
     /// `#[cbor(with = module)]`: the module that writes and reads the field (#5 Q19).
     pub with_module: Option<Path>,
 }
 
+/// What a field's value is checked against as it is written and read.
+pub enum Bound {
+    /// `max_len = N`: the field's `len()` is at most `N`.
+    MaxLen(Expr),
+    /// `range = a..=b`: the value is in the range.
+    Range(Expr),
+    /// `literal = v`: the value is `v`.
+    Literal(Expr),
+}
+
 impl Field {
-    /// How its type is written: as its byte string under `bytes`, and bounded by `max_len`.
-    pub fn coding(&self) -> (bool, Option<&Expr>) {
-        (self.bytes, self.max_len.as_ref())
+    /// How its type is written: as its byte string under `bytes`, and checked by its bound.
+    pub const fn coding(&self) -> (bool, Option<&Bound>) {
+        (self.bytes, self.bound.as_ref())
     }
 }
 

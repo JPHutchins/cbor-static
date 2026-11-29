@@ -17,7 +17,7 @@ pub fn keys(vector: &Vector<Kind>) -> Vec<(String, &'static [u8])> {
                 [-1, -2].into_iter().filter_map(move |label| {
                     layer
                         .unprotected
-                        .get(&Label::Int(label))
+                        .get(&Label::int(label))
                         .map(|raw| (format!("{at} {label}", at = layer.at), raw.as_bytes()))
                 })
             })
@@ -27,9 +27,11 @@ pub fn keys(vector: &Vector<Kind>) -> Vec<(String, &'static [u8])> {
 
 /// The typed struct's field order: RFC 9052 §7's common parameters as declared, then the key
 /// type's own.
-fn declared(label: &Label) -> Option<i64> {
+fn declared(label: &Label) -> Option<u64> {
+    use cbor_static::Int;
+
     match label {
-        Label::Int(common @ 1..=5) => Some(*common),
+        Label::Int(Int::Unsigned(common @ 1..=5)) => Some(*common),
         Label::Int(_) | Label::Text(_) => None,
     }
 }
@@ -101,7 +103,7 @@ fn same_entries(at: &str, bytes: &[u8]) {
         reencode::<Key>(bytes).expect("encodes") == bytes,
         written
             .keys()
-            .map(|label| declared(label).unwrap_or(i64::MAX))
+            .map(|label| declared(label).unwrap_or(u64::MAX))
             .is_sorted(),
         "{at}"
     );

@@ -62,7 +62,7 @@ pub struct EchoWriteResponse<'a> {
 pub struct ResetWriteRequest {
     #[cbor(skip_serializing_if = "Option::is_none")]
     pub force: Option<bool>,
-    #[cbor(skip_serializing_if = "Option::is_none")]
+    #[cbor(skip_serializing_if = "Option::is_none", range = 0..=255)]
     pub boot_mode: Option<u32>,
 }
 
@@ -281,8 +281,8 @@ pub struct BootloaderInformationReadResponse<'a> {
     pub bootloader: &'a str,
 }
 
-/// Bootloader info (command 8) with a query, which `MCUboot` answers for `"mode"`. That the query
-/// is `"mode"` is not checked.
+/// Bootloader info (command 8) with a query, which `MCUboot` answers for `"mode"`, the one query
+/// it takes.
 ///
 /// ```
 /// use cbor_static_conformance::smp::os::MCUbootModeReadRequest;
@@ -295,11 +295,11 @@ pub struct BootloaderInformationReadResponse<'a> {
 #[cbor(length_first, deny_unknown_fields)]
 pub struct MCUbootModeReadRequest<'a> {
     #[serde(borrow)]
+    #[cbor(literal = "mode")]
     pub query: &'a str,
 }
 
-/// `MCUboot`'s mode, and whether it refuses downgrades. `no-downgrade` is sent only as `true`; that
-/// is not checked.
+/// `MCUboot`'s mode, and whether it refuses downgrades. `no-downgrade` is sent only as `true`.
 ///
 /// ```
 /// use cbor_static_conformance::smp::os::MCUbootModeReadResponse;
@@ -314,7 +314,7 @@ pub struct MCUbootModeReadRequest<'a> {
 pub struct MCUbootModeReadResponse {
     pub mode: i64,
     #[serde(rename = "no-downgrade")]
-    #[cbor(skip_serializing_if = "Option::is_none")]
+    #[cbor(skip_serializing_if = "Option::is_none", literal = true)]
     pub no_downgrade: Option<bool>,
 }
 

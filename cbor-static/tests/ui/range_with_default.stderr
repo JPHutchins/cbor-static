@@ -1,0 +1,5 @@
+error: cbor-static: `range` and `literal` check each decoded value, and a `default` is written without one, so they take no `default`
+ --> tests/ui/range_with_default.rs:3:5
+  |
+3 |     #[cbor(default, range = 1..=5)]
+  |     ^

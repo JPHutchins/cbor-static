@@ -100,6 +100,21 @@ def matched(names: frozenset[str], patterns: tuple[str, ...]) -> tuple[str, ...]
 	return tuple(pattern for pattern in patterns if any(pattern in name for name in names))
 
 
+def linked(names: frozenset[str], anchors: frozenset[str]) -> frozenset[str]:
+	"""The anchors among `names`: each by its name, or one ending `::<` by any instantiation.
+
+	>>> sorted(linked(frozenset({"a::f::<u8, X>", "b::G"}), frozenset({"a::f::<", "b::G", "c::H"})))
+	['a::f::<', 'b::G']
+	>>> sorted(linked(frozenset({"a::fx::<u8>"}), frozenset({"a::f::<"})))
+	[]
+	"""
+	return frozenset(
+		anchor
+		for anchor in anchors
+		if anchor in names or (anchor.endswith("::<") and any(name.startswith(anchor) for name in names))
+	)
+
+
 def names(elf: Path) -> frozenset[str]:
 	return frozenset(symbol.name for symbol in symbols(ROOT, elf))
 

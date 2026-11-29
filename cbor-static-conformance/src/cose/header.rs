@@ -1,4 +1,4 @@
-use cbor_static::{Cbor, Error, RawCbor, RawEntry};
+use cbor_static::{Cbor, Error, Int, RawCbor, RawEntry};
 use heapless::{LinearMap, Vec};
 
 /// The capacity of the COSE types' maps and lists.
@@ -9,15 +9,30 @@ pub(crate) const ENTRIES: usize = 8;
 /// ```
 /// use cbor_static_conformance::cose::Label;
 ///
-/// assert_eq!(cbor_static::from_slice::<Label>(b"\x26")?, Label::Int(-7));
+/// assert_eq!(cbor_static::from_slice::<Label>(b"\x26")?, Label::int(-7));
 /// assert_eq!(cbor_static::from_slice::<Label>(b"\x61a")?, Label::Text("a"));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum Label<'a> {
-    Int(i64),
+    Int(Int),
     Text(&'a str),
+}
+
+impl Label<'_> {
+    /// An integer label, as the RFCs' registries write them.
+    ///
+    /// ```
+    /// use cbor_static::Int;
+    /// use cbor_static_conformance::cose::Label;
+    ///
+    /// assert_eq!(Label::int(-7), Label::Int(Int::Negative(6)));
+    /// ```
+    #[must_use]
+    pub const fn int(value: i64) -> Self {
+        Self::Int(Int::new(value))
+    }
 }
 
 /// A header map as written: each label with its value's bytes, in input order, so that it
@@ -28,7 +43,7 @@ pub enum Label<'a> {
 ///
 /// let written = b"\xa2\x20\x01\x04\x41\x31";
 /// let map: HeaderMap = cbor_static::from_slice(written)?;
-/// assert_eq!(map.keys().copied().collect::<Vec<_>>(), [Label::Int(-1), Label::Int(4)]);
+/// assert_eq!(map.keys().copied().collect::<Vec<_>>(), [Label::int(-1), Label::int(4)]);
 ///
 /// let mut out = [0u8; 8];
 /// let len = cbor_static::to_slice(&map, &mut out)?;
@@ -45,7 +60,7 @@ pub type HeaderMap<'a> = LinearMap<Label<'a>, RawCbor<'a>, ENTRIES>;
 ///
 /// let protected: Protected = cbor_static::from_slice(b"\x43\xa1\x01\x26")?;
 /// assert_eq!(protected.0, b"\xa1\x01\x26");
-/// assert_eq!(protected.headers()?.keys().copied().collect::<Vec<_>>(), [Label::Int(1)]);
+/// assert_eq!(protected.headers()?.keys().copied().collect::<Vec<_>>(), [Label::int(1)]);
 /// assert!(Protected(b"").headers()?.is_empty());
 /// assert!(Protected(b"\xa0").headers()?.is_empty());
 /// # Ok::<(), cbor_static::Error>(())
@@ -80,7 +95,7 @@ impl<'a> Protected<'a> {
     /// ```
     /// use cbor_static_conformance::cose::{Label, Protected};
     ///
-    /// assert_eq!(Protected(b"\xa1\x01\x26").typed()?.alg, Some(Label::Int(-7)));
+    /// assert_eq!(Protected(b"\xa1\x01\x26").typed()?.alg, Some(Label::int(-7)));
     /// assert_eq!(Protected(b"").typed()?.alg, None);
     /// # Ok::<(), cbor_static::Error>(())
     /// ```
@@ -99,7 +114,7 @@ impl<'a> Protected<'a> {
 /// use cbor_static_conformance::cose::{Headers, Label};
 ///
 /// let headers: Headers = cbor_static::from_slice(b"\xa2\x01\x26\x18\x21\x80")?;
-/// assert_eq!(headers.alg, Some(Label::Int(-7)));
+/// assert_eq!(headers.alg, Some(Label::int(-7)));
 /// assert_eq!(headers.other.len(), 1);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```

@@ -21,7 +21,7 @@ from harness.measure import (
 	measured_elf,
 	write_crate,
 )
-from harness.symbols import names
+from harness.symbols import linked, names
 from harness.templates import render
 
 if TYPE_CHECKING:
@@ -116,11 +116,11 @@ def check() -> Unused:
 						{
 							f"{elf_label(elf)}: {symbol}"
 							for elf in (*gate_elfs, *(build() for build in anchored.absent_from))
-							for symbol in names(elf) & anchored.symbols
+							for symbol in linked(names(elf), anchored.symbols)
 						}
 					)
 				),
-				tuple(sorted(anchored.symbols - names(anchored.build()))),
+				tuple(sorted(anchored.symbols - linked(names(anchored.build()), anchored.symbols))),
 			)
 			for anchored in ANCHORED
 		),

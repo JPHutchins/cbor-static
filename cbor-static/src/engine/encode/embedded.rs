@@ -1,7 +1,7 @@
-//! [`crate::Embedded`]: a value in tag 24's byte string (#5 Q18). Opening counts the value's
-//! encoding with an encoder of its own, under the root's deterministic encoding, then writes the tag;
-//! the frame writes the byte string's head, then encodes the value in place. Only `Embedded` links
-//! this.
+//! [`crate::Embedded`]: a value in tag 24's byte string, and [`crate::Wrapped`]: one in a
+//! byte string alone. Opening counts the value's encoding with an encoder of its own, under the
+//! root's deterministic encoding, then writes `Embedded`'s tag; the frame writes the byte string's
+//! head, then encodes the value in place. Only `Embedded` and `Wrapped` link this.
 
 use core::marker::PhantomData;
 use core::mem::MaybeUninit;
@@ -30,9 +30,41 @@ impl<T: Encode> EmbeddedEncoding<T> {
     };
 }
 
-/// Writes the tag, and opens a frame whose `remaining` is the value's length and whose `seen`
-/// counts the parts written: the head, then the value.
+/// The descriptor of a wrapped `T`.
+pub struct WrappedEncoding<T>(PhantomData<T>);
+
+impl<T: Encode> WrappedEncoding<T> {
+    pub const ENCODE: &'static EncKind = &EncKind::Tagged {
+        ops: &EncOps {
+            open: open_wrapped::<T>,
+            next,
+        },
+        inner: T::ENCODE,
+        tag: &ENCODED_CBOR,
+    };
+}
+
 fn open<T: Encode>(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    kind: &'static EncKind,
+    at: *const u8,
+) -> Result<Option<Child>, ErrorKind> {
+    counted_open::<T, true>(state, frames, kind, at)
+}
+
+fn open_wrapped<T: Encode>(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    kind: &'static EncKind,
+    at: *const u8,
+) -> Result<Option<Child>, ErrorKind> {
+    counted_open::<T, false>(state, frames, kind, at)
+}
+
+/// Writes the tag when `TAGGED`, and opens a frame whose `remaining` is the value's length and whose
+/// `seen` counts the parts written: the head, then the value.
+fn counted_open<T: Encode, const TAGGED: bool>(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     kind: &'static EncKind,
@@ -43,7 +75,9 @@ fn open<T: Encode>(
         state.pending.deterministic(),
     )) {
         Ok(len) => {
-            state.pending.head(Major::Tag, ENCODED_CBOR);
+            if TAGGED {
+                state.pending.head(Major::Tag, ENCODED_CBOR);
+            }
             push(
                 frames,
                 &mut state.depth,

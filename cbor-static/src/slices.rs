@@ -50,18 +50,53 @@ pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
 /// As [`crate::decode_into`], save [`crate::ErrorKind::TrailingInput`]: a truncated item, or an
 /// empty `input`, is [`crate::ErrorKind::UnexpectedEnd`].
 pub fn from_slice_partial<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<(T, &'de [u8]), Error> {
-    use crate::engine::{Decoder, Fed};
+    use crate::engine::Decoder;
 
     by_value(
-        |slot| {
-            let mut decoder = Decoder::new(slot);
-            match decoder.feed(input) {
-                Ok(Fed::Done(consumed)) => decoder
-                    .finish()
-                    .map(|value| (value, input.get(consumed..).unwrap_or_default())),
-                fed => Err(crate::not_whole(fed, input)),
-            }
-        },
+        |slot| partial(&mut Decoder::new(slot), input),
         core::convert::identity,
     )
+}
+
+/// [`from_slice_partial`] under the `Strict` profile, as [`crate::decode_strict_into`]: each item
+/// of a sequence is checked on its own.
+///
+/// ```
+/// let (first, rest) = cbor_static::from_slice_partial_strict::<u32>(b"\x01\x19\x00\x03")?;
+/// assert_eq!((first, rest), (1, b"\x19\x00\x03".as_slice()));
+/// assert_eq!(
+///     cbor_static::from_slice_partial_strict::<u32>(rest).map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::NotDeterministic)
+/// );
+/// assert_eq!(cbor_static::from_slice_partial::<u32>(rest)?, (3, [].as_slice()));
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+///
+/// # Errors
+/// As [`from_slice_partial`], plus those of [`crate::decode_strict_into`].
+pub fn from_slice_partial_strict<'de, T: Decode<'de>>(
+    input: &'de [u8],
+) -> Result<(T, &'de [u8]), Error> {
+    use crate::engine::Decoder;
+
+    by_value(
+        |slot| partial(&mut Decoder::new_strict(slot), input),
+        core::convert::identity,
+    )
+}
+
+/// Feeds `input` to `decoder` as one chunk that must start with one whole item, and returns it
+/// with the bytes after it.
+fn partial<'de, 's, T: Decode<'de>>(
+    decoder: &mut crate::engine::Decoder<'de, 's, T>,
+    input: &'de [u8],
+) -> Result<(&'s mut T, &'de [u8]), Error> {
+    use crate::engine::Fed;
+
+    match decoder.feed(input) {
+        Ok(Fed::Done(consumed)) => decoder
+            .finish()
+            .map(|value| (value, input.get(consumed..).unwrap_or_default())),
+        fed => Err(crate::not_whole(fed, input)),
+    }
 }

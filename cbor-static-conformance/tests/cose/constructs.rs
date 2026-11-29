@@ -44,7 +44,7 @@ fn an_untagged_message_is_decoded_as_the_type_its_context_names() {
 fn a_type_choice_by_major_type_is_an_untagged_enum() {
     assert_eq!(
         [b"\x20".as_slice(), b"\x61a"].map(cbor_static::from_slice::<Label>),
-        [Ok(Label::Int(-1)), Ok(Label::Text("a"))]
+        [Ok(Label::int(-1)), Ok(Label::Text("a"))]
     );
     assert_eq!(
         [b"\xf6".as_slice(), b"\x40"].map(cbor_static::from_slice::<BytesOrNil>),
@@ -180,7 +180,7 @@ fn one_or_more_is_a_check_after_decoding() {
 fn a_map_with_known_and_wildcard_entries_is_fields_and_other() {
     let written = b"\xa2\x01\x26\x20\x01";
     let typed: Headers = cbor_static::from_slice(written).expect("decodes");
-    assert_eq!(typed.alg, Some(Label::Int(-7)));
+    assert_eq!(typed.alg, Some(Label::int(-7)));
     assert_eq!(
         typed
             .other
@@ -230,8 +230,10 @@ fn a_group_choice_is_options_and_a_check_after_decoding() {
     assert!(both.iv.is_some() && both.partial_iv.is_some());
 }
 
-/// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: there is no untagged
-/// `.cbor` type, so the bytes are kept and decoded a second time.
+/// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: `Wrapped` is `.cbor`, but
+/// nothing chooses it against the empty byte string, whose head is also a byte string's, and a
+/// signature covers the bytes as written (`40` and `41 a0` both hold no header). So the bytes are
+/// kept and decoded a second time.
 #[test]
 fn a_serialized_map_in_a_byte_string_is_decoded_a_second_time() {
     let protected: Protected = cbor_static::from_slice(b"\x43\xa1\x01\x26").expect("decodes");
@@ -247,7 +249,7 @@ fn a_map_of_required_optional_and_wildcard_entries() {
     let key: Key = cbor_static::from_slice(b"\xa2\x01\x04\x20\x01").expect("decodes");
     assert_eq!(
         (key.kty, key.kid, key.parameters.len()),
-        (Label::Int(4), None, 1)
+        (Label::int(4), None, 1)
     );
     assert_eq!(
         cbor_static::from_slice::<Key>(b"\xa1\x02\x40").map_err(|e| e.kind),
@@ -262,13 +264,35 @@ fn a_homogeneous_array_is_a_bounded_vector() {
     assert_eq!(set.0.len(), 1);
 }
 
-/// `int`: CBOR integers span -2^64 to 2^64-1; a label is an `i64`, so the rest are out of range.
+/// `int`: CBOR integers span -2^64 to 2^64-1, and an integer label is an `Int`, which holds them
+/// all.
 #[test]
-fn an_integer_label_outside_i64_is_out_of_range() {
+fn an_integer_label_spans_cddl_int_upward() {
+    use cbor_static::Int;
+
     assert_eq!(
-        cbor_static::from_slice::<Label>(b"\x1b\xff\xff\xff\xff\xff\xff\xff\xff")
-            .map_err(|e| e.kind),
-        Err(ErrorKind::OutOfRange)
+        cbor_static::from_slice::<Label>(b"\x1b\xff\xff\xff\xff\xff\xff\xff\xff"),
+        Ok(Label::Int(Int::Unsigned(u64::MAX)))
+    );
+}
+
+/// `int`'s smallest value, -2^64, is an integer label too.
+#[test]
+fn an_integer_label_spans_cddl_int_downward() {
+    use cbor_static::Int;
+
+    assert_eq!(
+        cbor_static::from_slice::<Label>(b"\x3b\xff\xff\xff\xff\xff\xff\xff\xff"),
+        Ok(Label::Int(Int::Negative(u64::MAX)))
+    );
+}
+
+/// `int` is no bignum: a tag 2 or 3 label is not an integer label.
+#[test]
+fn a_bignum_label_is_not_an_integer_label() {
+    assert_eq!(
+        cbor_static::from_slice::<Label>(b"\xc2\x41\x01").map_err(|e| e.kind),
+        Err(ErrorKind::TypeMismatch)
     );
 }
 
@@ -277,7 +301,7 @@ fn an_integer_label_outside_i64_is_out_of_range() {
 fn any_is_a_raw_item() {
     let map: HeaderMap = cbor_static::from_slice(b"\xa1\x21\x82\x19\x01\x00\x80").expect("decodes");
     assert_eq!(
-        map.get(&Label::Int(-2)).map(RawCbor::as_bytes),
+        map.get(&Label::int(-2)).map(RawCbor::as_bytes),
         Some(b"\x82\x19\x01\x00\x80".as_slice())
     );
 }

@@ -84,7 +84,8 @@ pub struct Signature<'a> {
     pub signature: &'a [u8],
 }
 
-/// RFC 9052 §4.2's `COSE_Sign1`.
+/// RFC 9052 §4.2's `COSE_Sign1`, its payload's bytes typed by an application that knows them,
+/// as CWT's claims set is.
 ///
 /// ```
 /// use cbor_static_conformance::cose::{BytesOrNil, Sign1};
@@ -95,11 +96,11 @@ pub struct Signature<'a> {
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
-pub struct Sign1<'a> {
+pub struct Sign1<'a, Payload = BytesOrNil<'a>> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub payload: BytesOrNil<'a>,
+    pub payload: Payload,
     pub signature: &'a [u8],
 }
 

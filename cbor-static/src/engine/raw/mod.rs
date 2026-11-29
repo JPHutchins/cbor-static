@@ -12,7 +12,7 @@ use core::marker::PhantomData;
 
 use crate::schema::Decode;
 
-pub use embedded::EmbeddedDecoding;
+pub use embedded::{EmbeddedDecoding, WrappedDecoding};
 pub use other::{RawEntry, Skipped};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use other::{distinct, distinct_from};

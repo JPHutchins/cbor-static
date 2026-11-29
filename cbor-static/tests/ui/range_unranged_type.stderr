@@ -1,0 +1,66 @@
+error[E0277]: `range` does not take `f64`
+ --> tests/ui/range_unranged_type.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::Ranged` is not implemented for `f64`
+  |
+  = note: it takes integers and `Int`, and an `Option` of one
+  = help: the following other types implement trait `cbor_static::__private::Ranged`:
+            i16
+            i32
+            i64
+            i8
+            isize
+            u16
+            u32
+            u64
+          and $N others
+note: required by a bound in `cbor_static::__private::ranged`
+ --> src/admits.rs
+  |
+  | pub fn ranged<T: Ranged>(value: &T) -> Option<&T::Leaf> {
+  |                  ^^^^^^ required by this bound in `ranged`
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `range` and `literal` do not take this field's type
+ --> tests/ui/range_unranged_type.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+  = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<f64, _::<impl Decode<'de> for Reading>::DECODE::__Pattern>`
+  = help: the following other types implement trait `cbor_static::__private::AdmittedDecode<'de>`:
+            cbor_static::__private::Admitted<&[u8], M>
+            cbor_static::__private::Admitted<&str, M>
+            cbor_static::__private::Admitted<Option<T>, M>
+            cbor_static::__private::Admitted<bool, M>
+            cbor_static::__private::Admitted<cbor_static::Int, M>
+            cbor_static::__private::Admitted<cbor_static::Simple, M>
+            cbor_static::__private::Admitted<i16, M>
+            cbor_static::__private::Admitted<i32, M>
+          and $N others
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `range` does not take `bool`
+ --> tests/ui/range_unranged_type.rs:7:10
+  |
+7 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::Ranged` is not implemented for `bool`
+  |
+  = note: it takes integers and `Int`, and an `Option` of one
+  = help: the following other types implement trait `cbor_static::__private::Ranged`:
+            Option<T>
+            cbor_static::Int
+            i16
+            i32
+            i64
+            i8
+            isize
+            u16
+          and $N others
+note: required by a bound in `cbor_static::__private::ranged`
+ --> src/admits.rs
+  |
+  | pub fn ranged<T: Ranged>(value: &T) -> Option<&T::Leaf> {
+  |                  ^^^^^^ required by this bound in `ranged`
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
