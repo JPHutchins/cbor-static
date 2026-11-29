@@ -1,7 +1,6 @@
-use cbor_static::Cbor;
+use cbor_static::{Cbor, Nullable};
 
 use super::header::{Label, Protected};
-use super::message::BytesOrNil;
 
 /// RFC 9052 §4.4's `Sig_structure` with its `sign_protected`, for `COSE_Signature` and
 /// countersignatures. That element is optional mid-array, which an array struct cannot express,
@@ -181,19 +180,20 @@ pub struct KdfContext<'a> {
 /// RFC 9053 §5.2's `PartyInfo`.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{BytesOrNil, Nonce, PartyInfo};
+/// use cbor_static::Nullable;
+/// use cbor_static_conformance::cose::{Nonce, PartyInfo};
 ///
 /// let party: PartyInfo = cbor_static::from_slice(b"\x83\x41\x55\x02\xf6")?;
-/// assert_eq!((party.identity, party.nonce, party.other), (BytesOrNil::Bytes(b"U"), Nonce::Int(2), BytesOrNil::Nil(())));
+/// assert_eq!((party.identity, party.nonce, party.other), (Nullable(Some(b"U".as_slice())), Nonce::Int(2), Nullable(None)));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct PartyInfo<'a> {
     #[serde(borrow)]
-    pub identity: BytesOrNil<'a>,
+    pub identity: Nullable<&'a [u8]>,
     pub nonce: Nonce<'a>,
-    pub other: BytesOrNil<'a>,
+    pub other: Nullable<&'a [u8]>,
 }
 
 /// `PartyInfo`'s nonce, `bstr / int / nil`.

@@ -6,10 +6,10 @@
 //! Table 6 (AES-CCM, §4.2), Table 7 (ChaCha20/Poly1305, §4.3) and Table 13 (AES Key Wrap,
 //! §6.2.1). Table 16 (§6.4.1) gives the key wrap each ECDH-with-key-wrap algorithm derives for.
 
-use cbor_static::{ErrorKind, RawCbor};
+use cbor_static::{ErrorKind, Nullable, RawCbor};
 use cbor_static_conformance::cose::{
-    BytesOrNil, EncContext, EncStructure, HeaderMap, KdfContext, Label, MacContext, MacStructure,
-    Message, Nonce, PartyInfo, Protected, SigContext, SigStructure, SigStructure1, Signature,
+    EncContext, EncStructure, HeaderMap, KdfContext, Label, MacContext, MacStructure, Message,
+    Nonce, PartyInfo, Protected, SigContext, SigStructure, SigStructure1, Signature,
 };
 
 use crate::common::vectors::{
@@ -492,7 +492,7 @@ fn a_nonce_is_bytes_an_integer_or_nil() {
         ]
     );
     assert_eq!(
-        cbor_static::from_slice::<BytesOrNil>(b"\x01").map_err(|e| e.kind),
+        cbor_static::from_slice::<Nullable<&[u8]>>(b"\x01").map_err(|e| e.kind),
         Err(ErrorKind::TypeMismatch)
     );
 }

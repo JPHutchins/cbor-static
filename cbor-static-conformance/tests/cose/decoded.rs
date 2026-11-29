@@ -1,8 +1,8 @@
 //! Examples decoded into the message types, and their layers walked.
 
-use cbor_static::{Error, RawCbor};
+use cbor_static::{Error, Nullable, RawCbor};
 use cbor_static_conformance::cose::{
-    BytesOrNil, Encrypt, Encrypt0, HeaderMap, Mac, Mac0, Message, Protected, Recipient, Sign, Sign1,
+    Encrypt, Encrypt0, HeaderMap, Mac, Mac0, Message, Protected, Recipient, Sign, Sign1,
 };
 
 use crate::common::encode;
@@ -156,9 +156,9 @@ fn recipient_layer<Inner>(at: String, recipient: &Recipient<'static, Inner>) -> 
     }
 }
 
-const fn bytes(item: BytesOrNil<'static>) -> &'static [u8] {
+const fn bytes(item: Nullable<&'static [u8]>) -> &'static [u8] {
     match item {
-        BytesOrNil::Bytes(bytes) => bytes,
-        BytesOrNil::Nil(()) => &[],
+        Nullable(Some(bytes)) => bytes,
+        Nullable(None) => &[],
     }
 }

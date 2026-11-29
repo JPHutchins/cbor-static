@@ -23,9 +23,7 @@ mod structure;
 
 pub use header::{ContentType, HeaderMap, Headers, Label, Protected};
 pub use key::{Key, KeySet};
-pub use message::{
-    BytesOrNil, Encrypt, Encrypt0, Mac, Mac0, Message, Recipient, Sign, Sign1, Signature,
-};
+pub use message::{Encrypt, Encrypt0, Mac, Mac0, Message, Recipient, Sign, Sign1, Signature};
 pub use structure::{
     EncContext, EncStructure, KdfContext, MacContext, MacStructure, Nonce, PartyInfo, SigContext,
     SigStructure, SigStructure1, SuppPubInfo,

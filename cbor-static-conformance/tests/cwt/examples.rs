@@ -69,17 +69,12 @@ pub fn message(section: Section, input: &[u8]) -> Option<Message<'_>> {
 
 /// The claims set a message carries in the clear: a signed or authenticated payload.
 pub fn claims_payload<'a>(message: &Message<'a>) -> Option<&'a [u8]> {
-    use cbor_static_conformance::cose::BytesOrNil;
-
     match message {
         Message::Sign1(sign1) => Some(sign1.payload),
         Message::Mac0(mac0) => Some(mac0.payload),
         Message::Sign(_) | Message::Encrypt(_) | Message::Encrypt0(_) | Message::Mac(_) => None,
     }
-    .and_then(|payload| match payload {
-        BytesOrNil::Bytes(bytes) => Some(bytes),
-        BytesOrNil::Nil(()) => None,
-    })
+    .and_then(|payload| payload.0)
 }
 
 macro_rules! rfc8392_cases {

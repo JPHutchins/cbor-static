@@ -1,4 +1,4 @@
-use cbor_static::{Cbor, RawCbor};
+use cbor_static::{Cbor, Nullable, RawCbor};
 use heapless::Vec;
 
 use super::header::{HeaderMap, Protected};
@@ -31,22 +31,6 @@ pub enum Message<'a> {
     Mac0(Mac0<'a>),
 }
 
-/// CDDL `bstr / nil`. An `Option` in an array struct's last position would drop a written nil, so the choice is its own type.
-///
-/// ```
-/// use cbor_static_conformance::cose::BytesOrNil;
-///
-/// assert_eq!(cbor_static::from_slice::<BytesOrNil>(b"\xf6")?, BytesOrNil::Nil(()));
-/// assert_eq!(cbor_static::from_slice::<BytesOrNil>(b"\x41\x00")?, BytesOrNil::Bytes(b"\x00"));
-/// # Ok::<(), cbor_static::Error>(())
-/// ```
-#[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(untagged)]
-pub enum BytesOrNil<'a> {
-    Nil(()),
-    Bytes(&'a [u8]),
-}
-
 /// RFC 9052 §4.1's `COSE_Sign`.
 ///
 /// ```
@@ -62,7 +46,7 @@ pub struct Sign<'a> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub payload: BytesOrNil<'a>,
+    pub payload: Nullable<&'a [u8]>,
     #[cbor(min_len = 1)]
     pub signatures: Vec<Signature<'a>, LAYER>,
 }
@@ -89,15 +73,16 @@ pub struct Signature<'a> {
 /// as CWT's claims set is.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{BytesOrNil, Sign1};
+/// use cbor_static::Nullable;
+/// use cbor_static_conformance::cose::Sign1;
 ///
 /// let sign1: Sign1 = cbor_static::from_slice(b"\x84\x40\xa0\xf6\x41\x00")?;
-/// assert_eq!(sign1.payload, BytesOrNil::Nil(()));
+/// assert_eq!(sign1.payload, Nullable(None));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
-pub struct Sign1<'a, Payload = BytesOrNil<'a>> {
+pub struct Sign1<'a, Payload = Nullable<&'a [u8]>> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
@@ -120,7 +105,7 @@ pub struct Encrypt<'a> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub ciphertext: BytesOrNil<'a>,
+    pub ciphertext: Nullable<&'a [u8]>,
     #[cbor(min_len = 1)]
     pub recipients: Vec<Recipient<'a, Recipient<'a>>, LAYER>,
 }
@@ -130,10 +115,11 @@ pub struct Encrypt<'a> {
 /// and kept raw below it.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{BytesOrNil, Recipient};
+/// use cbor_static::Nullable;
+/// use cbor_static_conformance::cose::Recipient;
 ///
 /// let recipient: Recipient = cbor_static::from_slice(b"\x84\x40\xa0\xf6\x81\x83\x40\xa0\x41\x00")?;
-/// assert_eq!(recipient.ciphertext, BytesOrNil::Nil(()));
+/// assert_eq!(recipient.ciphertext, Nullable(None));
 /// assert_eq!(recipient.recipients.map(|inner| inner[0].as_bytes()), Some(b"\x83\x40\xa0\x41\x00".as_slice()));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
@@ -143,7 +129,7 @@ pub struct Recipient<'a, Inner = RawCbor<'a>> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub ciphertext: BytesOrNil<'a>,
+    pub ciphertext: Nullable<&'a [u8]>,
     #[cbor(min_len = 1)]
     pub recipients: Option<Vec<Inner, LAYER>>,
 }
@@ -151,10 +137,11 @@ pub struct Recipient<'a, Inner = RawCbor<'a>> {
 /// RFC 9052 §5.2's `COSE_Encrypt0`.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{BytesOrNil, Encrypt0};
+/// use cbor_static::Nullable;
+/// use cbor_static_conformance::cose::Encrypt0;
 ///
 /// let encrypt0: Encrypt0 = cbor_static::from_slice(b"\x83\x40\xa0\xf6")?;
-/// assert_eq!(encrypt0.ciphertext, BytesOrNil::Nil(()));
+/// assert_eq!(encrypt0.ciphertext, Nullable(None));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
@@ -163,7 +150,7 @@ pub struct Encrypt0<'a> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub ciphertext: BytesOrNil<'a>,
+    pub ciphertext: Nullable<&'a [u8]>,
 }
 
 /// RFC 9052 §6.1's `COSE_Mac`.
@@ -181,7 +168,7 @@ pub struct Mac<'a> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub payload: BytesOrNil<'a>,
+    pub payload: Nullable<&'a [u8]>,
     pub tag: &'a [u8],
     #[cbor(min_len = 1)]
     pub recipients: Vec<Recipient<'a, Recipient<'a>>, LAYER>,
@@ -202,6 +189,6 @@ pub struct Mac0<'a> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub payload: BytesOrNil<'a>,
+    pub payload: Nullable<&'a [u8]>,
     pub tag: &'a [u8],
 }

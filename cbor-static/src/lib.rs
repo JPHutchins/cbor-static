@@ -288,6 +288,7 @@ mod keys;
 mod lead;
 mod limits;
 mod minimums;
+mod nullable;
 mod resumable;
 mod scalar;
 mod schema;
@@ -320,6 +321,7 @@ pub use engine::{
 pub use error::{Error, ErrorKind};
 pub use half::F16;
 pub use int::Int;
+pub use nullable::Nullable;
 pub use schema::{ByteString, Decode, Encode, Other};
 pub use simple::{Simple, Undefined};
 pub use sizes::{MaxEncodedLen, encode_into, encoded_len};

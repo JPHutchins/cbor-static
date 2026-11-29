@@ -1,11 +1,10 @@
 //! Every CDDL construct RFC 9052 and RFC 9053 use, one test each: how the COSE types express it,
 //! or, where the derive cannot yet, the nearest form and the check it needs after decoding.
 
-use cbor_static::{Cbor, ErrorKind, RawCbor, RawEntry};
+use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry};
 use cbor_static_conformance::cose::{
-    BytesOrNil, ContentType, EncContext, Encrypt, HeaderMap, Headers, Key, KeySet, Label, Mac,
-    Message, Nonce, Protected, Recipient, SigStructure, SigStructure1, Sign, Sign1, Signature,
-    SuppPubInfo,
+    ContentType, EncContext, Encrypt, HeaderMap, Headers, Key, KeySet, Label, Mac, Message, Nonce,
+    Protected, Recipient, SigStructure, SigStructure1, Sign, Sign1, Signature, SuppPubInfo,
 };
 
 use crate::common::{encode, reencode};
@@ -39,17 +38,13 @@ fn an_untagged_message_is_decoded_as_the_type_its_context_names() {
     assert!(cbor_static::from_slice::<Sign1>(untagged).is_ok());
 }
 
-/// `label = int / tstr`, `bstr / nil`, `bstr / int / nil`, `uint / tstr`: alternatives that
+/// `label = int / tstr`, `bstr / int / nil`, `uint / tstr`: alternatives that
 /// start with different major types are an untagged enum.
 #[test]
 fn a_type_choice_by_major_type_is_an_untagged_enum() {
     assert_eq!(
         [b"\x20".as_slice(), b"\x61a"].map(cbor_static::from_slice::<Label>),
         [Ok(Label::int(-1)), Ok(Label::Text("a"))]
-    );
-    assert_eq!(
-        [b"\xf6".as_slice(), b"\x40"].map(cbor_static::from_slice::<BytesOrNil>),
-        [Ok(BytesOrNil::Nil(())), Ok(BytesOrNil::Bytes(b""))]
     );
     assert_eq!(cbor_static::from_slice::<Nonce>(b"\x01"), Ok(Nonce::Int(1)));
     assert_eq!(
@@ -113,10 +108,19 @@ fn an_optional_last_element_is_an_option() {
     assert_eq!(encode(&info).expect("encodes"), b"\x82\x18\x80\x40");
 }
 
-/// `ciphertext : bstr / nil` last in `COSE_Encrypt0`: an `Option` there would drop a written nil,
-/// so the choice is its own type and keeps the element.
+/// `ciphertext : bstr / nil` last in `COSE_Encrypt0`: `Nullable<&[u8]>` always writes its nil.
 #[test]
 fn a_nullable_last_element_keeps_its_nil() {
+    let written = b"\x83\x40\xa0\xf6";
+    assert_eq!(
+        reencode::<cbor_static_conformance::cose::Encrypt0>(written).as_deref(),
+        Ok(written.as_slice())
+    );
+}
+
+/// An `Option` last in an array struct drops a written nil, where `Nullable` keeps it.
+#[test]
+fn an_option_last_element_drops_its_nil() {
     #[derive(Cbor, Debug, PartialEq)]
     #[cbor(array)]
     struct OptionLast<'a> {
@@ -124,14 +128,26 @@ fn a_nullable_last_element_keeps_its_nil() {
         ciphertext: Option<&'a [u8]>,
     }
 
-    let written = b"\x83\x40\xa0\xf6";
-    assert_eq!(
-        reencode::<cbor_static_conformance::cose::Encrypt0>(written).as_deref(),
-        Ok(written.as_slice())
-    );
     assert_eq!(
         reencode::<OptionLast>(b"\x82\x40\xf6").as_deref(),
         Ok(b"\x81\x40".as_slice())
+    );
+}
+
+#[test]
+fn nil_decodes_as_no_nullable_bytes() {
+    assert_eq!(
+        cbor_static::from_slice::<Nullable<&[u8]>>(b"\xf6"),
+        Ok(Nullable(None))
+    );
+}
+
+#[test]
+fn a_missing_nullable_last_element_is_a_missing_field() {
+    assert_eq!(
+        cbor_static::from_slice::<cbor_static_conformance::cose::Encrypt0>(b"\x82\x40\xa0")
+            .map_err(|e| e.kind),
+        Err(ErrorKind::MissingField)
     );
 }
 

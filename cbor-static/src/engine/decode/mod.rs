@@ -18,6 +18,7 @@ mod limited;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod linear_map;
 mod map;
+mod nullable;
 mod option;
 mod other;
 mod owned;
@@ -53,6 +54,7 @@ pub use map::{
     MAP, MAP_DENY, MAP_INT, MAP_INT_DENY, MAP_INT_OTHER, MAP_MIXED, MAP_MIXED_DENY,
     MAP_MIXED_OTHER, MAP_OTHER,
 };
+pub use nullable::NULLABLE;
 pub use option::OPTION;
 pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_OWNED};
 pub use raw::{RAW, StoreFn};

@@ -76,6 +76,7 @@ FEATURES: Final = (
 		"nested",
 		(f"{DECODE}::option::OPTION", f"{ENCODE}::option::OPTION"),
 	),
+	Feature("`Nullable<nested>`", "nullable", "option_nested", (f"{DECODE}::nullable::NULLABLE",)),
 	Feature("integer index", "index", "enum", (f"{DECODE}::index::INDEX", f"{ENCODE}::index::INDEX")),
 	Feature(
 		"CBOR tag",
