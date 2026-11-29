@@ -133,6 +133,34 @@ pub const fn holds_omissible(layout: &Layout) -> bool {
     false
 }
 
+/// Whether any of `layout`'s fields is always written: what keeps a sequence's encoding from being
+/// empty input, which no decoder reads.
+///
+/// ```
+/// use cbor_static::__private::{Key, Layout, field, holds_written};
+///
+/// const KEYS: &[Key] = &[Key::None, Key::None];
+/// const OMITTED: Layout = Layout { names: &[], fields: &[field(KEYS, 0, 0, true)] };
+/// const WRITTEN: Layout = Layout {
+///     names: &[],
+///     fields: &[field(KEYS, 0, 0, true), field(KEYS, 1, 1, false)],
+/// };
+/// assert!(!holds_written(&OMITTED));
+/// assert!(holds_written(&WRITTEN));
+/// assert!(!holds_written(&Layout { names: &[], fields: &[] }));
+/// ```
+#[must_use]
+pub const fn holds_written(layout: &Layout) -> bool {
+    let mut field = 0;
+    while field < layout.fields.len() {
+        if !layout.fields[field].omit_if_absent {
+            return true;
+        }
+        field += 1;
+    }
+    false
+}
+
 mod sealed {
     pub trait Storage {}
 

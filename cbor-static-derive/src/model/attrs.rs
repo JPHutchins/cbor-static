@@ -31,6 +31,7 @@ pub enum Attr {
     Key(KeyLit),
     Keys(Path),
     Array,
+    Sequence,
     Index,
     CborTag(u64),
     DenyUnknownFields,
@@ -63,11 +64,18 @@ pub enum KeyLit {
 #[derive(Default)]
 pub struct StructAttrs {
     pub keys: Option<Path>,
-    pub array: bool,
+    pub positional: Option<Positional>,
     pub deny_unknown_fields: bool,
     pub rename_all: Option<Case>,
     pub transparent: bool,
     pub order: Option<Mode>,
+}
+
+/// `array` or `sequence`: a struct's fields by their places, in an array or as a sequence.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Positional {
+    Array,
+    Sequence,
 }
 
 #[derive(Default)]
@@ -126,7 +134,15 @@ impl StructAttrs {
                 ..self
             }),
             Attr::Array => Ok(Self {
-                array: true,
+                positional: Some(positional(self.positional, Positional::Array, attr.span)?),
+                ..self
+            }),
+            Attr::Sequence => Ok(Self {
+                positional: Some(positional(
+                    self.positional,
+                    Positional::Sequence,
+                    attr.span,
+                )?),
                 ..self
             }),
             Attr::DenyUnknownFields => Ok(Self {
@@ -347,6 +363,7 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                     ("key", true) => Attr::Key(key(&meta.value()?.parse::<Expr>()?)?),
                     ("keys", true) => Attr::Keys(meta.value()?.parse::<Path>()?),
                     ("array", true) => Attr::Array,
+                    ("sequence", true) => Attr::Sequence,
                     ("bytes", true) => Attr::Bytes(Bytes::Cbor),
                     ("index", true) => Attr::Index,
                     ("offset_of_enum", true) => Attr::OffsetOfEnum,
@@ -467,6 +484,20 @@ fn ordered(already: Option<Mode>, mode: Mode, span: Span) -> syn::Result<Mode> {
             span,
             "cbor-static: `deterministic` and `length_first` are mutually exclusive",
         )),
+    }
+}
+
+fn positional(
+    already: Option<Positional>,
+    form: Positional,
+    span: Span,
+) -> syn::Result<Positional> {
+    match already {
+        Some(other) if other != form => Err(syn::Error::new(
+            span,
+            "cbor-static: a struct is an `array` or a `sequence`, not both",
+        )),
+        Some(_) | None => Ok(form),
     }
 }
 

@@ -42,3 +42,11 @@ fn decode_only<'a, T: cbor_static::Decode<'a>>(input: &'a [u8], _: &mut [u8]) ->
         1
     })
 }
+
+fn roundtrip_sequence<'a, T: cbor_static::SequenceDecode<'a> + cbor_static::SequenceEncode>(input: &'a [u8], out: &mut [u8]) -> usize {
+    let mut slot = core::mem::MaybeUninit::<T>::uninit();
+    cbor_static::decode_sequence_into(input, &mut slot)
+        .ok()
+        .and_then(|value| cbor_static::to_sequence(&*value, out).ok())
+        .unwrap_or(0)
+}

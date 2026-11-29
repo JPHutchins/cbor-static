@@ -193,26 +193,15 @@ impl<'a> Sequence<'a> for Plaintext4<'a> {
 /// RFC 9528 §6's `error`: a code, and information whose type the code sets.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{ErrorMessage, Sequence};
+/// use cbor_static_conformance::edhoc::ErrorMessage;
 ///
-/// let error = ErrorMessage::from_sequence(b"\x02\x02")?;
+/// let error = cbor_static::from_sequence::<ErrorMessage>(b"\x02\x02")?;
 /// assert_eq!((error.err_code, error.err_info.as_bytes()), (2, b"\x02".as_slice()));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
 pub struct ErrorMessage<'a> {
     pub err_code: i64,
     pub err_info: RawCbor<'a>,
-}
-
-impl<'a> Sequence<'a> for ErrorMessage<'a> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
-        let (err_code, rest) = item(profile, input, input)?;
-        let (err_info, rest) = item(profile, input, rest)?;
-        Ok((Self { err_code, err_info }, rest))
-    }
-
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        put(&self.err_code, out, at).and_then(|at| put(&self.err_info, out, at))
-    }
 }

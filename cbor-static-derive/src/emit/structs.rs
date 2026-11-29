@@ -27,7 +27,7 @@ pub fn structure(
     let name = format_ident!("LAYOUT");
     let sort = match form {
         StructForm::Map { .. } => mode,
-        StructForm::Array => Mode::Declared,
+        StructForm::Array | StructForm::Sequence => Mode::Declared,
     };
     let Placed {
         consts: layout_consts,
@@ -76,7 +76,9 @@ pub fn structure(
             lead: lead.clone(),
             order: match form {
                 StructForm::Map { .. } => ordered(mode),
-                StructForm::Array => joined(mode, parts.map(|(_, part)| part)),
+                StructForm::Array | StructForm::Sequence => {
+                    joined(mode, parts.map(|(_, part)| part))
+                }
             },
         }
     });
@@ -275,7 +277,32 @@ fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
             decode: quote!(&__p::DECODE_ARRAY),
             lead: quote!(__p::Lead::ARRAY),
         },
+        StructForm::Sequence => {
+            let written = written(layout);
+            let (encode, decode) = if counted {
+                (
+                    quote!(ENCODE_SEQUENCE_COUNTED),
+                    quote!(DECODE_SEQUENCE_COUNTED),
+                )
+            } else {
+                (quote!(ENCODE_SEQUENCE), quote!(DECODE_SEQUENCE))
+            };
+            Forms {
+                encode: quote!({ #written &__p::#encode }),
+                decode: quote!({ #written &__p::#decode }),
+                lead: TokenStream::new(),
+            }
+        }
     }
+}
+
+/// The assert that a sequence's `layout` holds a field it always writes: else its encoding may be
+/// no bytes at all, which no decoder reads.
+pub fn written(layout: &TokenStream) -> TokenStream {
+    quote!(assert!(
+        __p::holds_written(#layout),
+        "cbor-static: a `sequence` struct needs a field it always writes, or its encoding may be empty"
+    );)
 }
 
 /// For `keys = Label`, a match over `Label` that names each field's variant once: a variant

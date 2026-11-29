@@ -26,6 +26,7 @@ mod owned;
 mod raw;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod seq;
+mod sequence;
 mod steps;
 mod tagged;
 mod untagged;
@@ -62,6 +63,7 @@ pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_
 pub use raw::{RAW, StoreFn};
 #[cfg(feature = "heapless")]
 pub use seq::SEQ;
+pub use sequence::{SEQUENCE, SEQUENCE_COUNTED};
 pub(crate) use tagged::claim_tag;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::UNTAGGED;

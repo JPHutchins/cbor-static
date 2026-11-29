@@ -37,10 +37,10 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
         }
         Shape::Struct {
             fields,
-            form: StructForm::Array,
+            form: form @ (StructForm::Array | StructForm::Sequence),
             order,
         } if fields.iter().any(flatten::flattened) => {
-            splice::splicing(item, fields, *order, directions)
+            splice::splicing(item, fields, (*form, *order), directions)
         }
         Shape::Struct {
             fields,
@@ -104,6 +104,13 @@ fn impls(
     let ty = quote!(#ident #named);
     let codec = codec_generics(item, which);
     let (generics, _, bounds) = codec.split_for_impl();
+    let sequence = matches!(
+        item.shape,
+        Shape::Struct {
+            form: StructForm::Sequence,
+            ..
+        }
+    );
     match (which, directions) {
         (Trait::Encode, Directions::Encode | Directions::Both) => {
             let Body {
@@ -117,6 +124,22 @@ fn impls(
             let selects = selects.map(|ops| {
                 quote!(const DETERMINISTIC: ::core::option::Option<&'static __p::DeterministicOps> = ::core::option::Option::Some(&#ops);)
             });
+            if sequence {
+                return quote! {
+                    #[automatically_derived]
+                    unsafe impl #generics ::cbor_static::SequenceEncode for #ty #bounds {
+                        const ENCODE: &'static __p::EncKind = #kind;
+                        type Stack = #stack;
+                        const MAX_DEPTH: usize = #depth;
+                        #order
+                        #selects
+                    }
+                    #[automatically_derived]
+                    unsafe impl #generics __p::EncodeContents for #ty #bounds {
+                        type Root = __p::Sequenced<Self>;
+                    }
+                };
+            }
             quote! {
                 #[automatically_derived]
                 unsafe impl #generics ::cbor_static::Encode for #ty #bounds {
@@ -136,6 +159,20 @@ fn impls(
                 lead,
                 ..
             } = body(&quote!(::cbor_static::Decode<'de>));
+            if sequence {
+                return quote! {
+                    #[automatically_derived]
+                    unsafe impl #generics ::cbor_static::SequenceDecode<'de> for #ty #bounds {
+                        const DECODE: &'static __p::DecKind = #kind;
+                        type Stack = #stack;
+                        const MAX_DEPTH: usize = #depth;
+                    }
+                    #[automatically_derived]
+                    unsafe impl #generics __p::DecodeContents<'de> for #ty #bounds {
+                        type Root = __p::Sequenced<Self>;
+                    }
+                };
+            }
             let contiguous = contiguous::contiguous(&item.shape);
             quote! {
                 #[automatically_derived]

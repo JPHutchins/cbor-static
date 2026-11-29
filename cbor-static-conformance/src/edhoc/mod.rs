@@ -24,4 +24,4 @@ pub use message::{
     ErrorMessage, Message1, Message2, Message3, Message4, Plaintext2, Plaintext3, Plaintext4,
 };
 pub use sequence::{Ead, Eads, Profile, Sequence};
-pub use transcript::{Context2, Context3, Info, Th2Input, TranscriptInput};
+pub use transcript::{Context2, Context3, ExternalAad, Info, Th2Input, TranscriptInput};

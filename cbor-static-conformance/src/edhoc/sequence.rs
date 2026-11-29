@@ -11,33 +11,34 @@ pub enum Profile {
 /// The most EAD items one message carries.
 pub(crate) const EAD_ITEMS: usize = 4;
 
-/// A group of items written one after another, as in an RFC 8742 CBOR sequence, with no array
-/// around them. The derive writes a struct as one item, so each group composes its items with
-/// [`cbor_static::from_slice_partial`], or under the Strict profile
-/// [`cbor_static::from_slice_partial_strict`]. An error's offset is into the whole sequence.
+/// A group of items written one after another, as in an RFC 8742 CBOR sequence, that ends in
+/// RFC 9528's EAD items: zero or more `ead` groups, each a label and an optional value that the
+/// next item's head decides. `#[cbor(sequence)]` decides its optional items by their count, so
+/// these groups compose their items by hand with [`cbor_static::from_slice_partial`], or under the
+/// Strict profile [`cbor_static::from_slice_partial_strict`]. An error's offset is into the
+/// whole sequence.
 ///
 /// ```
 /// use cbor_static::ErrorKind;
-/// use cbor_static_conformance::edhoc::{Info, Message1, Sequence};
+/// use cbor_static_conformance::edhoc::{Message1, Plaintext3, Sequence};
 ///
-/// let written = b"\x0a\x40\x18\x20";
-/// let info = Info::from_sequence(written)?;
-/// assert_eq!((info.label, info.context, info.length), (10, b"".as_slice(), 32));
+/// let written = b"\x2b\x41\x00";
+/// let plaintext = Plaintext3::from_sequence(written)?;
+/// assert!(plaintext.ead_3.is_empty());
 /// let mut out = [0u8; 8];
-/// let len = info.to_sequence(&mut out)?;
+/// let len = plaintext.to_sequence(&mut out)?;
 /// assert_eq!(&out[..len], written);
 /// assert_eq!(
-///     Info::from_sequence(b"\x0a\x40\x18\x20\x00").map_err(|e| (e.kind, e.offset)),
-///     Err((ErrorKind::TrailingInput, 4))
+///     Plaintext3::from_sequence(b"\x2b\x41\x00\xa0").map_err(|e| (e.kind, e.offset)),
+///     Err((ErrorKind::TrailingInput, 3))
 /// );
 /// assert_eq!(
 ///     Message1::from_sequence(b"\x03\x02\x61a\x0e").map_err(|e| (e.kind, e.offset)),
 ///     Err((ErrorKind::TypeMismatch, 4))
 /// );
-/// assert!(Info::from_sequence(b"\x0a\x40\x18\x20").is_ok());
 /// assert_eq!(
-///     Info::from_sequence_strict(b"\x0a\x40\x19\x00\x20").map_err(|e| (e.kind, e.offset)),
-///     Err((ErrorKind::NotDeterministic, 5))
+///     Plaintext3::from_sequence_strict(b"\x2b\x41\x00\x19\x00\x01").map_err(|e| (e.kind, e.offset)),
+///     Err((ErrorKind::NotDeterministic, 6))
 /// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```

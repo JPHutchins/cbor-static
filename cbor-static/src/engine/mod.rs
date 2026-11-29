@@ -17,6 +17,7 @@ mod least;
 mod limited;
 mod pending;
 mod raw;
+mod sequence;
 mod skip;
 mod storage;
 pub(crate) mod strict;
@@ -40,8 +41,8 @@ pub use decode::{
     MAP_INT_OTHER as DECODE_MAP_INT_OTHER, MAP_MIXED as DECODE_MAP_MIXED,
     MAP_MIXED_DENY as DECODE_MAP_MIXED_DENY, MAP_MIXED_OTHER as DECODE_MAP_MIXED_OTHER,
     MAP_OTHER as DECODE_MAP_OTHER, NULLABLE as DECODE_NULLABLE, Next, OPTION as DECODE_OPTION,
-    RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED, StoreFn, TEXT_OWNED,
-    UNTAGGED as DECODE_UNTAGGED,
+    RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED, SEQUENCE as DECODE_SEQUENCE,
+    SEQUENCE_COUNTED as DECODE_SEQUENCE_COUNTED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
@@ -65,8 +66,9 @@ pub use encode::{
     CBOR_TAG as ENCODE_CBOR_TAG, COUNTED as ENCODE_COUNTED, DeterministicOps,
     ELEMENTS as ENCODE_ELEMENTS, EXTERNAL as ENCODE_EXTERNAL, EncOps, INDEX as ENCODE_INDEX,
     INTERNAL as ENCODE_INTERNAL, LENGTH_FIRST, LIMITED as ENCODE_LIMITED, MAP as ENCODE_MAP,
-    MAP_OTHER as ENCODE_MAP_OTHER, OPTION as ENCODE_OPTION, TAG as ENCODE_TAG,
-    UNTAGGED as ENCODE_UNTAGGED, WithEncode, WithEncoding,
+    MAP_OTHER as ENCODE_MAP_OTHER, OPTION as ENCODE_OPTION, SEQUENCE as ENCODE_SEQUENCE,
+    SEQUENCE_COUNTED as ENCODE_SEQUENCE_COUNTED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
+    WithEncode, WithEncoding,
 };
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -111,6 +113,8 @@ pub use raw::{
 pub(crate) use raw::{EmbeddedDecoding, WrappedDecoding};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use raw::{distinct, distinct_from};
+pub use sequence::{DecodeContents, EncodeContents, SequenceDecode, SequenceEncode, Sequenced};
+pub(crate) use sequence::{sequenced, sequenced_slot};
 pub(crate) use skip::Skip;
 #[cfg(any(test, feature = "serde"))]
 pub(crate) use skip::item_len;

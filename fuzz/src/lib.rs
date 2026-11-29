@@ -10,7 +10,7 @@ pub mod tokens;
 #[path = "../../cbor-static-conformance/tests/common/differential/mod.rs"]
 mod oracles;
 
-use cbor_static::{Decode, Encode, Error, ErrorKind};
+use cbor_static::{Decode, Encode, Error, ErrorKind, SequenceDecode, SequenceEncode};
 
 /// A decode error, comparable whichever way it was reached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +42,19 @@ macro_rules! typed {
                 |bytes| $crate::whole::<$ty>(bytes),
                 |bytes, at| $crate::two_chunks::<$ty>(bytes, at),
             );
+        )*
+    }};
+}
+
+/// Checks `$input` as each `#[cbor(sequence)]` struct, by [`sequence`].
+#[macro_export]
+macro_rules! derived_sequences {
+    ($input:expr, [$($ty:ty),* $(,)?]) => {{
+        let input: &[u8] = $input;
+        $(
+            $crate::sequence(input, core::any::type_name::<$ty>(), |bytes| {
+                $crate::whole_derived_sequence::<$ty>(bytes)
+            });
         )*
     }};
 }
@@ -165,6 +178,24 @@ pub fn whole_sequence<'de, T: cbor_static_conformance::edhoc::Sequence<'de>>(
 ) -> Result<Vec<u8>, Error> {
     T::from_sequence(input)
         .map(|value| grown(|out| value.to_sequence(out)).expect("a decoded sequence writes itself"))
+}
+
+/// `input` decoded as the `#[cbor(sequence)]` struct `T`, written again.
+///
+/// # Errors
+///
+/// The decode error.
+///
+/// # Panics
+///
+/// When a decoded sequence cannot be written.
+pub fn whole_derived_sequence<'de, T: SequenceDecode<'de> + SequenceEncode>(
+    input: &'de [u8],
+) -> Result<Vec<u8>, Error> {
+    cbor_static::from_sequence::<T>(input).map(|value| {
+        grown(|out| cbor_static::to_sequence(&value, out))
+            .expect("a decoded sequence writes itself")
+    })
 }
 
 /// The bytes `value` writes.

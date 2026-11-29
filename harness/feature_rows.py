@@ -20,6 +20,7 @@ ALLOC: Final = "alloc"
 EMBEDDED_IO: Final = "embedded-io"
 HEAP: Final = "cbor_static::engine::heap"
 DECODE_ONLY: Final = "decode_only"
+ROUNDTRIP_SEQUENCE: Final = "roundtrip_sequence"
 
 
 class Feature(NamedTuple):
@@ -63,6 +64,13 @@ FEATURES: Final = (
 		(f"{DECODE}::counted::COUNTED", f"{ENCODE}::counted::COUNTED"),
 	),
 	Feature("`flatten` in `#[cbor(array)]` (descriptors only)", "spliced", "array_struct", ()),
+	Feature(
+		"`#[cbor(sequence)]`",
+		"sequence",
+		"array_struct",
+		(f"{DECODE}::sequence::SEQUENCE", f"{ENCODE}::sequence::SEQUENCE"),
+		decoding=ROUNDTRIP_SEQUENCE,
+	),
 	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature("tuple struct", "tuple_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature(

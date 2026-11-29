@@ -1,4 +1,4 @@
-//! Array-form structs with `flatten` fields, whose children's elements are spliced into the
+//! Array-form and sequence structs with `flatten` fields, whose children's elements are spliced into the
 //! struct's own array in their places: each child's layout entries and kinds are copied at compile
 //! time, as map form's are, so the engine sees one positional struct. Every array-form struct
 //! implements `ArrayForm`, which names the shapes those copies take.
@@ -7,14 +7,21 @@ use proc_macro2::{Literal, TokenStream};
 use quote::{ToTokens, quote};
 
 use super::flatten::{child_layout, flattened, name, storage};
+use super::structs::written;
 use super::{
     Body, Order, Params, Site, Trait, admitted, derives, field_decode, field_encode, field_stack,
     helpers, impls, joined, level, params, part_order,
 };
 use crate::Directions;
-use crate::model::{Field, Item, Key, Mode};
+use crate::model::{Field, Item, Key, Mode, StructForm};
 
-pub fn splicing(item: &Item, fields: &[Field], mode: Mode, directions: Directions) -> TokenStream {
+pub fn splicing(
+    item: &Item,
+    fields: &[Field],
+    (form, mode): (StructForm, Mode),
+    directions: Directions,
+) -> TokenStream {
+    let written = (form == StructForm::Sequence).then(|| written(&quote!(layout)));
     let own_keys = fields
         .iter()
         .filter(|field| !flattened(field))
@@ -44,13 +51,15 @@ pub fn splicing(item: &Item, fields: &[Field], mode: Mode, directions: Direction
             ),
         );
         let ordered = admitted(mode, parts.clone());
+        let (counted_ops, plain_ops) = ops(form, Trait::Encode);
         Body {
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
                 #checks
+                #written
                 #ordered
                 __p::EncKind::Struct {
-                    ops: if #counted { &__p::ENCODE_COUNTED } else { &__p::ENCODE_ARRAY },
+                    ops: if #counted { &__p::#counted_ops } else { &__p::#plain_ops },
                     layout,
                     kinds: #kinds,
                     field_ptr: None,
@@ -81,12 +90,14 @@ pub fn splicing(item: &Item, fields: &[Field], mode: Mode, directions: Direction
                 kinds(fields, site, (Trait::Decode, path)),
             ),
         );
+        let (counted_ops, plain_ops) = ops(form, Trait::Decode);
         Body {
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
                 #checks
+                #written
                 __p::DecKind::Struct {
-                    ops: if #counted { &__p::DECODE_COUNTED } else { &__p::DECODE_ARRAY },
+                    ops: if #counted { &__p::#counted_ops } else { &__p::#plain_ops },
                     layout,
                     kinds: #kinds,
                     drop: __p::drop_fn::<Self>(),
@@ -99,13 +110,32 @@ pub fn splicing(item: &Item, fields: &[Field], mode: Mode, directions: Direction
         }
     });
     let helpers = helpers(item, fields, &params, directions);
-    let forms = array_forms(item, fields, directions);
+    let forms = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
     quote! {
         const LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
         #helpers
         #encode
         #decode
         #forms
+    }
+}
+
+/// The ops statics of a positional `form` in the direction `which`: when its count decides its
+/// omissible fields, and when not.
+fn ops(form: StructForm, which: Trait) -> (TokenStream, TokenStream) {
+    match (form, which) {
+        (StructForm::Sequence, Trait::Encode) => {
+            (quote!(ENCODE_SEQUENCE_COUNTED), quote!(ENCODE_SEQUENCE))
+        }
+        (StructForm::Sequence, Trait::Decode) => {
+            (quote!(DECODE_SEQUENCE_COUNTED), quote!(DECODE_SEQUENCE))
+        }
+        (StructForm::Array | StructForm::Map { .. }, Trait::Encode) => {
+            (quote!(ENCODE_COUNTED), quote!(ENCODE_ARRAY))
+        }
+        (StructForm::Array | StructForm::Map { .. }, Trait::Decode) => {
+            (quote!(DECODE_COUNTED), quote!(DECODE_ARRAY))
+        }
     }
 }
 
@@ -120,7 +150,6 @@ pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> Tok
         ..
     } = params(item);
     let ident = &item.ident;
-    let own = fields.iter().any(|field| field.counted);
     [
         (Trait::Encode, quote!(__p::Encoding)),
         (Trait::Decode, quote!(__p::Decoding)),
@@ -128,24 +157,11 @@ pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> Tok
     .into_iter()
     .filter(|(which, _)| derives(directions, *which))
     .map(|(_, direction)| {
-        let form = quote!(__p::ArrayForm<#direction>);
-        let entries = if fields.iter().any(flattened) {
-            storage(fields, &form, &quote!(__CborX))
-        } else {
-            let count = fields.len();
-            quote!([__CborX; #count])
-        };
-        let counted =
-            fields
-                .iter()
-                .filter(|field| flattened(field))
-                .fold(quote!(#own), |any, field| {
-                    let ty = &field.ty;
-                    quote!(#any || <#ty as #form>::COUNTED)
-                });
+        let entries = shape(fields, &direction, &quote!(__CborX));
+        let counted = counted(fields, &direction);
         let skips = fields.iter().any(|field| matches!(field.key, Key::Skipped));
         quote! {
-            impl #declared #form for #ident #named #bounds {
+            impl #declared __p::ArrayForm<#direction> for #ident #named #bounds {
                 type Entries<__CborX: Copy + 'static> = #entries;
                 const COUNTED: bool = #counted;
                 const SKIPS: bool = #skips;
@@ -178,6 +194,27 @@ fn kinds(fields: &[Field], site: Site, (which, path): (Trait, &TokenStream)) -> 
         .collect()
 }
 
+/// The storage of one `element` per element of `fields`, each flattened field's in its place.
+fn shape(fields: &[Field], direction: &TokenStream, element: &TokenStream) -> TokenStream {
+    if fields.iter().any(flattened) {
+        storage(fields, &quote!(__p::ArrayForm<#direction>), element)
+    } else {
+        let count = fields.len();
+        quote!([#element; #count])
+    }
+}
+
+/// Whether `fields`' count decides their omissible fields, their own or a flattened field's: one
+/// parenthesized expression.
+fn counted(fields: &[Field], direction: &TokenStream) -> TokenStream {
+    let own = fields.iter().any(|field| field.counted);
+    let children = fields.iter().filter(|field| flattened(field)).map(|field| {
+        let ty = &field.ty;
+        quote!(<#ty as __p::ArrayForm<#direction>>::COUNTED)
+    });
+    quote!((#own #(|| #children)*))
+}
+
 /// The checks on a splicing struct's built layout, the layout, its kinds in declaration order, and
 /// whether its count decides its omissible fields.
 struct Built {
@@ -195,8 +232,7 @@ fn built(
     (direction, which, path): (&TokenStream, Trait, &TokenStream),
     (kind, kinds): (TokenStream, Vec<TokenStream>),
 ) -> Built {
-    let form = quote!(<Self as __p::ArrayForm<#direction>>);
-    let counted = quote!(#form::COUNTED);
+    let counted = counted(fields, direction);
     let runs = fields.iter().scan(0usize, |own, field| {
         let member = &field.member;
         Some(if flattened(field) {
@@ -210,7 +246,8 @@ fn built(
             quote!(__p::Run::Own(__p::field(LAYOUT_KEYS, #index, ::core::mem::offset_of!(Self, #member), if #counted { #when_counted } else { #otherwise })))
         })
     });
-    let entries = quote!(__p::entries::<#form::Entries<__p::FieldLayout>>(0, &[#(#runs),*]));
+    let places = shape(fields, direction, &quote!(__p::FieldLayout));
+    let entries = quote!(__p::entries::<#places>(0, &[#(#runs),*]));
     let children = fields.iter().filter(|field| flattened(field)).map(|field| {
         let ty = field.ty.to_token_stream();
         let layout = child_layout(field, which, path);
@@ -229,7 +266,10 @@ fn built(
             #(#children)*
         },
         layout: quote!(&const { __p::Layout { names: &[], fields: __p::as_slice(&const { #entries }) } }),
-        kinds: quote!(__p::as_slice(&const { __p::gathered::<#kind, #form::Entries<#kind>>(&[#(#kinds),*]) })),
+        kinds: {
+            let storage = shape(fields, direction, &kind);
+            quote!(__p::as_slice(&const { __p::gathered::<#kind, #storage>(&[#(#kinds),*]) }))
+        },
         counted,
     }
 }

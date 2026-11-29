@@ -11,7 +11,7 @@ use syn::{
     Path, Type,
 };
 
-use attrs::StructAttrs;
+use attrs::{Positional, StructAttrs};
 use enums::enumeration;
 use fields::{bare, fields_of, holds, lone, positional};
 
@@ -77,8 +77,12 @@ pub enum Offsets {
 /// How a struct is laid out on the wire (D-09).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum StructForm {
-    Map { unknown: Unknown },
+    Map {
+        unknown: Unknown,
+    },
     Array,
+    /// `#[cbor(sequence)]`: the array form's fields as consecutive top-level items, with no head.
+    Sequence,
 }
 
 /// What decoding does with a map entry no field claims (D-12).
@@ -292,26 +296,34 @@ fn structure<'a>(
         return transparent(&attrs, &mut fields);
     }
     let form = match (
-        attrs.array,
+        attrs.positional,
         &attrs.keys,
         attrs.deny_unknown_fields,
         attrs.rename_all,
     ) {
-        (true, None, false, None) => StructForm::Array,
-        (true, ..) => {
+        (Some(Positional::Sequence), None, false, None) => StructForm::Sequence,
+        (Some(Positional::Sequence), ..) => {
+            return Err(syn::Error::new(
+                Span::call_site(),
+                "cbor-static: `sequence` structs take neither `keys`, `deny_unknown_fields` \
+                 nor `rename_all`",
+            ));
+        }
+        (Some(Positional::Array), None, false, None) => StructForm::Array,
+        (Some(Positional::Array), ..) => {
             return Err(syn::Error::new(
                 Span::call_site(),
                 "cbor-static: `array` structs take neither `keys`, `deny_unknown_fields` \
                  nor `rename_all`",
             ));
         }
-        (false, Some(_), _, Some(_)) => {
+        (None, Some(_), _, Some(_)) => {
             return Err(syn::Error::new(
                 Span::call_site(),
                 "cbor-static: `keys` names every key, so `rename_all` has nothing to rename",
             ));
         }
-        (false, _, deny, _) => StructForm::Map {
+        (None, _, deny, _) => StructForm::Map {
             unknown: if deny { Unknown::Deny } else { Unknown::Skip },
         },
     };
@@ -355,7 +367,7 @@ fn transparent<'a>(
         (
             StructAttrs {
                 keys: None,
-                array: false,
+                positional: None,
                 deny_unknown_fields: false,
                 rename_all: None,
                 transparent: true,
@@ -391,7 +403,7 @@ fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Option<Mode>)> {
     {
         StructAttrs {
             keys: None,
-            array: false,
+            positional: None,
             deny_unknown_fields: false,
             rename_all: None,
             transparent,

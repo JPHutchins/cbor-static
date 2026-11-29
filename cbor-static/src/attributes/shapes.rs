@@ -227,3 +227,85 @@
 //!     Err(cbor_static::ErrorKind::OutOfRange)
 //! );
 //! ```
+//!
+//! # `sequence`
+//!
+//! A struct whose fields are consecutive top-level items, with no array around them: an RFC 8742
+//! CBOR sequence, as EDHOC sends its messages. It is the `array` form without the head, so its
+//! trailing absent `Option`s are left out, its `skip_serializing_if` fields follow the element
+//! count, and its `flatten` fields splice `array` structs. On decode its items run to the input's
+//! end, one per field at most. It is coded only whole, by [`crate::to_sequence`],
+//! [`crate::from_sequence`] and their siblings, or as the contents of a [`crate::Wrapped`]:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(sequence)]
+//! struct Info<'a> {
+//!     label: i8,
+//!     context: &'a [u8],
+//!     length: u8,
+//! }
+//!
+//! let info = Info { label: 10, context: b"", length: 32 };
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_sequence(&info, &mut out)?;
+//! assert_eq!(&out[..len], b"\x0a\x40\x18\x20");
+//! assert_eq!(cbor_static::from_sequence::<Info>(&out[..len])?, info);
+//!
+//! let len = cbor_static::to_slice(&cbor_static::Wrapped(info), &mut out)?;
+//! assert_eq!(&out[..len], b"\x44\x0a\x40\x18\x20");
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! A sequence always writes a field, or its encoding could be no bytes at all, which no decoder
+//! reads:
+//!
+//! ```compile_fail,E0080
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Absent {
+//!     a: Option<u8>,
+//! }
+//!
+//! let _ = cbor_static::to_sequence(&Absent { a: None }, &mut [0u8; 4]);
+//! ```
+//!
+//! A sequence is no item, so it implements neither `Encode` nor `Decode`, and it nests in no other
+//! type: not in an `Option`,
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Group {
+//!     a: u8,
+//! }
+//!
+//! let _ = cbor_static::to_slice(&Some(Group { a: 1 }), &mut [0u8; 4]);
+//! ```
+//!
+//! nor an array,
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Decode)]
+//! #[cbor(sequence)]
+//! struct Group {
+//!     a: u8,
+//! }
+//!
+//! let _ = cbor_static::from_slice::<[Group; 2]>(b"\x82\x01\x02");
+//! ```
+//!
+//! nor a struct's field (with `alloc`, [`crate::SequenceEncode`] shows a `Vec` too):
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Group {
+//!     a: u8,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! struct Holder {
+//!     group: Group,
+//! }
+//! ```

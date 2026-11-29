@@ -1,7 +1,9 @@
 //! Every CBOR item of both traces, one case each: it decodes as the type its caption names and
 //! re-encodes byte for byte.
 
-use cbor_static::{Decode, Encode, Error};
+use core::mem::MaybeUninit;
+
+use cbor_static::{Decode, Encode, Error, SequenceDecode, SequenceEncode};
 use cbor_static_conformance::edhoc::{Profile, Sequence};
 
 /// An RFC 9529 caption, camel-cased by `nix/rfc-vectors.nix`.
@@ -72,6 +74,21 @@ pub fn resequenced<'a, Group: Sequence<'a>>(
     Group::from_sequence_under(input, profile)
         .and_then(|group| group.to_sequence(&mut out))
         .map(|len| out[..len].to_vec())
+}
+
+/// A `#[cbor(sequence)]` group, decoded under `profile` and re-encoded.
+pub fn sequenced<'a, Group: SequenceDecode<'a> + SequenceEncode>(
+    input: &'a [u8],
+    profile: Profile,
+) -> Result<Vec<u8>, Error> {
+    let mut slot = MaybeUninit::uninit();
+    let mut out = vec![0u8; 4096];
+    match profile {
+        Profile::Default => cbor_static::decode_sequence_into::<Group>(input, &mut slot),
+        Profile::Strict => cbor_static::decode_sequence_strict_into::<Group>(input, &mut slot),
+    }
+    .and_then(|group| cbor_static::to_sequence(group, &mut out))
+    .map(|len| out[..len].to_vec())
 }
 
 /// What an item is: the type it decodes as, and the EAD group's number.
@@ -201,13 +218,13 @@ pub fn reencoded_under(item: Item, input: &[u8], profile: Profile) -> Result<Vec
         Kind::Plaintext2 => resequenced::<Plaintext2>(input, profile),
         Kind::Plaintext3 => resequenced::<Plaintext3>(input, profile),
         Kind::Plaintext4 => resequenced::<Plaintext4>(input, profile),
-        Kind::Error => resequenced::<ErrorMessage>(input, profile),
+        Kind::Error => sequenced::<ErrorMessage>(input, profile),
         Kind::Context2 => resequenced::<Context2>(input, profile),
         Kind::Context3 => resequenced::<Context3>(input, profile),
-        Kind::Th2Input => resequenced::<Th2Input>(input, profile),
+        Kind::Th2Input => sequenced::<Th2Input>(input, profile),
         Kind::Th3Input => resequenced::<TranscriptInput<Plaintext2>>(input, profile),
         Kind::Th4Input => resequenced::<TranscriptInput<Plaintext3>>(input, profile),
-        Kind::Info => resequenced::<Info>(input, profile),
+        Kind::Info => sequenced::<Info>(input, profile),
         Kind::SigStructure => reencode_under::<SigStructure>(input, profile),
         Kind::EncStructure => reencode_under::<EncStructure>(input, profile),
     }

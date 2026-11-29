@@ -92,6 +92,13 @@ pub fn fields_of<'a>(
                 .ok_or_else(|| syn::Error::new(field.span(), "unnamed field"))?;
             borrowed(field, attrs.borrow.as_deref())?;
             match attrs.role {
+                Role::Skip if form == StructForm::Sequence => {
+                    return Err(syn::Error::new(
+                        field.span(),
+                        "cbor-static: a `sequence` struct reads an item into each field, so it \
+                         takes no `skip`ped field",
+                    ));
+                }
                 Role::Skip => return skip(field, ident, attrs),
                 Role::Flatten => return flattened(field, ident, &attrs),
                 Role::Other => return other(field, ident, form, attrs),
@@ -113,9 +120,10 @@ pub fn fields_of<'a>(
                 key,
                 omit_if_absent: match form {
                     StructForm::Map { .. } => attrs.skip_if_none,
-                    StructForm::Array => absent_as_none,
+                    StructForm::Array | StructForm::Sequence => absent_as_none,
                 },
-                counted: form == StructForm::Array && attrs.skip_if_none,
+                counted: matches!(form, StructForm::Array | StructForm::Sequence)
+                    && attrs.skip_if_none,
                 with_module: coded_with(
                     field,
                     attrs.with_module,
@@ -164,10 +172,10 @@ fn key(
     rename: Option<String>,
 ) -> Result<Key, &'static str> {
     match (form, keys, key, rename) {
-        (StructForm::Array, _, None, None) => Ok(Key::Position),
-        (StructForm::Array, ..) => {
-            Err("cbor-static: `array` fields are positional and take no `key` or `rename`")
-        }
+        (StructForm::Array | StructForm::Sequence, _, None, None) => Ok(Key::Position),
+        (StructForm::Array | StructForm::Sequence, ..) => Err(
+            "cbor-static: `array` and `sequence` fields are positional and take no `key` or `rename`",
+        ),
         (_, Some(label), None, None) => Ok(Key::Label {
             label: label.clone(),
             variant: camel(ident),
@@ -266,9 +274,10 @@ fn other(
     attrs: FieldAttrs,
 ) -> syn::Result<Field> {
     match (form, attrs) {
-        (StructForm::Array, _) => Err(syn::Error::new(
+        (StructForm::Array | StructForm::Sequence, _) => Err(syn::Error::new(
             field.span(),
-            "cbor-static: `other` takes a map's unknown entries, so an `array` struct takes none",
+            "cbor-static: `other` takes a map's unknown entries, so an `array` or `sequence` \
+             struct takes none",
         )),
         (
             StructForm::Map { .. },
