@@ -12,6 +12,8 @@ mod enums;
 mod heap;
 mod index;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
+mod least;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
 mod limited;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod linear_map;
@@ -41,6 +43,8 @@ pub use heap::{
     TEXT as TEXT_HEAP,
 };
 pub use index::INDEX;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use least::{AtLeast, Between};
 #[cfg(feature = "heapless")]
 pub use limited::Limited;
 #[cfg(feature = "heapless")]

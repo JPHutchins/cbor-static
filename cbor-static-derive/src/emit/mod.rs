@@ -14,7 +14,7 @@ use proc_macro2::{Ident, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 
 use crate::Directions;
-use crate::model::{Bound, Fallback, Field, Item, Key, Mode, Shape, StructForm};
+use crate::model::{Bound, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
 use order::{Order, admitted, joined, ordered, part_order};
 use params::{Params, codec_generics, generic, params};
 use withs::{Site, via, withs};
@@ -294,9 +294,9 @@ fn field_child(
 }
 
 /// A field's descriptor under `which` trait at `path`: its type's own, or with `#[cbor(bytes)]`,
-/// its byte string's; under `max_len`, one that bounds its length too, and under `range` or
-/// `literal`, one that checks its value; for a `with` field, the one its module is called through,
-/// `via`.
+/// its byte string's; under `min_len` or `max_len`, one that bounds its length too, and under
+/// `range` or `literal`, one that checks its value; for a `with` field, the one its module is
+/// called through, `via`.
 fn field_kind(
     ty: &impl ToTokens,
     (bytes, bound): (bool, Option<&Bound>),
@@ -313,15 +313,35 @@ fn field_kind(
         (Trait::Decode, false, None) => quote!(<#ty as #path>::DECODE),
         (Trait::Encode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::ENCODE_BYTES),
         (Trait::Decode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::DECODE_BYTES),
-        (Trait::Encode, bytes, Some(Bound::MaxLen(max_len))) => {
+        (Trait::Encode, bytes, Some(Bound::Len(len))) => {
             let own = field_kind(ty, (bytes, None), None, which, path);
-            quote!(&const { __p::encode_limited::<#ty, { #max_len }>(#own) })
+            match len {
+                Len::AtMost(max_len) => {
+                    quote!(&const { __p::encode_limited::<#ty, { #max_len }>(#own) })
+                }
+                Len::AtLeast(min_len) => {
+                    quote!(&const { __p::encode_at_least::<#ty, { #min_len }>(#own) })
+                }
+                Len::Between(min_len, max_len) => quote!(
+                    &const {
+                        __p::encode_between::<#ty, { #min_len }, { #max_len }>(
+                            &const { __p::encode_at_least::<#ty, { #min_len }>(#own) },
+                        )
+                    }
+                ),
+            }
         }
-        (Trait::Decode, false, Some(Bound::MaxLen(max_len))) => {
+        (Trait::Decode, false, Some(Bound::Len(Len::AtMost(max_len)))) => {
             quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedDecode<'de>>::DECODE)
         }
-        (Trait::Decode, true, Some(Bound::MaxLen(max_len))) => {
+        (Trait::Decode, true, Some(Bound::Len(Len::AtMost(max_len)))) => {
             quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedBytes>::DECODE_BYTES)
+        }
+        (Trait::Decode, bytes, Some(Bound::Len(Len::AtLeast(min_len)))) => {
+            at_least(&quote!(#ty), min_len, bytes)
+        }
+        (Trait::Decode, bytes, Some(Bound::Len(Len::Between(min_len, max_len)))) => {
+            at_least(&quote!(__p::Limited<#ty, { #max_len }>), min_len, bytes)
         }
         (_, bytes, Some(Bound::Range(range))) => {
             admitted::admitted(ty, &admitted::ranged(range), which, || {
@@ -333,6 +353,15 @@ fn field_kind(
                 field_kind(ty, (bytes, None), None, which, path)
             })
         }
+    }
+}
+
+/// The decoding of `bounded`, a field's type or its `Limited` form, under `min_len`.
+fn at_least(bounded: &TokenStream, min_len: &syn::Expr, bytes: bool) -> TokenStream {
+    if bytes {
+        quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastBytes>::DECODE_BYTES)
+    } else {
+        quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastDecode<'de>>::DECODE)
     }
 }
 

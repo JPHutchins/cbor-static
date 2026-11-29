@@ -13,8 +13,6 @@ use crate::items::{Item, reencoded};
 /// Why a receiver aborts on an item the typed layer accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Accepted {
-    /// The CDDL's minimum count, which the derive cannot express yet (#64).
-    MinimumCount,
     /// A prose encoding rule of RFC 9528 §3.3.2 or §3.5.3.2 that its CDDL does not state.
     ProseEncodingRule,
     /// A public key or cryptographic length check.
@@ -34,7 +32,7 @@ enum Verdict {
 const VERDICTS: [(&str, Verdict); 15] = [
     ("4.1.1", Verdict::Rejected(ErrorKind::TypeMismatch)),
     ("4.1.2", Verdict::Accepted(Accepted::ProseEncodingRule)),
-    ("4.1.3", Verdict::Accepted(Accepted::MinimumCount)),
+    ("4.1.3", Verdict::Rejected(ErrorKind::OutOfRange)),
     ("4.1.4", Verdict::Rejected(ErrorKind::TypeMismatch)),
     ("4.1.5", Verdict::Rejected(ErrorKind::TrailingInput)),
     ("4.1.6", Verdict::Accepted(Accepted::ProseEncodingRule)),
@@ -106,16 +104,15 @@ fn each_verdict_is_one_invalid_item() {
 }
 
 #[test]
-fn five_invalid_items_are_rejected_two_only_when_strict_and_ten_pinned() {
+fn four_invalid_items_are_rejected_two_only_when_strict_and_nine_pinned() {
     let count = |wanted: fn(&Verdict) -> bool| VERDICTS.iter().filter(|(_, v)| wanted(v)).count();
     assert_eq!(
         [
             count(|v| matches!(v, Verdict::Rejected(_))),
             count(|v| matches!(v, Verdict::RejectedWhenStrict(..))),
-            count(|v| *v == Verdict::Accepted(Accepted::MinimumCount)),
             count(|v| *v == Verdict::Accepted(Accepted::ProseEncodingRule)),
             count(|v| *v == Verdict::Accepted(Accepted::Cryptography)),
         ],
-        [3, 2, 1, 3, 6]
+        [4, 2, 3, 6]
     );
 }

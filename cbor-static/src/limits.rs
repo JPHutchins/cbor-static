@@ -11,13 +11,18 @@ use crate::sizes::{MaxEncodedLen, container_len, larger};
 /// A type whose `len()` a field's `max_len` bounds: bytes for strings, elements for sequences,
 /// entries for maps.
 #[diagnostic::on_unimplemented(
-    message = "`max_len` does not bound `{Self}`",
+    message = "`max_len` and `min_len` do not bound `{Self}`",
     note = "it bounds `&str`, `&[u8]`, alloc or heapless `String` and `Vec`, `BTreeMap`, heapless `LinearMap`, and an `Option` of one"
 )]
 pub trait Limit {
     /// The longest `len()` the type itself allows.
     const BUILT_IN: usize;
     fn length(&self) -> usize;
+
+    /// Whether `min_len = min` admits the value.
+    fn reaches(&self, min: usize) -> bool {
+        self.length() >= min
+    }
 }
 
 /// The kinds and bound of a `T` field under `max_len = N`.
@@ -56,6 +61,11 @@ impl<T: Limit> Limit for Option<T> {
     const BUILT_IN: usize = T::BUILT_IN;
     fn length(&self) -> usize {
         self.as_ref().map_or(0, T::length)
+    }
+
+    /// A `None` has no length to bound.
+    fn reaches(&self, min: usize) -> bool {
+        self.as_ref().is_none_or(|value| value.reaches(min))
     }
 }
 
@@ -114,7 +124,7 @@ pub trait LimitedBytes {
     const DECODE_BYTES: &'static DecKind;
 }
 
-const fn allowed<T: Limit, const N: usize>() {
+pub(crate) const fn allowed<T: Limit, const N: usize>() {
     assert!(
         N <= T::BUILT_IN,
         "cbor-static: `max_len` is above the field type's own limit"

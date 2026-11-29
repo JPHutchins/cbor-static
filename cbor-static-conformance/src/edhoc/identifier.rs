@@ -8,7 +8,7 @@ use crate::cwt::Claims;
 pub(crate) const SUITES: usize = 8;
 
 /// RFC 9528 Appendix C.2's `suites = [ 2* int ] / int`: the Initiator's suites, the selected one
-/// last. The array's minimum of two is not checked.
+/// last.
 ///
 /// ```
 /// use cbor_static_conformance::edhoc::Suites;
@@ -16,13 +16,17 @@ pub(crate) const SUITES: usize = 8;
 /// assert_eq!(cbor_static::from_slice::<Suites>(b"\x02")?, Suites::One(2));
 /// let Suites::Many(suites) = cbor_static::from_slice(b"\x82\x06\x02")? else { panic!("an array") };
 /// assert_eq!(suites, [6, 2]);
+/// assert_eq!(
+///     cbor_static::from_slice::<Suites>(b"\x81\x02").map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::OutOfRange)
+/// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Clone, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum Suites {
     One(i64),
-    Many(Vec<i64, SUITES>),
+    Many(#[cbor(min_len = 2)] Vec<i64, SUITES>),
 }
 
 /// RFC 9528 §3.3.2's connection identifier, `bstr / -24..23`. §3.3.2's rule that a byte string of

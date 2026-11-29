@@ -1,4 +1,4 @@
-error: cbor-static: a field takes at most one `max_len`, `range` or `literal`
+error: cbor-static: a field takes at most one `min_len` and one `max_len`, or one `range` or `literal`
  --> tests/ui/range_and_max_len.rs:3:25
   |
 3 |     #[cbor(max_len = 4, literal = "mode")]

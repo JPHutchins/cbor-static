@@ -1,4 +1,4 @@
-error[E0277]: `max_len` does not bound `cbor_static::Chunks<'a, str>`
+error[E0277]: `max_len` and `min_len` do not bound `cbor_static::Chunks<'a, str>`
  --> tests/ui/max_len_views.rs:6:11
   |
 6 |     text: Chunks<'a, str>,
@@ -21,7 +21,7 @@ note: required by a bound in `cbor_static::__private::encode_limited`
   | pub const fn encode_limited<T: Limit, const N: usize>(inner: &'static EncKind) -> EncKind {
   |                                ^^^^^ required by this bound in `encode_limited`
 
-error[E0277]: `max_len` does not bound `ArrayRef<'a, u32>`
+error[E0277]: `max_len` and `min_len` do not bound `ArrayRef<'a, u32>`
  --> tests/ui/max_len_views.rs:8:13
   |
 8 |     values: ArrayRef<'a, u32>,
@@ -44,7 +44,7 @@ note: required by a bound in `cbor_static::__private::encode_limited`
   | pub const fn encode_limited<T: Limit, const N: usize>(inner: &'static EncKind) -> EncKind {
   |                                ^^^^^ required by this bound in `encode_limited`
 
-error[E0277]: `max_len` does not bound `MapRef<'a, u8, u32>`
+error[E0277]: `max_len` and `min_len` do not bound `MapRef<'a, u8, u32>`
   --> tests/ui/max_len_views.rs:10:14
    |
 10 |     entries: MapRef<'a, u8, u32>,

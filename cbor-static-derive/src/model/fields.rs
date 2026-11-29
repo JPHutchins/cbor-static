@@ -7,7 +7,7 @@ use syn::{Attribute, Fields, FieldsUnnamed, Ident, Index, Member, Path, Type};
 use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role, VariantAttrs};
 use super::case::Case;
 use super::distinct;
-use super::{Bound, Fallback, Field, Key, MAX_FIELDS, Payload, StructForm, Unknown, Variant};
+use super::{Bound, Fallback, Field, Key, Len, MAX_FIELDS, Payload, StructForm, Unknown, Variant};
 
 /// A variant, named by its `rename`, else by its identifier under the enum's `rename_all`, which
 /// by default keeps it as written.
@@ -310,8 +310,8 @@ pub fn positional(fields: &FieldsUnnamed) -> syn::Result<Vec<Field>> {
 }
 
 /// A field identified by its place alone: a tuple struct's, a newtype variant's, or a transparent
-/// struct's one field. It takes `#[cbor(bytes)]`, `max_len`, `range`, `literal`, `with` and
-/// `borrow`, and nothing else.
+/// struct's one field. It takes `#[cbor(bytes)]`, `min_len`, `max_len`, `range`, `literal`, `with`
+/// and `borrow`, and nothing else.
 pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
     match attrs::parse(&field.attrs)?
         .into_iter()
@@ -345,15 +345,15 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
         }),
         _ => Err(syn::Error::new(
             field.span(),
-            "cbor-static: a positional field takes only `#[cbor(bytes)]`, `max_len`, `range`, \
-             `literal`, `with` and `borrow`",
+            "cbor-static: a positional field takes only `#[cbor(bytes)]`, `min_len`, `max_len`, \
+             `range`, `literal`, `with` and `borrow`",
         )),
     }
 }
 
-/// A field's `with` module, which writes the field itself, so none of `bytes`, `max_len`, `range`,
-/// `literal` and `skip_serializing_if` may say how, or whether: each of `others` says whether one
-/// is given.
+/// A field's `with` module, which writes the field itself, so none of `bytes`, `min_len`,
+/// `max_len`, `range`, `literal` and `skip_serializing_if` may say how, or whether: each of
+/// `others` says whether one is given.
 fn coded_with<const N: usize>(
     field: &syn::Field,
     with_module: Option<Path>,
@@ -362,16 +362,16 @@ fn coded_with<const N: usize>(
     match (with_module, others.contains(&true)) {
         (Some(_), true) => Err(syn::Error::new(
             field.span(),
-            "cbor-static: a `with` field's module writes it, so it takes no `bytes`, `max_len`, \
-             `range`, `literal` or `skip_serializing_if`",
+            "cbor-static: a `with` field's module writes it, so it takes no `bytes`, `min_len`, \
+             `max_len`, `range`, `literal` or `skip_serializing_if`",
         )),
         (with_module, _) => Ok(with_module),
     }
 }
 
 /// A field's bound. `range` and `literal` check the value as its own type writes and reads it, so
-/// a field written as its byte string takes neither, and nor does one given a `default` that
-/// decoding writes without reading it.
+/// a field written as its byte string takes neither; and neither they nor `min_len` take a
+/// `default` that decoding writes without reading it.
 fn bounded(
     field: &syn::Field,
     (bytes, fallback): (bool, &Fallback),
@@ -390,6 +390,15 @@ fn bounded(
                  written without one, so they take no `default`",
             ))
         }
+        (
+            _,
+            Fallback::Default | Fallback::Path(_),
+            Some(Bound::Len(Len::AtLeast(_) | Len::Between(..))),
+        ) => Err(syn::Error::new(
+            field.span(),
+            "cbor-static: `min_len` checks each decoded value, and a `default` is written without \
+             one, so it takes no `default`",
+        )),
         (_, _, bound) => Ok(bound),
     }
 }

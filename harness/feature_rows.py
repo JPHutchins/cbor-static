@@ -12,6 +12,7 @@ STRICT: Final = "cbor_static::engine::strict"
 LEAF: Final = "cbor_static::engine::leaf"
 ADMITTED: Final = "cbor_static::engine::admitted"
 STRINGS: Final = "cbor_static::engine::strings"
+LEAST: Final = "cbor_static::engine::least"
 NIGHTLY: Final = "nightly"
 HEAPLESS: Final = "heapless"
 ALLOC: Final = "alloc"
@@ -114,6 +115,17 @@ FEATURES: Final = (
 			f"{ENCODE}::limited::LIMITED",
 			"cbor_static::engine::limited::dec_limited::<4, true>",
 			"cbor_static::engine::limited::dec_limited::<4, false>",
+		),
+	),
+	Feature(
+		"`min_len`",
+		"min_len",
+		"strings",
+		(
+			f"{ENCODE}::limited::ADMITTED",
+			f"{LEAST}::at_least::<",
+			f"{LEAST}::dec_at_least::<2, true>",
+			f"{LEAST}::dec_at_least::<1, false>",
 		),
 	),
 	Feature(
@@ -355,6 +367,13 @@ FEATURES: Final = (
 		cargo_features=(HEAPLESS,),
 	),
 	Feature(
+		"`min_len` beside `max_len` on heapless `Vec` and `LinearMap`",
+		"heapless_min_len",
+		"heapless_max_len",
+		(f"{ENCODE}::limited::ADMITTED", f"{LEAST}::at_least::<", f"{DECODE}::least::short_of::<1>"),
+		cargo_features=(HEAPLESS,),
+	),
+	Feature(
 		"alloc `Vec`",
 		"alloc_vec",
 		"struct",
@@ -448,6 +467,25 @@ FEATURES: Final = (
 		"btree_max_len",
 		"struct",
 		(f"{DECODE}::heap::map_entry_limited::<4>", f"{HEAP}::at_limited::<(u8, u32), 4>"),
+		cargo_features=(ALLOC,),
+	),
+	Feature(
+		"`min_len` on alloc `Vec` and `String`",
+		"alloc_min_len",
+		"alloc_containers",
+		(
+			f"{ENCODE}::limited::ADMITTED",
+			f"{LEAST}::at_least::<",
+			f"{LEAST}::finish_at_least::<1>",
+			f"{DECODE}::least::short_of::<1>",
+		),
+		cargo_features=(ALLOC,),
+	),
+	Feature(
+		"`min_len` on alloc `BTreeMap`",
+		"btree_min_len",
+		"btree_map",
+		(f"{LEAST}::at_least::<", f"{DECODE}::least::short_of::<1>"),
 		cargo_features=(ALLOC,),
 	),
 	Feature(

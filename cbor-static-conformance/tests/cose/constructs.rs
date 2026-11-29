@@ -3,8 +3,9 @@
 
 use cbor_static::{Cbor, ErrorKind, RawCbor, RawEntry};
 use cbor_static_conformance::cose::{
-    BytesOrNil, ContentType, EncContext, HeaderMap, Headers, Key, KeySet, Label, Message, Nonce,
-    Protected, Recipient, SigStructure, SigStructure1, Sign, Sign1, Signature, SuppPubInfo,
+    BytesOrNil, ContentType, EncContext, Encrypt, HeaderMap, Headers, Key, KeySet, Label, Mac,
+    Message, Nonce, Protected, Recipient, SigStructure, SigStructure1, Sign, Sign1, Signature,
+    SuppPubInfo,
 };
 
 use crate::common::{encode, reencode};
@@ -164,14 +165,89 @@ fn a_recursive_rule_is_typed_to_a_fixed_depth() {
     assert_eq!(encode(&outer).expect("encodes"), three_deep);
 }
 
-/// `[+ COSE_Signature]`, `[+ COSE_recipient]`, `[+ label]`: a bounded vector holds them, and
-/// "at least one" is a check after decoding.
+/// `[+ COSE_Signature]`: a bounded vector under `min_len = 1`, so an empty one is out of range.
 #[test]
-fn one_or_more_is_a_check_after_decoding() {
-    let none: Sign = cbor_static::from_slice(b"\x84\x40\xa0\xf6\x80").expect("decodes");
-    assert!(none.signatures.is_empty());
-    let crit: Headers = cbor_static::from_slice(b"\xa1\x02\x80").expect("decodes");
-    assert_eq!(crit.crit.map(|labels| labels.is_empty()), Some(true));
+fn an_empty_signature_array_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<Sign>(b"\x84\x40\xa0\xf6\x80").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `[+ COSE_recipient]` in `COSE_Encrypt`.
+#[test]
+fn an_empty_recipient_array_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<Encrypt>(b"\x84\x40\xa0\xf6\x80").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `[+ COSE_recipient]` in `COSE_Mac`.
+#[test]
+fn an_empty_mac_recipient_array_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<Mac>(b"\x85\x40\xa0\xf6\x40\x80").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `? recipients : [+ COSE_recipient]` in a recipient: absent decodes, empty does not.
+#[test]
+fn an_empty_nested_recipient_array_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<Recipient>(b"\x84\x40\xa0\xf6\x80").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `crit : [+ label]`.
+#[test]
+fn an_empty_crit_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<Headers>(b"\xa1\x02\x80").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// One label is `crit`'s fewest.
+#[test]
+fn a_crit_of_one_label_decodes() {
+    let headers: Headers = cbor_static::from_slice(b"\xa1\x02\x81\x01").expect("decodes");
+    assert_eq!(headers.crit.map(|labels| labels.len()), Some(1));
+}
+
+/// `key_ops : [+ (tstr / int)]`.
+#[test]
+fn empty_key_ops_are_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<Key>(b"\xa2\x01\x04\x04\x80").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `COSE_KeySet = [+ COSE_Key]`.
+#[test]
+fn an_empty_key_set_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<KeySet>(b"\x80").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// Encoding refuses an empty `[+ COSE_Signature]` too.
+#[test]
+fn encoding_an_empty_signature_array_is_out_of_range() {
+    let signed: Sign =
+        cbor_static::from_slice(b"\x84\x40\xa0\xf6\x81\x83\x40\xa0\x40").expect("decodes");
+    assert_eq!(
+        encode(&Sign {
+            signatures: heapless::Vec::new(),
+            ..signed
+        })
+        .map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
 }
 
 /// `header_map = { Generic_Headers, * label => values }`: known labels are fields with integer

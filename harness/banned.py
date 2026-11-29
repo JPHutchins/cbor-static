@@ -76,7 +76,7 @@ class Rule(NamedTuple):
 	def excluded(self) -> frozenset[str]:
 		"""
 		>>> sorted(RULES["panics"].excluded), RULES["soft_float"].excluded
-		(['btree_map', 'btree_map_decode', 'btree_max_len'], frozenset())
+		(['btree_map', 'btree_map_decode', 'btree_max_len', 'btree_min_len'], frozenset())
 		"""
 		return frozenset(template for templates in self.exempt.values() for template in templates)
 
@@ -111,7 +111,7 @@ def formatting(symbol: str) -> bool:
 	return "core::fmt" in symbol
 
 
-EXEMPT_FROM_PANICS: Final = {"BTreeMap": ("btree_map", "btree_map_decode", "btree_max_len")}
+EXEMPT_FROM_PANICS: Final = {"BTreeMap": ("btree_map", "btree_map_decode", "btree_max_len", "btree_min_len")}
 ALLOC_ERROR_PANIC: Final = "core::panicking::panic_nounwind_fmt"
 
 RULES: Final = {

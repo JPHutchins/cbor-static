@@ -123,7 +123,7 @@ pub struct Headers<'a> {
     #[cbor(key = 1, default, skip_serializing_if = "Option::is_none")]
     #[serde(borrow)]
     pub alg: Option<Label<'a>>,
-    #[cbor(key = 2, default, skip_serializing_if = "Option::is_none")]
+    #[cbor(key = 2, default, skip_serializing_if = "Option::is_none", min_len = 1)]
     pub crit: Option<Vec<Label<'a>, ENTRIES>>,
     #[cbor(key = 3, default, skip_serializing_if = "Option::is_none")]
     pub content_type: Option<ContentType<'a>>,

@@ -1,0 +1,5 @@
+error: cbor-static: a field takes at most one `min_len` and one `max_len`, or one `range` or `literal`
+ --> tests/ui/min_len_twice.rs:3:25
+  |
+3 |     #[cbor(min_len = 1, min_len = 2)]
+  |                         ^^^^^^^

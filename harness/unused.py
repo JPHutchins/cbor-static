@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 from harness.backends.backend import ROOT, path_dependency, serde_bytes_dependency, serde_dependency
 from harness.backends.cbor_static import VARIANTS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
-from harness.feature_rows import ALLOC, FEATURES
-from harness.features import fixture
+from harness.feature_rows import ALLOC, BY_TEMPLATE, FEATURES
+from harness.features import fixture, fixture_name
 from harness.gate import load
 from harness.measure import (
 	CRATES,
@@ -257,6 +257,13 @@ def allocating() -> Path:
 	return elf_path(HARNESS / ALLOCATING, GATE_TARGET, "release", ALLOCATING)
 
 
+def alone(template: str) -> Path:
+	"""The feature firmware that round-trips one type of `template`."""
+	return fixture(
+		fixture_name(template, 1), (template,), template, "release", BY_TEMPLATE[template].cargo_features
+	)
+
+
 ANCHORED: Final = (
 	*(
 		Anchored(
@@ -399,6 +406,22 @@ ANCHORED: Final = (
 		partial(control, nightly=False),
 		" or in the token-only firmware",
 		(tokens,),
+	),
+	Anchored(
+		"`max_len` checks",
+		frozenset(
+			{
+				"cbor_static::engine::encode::limited::LIMITED",
+				"cbor_static::engine::limited::dec_limited::<",
+				"cbor_static::engine::heap::at_limited::<",
+				"cbor_static::engine::decode::heap::element_limited::<",
+				"cbor_static::engine::decode::heap::map_entry_limited::<",
+			}
+		),
+		"one positive-control ELF of every stable feature",
+		partial(control, nightly=False),
+		" or in a `min_len`-only firmware",
+		(partial(alone, "min_len"), partial(alone, "alloc_min_len"), partial(alone, "btree_min_len")),
 	),
 )
 
