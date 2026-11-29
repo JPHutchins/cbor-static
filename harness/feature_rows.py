@@ -13,6 +13,7 @@ LEAF: Final = "cbor_static::engine::leaf"
 ADMITTED: Final = "cbor_static::engine::admitted"
 STRINGS: Final = "cbor_static::engine::strings"
 LEAST: Final = "cbor_static::engine::least"
+OTHER_WITHIN: Final = "cbor_static::engine::raw::other_within"
 NIGHTLY: Final = "nightly"
 HEAPLESS: Final = "heapless"
 ALLOC: Final = "alloc"
@@ -184,6 +185,12 @@ FEATURES: Final = (
 		),
 	),
 	Feature(
+		"`other`, counted (`Skipped`), under `max_len`",
+		"other_skipped_max_len",
+		"other_skipped",
+		(f"{OTHER_WITHIN}::count_within::<2>",),
+	),
+	Feature(
 		"`other`, integer keys",
 		"other_int_keys",
 		"int_keys",
@@ -208,6 +215,16 @@ FEATURES: Final = (
 			"cbor_static::engine::raw::other::distinct",
 			"cbor_static::engine::raw::other::identity",
 			"cbor_static::engine::raw::other::distinct_from",
+		),
+		cargo_features=(HEAPLESS,),
+	),
+	Feature(
+		"`other`, captured (`Vec<RawEntry>`), under `max_len`",
+		"other_entries_max_len",
+		"other_entries",
+		(
+			f"{ENCODE}::entries_within::open_within::<2>",
+			f"{OTHER_WITHIN}::captured::capture_within::<4, usize, 2>",
 		),
 		cargo_features=(HEAPLESS,),
 	),
@@ -440,6 +457,16 @@ FEATURES: Final = (
 			"cbor_static::engine::raw::other::distinct",
 			"cbor_static::engine::raw::other::identity",
 			"cbor_static::engine::raw::other::distinct_from",
+		),
+		cargo_features=(ALLOC,),
+	),
+	Feature(
+		"`other`, captured (alloc `Vec<RawEntry>`), under `max_len`",
+		"alloc_other_entries_max_len",
+		"alloc_other_entries",
+		(
+			f"{ENCODE}::entries_within::open_within::<2>",
+			f"{OTHER_WITHIN}::allocated::capture_within::<2>",
 		),
 		cargo_features=(ALLOC,),
 	),

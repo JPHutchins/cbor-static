@@ -34,6 +34,25 @@ pub trait LimitedDecode<'de> {
     const DECODE: &'static DecKind;
 }
 
+/// The kinds of an `#[cbor(other, max_len = N)]` field, which takes at most `N` entries. Sealed, as
+/// [`crate::Other`] is.
+///
+/// ```compile_fail,E0277
+/// struct Mine;
+///
+/// impl cbor_static::__private::LimitedOther for Mine {
+///     const ENCODE_OTHER: &'static cbor_static::__private::EncKind =
+///         &cbor_static::__private::ENCODE_SKIPPED;
+///     const DECODE_OTHER: &'static cbor_static::__private::DecKind =
+///         <cbor_static::Skipped as cbor_static::Other>::DECODE_OTHER;
+/// }
+/// ```
+#[diagnostic::on_unimplemented(message = "`max_len` does not bound an `other` field of this type")]
+pub trait LimitedOther: crate::schema::sealed::LimitedOther {
+    const ENCODE_OTHER: &'static EncKind;
+    const DECODE_OTHER: &'static DecKind;
+}
+
 /// `inner`, a `T` field's own kind or its byte string's, behind the check of its length against
 /// `max_len = N`.
 #[must_use]

@@ -22,7 +22,7 @@ error: cbor-static: `flatten` and `other` go on a struct's fields, not a variant
 29 |         unknown: Skipped,
    |                  ^^^^^^^
 
-error: cbor-static: an `other` field takes no other field attribute
+error: cbor-static: an `other` field takes no other field attribute but `max_len`
   --> tests/ui/other_misplaced.rs:35:5
    |
 35 |     #[cbor(other, rename = "rest")]

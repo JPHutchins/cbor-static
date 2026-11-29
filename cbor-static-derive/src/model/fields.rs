@@ -277,7 +277,7 @@ fn other(
                 key: None,
                 bytes: None,
                 borrow: None,
-                bound: None,
+                bound: bound @ (None | Some(Bound::Len(Len::AtMost(_)))),
                 with_module: None,
             },
         ) => Ok(Field {
@@ -287,12 +287,12 @@ fn other(
             fallback: Fallback::Type,
             omit_if_absent: true,
             bytes: false,
-            bound: None,
+            bound,
             with_module: None,
         }),
         (StructForm::Map { .. }, _) => Err(syn::Error::new(
             field.span(),
-            "cbor-static: an `other` field takes no other field attribute",
+            "cbor-static: an `other` field takes no other field attribute but `max_len`",
         )),
     }
 }

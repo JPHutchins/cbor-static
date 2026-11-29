@@ -365,6 +365,21 @@ fn at_least(bounded: &TokenStream, min_len: &syn::Expr, bytes: bool) -> TokenStr
     }
 }
 
+/// An `other` field's type as the trait its kinds come from: `Other`, or under `max_len`,
+/// `LimitedOther`.
+fn captured(field: &Field) -> TokenStream {
+    let ty = &field.ty;
+    match &field.bound {
+        Some(Bound::Len(Len::AtMost(max_len))) => {
+            quote!(__p::Limited<#ty, { #max_len }> as __p::LimitedOther)
+        }
+        None
+        | Some(
+            Bound::Len(Len::AtLeast(_) | Len::Between(..)) | Bound::Range(_) | Bound::Literal(_),
+        ) => quote!(#ty as __p::Other),
+    }
+}
+
 /// A named field's stack and depth under `which` trait: a `skip`ped field's take none, a flattened
 /// field's are its type's below its own frame, whose place its struct's frame takes, and an `other`
 /// field takes a frame only to write its entries back.
@@ -394,8 +409,8 @@ fn field_encode(field: &Field, site: Site, path: &TokenStream) -> TokenStream {
     match field.key {
         Key::Skipped => quote!(&__p::ENCODE_SKIPPED),
         Key::Other => {
-            let ty = &field.ty;
-            quote!(<#ty as __p::Other>::ENCODE_OTHER)
+            let captured = captured(field);
+            quote!(<#captured>::ENCODE_OTHER)
         }
         Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position | Key::Flattened => {
             field_kind(
@@ -427,7 +442,10 @@ fn field_decode(field: &Field, index: usize, site: Site, path: &TokenStream) -> 
         (Key::Skipped, Some(write)) => {
             quote!(&const { __p::DecKind::skipped(#write, __p::drop_fn::<#ty>()) })
         }
-        (Key::Other, _) => quote!(<#ty as __p::Other>::DECODE_OTHER),
+        (Key::Other, _) => {
+            let captured = captured(field);
+            quote!(<#captured>::DECODE_OTHER)
+        }
         (_, None) => field_kind(ty, field.coding(), via.as_ref(), Trait::Decode, path),
         (_, Some(write)) => {
             let kind = field_kind(ty, field.coding(), via.as_ref(), Trait::Decode, path);

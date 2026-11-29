@@ -461,7 +461,9 @@ pub mod __private {
         permuted, sorted,
     };
     pub use crate::lead::Lead;
-    pub use crate::limits::{Limit, Limited, LimitedBytes, LimitedDecode, encode_limited};
+    pub use crate::limits::{
+        Limit, Limited, LimitedBytes, LimitedDecode, LimitedOther, encode_limited,
+    };
     pub use crate::minimums::{
         AtLeast, AtLeastBytes, AtLeastDecode, encode_at_least, encode_between,
     };

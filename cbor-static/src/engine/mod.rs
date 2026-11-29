@@ -55,8 +55,6 @@ pub(crate) use decode::{
 };
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use encode::ENTRIES as ENCODE_ENTRIES;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -70,6 +68,8 @@ pub use encode::{
     WithEncoding,
 };
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use encode::{ENTRIES as ENCODE_ENTRIES, EntriesWithin};
 pub(crate) use encode::{EmbeddedEncoding, WrappedEncoding};
 #[cfg(feature = "alloc")]
 pub use glue::{AfterFn, SettleFn};
