@@ -3,6 +3,7 @@
 
 mod array;
 mod cbor_tag;
+mod counted;
 mod defaulted;
 mod described;
 mod elements;
@@ -34,6 +35,7 @@ use core::ptr;
 
 pub use array::ARRAY;
 pub use cbor_tag::CBOR_TAG;
+pub use counted::COUNTED;
 pub use defaulted::DEFAULTED;
 pub use described::SELF_DESCRIBED;
 pub use elements::ELEMENTS;

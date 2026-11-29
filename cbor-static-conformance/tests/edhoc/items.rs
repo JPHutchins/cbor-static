@@ -179,7 +179,7 @@ pub fn reencoded(item: Item, input: &[u8]) -> Result<Vec<u8>, Error> {
 
 /// The item, decoded as its kind's type under `profile` and re-encoded.
 pub fn reencoded_under(item: Item, input: &[u8], profile: Profile) -> Result<Vec<u8>, Error> {
-    use cbor_static_conformance::cose::{EncStructure, SigStructure1};
+    use cbor_static_conformance::cose::{EncStructure, SigStructure};
     use cbor_static_conformance::edhoc::{
         ConnectionId, Context2, Context3, Cred, Eads, ErrorMessage, IdCred, Info, Message1,
         Message2, Message3, Message4, Plaintext2, Plaintext3, Plaintext4, Suites, Th2Input,
@@ -208,7 +208,7 @@ pub fn reencoded_under(item: Item, input: &[u8], profile: Profile) -> Result<Vec
         Kind::Th3Input => resequenced::<TranscriptInput<Plaintext2>>(input, profile),
         Kind::Th4Input => resequenced::<TranscriptInput<Plaintext3>>(input, profile),
         Kind::Info => resequenced::<Info>(input, profile),
-        Kind::SigStructure => reencode_under::<SigStructure1>(input, profile),
+        Kind::SigStructure => reencode_under::<SigStructure>(input, profile),
         Kind::EncStructure => reencode_under::<EncStructure>(input, profile),
     }
 }

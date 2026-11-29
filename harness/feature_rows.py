@@ -56,6 +56,12 @@ FEATURES: Final = (
 	Feature(
 		"`#[cbor(array)]`", "array_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")
 	),
+	Feature(
+		"`skip_serializing_if` in `#[cbor(array)]` (element count)",
+		"counted",
+		"array_struct",
+		(f"{DECODE}::counted::COUNTED", f"{ENCODE}::counted::COUNTED"),
+	),
 	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature("tuple struct", "tuple_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature(

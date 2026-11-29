@@ -2,24 +2,28 @@ use cbor_static::{Cbor, Nullable};
 
 use super::header::{Label, Protected};
 
-/// RFC 9052 §4.4's `Sig_structure` with its `sign_protected`, for `COSE_Signature` and
-/// countersignatures. That element is optional mid-array, which an array struct cannot express,
-/// so the two shapes are two types.
+/// RFC 9052 §4.4's `Sig_structure`: with `sign_protected` for `COSE_Signature` and
+/// countersignatures, without it for `COSE_Sign1`. The element count says which.
 ///
 /// ```
 /// use cbor_static_conformance::cose::{Protected, SigContext, SigStructure};
 ///
-/// let structure = SigStructure {
+/// let signature = SigStructure {
 ///     context: SigContext::Signature,
 ///     body_protected: Protected(b""),
-///     sign_protected: Protected(b"\xa1\x01\x26"),
+///     sign_protected: Some(Protected(b"\xa1\x01\x26")),
 ///     external_aad: b"",
 ///     payload: b"x",
 /// };
 /// let mut out = [0u8; 32];
-/// let len = cbor_static::to_slice(&structure, &mut out)?;
-/// assert_eq!(cbor_static::from_slice::<SigStructure>(&out[..len])?, structure);
+/// let len = cbor_static::to_slice(&signature, &mut out)?;
+/// assert_eq!(cbor_static::from_slice::<SigStructure>(&out[..len])?, signature);
 /// assert_eq!(&out[..12], b"\x85\x69Signature\x40");
+///
+/// let signature1 = SigStructure { context: SigContext::Signature1, sign_protected: None, payload: b"", ..signature };
+/// let len = cbor_static::to_slice(&signature1, &mut out)?;
+/// assert_eq!(&out[..len], b"\x84\x6aSignature1\x40\x40\x40");
+/// assert_eq!(cbor_static::from_slice::<SigStructure>(&out[..len])?, signature1);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
@@ -28,33 +32,8 @@ pub struct SigStructure<'a> {
     pub context: SigContext,
     #[serde(borrow)]
     pub body_protected: Protected<'a>,
-    pub sign_protected: Protected<'a>,
-    pub external_aad: &'a [u8],
-    pub payload: &'a [u8],
-}
-
-/// RFC 9052 §4.4's `Sig_structure` without `sign_protected`, for `COSE_Sign1`.
-///
-/// ```
-/// use cbor_static_conformance::cose::{Protected, SigContext, SigStructure1};
-///
-/// let structure = SigStructure1 {
-///     context: SigContext::Signature1,
-///     body_protected: Protected(b""),
-///     external_aad: b"",
-///     payload: b"",
-/// };
-/// let mut out = [0u8; 32];
-/// let len = cbor_static::to_slice(&structure, &mut out)?;
-/// assert_eq!(&out[..len], b"\x84\x6aSignature1\x40\x40\x40");
-/// # Ok::<(), cbor_static::Error>(())
-/// ```
-#[derive(Cbor, Debug, PartialEq)]
-#[cbor(array)]
-pub struct SigStructure1<'a> {
-    pub context: SigContext,
-    #[serde(borrow)]
-    pub body_protected: Protected<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sign_protected: Option<Protected<'a>>,
     pub external_aad: &'a [u8],
     pub payload: &'a [u8],
 }

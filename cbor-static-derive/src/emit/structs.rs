@@ -49,7 +49,7 @@ pub fn structure(
         encode: encode_ops,
         decode: decode_ops,
         lead,
-    } = forms(form, &layout);
+    } = forms(form, fields.iter().any(|field| field.counted), &layout);
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
     let encode = impls(item, directions, Trait::Encode, |path| {
@@ -248,14 +248,15 @@ fn map_forms(
 }
 
 /// What a struct's form chooses: its encode ops, its decode ops (for a map, those its layout's
-/// keys need), and the class of its first byte.
+/// keys need; for an array, whether its element count decides its omissible fields), and the class
+/// of its first byte.
 struct Forms {
     encode: TokenStream,
     decode: TokenStream,
     lead: TokenStream,
 }
 
-fn forms(form: StructForm, layout: &TokenStream) -> Forms {
+fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
     match form {
         StructForm::Map { unknown } => {
             let deny = unknown == Unknown::Deny;
@@ -265,6 +266,11 @@ fn forms(form: StructForm, layout: &TokenStream) -> Forms {
                 lead: quote!(__p::Lead::MAP),
             }
         }
+        StructForm::Array if counted => Forms {
+            encode: quote!(&__p::ENCODE_COUNTED),
+            decode: quote!(&__p::DECODE_COUNTED),
+            lead: quote!(__p::Lead::ARRAY),
+        },
         StructForm::Array => Forms {
             encode: quote!(&__p::ENCODE_ARRAY),
             decode: quote!(&__p::DECODE_ARRAY),

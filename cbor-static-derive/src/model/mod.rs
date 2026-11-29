@@ -144,6 +144,9 @@ pub struct Field {
     pub key: Key,
     pub fallback: Fallback,
     pub omit_if_absent: bool,
+    /// `skip_serializing_if` in an `array` struct: omitted when absent, and present on decode when
+    /// the element count leaves room for it.
+    pub counted: bool,
     /// `#[cbor(bytes)]`: the type's byte-string encoding, not its own (#12 Q21).
     pub bytes: bool,
     /// `#[cbor(min_len = M)]` and `max_len = N`, `range` or `literal`.

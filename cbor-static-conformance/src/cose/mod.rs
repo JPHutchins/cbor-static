@@ -26,5 +26,5 @@ pub use key::{Key, KeySet};
 pub use message::{Encrypt, Encrypt0, Mac, Mac0, Message, Recipient, Sign, Sign1, Signature};
 pub use structure::{
     EncContext, EncStructure, KdfContext, MacContext, MacStructure, Nonce, PartyInfo, SigContext,
-    SigStructure, SigStructure1, SuppPubInfo,
+    SigStructure, SuppPubInfo,
 };

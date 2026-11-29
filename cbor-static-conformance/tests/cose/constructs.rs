@@ -4,7 +4,7 @@
 use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry};
 use cbor_static_conformance::cose::{
     ContentType, EncContext, Encrypt, HeaderMap, Headers, Key, KeySet, Label, Mac, Message, Nonce,
-    Protected, Recipient, SigStructure, SigStructure1, Sign, Sign1, Signature, SuppPubInfo,
+    Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
 };
 
 use crate::common::{encode, reencode};
@@ -57,9 +57,10 @@ fn a_type_choice_by_major_type_is_an_untagged_enum() {
 /// written as their names.
 #[test]
 fn a_choice_of_text_values_is_an_enum_of_names() {
-    let structure = SigStructure1 {
+    let structure = SigStructure {
         context: cbor_static_conformance::cose::SigContext::Signature1,
         body_protected: Protected(b""),
+        sign_protected: None,
         external_aad: b"",
         payload: b"",
     };
@@ -152,14 +153,41 @@ fn a_missing_nullable_last_element_is_a_missing_field() {
 }
 
 /// `[ context, body_protected, ? sign_protected, external_aad, payload ]`: an optional element
-/// before required ones has no array-struct form, so its two shapes are two types.
+/// before required ones takes `skip_serializing_if`, and the element count says whether it is
+/// there.
 #[test]
-fn an_optional_element_mid_array_is_two_types() {
-    let with = b"\x85\x69Signature\x40\x40\x40\x40";
-    let without = b"\x84\x6aSignature1\x40\x40\x40";
-    assert!(cbor_static::from_slice::<SigStructure>(with).is_ok());
-    assert!(cbor_static::from_slice::<SigStructure1>(without).is_ok());
-    assert!(cbor_static::from_slice::<SigStructure>(without).is_err());
+fn an_optional_element_mid_array_is_present_in_five_elements() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x85\x69Signature\x40\x41\x01\x40\x40")
+            .map(|structure| structure.sign_protected),
+        Ok(Some(Protected(b"\x01")))
+    );
+}
+
+#[test]
+fn an_optional_element_mid_array_is_absent_in_four_elements() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x84\x6aSignature1\x40\x41\x01\x40")
+            .map(|structure| (structure.sign_protected, structure.external_aad)),
+        Ok((None, b"\x01".as_slice()))
+    );
+}
+
+#[test]
+fn a_sig_structure_of_three_elements_is_a_missing_field() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x83\x6aSignature1\x40\x40").map_err(|e| e.kind),
+        Err(ErrorKind::MissingField)
+    );
+}
+
+#[test]
+fn a_sig_structure_of_six_elements_is_a_type_mismatch() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x86\x69Signature\x40\x40\x40\x40\x40")
+            .map_err(|e| e.kind),
+        Err(ErrorKind::TypeMismatch)
+    );
 }
 
 /// `COSE_recipient = [ Headers, ciphertext, ? recipients : [+ COSE_recipient] ]` refers to

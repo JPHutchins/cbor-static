@@ -448,14 +448,14 @@ pub mod __private {
         Admissible, Admits, Admitted, AdmittedDecode, Ranged, encode_admitted, literal, ranged,
     };
     pub use crate::engine::{
-        BYTEWISE, DECODE_ADJACENT, DECODE_ARRAY, DECODE_CBOR_TAG, DECODE_EXTERNAL, DECODE_INDEX,
-        DECODE_INTERNAL, DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT, DECODE_MAP_INT_DENY,
-        DECODE_MAP_MIXED, DECODE_MAP_MIXED_DENY, DECODE_UNTAGGED, DeterministicOps,
-        ENCODE_ADJACENT, ENCODE_ARRAY, ENCODE_CBOR_TAG, ENCODE_EXTERNAL, ENCODE_INDEX,
-        ENCODE_INTERNAL, ENCODE_MAP, ENCODE_SKIPPED, ENCODE_UNTAGGED, LENGTH_FIRST, Pending,
-        WithDecode, WithDecoding, WithEncode, WithEncoding, as_slice, assemble, drop_fn,
-        field_ptr_of, gathered, index_of, index_tag, offset, wraps, write_default, write_made,
-        write_tag,
+        BYTEWISE, DECODE_ADJACENT, DECODE_ARRAY, DECODE_CBOR_TAG, DECODE_COUNTED, DECODE_EXTERNAL,
+        DECODE_INDEX, DECODE_INTERNAL, DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT,
+        DECODE_MAP_INT_DENY, DECODE_MAP_MIXED, DECODE_MAP_MIXED_DENY, DECODE_UNTAGGED,
+        DeterministicOps, ENCODE_ADJACENT, ENCODE_ARRAY, ENCODE_CBOR_TAG, ENCODE_COUNTED,
+        ENCODE_EXTERNAL, ENCODE_INDEX, ENCODE_INTERNAL, ENCODE_MAP, ENCODE_SKIPPED,
+        ENCODE_UNTAGGED, LENGTH_FIRST, Pending, WithDecode, WithDecoding, WithEncode, WithEncoding,
+        as_slice, assemble, drop_fn, field_ptr_of, gathered, index_of, index_tag, offset, wraps,
+        write_default, write_made, write_tag,
     };
     pub use crate::keys::item_len as key_len;
     pub use crate::keys::{

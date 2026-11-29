@@ -77,3 +77,59 @@
 //!     count: u32,
 //! }
 //! ```
+//!
+//! # `skip_serializing_if = "Option::is_none"` in an `array` struct
+//!
+//! An `array` struct's `Option` fields are null when absent, and absent ones at its end are left
+//! out. Those that take `skip_serializing_if` are left out wherever they are, so that an optional
+//! element may come before required ones, as in COSE's `Sig_structure`. On decode, the element
+//! count says how many of them are present: the first ones in declaration order.
+//!
+//! ```
+//! use cbor_static::ErrorKind;
+//!
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Signed {
+//!     context: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     signer: Option<u8>,
+//!     payload: u8,
+//! }
+//!
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_slice(&Signed { context: 1, signer: None, payload: 3 }, &mut out)?;
+//! assert_eq!(&out[..len], b"\x82\x01\x03");
+//! assert_eq!(
+//!     cbor_static::from_slice::<Signed>(b"\x83\x01\x02\x03")?,
+//!     Signed { context: 1, signer: Some(2), payload: 3 }
+//! );
+//! assert_eq!(
+//!     cbor_static::from_slice::<Signed>(b"\x9f\x01\x03\xff").map_err(|e| e.kind),
+//!     Err(ErrorKind::Unsupported)
+//! );
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! An indefinite-length array's count is unknown at its head, so it is refused. The count cannot
+//! say which of two such fields is the present one, so, of `[a, ? b, c, ? d]`, a value with `d`
+//! but not `b` would be read back as another value, and encoding it is refused instead:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor)]
+//! #[cbor(array)]
+//! struct Twice {
+//!     a: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     b: Option<u8>,
+//!     c: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     d: Option<u8>,
+//! }
+//!
+//! assert_eq!(
+//!     cbor_static::to_slice(&Twice { a: 1, b: None, c: 3, d: Some(4) }, &mut [0u8; 8])
+//!         .map_err(|e| e.kind),
+//!     Err(cbor_static::ErrorKind::OutOfRange)
+//! );
+//! ```

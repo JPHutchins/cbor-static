@@ -201,11 +201,11 @@ fn a_uint_rejects_a_negative_integer() {
 /// form is the bytes and a second decode as a sequence.
 #[test]
 fn a_wrapped_sequence_is_decoded_a_second_time() {
-    use cbor_static_conformance::cose::SigStructure1;
+    use cbor_static_conformance::cose::SigStructure;
     use cbor_static_conformance::edhoc::Th2Input;
 
     assert_eq!(
-        cbor_static::from_slice::<SigStructure1>(b"\x84\x6aSignature1\x40\x44\x41\x01\x41\x02\x40")
+        cbor_static::from_slice::<SigStructure>(b"\x84\x6aSignature1\x40\x44\x41\x01\x41\x02\x40")
             .and_then(|signed| Th2Input::from_sequence(signed.external_aad)),
         Ok(Th2Input {
             g_y: b"\x01",

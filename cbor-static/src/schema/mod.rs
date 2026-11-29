@@ -404,6 +404,12 @@ impl Layout {
                 .unwrap_or(&[])
         })
     }
+
+    pub(crate) fn omissible(&self, index: u8) -> bool {
+        self.fields
+            .get(usize::from(index))
+            .is_some_and(|field| field.omit_if_absent)
+    }
 }
 
 /// The bytes of an identifier's item before its `name_at`, by its `name_len`: its initial byte, and

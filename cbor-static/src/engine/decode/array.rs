@@ -56,7 +56,7 @@ fn entry(
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "DecOps::child_done can fail")]
-fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
+pub(super) fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     frame.seen |= bit(frame.field);
     frame.field += 1;
     Ok(After::Entry)

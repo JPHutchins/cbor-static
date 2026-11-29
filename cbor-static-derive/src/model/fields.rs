@@ -115,6 +115,7 @@ pub fn fields_of<'a>(
                     StructForm::Map { .. } => attrs.skip_if_none,
                     StructForm::Array => absent_as_none,
                 },
+                counted: form == StructForm::Array && attrs.skip_if_none,
                 with_module: coded_with(
                     field,
                     attrs.with_module,
@@ -137,7 +138,19 @@ pub fn fields_of<'a>(
         .into_iter()
         .partition(|field| !matches!(field.key, Key::Skipped));
     distinct::keys(&kept)?;
-    Ok(kept.into_iter().chain(skipped).collect())
+    let counted = kept.iter().any(|field| field.counted);
+    Ok(kept
+        .into_iter()
+        .chain(skipped)
+        .map(|field| Field {
+            omit_if_absent: if counted {
+                field.counted || matches!(field.key, Key::Skipped)
+            } else {
+                field.omit_if_absent
+            },
+            ..field
+        })
+        .collect())
 }
 
 /// A field's key: `keys`' variant, its own `key` or `rename`, or its identifier under `rename_all`;
@@ -200,6 +213,7 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
                 written => written,
             },
             omit_if_absent: true,
+            counted: false,
             bytes: false,
             bound: None,
             with_module: None,
@@ -243,6 +257,7 @@ fn flattened(
             key: Key::Flattened,
             fallback: Fallback::Type,
             omit_if_absent: false,
+            counted: false,
             bytes: false,
             bound: None,
             with_module: None,
@@ -286,6 +301,7 @@ fn other(
             key: Key::Other,
             fallback: Fallback::Type,
             omit_if_absent: true,
+            counted: false,
             bytes: false,
             bound,
             with_module: None,
@@ -334,6 +350,7 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
                 key: Key::Position,
                 fallback: Fallback::Type,
                 omit_if_absent: false,
+                counted: false,
                 with_module: coded_with(field, with_module, [bytes.is_some(), bound.is_some()])?,
                 bytes: as_byte_string(bytes, &field.ty),
                 bound: bounded(
