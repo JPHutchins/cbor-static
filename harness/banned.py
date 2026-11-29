@@ -13,7 +13,8 @@ import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
-from harness.features import BY_TEMPLATE, built, fixture_name
+from harness.feature_rows import BY_TEMPLATE
+from harness.features import built, fixture_name
 from harness.features import fixture as feature_fixture
 from harness.gate import INFORMATIONAL_TARGET, load
 from harness.measure import (

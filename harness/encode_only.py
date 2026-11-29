@@ -6,7 +6,8 @@ so the check cannot pass blind.
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from harness.features import HEAPLESS, dependencies
+from harness.feature_rows import HEAPLESS
+from harness.features import dependencies
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, write_crate
 from harness.symbols import matched, names
 from harness.templates import render

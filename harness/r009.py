@@ -6,7 +6,7 @@ control, and each feature's cost, which is reported, not gated.
 import sys
 from typing import Final
 
-from harness.features import FEATURES
+from harness.feature_rows import FEATURES
 from harness.features import load as load_costs
 from harness.fit import fits
 from harness.gate import FIXED_ALLOWANCE, PROFILE_LABELS, Verdict, load, verdicts

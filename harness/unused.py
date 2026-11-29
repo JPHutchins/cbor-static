@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 from harness.backends.backend import ROOT, path_dependency, serde_bytes_dependency, serde_dependency
 from harness.backends.cbor_static import VARIANTS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
-from harness.features import ALLOC, FEATURES, fixture
+from harness.feature_rows import ALLOC, FEATURES
+from harness.features import fixture
 from harness.gate import load
 from harness.measure import (
 	CRATES,
