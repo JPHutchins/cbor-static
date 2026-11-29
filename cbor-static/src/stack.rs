@@ -63,6 +63,10 @@ impl<Children> Unlevel for Level<Children> {
     type Children = Children;
 }
 
+impl Unlevel for () {
+    type Children = ();
+}
+
 #[must_use]
 pub const fn deeper(a: usize, b: usize) -> usize {
     if a > b { a } else { b }

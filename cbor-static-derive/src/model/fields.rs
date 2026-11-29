@@ -93,7 +93,7 @@ pub fn fields_of<'a>(
             borrowed(field, attrs.borrow.as_deref())?;
             match attrs.role {
                 Role::Skip => return skip(field, ident, attrs),
-                Role::Flatten => return flattened(field, ident, form, attrs),
+                Role::Flatten => return flattened(field, ident, &attrs),
                 Role::Other => return other(field, ident, form, attrs),
                 Role::Keyed => {}
             }
@@ -225,33 +225,21 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
     }
 }
 
-/// A `flatten` field (#14 Q34): its type's entries join a map-form struct's own, so it has no key
-/// of its own and takes no other attribute.
-fn flattened(
-    field: &syn::Field,
-    ident: Ident,
-    form: StructForm,
-    attrs: FieldAttrs,
-) -> syn::Result<Field> {
-    match (form, attrs) {
-        (StructForm::Array, _) => Err(syn::Error::new(
-            field.span(),
-            "cbor-static: `flatten` joins a map, so an `array` struct takes none",
-        )),
-        (
-            StructForm::Map { .. },
-            FieldAttrs {
-                rename: None,
-                default: Fallback::Type,
-                skip_if_none: false,
-                role: _,
-                key: None,
-                bytes: None,
-                borrow: None,
-                bound: None,
-                with_module: None,
-            },
-        ) => Ok(Field {
+/// A `flatten` field: its type's entries join a map-form struct's own, or its elements an
+/// array-form struct's, so it has no key of its own and takes no other attribute.
+fn flattened(field: &syn::Field, ident: Ident, attrs: &FieldAttrs) -> syn::Result<Field> {
+    match attrs {
+        FieldAttrs {
+            rename: None,
+            default: Fallback::Type,
+            skip_if_none: false,
+            role: _,
+            key: None,
+            bytes: None,
+            borrow: None,
+            bound: None,
+            with_module: None,
+        } => Ok(Field {
             member: Member::Named(ident),
             ty: field.ty.clone(),
             key: Key::Flattened,
@@ -262,7 +250,7 @@ fn flattened(
             bound: None,
             with_module: None,
         }),
-        (StructForm::Map { .. }, _) => Err(syn::Error::new(
+        _ => Err(syn::Error::new(
             field.span(),
             "cbor-static: a `flatten` field takes no other field attribute",
         )),

@@ -7,6 +7,7 @@ mod order;
 mod params;
 mod shadows;
 mod sizes;
+mod splice;
 mod structs;
 mod withs;
 
@@ -33,6 +34,13 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
             order,
         } if fields.iter().any(flatten::flattened) => {
             flatten::flattening(item, fields, (*unknown, *order), directions)
+        }
+        Shape::Struct {
+            fields,
+            form: StructForm::Array,
+            order,
+        } if fields.iter().any(flatten::flattened) => {
+            splice::splicing(item, fields, *order, directions)
         }
         Shape::Struct {
             fields,

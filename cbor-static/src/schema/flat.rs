@@ -34,6 +34,20 @@ pub trait Flat<Direction> {
     type Names: Storage<u8> + 'static;
 }
 
+/// An array-form struct's elements, which an array-form struct flattening it splices into its own:
+/// the storage of one value per element, its flattened children's included, whether its element
+/// count decides its omissible `Option`s, and whether it has a `skip`ped field, which would sit
+/// among its parent's elements. The derive implements it in each direction it derives.
+#[diagnostic::on_unimplemented(
+    message = "cbor-static: `{Self}` is not an array-form struct, so an array-form struct cannot flatten it",
+    label = "flattened here"
+)]
+pub trait ArrayForm<Direction> {
+    type Entries<X: Copy + 'static>: Storage<X> + 'static;
+    const COUNTED: bool;
+    const SKIPS: bool;
+}
+
 /// A run of a flattening struct's entries, in declaration order: one of its own, placed in its own
 /// names, or a flattened field's, whose struct is at this offset and whose names follow.
 #[derive(Clone, Copy)]
@@ -105,6 +119,18 @@ pub const fn flattened(layout: Option<&'static Layout>) -> &'static Layout {
         Some(layout) => layout,
         None => panic!("cbor-static: a flattened field must be a map-form struct"),
     }
+}
+
+#[must_use]
+pub const fn holds_omissible(layout: &Layout) -> bool {
+    let mut field = 0;
+    while field < layout.fields.len() {
+        if layout.fields[field].omit_if_absent {
+            return true;
+        }
+        field += 1;
+    }
+    false
 }
 
 mod sealed {

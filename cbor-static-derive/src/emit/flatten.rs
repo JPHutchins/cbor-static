@@ -135,7 +135,7 @@ fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
     .into_iter()
     .filter(|(which, _)| derives(directions, *which))
     .map(|(_, direction)| {
-        let entries = storage(fields, &direction, &quote!(__CborX));
+        let entries = storage(fields, &quote!(__p::Flat<#direction>), &quote!(__CborX));
         let names = fields.iter().filter(|field| flattened(field)).fold(
             quote!([u8; LAYOUT_NAMES.len()]),
             |names, field| {
@@ -212,15 +212,15 @@ fn built(
 }
 
 /// The type of one value per entry of `fields`, in declaration order, each flattened field's
-/// entries in its place.
-fn storage(fields: &[Field], direction: &TokenStream, element: &TokenStream) -> TokenStream {
+/// entries, as its type's `form` names them, in its place.
+pub fn storage(fields: &[Field], form: &TokenStream, element: &TokenStream) -> TokenStream {
     fields
         .iter()
         .rev()
         .fold(quote!([#element; 0]), |rest, field| {
             let ty = &field.ty;
             if flattened(field) {
-                quote!(__p::Concat<<#ty as __p::Flat<#direction>>::Entries<#element>, #rest>)
+                quote!(__p::Concat<<#ty as #form>::Entries<#element>, #rest>)
             } else {
                 quote!(__p::Concat<[#element; 1], #rest>)
             }
@@ -228,7 +228,7 @@ fn storage(fields: &[Field], direction: &TokenStream, element: &TokenStream) -> 
 }
 
 /// A flattened field's layout, from its type's descriptor in the direction `which`.
-fn child_layout(field: &Field, which: Trait, path: &TokenStream) -> TokenStream {
+pub fn child_layout(field: &Field, which: Trait, path: &TokenStream) -> TokenStream {
     let ty = &field.ty;
     match which {
         Trait::Encode => quote!(__p::flattened(__p::EncKind::layout(<#ty as #path>::ENCODE))),
@@ -241,6 +241,6 @@ pub fn flattened(field: &Field) -> bool {
     matches!(field.key, Key::Flattened)
 }
 
-fn name(field: &Field) -> String {
+pub fn name(field: &Field) -> String {
     field.member.to_token_stream().to_string()
 }

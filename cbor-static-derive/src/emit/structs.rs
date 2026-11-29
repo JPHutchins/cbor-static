@@ -3,6 +3,7 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 
+use super::splice::array_forms;
 use super::{
     Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
     field_decode, field_encode, field_kind, field_stack, generic, helpers, impls, joined, key,
@@ -69,11 +70,7 @@ pub fn structure(
         let checks = admitted(mode, parts.clone());
         let kind = quote!(__p::EncKind::Struct { ops: #encode_ops, layout: #layout, kinds: #kinds, field_ptr: None });
         Body {
-            kind: if checks.is_empty() {
-                quote!(&#kind)
-            } else {
-                quote!(&{ #checks #kind })
-            },
+            kind: quote!(&{ #checks #kind }),
             stack,
             depth,
             lead: lead.clone(),
@@ -107,6 +104,7 @@ pub fn structure(
     });
     let labels = labels(fields);
     let map_form = map_forms(item, fields, form, directions);
+    let array_form = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
     let helpers = helpers(item, fields, &params, directions);
     quote! {
         #layout_consts
@@ -115,6 +113,7 @@ pub fn structure(
         #helpers
         #encode
         #decode
+        #array_form
     }
 }
 

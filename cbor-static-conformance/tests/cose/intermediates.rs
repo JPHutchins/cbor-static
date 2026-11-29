@@ -211,7 +211,7 @@ fn built(
     match (&step.role, step.at, decoded) {
         (Role::ToBeSign, "", Message::Sign1(sign1)) => bytes(&SigStructure {
             context: SigContext::Signature1,
-            body_protected: sign1.protected,
+            body_protected: sign1.headers.protected,
             sign_protected: None,
             external_aad: vector.external_aad,
             payload: message_layer.content,
@@ -305,7 +305,7 @@ fn countersigned(
             SigContext::CounterSignature,
             countersignatures(header(signed, 7)?)?
                 .get(index)
-                .map(|signature| signature.protected)
+                .map(|signature| signature.headers.protected)
                 .ok_or("too few countersignatures")?,
         ),
         Countersignature::Bare => {

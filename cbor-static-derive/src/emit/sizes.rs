@@ -128,14 +128,25 @@ fn flattened(ty: &TokenStream, field: &Field) -> (TokenStream, TokenStream) {
     )
 }
 
+/// An array of `fields`' elements, each flattened field's in its place.
 fn array(fields: &[Field]) -> TokenStream {
-    let written: Vec<_> = fields
+    let (counts, written): (Vec<_>, Vec<_>) = fields
         .iter()
         .filter(|field| !matches!(field.key, Key::Skipped))
-        .map(value)
-        .collect();
-    let count = written.len();
-    quote!(__p::head_len(#count as u64) #(+ #written)*)
+        .map(|field| match field.key {
+            Key::Flattened => {
+                let ty = &field.ty;
+                flattened(&quote!(#ty), field)
+            }
+            Key::Text(_)
+            | Key::Int(_)
+            | Key::Label { .. }
+            | Key::Position
+            | Key::Skipped
+            | Key::Other => (quote!(1), value(field)),
+        })
+        .unzip();
+    quote!(__p::head_len((0 #(+ #counts)*) as u64) #(+ #written)*)
 }
 
 fn null() -> TokenStream {

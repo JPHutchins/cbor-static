@@ -1,0 +1,71 @@
+error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
+ --> tests/ui/flatten_map_in_array.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ flattened here
+  |
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is not implemented for `Map`
+ --> tests/ui/flatten_map_in_array.rs:2:1
+  |
+2 | struct Map {
+  | ^^^^^^^^^^
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is implemented for `FlattensAMap`
+ --> tests/ui/flatten_map_in_array.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
+ --> tests/ui/flatten_map_in_array.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ flattened here
+  |
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is not implemented for `Map`
+ --> tests/ui/flatten_map_in_array.rs:2:1
+  |
+2 | struct Map {
+  | ^^^^^^^^^^
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is implemented for `FlattensAMap`
+ --> tests/ui/flatten_map_in_array.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
+  --> tests/ui/flatten_map_in_array.rs:10:10
+   |
+10 |     map: Map,
+   |          ^^^ flattened here
+   |
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is not implemented for `Map`
+  --> tests/ui/flatten_map_in_array.rs:2:1
+   |
+ 2 | struct Map {
+   | ^^^^^^^^^^
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is implemented for `FlattensAMap`
+  --> tests/ui/flatten_map_in_array.rs:6:10
+   |
+ 6 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
+  --> tests/ui/flatten_map_in_array.rs:10:10
+   |
+10 |     map: Map,
+   |          ^^^ flattened here
+   |
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is not implemented for `Map`
+  --> tests/ui/flatten_map_in_array.rs:2:1
+   |
+ 2 | struct Map {
+   | ^^^^^^^^^^
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is implemented for `FlattensAMap`
+  --> tests/ui/flatten_map_in_array.rs:6:10
+   |
+ 6 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

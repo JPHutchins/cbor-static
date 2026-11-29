@@ -10,7 +10,7 @@ use crate::engine::{
 };
 use crate::lead::Lead;
 
-pub use flat::{Concat, Flat, Run, Storage, entries, flattened};
+pub use flat::{ArrayForm, Concat, Flat, Run, Storage, entries, flattened, holds_omissible};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use kinds::MapGlue;
 pub use kinds::{DecKind, DecVariant, EncKind, Payload};

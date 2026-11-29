@@ -62,6 +62,7 @@ FEATURES: Final = (
 		"array_struct",
 		(f"{DECODE}::counted::COUNTED", f"{ENCODE}::counted::COUNTED"),
 	),
+	Feature("`flatten` in `#[cbor(array)]` (descriptors only)", "spliced", "array_struct", ()),
 	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature("tuple struct", "tuple_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature(

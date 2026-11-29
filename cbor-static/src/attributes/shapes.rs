@@ -78,6 +78,71 @@
 //! }
 //! ```
 //!
+//! In an `array` struct, a field whose type is a derived `array` struct brings that struct's
+//! elements into its own array, in its place, as COSE's `Headers` group joins each message array:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Headers<'a> {
+//!     protected: &'a [u8],
+//!     kid: u8,
+//! }
+//!
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Signed<'a> {
+//!     #[serde(flatten)]
+//!     headers: Headers<'a>,
+//!     signature: &'a [u8],
+//! }
+//!
+//! let signed = Signed { headers: Headers { protected: b"", kid: 7 }, signature: b"\x01" };
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_slice(&signed, &mut out)?;
+//! assert_eq!(&out[..len], b"\x83\x40\x07\x41\x01");
+//! assert_eq!(cbor_static::from_slice::<Signed>(&out[..len])?, signed);
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! There, the field's type must be a struct encoded as an array:
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! struct Map {
+//!     x: u8,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Signed {
+//!     #[serde(flatten)]
+//!     map: Map,
+//! }
+//! ```
+//!
+//! with no `skip`ped field, which would sit among its parent's elements:
+//!
+//! ```compile_fail,E0080
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Child {
+//!     x: u8,
+//!     #[serde(skip)]
+//!     cached: u8,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Parent {
+//!     #[serde(flatten)]
+//!     child: Child,
+//!     y: u8,
+//! }
+//!
+//! let _ = cbor_static::to_slice(&Parent { child: Child { x: 1, cached: 0 }, y: 2 }, &mut [0u8; 8]);
+//! ```
+//!
 //! # `skip_serializing_if = "Option::is_none"` in an `array` struct
 //!
 //! An `array` struct's `Option` fields are null when absent, and absent ones at its end are left
@@ -109,6 +174,35 @@
 //!     Err(ErrorKind::Unsupported)
 //! );
 //! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! A flattened struct's such fields count in its parent's array, so a parent that flattens one is
+//! counted too, and it cannot also flatten a struct whose absent `Option`s are null instead:
+//!
+//! ```compile_fail,E0080
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Counted {
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     a: Option<u8>,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Nulled {
+//!     b: Option<u8>,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Both {
+//!     #[serde(flatten)]
+//!     counted: Counted,
+//!     #[serde(flatten)]
+//!     nulled: Nulled,
+//! }
+//!
+//! let _ = cbor_static::to_slice(&Both { counted: Counted { a: None }, nulled: Nulled { b: None } }, &mut [0u8; 8]);
 //! ```
 //!
 //! An indefinite-length array's count is unknown at its head, so it is refused. The count cannot

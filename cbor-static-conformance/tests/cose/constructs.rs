@@ -3,8 +3,8 @@
 
 use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry};
 use cbor_static_conformance::cose::{
-    ContentType, EncContext, Encrypt, HeaderMap, Headers, Key, KeySet, Label, Mac, Message, Nonce,
-    Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
+    ContentType, EncContext, Encrypt, GenericHeaders, HeaderMap, Key, KeySet, Label, Mac, Message,
+    Nonce, Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
 };
 
 use crate::common::{encode, reencode};
@@ -80,23 +80,23 @@ fn a_choice_of_text_values_is_an_enum_of_names() {
 fn an_array_of_named_entries_is_an_array_struct() {
     let sign1: Sign1 = cbor_static::from_slice(b"\x84\x41\xa0\xa0\x40\x41\x00").expect("decodes");
     assert_eq!(
-        (sign1.protected, sign1.signature),
+        (sign1.headers.protected, sign1.signature),
         (Protected(b"\xa0"), b"\x00".as_slice())
     );
 }
 
 /// `Headers = ( protected : ..., unprotected : header_map )`, a group spliced into every
-/// message's array. An array struct cannot splice another, so each message declares the group's
-/// two fields itself.
+/// message's array: one array struct, `Headers`, which each message flattens.
 #[test]
-fn a_group_spliced_into_an_array_is_declared_in_each_struct() {
+fn a_group_spliced_into_an_array_is_flattened() {
     let signature: Signature =
         cbor_static::from_slice(b"\x83\x40\xa1\x04\x41\x31\x40").expect("decodes");
     let sign1: Sign1 =
         cbor_static::from_slice(b"\x84\x40\xa1\x04\x41\x31\xf6\x40").expect("decodes");
+    assert_eq!(signature.headers, sign1.headers);
     assert_eq!(
-        (signature.protected, &signature.unprotected),
-        (sign1.protected, &sign1.unprotected)
+        encode(&sign1.headers).expect("encodes"),
+        b"\x82\x40\xa1\x04\x41\x31"
     );
 }
 
@@ -249,7 +249,7 @@ fn an_empty_nested_recipient_array_is_out_of_range() {
 #[test]
 fn an_empty_crit_is_out_of_range() {
     assert_eq!(
-        cbor_static::from_slice::<Headers>(b"\xa1\x02\x80").map_err(|e| e.kind),
+        cbor_static::from_slice::<GenericHeaders>(b"\xa1\x02\x80").map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)
     );
 }
@@ -257,7 +257,7 @@ fn an_empty_crit_is_out_of_range() {
 /// One label is `crit`'s fewest.
 #[test]
 fn a_crit_of_one_label_decodes() {
-    let headers: Headers = cbor_static::from_slice(b"\xa1\x02\x81\x01").expect("decodes");
+    let headers: GenericHeaders = cbor_static::from_slice(b"\xa1\x02\x81\x01").expect("decodes");
     assert_eq!(headers.crit.map(|labels| labels.len()), Some(1));
 }
 
@@ -299,7 +299,7 @@ fn encoding_an_empty_signature_array_is_out_of_range() {
 #[test]
 fn a_map_with_known_and_wildcard_entries_is_fields_and_other() {
     let written = b"\xa2\x01\x26\x20\x01";
-    let typed: Headers = cbor_static::from_slice(written).expect("decodes");
+    let typed: GenericHeaders = cbor_static::from_slice(written).expect("decodes");
     assert_eq!(typed.alg, Some(Label::int(-7)));
     assert_eq!(
         typed
@@ -346,7 +346,7 @@ fn a_group_spliced_into_a_map_is_a_flattened_struct() {
 /// is a check after decoding.
 #[test]
 fn a_group_choice_is_options_and_a_check_after_decoding() {
-    let both: Headers = cbor_static::from_slice(b"\xa2\x05\x40\x06\x40").expect("decodes");
+    let both: GenericHeaders = cbor_static::from_slice(b"\xa2\x05\x40\x06\x40").expect("decodes");
     assert!(both.iv.is_some() && both.partial_iv.is_some());
 }
 

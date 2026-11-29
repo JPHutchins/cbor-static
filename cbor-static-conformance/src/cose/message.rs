@@ -43,9 +43,8 @@ pub enum Message<'a> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Sign<'a> {
-    #[serde(borrow)]
-    pub protected: Protected<'a>,
-    pub unprotected: HeaderMap<'a>,
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
     pub payload: Nullable<&'a [u8]>,
     #[cbor(min_len = 1)]
     pub signatures: Vec<Signature<'a>, LAYER>,
@@ -63,9 +62,8 @@ pub struct Sign<'a> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Signature<'a> {
-    #[serde(borrow)]
-    pub protected: Protected<'a>,
-    pub unprotected: HeaderMap<'a>,
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
     pub signature: &'a [u8],
 }
 
@@ -83,9 +81,8 @@ pub struct Signature<'a> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Sign1<'a, Payload = Nullable<&'a [u8]>> {
-    #[serde(borrow)]
-    pub protected: Protected<'a>,
-    pub unprotected: HeaderMap<'a>,
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
     pub payload: Payload,
     pub signature: &'a [u8],
 }
@@ -102,9 +99,8 @@ pub struct Sign1<'a, Payload = Nullable<&'a [u8]>> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Encrypt<'a> {
-    #[serde(borrow)]
-    pub protected: Protected<'a>,
-    pub unprotected: HeaderMap<'a>,
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
     pub ciphertext: Nullable<&'a [u8]>,
     #[cbor(min_len = 1)]
     pub recipients: Vec<Recipient<'a, Recipient<'a>>, LAYER>,
@@ -126,9 +122,8 @@ pub struct Encrypt<'a> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Recipient<'a, Inner = RawCbor<'a>> {
-    #[serde(borrow)]
-    pub protected: Protected<'a>,
-    pub unprotected: HeaderMap<'a>,
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
     pub ciphertext: Nullable<&'a [u8]>,
     #[cbor(min_len = 1)]
     pub recipients: Option<Vec<Inner, LAYER>>,
@@ -147,9 +142,8 @@ pub struct Recipient<'a, Inner = RawCbor<'a>> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Encrypt0<'a> {
-    #[serde(borrow)]
-    pub protected: Protected<'a>,
-    pub unprotected: HeaderMap<'a>,
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
     pub ciphertext: Nullable<&'a [u8]>,
 }
 
@@ -165,9 +159,8 @@ pub struct Encrypt0<'a> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Mac<'a> {
-    #[serde(borrow)]
-    pub protected: Protected<'a>,
-    pub unprotected: HeaderMap<'a>,
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
     pub payload: Nullable<&'a [u8]>,
     pub tag: &'a [u8],
     #[cbor(min_len = 1)]
@@ -186,9 +179,26 @@ pub struct Mac<'a> {
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
 pub struct Mac0<'a> {
+    #[serde(flatten)]
+    pub headers: Headers<'a>,
+    pub payload: Nullable<&'a [u8]>,
+    pub tag: &'a [u8],
+}
+
+/// RFC 9052 §3's `Headers`: the protected and unprotected buckets that begin every message's
+/// array, which each message flattens.
+///
+/// ```
+/// use cbor_static_conformance::cose::{Protected, Sign1};
+///
+/// let sign1: Sign1 = cbor_static::from_slice(b"\x84\x41\xa0\xa1\x04\x41\x31\xf6\x40")?;
+/// assert_eq!((sign1.headers.protected, sign1.headers.unprotected.len()), (Protected(b"\xa0"), 1));
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+#[derive(Cbor, Clone, Debug, PartialEq)]
+#[cbor(array)]
+pub struct Headers<'a> {
     #[serde(borrow)]
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
-    pub payload: Nullable<&'a [u8]>,
-    pub tag: &'a [u8],
 }

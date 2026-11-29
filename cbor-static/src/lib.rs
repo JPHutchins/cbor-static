@@ -471,8 +471,9 @@ pub mod __private {
     };
     pub use crate::resumable::resumable;
     pub use crate::schema::{
-        Assemble, Concat, DecKind, DecVariant, Decoding, EncKind, Encoding, EnumGlue, FieldLayout,
-        Flat, Layout, MakeDefault, MapForm, Order, Other, Run, entries, flattened, map_form,
+        ArrayForm, Assemble, Concat, DecKind, DecVariant, Decoding, EncKind, Encoding, EnumGlue,
+        FieldLayout, Flat, Layout, MakeDefault, MapForm, Order, Other, Run, entries, flattened,
+        holds_omissible, map_form,
     };
     pub use crate::sizes::{ByteCapacity, container_len, head_len, larger};
     pub use crate::stack::{Level, Unlevel, Widest, deeper};
