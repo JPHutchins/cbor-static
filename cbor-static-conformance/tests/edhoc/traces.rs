@@ -47,10 +47,10 @@ fn associated_data_is(structure: &[u8], th: &[u8]) {
 /// RFC 9528 §5.3.2: the message to be signed is COSE's `Sig_structure` over `<< ID_CRED_R >>`,
 /// `<< TH_2, CRED_R, ? EAD_2 >>` and `MAC_2`; §5.4.2 likewise for message 3.
 fn signs(signed: &[u8], id_cred: &[u8], transcript: &[&[u8]], mac: &[u8]) {
-    use cbor_static_conformance::cose::SigStructure1;
+    use cbor_static_conformance::cose::SigStructure;
 
     assert_eq!(
-        cbor_static::from_slice::<SigStructure1>(signed).map(|structure| (
+        cbor_static::from_slice::<SigStructure>(signed).map(|structure| (
             structure.body_protected.0,
             structure.external_aad.to_vec(),
             structure.payload
@@ -334,7 +334,8 @@ fn section_3_cred_i_confirms_its_kid() {
 fn section_3_negotiates_its_suite_through_an_error() {
     use cbor_static_conformance::edhoc::{ErrorMessage, Message1, Suites};
 
-    let error = ErrorMessage::from_sequence(rfc9529!(section_3_2_error)).expect("decodes");
+    let error =
+        cbor_static::from_sequence::<ErrorMessage>(rfc9529!(section_3_2_error)).expect("decodes");
     let suites_i = |message| Message1::from_sequence(message).map(|message| message.suites_i);
     let Ok(Suites::One(supported)) = cbor_static::from_slice::<Suites>(error.err_info.as_bytes())
     else {

@@ -10,7 +10,9 @@ use crate::engine::{
 };
 use crate::lead::Lead;
 
-pub use flat::{Concat, Flat, Run, Storage, entries, flattened};
+pub use flat::{
+    ArrayForm, Concat, Flat, Run, Storage, entries, flattened, holds_omissible, holds_written,
+};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use kinds::MapGlue;
 pub use kinds::{DecKind, DecVariant, EncKind, Payload};
@@ -403,6 +405,12 @@ impl Layout {
                 .get(start..usize::from(field.name_at) + usize::from(field.name_len))
                 .unwrap_or(&[])
         })
+    }
+
+    pub(crate) fn omissible(&self, index: u8) -> bool {
+        self.fields
+            .get(usize::from(index))
+            .is_some_and(|field| field.omit_if_absent)
     }
 }
 

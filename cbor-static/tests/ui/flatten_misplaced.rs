@@ -4,13 +4,6 @@ struct Child {
 }
 
 #[derive(cbor_static::Cbor)]
-#[cbor(array)]
-struct InArray {
-    #[serde(flatten)]
-    child: Child,
-}
-
-#[derive(cbor_static::Cbor)]
 enum InVariant {
     A {
         #[serde(flatten)]

@@ -77,3 +77,235 @@
 //!     count: u32,
 //! }
 //! ```
+//!
+//! In an `array` struct, a field whose type is a derived `array` struct brings that struct's
+//! elements into its own array, in its place, as COSE's `Headers` group joins each message array:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Headers<'a> {
+//!     protected: &'a [u8],
+//!     kid: u8,
+//! }
+//!
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Signed<'a> {
+//!     #[serde(flatten)]
+//!     headers: Headers<'a>,
+//!     signature: &'a [u8],
+//! }
+//!
+//! let signed = Signed { headers: Headers { protected: b"", kid: 7 }, signature: b"\x01" };
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_slice(&signed, &mut out)?;
+//! assert_eq!(&out[..len], b"\x83\x40\x07\x41\x01");
+//! assert_eq!(cbor_static::from_slice::<Signed>(&out[..len])?, signed);
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! There, the field's type must be a struct encoded as an array:
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! struct Map {
+//!     x: u8,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Signed {
+//!     #[serde(flatten)]
+//!     map: Map,
+//! }
+//! ```
+//!
+//! with no `skip`ped field, which would sit among its parent's elements:
+//!
+//! ```compile_fail,E0080
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Child {
+//!     x: u8,
+//!     #[serde(skip)]
+//!     cached: u8,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Parent {
+//!     #[serde(flatten)]
+//!     child: Child,
+//!     y: u8,
+//! }
+//!
+//! let _ = cbor_static::to_slice(&Parent { child: Child { x: 1, cached: 0 }, y: 2 }, &mut [0u8; 8]);
+//! ```
+//!
+//! # `skip_serializing_if = "Option::is_none"` in an `array` struct
+//!
+//! An `array` struct's `Option` fields are null when absent, and absent ones at its end are left
+//! out. Those that take `skip_serializing_if` are left out wherever they are, so that an optional
+//! element may come before required ones, as in COSE's `Sig_structure`. On decode, the element
+//! count says how many of them are present: the first ones in declaration order.
+//!
+//! ```
+//! use cbor_static::ErrorKind;
+//!
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Signed {
+//!     context: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     signer: Option<u8>,
+//!     payload: u8,
+//! }
+//!
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_slice(&Signed { context: 1, signer: None, payload: 3 }, &mut out)?;
+//! assert_eq!(&out[..len], b"\x82\x01\x03");
+//! assert_eq!(
+//!     cbor_static::from_slice::<Signed>(b"\x83\x01\x02\x03")?,
+//!     Signed { context: 1, signer: Some(2), payload: 3 }
+//! );
+//! assert_eq!(
+//!     cbor_static::from_slice::<Signed>(b"\x9f\x01\x03\xff").map_err(|e| e.kind),
+//!     Err(ErrorKind::Unsupported)
+//! );
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! A flattened struct's such fields count in its parent's array, so a parent that flattens one is
+//! counted too, and it cannot also flatten a struct whose absent `Option`s are null instead:
+//!
+//! ```compile_fail,E0080
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Counted {
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     a: Option<u8>,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Nulled {
+//!     b: Option<u8>,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Both {
+//!     #[serde(flatten)]
+//!     counted: Counted,
+//!     #[serde(flatten)]
+//!     nulled: Nulled,
+//! }
+//!
+//! let _ = cbor_static::to_slice(&Both { counted: Counted { a: None }, nulled: Nulled { b: None } }, &mut [0u8; 8]);
+//! ```
+//!
+//! An indefinite-length array's count is unknown at its head, so it is refused. The count cannot
+//! say which of two such fields is the present one, so, of `[a, ? b, c, ? d]`, a value with `d`
+//! but not `b` would be read back as another value, and encoding it is refused instead:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor)]
+//! #[cbor(array)]
+//! struct Twice {
+//!     a: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     b: Option<u8>,
+//!     c: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     d: Option<u8>,
+//! }
+//!
+//! assert_eq!(
+//!     cbor_static::to_slice(&Twice { a: 1, b: None, c: 3, d: Some(4) }, &mut [0u8; 8])
+//!         .map_err(|e| e.kind),
+//!     Err(cbor_static::ErrorKind::OutOfRange)
+//! );
+//! ```
+//!
+//! # `sequence`
+//!
+//! A struct whose fields are consecutive top-level items, with no array around them: an RFC 8742
+//! CBOR sequence, as EDHOC sends its messages. It is the `array` form without the head, so its
+//! trailing absent `Option`s are left out, its `skip_serializing_if` fields follow the element
+//! count, and its `flatten` fields splice `array` structs. On decode its items run to the input's
+//! end, one per field at most. It is coded only whole, by [`crate::to_sequence`],
+//! [`crate::from_sequence`] and their siblings, or as the contents of a [`crate::Wrapped`]:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(sequence)]
+//! struct Info<'a> {
+//!     label: i8,
+//!     context: &'a [u8],
+//!     length: u8,
+//! }
+//!
+//! let info = Info { label: 10, context: b"", length: 32 };
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_sequence(&info, &mut out)?;
+//! assert_eq!(&out[..len], b"\x0a\x40\x18\x20");
+//! assert_eq!(cbor_static::from_sequence::<Info>(&out[..len])?, info);
+//!
+//! let len = cbor_static::to_slice(&cbor_static::Wrapped(info), &mut out)?;
+//! assert_eq!(&out[..len], b"\x44\x0a\x40\x18\x20");
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! A sequence always writes a field, or its encoding could be no bytes at all, which no decoder
+//! reads:
+//!
+//! ```compile_fail,E0080
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Absent {
+//!     a: Option<u8>,
+//! }
+//!
+//! let _ = cbor_static::to_sequence(&Absent { a: None }, &mut [0u8; 4]);
+//! ```
+//!
+//! A sequence is no item, so it implements neither `Encode` nor `Decode`, and it nests in no other
+//! type: not in an `Option`,
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Group {
+//!     a: u8,
+//! }
+//!
+//! let _ = cbor_static::to_slice(&Some(Group { a: 1 }), &mut [0u8; 4]);
+//! ```
+//!
+//! nor an array,
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Decode)]
+//! #[cbor(sequence)]
+//! struct Group {
+//!     a: u8,
+//! }
+//!
+//! let _ = cbor_static::from_slice::<[Group; 2]>(b"\x82\x01\x02");
+//! ```
+//!
+//! nor a struct's field (with `alloc`, [`crate::SequenceEncode`] shows a `Vec` too):
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Group {
+//!     a: u8,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! struct Holder {
+//!     group: Group,
+//! }
+//! ```

@@ -92,8 +92,15 @@ pub fn fields_of<'a>(
                 .ok_or_else(|| syn::Error::new(field.span(), "unnamed field"))?;
             borrowed(field, attrs.borrow.as_deref())?;
             match attrs.role {
+                Role::Skip if form == StructForm::Sequence => {
+                    return Err(syn::Error::new(
+                        field.span(),
+                        "cbor-static: a `sequence` struct reads an item into each field, so it \
+                         takes no `skip`ped field",
+                    ));
+                }
                 Role::Skip => return skip(field, ident, attrs),
-                Role::Flatten => return flattened(field, ident, form, attrs),
+                Role::Flatten => return flattened(field, ident, &attrs),
                 Role::Other => return other(field, ident, form, attrs),
                 Role::Keyed => {}
             }
@@ -113,8 +120,10 @@ pub fn fields_of<'a>(
                 key,
                 omit_if_absent: match form {
                     StructForm::Map { .. } => attrs.skip_if_none,
-                    StructForm::Array => absent_as_none,
+                    StructForm::Array | StructForm::Sequence => absent_as_none,
                 },
+                counted: matches!(form, StructForm::Array | StructForm::Sequence)
+                    && attrs.skip_if_none,
                 with_module: coded_with(
                     field,
                     attrs.with_module,
@@ -137,7 +146,19 @@ pub fn fields_of<'a>(
         .into_iter()
         .partition(|field| !matches!(field.key, Key::Skipped));
     distinct::keys(&kept)?;
-    Ok(kept.into_iter().chain(skipped).collect())
+    let counted = kept.iter().any(|field| field.counted);
+    Ok(kept
+        .into_iter()
+        .chain(skipped)
+        .map(|field| Field {
+            omit_if_absent: if counted {
+                field.counted || matches!(field.key, Key::Skipped)
+            } else {
+                field.omit_if_absent
+            },
+            ..field
+        })
+        .collect())
 }
 
 /// A field's key: `keys`' variant, its own `key` or `rename`, or its identifier under `rename_all`;
@@ -151,10 +172,10 @@ fn key(
     rename: Option<String>,
 ) -> Result<Key, &'static str> {
     match (form, keys, key, rename) {
-        (StructForm::Array, _, None, None) => Ok(Key::Position),
-        (StructForm::Array, ..) => {
-            Err("cbor-static: `array` fields are positional and take no `key` or `rename`")
-        }
+        (StructForm::Array | StructForm::Sequence, _, None, None) => Ok(Key::Position),
+        (StructForm::Array | StructForm::Sequence, ..) => Err(
+            "cbor-static: `array` and `sequence` fields are positional and take no `key` or `rename`",
+        ),
         (_, Some(label), None, None) => Ok(Key::Label {
             label: label.clone(),
             variant: camel(ident),
@@ -200,6 +221,7 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
                 written => written,
             },
             omit_if_absent: true,
+            counted: false,
             bytes: false,
             bound: None,
             with_module: None,
@@ -211,43 +233,32 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
     }
 }
 
-/// A `flatten` field (#14 Q34): its type's entries join a map-form struct's own, so it has no key
-/// of its own and takes no other attribute.
-fn flattened(
-    field: &syn::Field,
-    ident: Ident,
-    form: StructForm,
-    attrs: FieldAttrs,
-) -> syn::Result<Field> {
-    match (form, attrs) {
-        (StructForm::Array, _) => Err(syn::Error::new(
-            field.span(),
-            "cbor-static: `flatten` joins a map, so an `array` struct takes none",
-        )),
-        (
-            StructForm::Map { .. },
-            FieldAttrs {
-                rename: None,
-                default: Fallback::Type,
-                skip_if_none: false,
-                role: _,
-                key: None,
-                bytes: None,
-                borrow: None,
-                bound: None,
-                with_module: None,
-            },
-        ) => Ok(Field {
+/// A `flatten` field: its type's entries join a map-form struct's own, or its elements an
+/// array-form struct's, so it has no key of its own and takes no other attribute.
+fn flattened(field: &syn::Field, ident: Ident, attrs: &FieldAttrs) -> syn::Result<Field> {
+    match attrs {
+        FieldAttrs {
+            rename: None,
+            default: Fallback::Type,
+            skip_if_none: false,
+            role: _,
+            key: None,
+            bytes: None,
+            borrow: None,
+            bound: None,
+            with_module: None,
+        } => Ok(Field {
             member: Member::Named(ident),
             ty: field.ty.clone(),
             key: Key::Flattened,
             fallback: Fallback::Type,
             omit_if_absent: false,
+            counted: false,
             bytes: false,
             bound: None,
             with_module: None,
         }),
-        (StructForm::Map { .. }, _) => Err(syn::Error::new(
+        _ => Err(syn::Error::new(
             field.span(),
             "cbor-static: a `flatten` field takes no other field attribute",
         )),
@@ -263,9 +274,10 @@ fn other(
     attrs: FieldAttrs,
 ) -> syn::Result<Field> {
     match (form, attrs) {
-        (StructForm::Array, _) => Err(syn::Error::new(
+        (StructForm::Array | StructForm::Sequence, _) => Err(syn::Error::new(
             field.span(),
-            "cbor-static: `other` takes a map's unknown entries, so an `array` struct takes none",
+            "cbor-static: `other` takes a map's unknown entries, so an `array` or `sequence` \
+             struct takes none",
         )),
         (
             StructForm::Map { .. },
@@ -286,6 +298,7 @@ fn other(
             key: Key::Other,
             fallback: Fallback::Type,
             omit_if_absent: true,
+            counted: false,
             bytes: false,
             bound,
             with_module: None,
@@ -334,6 +347,7 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
                 key: Key::Position,
                 fallback: Fallback::Type,
                 omit_if_absent: false,
+                counted: false,
                 with_module: coded_with(field, with_module, [bytes.is_some(), bound.is_some()])?,
                 bytes: as_byte_string(bytes, &field.ty),
                 bound: bounded(

@@ -1,8 +1,8 @@
 //! Examples decoded into the message types, and their layers walked.
 
-use cbor_static::{Error, RawCbor};
+use cbor_static::{Error, Nullable, RawCbor};
 use cbor_static_conformance::cose::{
-    BytesOrNil, Encrypt, Encrypt0, HeaderMap, Mac, Mac0, Message, Protected, Recipient, Sign, Sign1,
+    Encrypt, Encrypt0, HeaderMap, Mac, Mac0, Message, Protected, Recipient, Sign, Sign1,
 };
 
 use crate::common::encode;
@@ -77,12 +77,36 @@ pub struct Layer {
 /// Every layer, the message first.
 pub fn layers(message: &Message<'static>) -> Vec<Layer> {
     let (protected, unprotected, content) = match message {
-        Message::Sign(m) => (m.protected, &m.unprotected, bytes(m.payload)),
-        Message::Sign1(m) => (m.protected, &m.unprotected, bytes(m.payload)),
-        Message::Encrypt(m) => (m.protected, &m.unprotected, bytes(m.ciphertext)),
-        Message::Encrypt0(m) => (m.protected, &m.unprotected, bytes(m.ciphertext)),
-        Message::Mac(m) => (m.protected, &m.unprotected, bytes(m.payload)),
-        Message::Mac0(m) => (m.protected, &m.unprotected, bytes(m.payload)),
+        Message::Sign(m) => (
+            m.headers.protected,
+            &m.headers.unprotected,
+            bytes(m.payload),
+        ),
+        Message::Sign1(m) => (
+            m.headers.protected,
+            &m.headers.unprotected,
+            bytes(m.payload),
+        ),
+        Message::Encrypt(m) => (
+            m.headers.protected,
+            &m.headers.unprotected,
+            bytes(m.ciphertext),
+        ),
+        Message::Encrypt0(m) => (
+            m.headers.protected,
+            &m.headers.unprotected,
+            bytes(m.ciphertext),
+        ),
+        Message::Mac(m) => (
+            m.headers.protected,
+            &m.headers.unprotected,
+            bytes(m.payload),
+        ),
+        Message::Mac0(m) => (
+            m.headers.protected,
+            &m.headers.unprotected,
+            bytes(m.payload),
+        ),
     };
     [Layer {
         at: String::new(),
@@ -98,8 +122,8 @@ pub fn layers(message: &Message<'static>) -> Vec<Layer> {
             .enumerate()
             .map(|(index, signer)| Layer {
                 at: format!("signers.{index}"),
-                protected: signer.protected,
-                unprotected: signer.unprotected.clone(),
+                protected: signer.headers.protected,
+                unprotected: signer.headers.unprotected.clone(),
                 content: signer.signature,
             })
             .collect(),
@@ -150,15 +174,15 @@ fn recipient_layers(at: &str, recipients: &[Recipient<'static, Recipient<'static
 fn recipient_layer<Inner>(at: String, recipient: &Recipient<'static, Inner>) -> Layer {
     Layer {
         at,
-        protected: recipient.protected,
-        unprotected: recipient.unprotected.clone(),
+        protected: recipient.headers.protected,
+        unprotected: recipient.headers.unprotected.clone(),
         content: bytes(recipient.ciphertext),
     }
 }
 
-const fn bytes(item: BytesOrNil<'static>) -> &'static [u8] {
+const fn bytes(item: Nullable<&'static [u8]>) -> &'static [u8] {
     match item {
-        BytesOrNil::Bytes(bytes) => bytes,
-        BytesOrNil::Nil(()) => &[],
+        Nullable(Some(bytes)) => bytes,
+        Nullable(None) => &[],
     }
 }

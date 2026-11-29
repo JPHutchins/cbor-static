@@ -103,7 +103,7 @@ impl<'a> Protected<'a> {
     /// # Errors
     ///
     /// When the content is not one header map, or a known header has the wrong type.
-    pub fn typed(&self) -> Result<Headers<'a>, Error> {
+    pub fn typed(&self) -> Result<GenericHeaders<'a>, Error> {
         cbor_static::from_slice(if self.0.is_empty() { b"\xa0" } else { self.0 })
     }
 }
@@ -111,15 +111,15 @@ impl<'a> Protected<'a> {
 /// RFC 9052 §3.1's `Generic_Headers`, and every other header as written.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{Headers, Label};
+/// use cbor_static_conformance::cose::{GenericHeaders, Label};
 ///
-/// let headers: Headers = cbor_static::from_slice(b"\xa2\x01\x26\x18\x21\x80")?;
+/// let headers: GenericHeaders = cbor_static::from_slice(b"\xa2\x01\x26\x18\x21\x80")?;
 /// assert_eq!(headers.alg, Some(Label::int(-7)));
 /// assert_eq!(headers.other.len(), 1);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
-pub struct Headers<'a> {
+pub struct GenericHeaders<'a> {
     #[cbor(key = 1, default, skip_serializing_if = "Option::is_none")]
     #[serde(borrow)]
     pub alg: Option<Label<'a>>,

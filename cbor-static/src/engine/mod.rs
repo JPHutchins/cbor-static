@@ -17,6 +17,7 @@ mod least;
 mod limited;
 mod pending;
 mod raw;
+mod sequence;
 mod skip;
 mod storage;
 pub(crate) mod strict;
@@ -33,14 +34,15 @@ pub(crate) use capacity::{assemble as assemble_map, at, entry, fresh, len_of, sh
 pub use chunks::{Chunk, ChunkIter, Chunks};
 pub use decode::{
     ADJACENT as DECODE_ADJACENT, ARRAY as DECODE_ARRAY, AppendFn, BYTES_OWNED, BeginFn,
-    CBOR_TAG as DECODE_CBOR_TAG, DEFAULTED as DECODE_DEFAULTED, DecOps,
+    CBOR_TAG as DECODE_CBOR_TAG, COUNTED as DECODE_COUNTED, DEFAULTED as DECODE_DEFAULTED, DecOps,
     ELEMENTS as DECODE_ELEMENTS, EXTERNAL as DECODE_EXTERNAL, FinishFn, INDEX as DECODE_INDEX,
     INTERNAL as DECODE_INTERNAL, Item, MAP as DECODE_MAP, MAP_DENY as DECODE_MAP_DENY,
     MAP_INT as DECODE_MAP_INT, MAP_INT_DENY as DECODE_MAP_INT_DENY,
     MAP_INT_OTHER as DECODE_MAP_INT_OTHER, MAP_MIXED as DECODE_MAP_MIXED,
     MAP_MIXED_DENY as DECODE_MAP_MIXED_DENY, MAP_MIXED_OTHER as DECODE_MAP_MIXED_OTHER,
-    MAP_OTHER as DECODE_MAP_OTHER, Next, OPTION as DECODE_OPTION, RAW as DECODE_RAW,
-    SELF_DESCRIBED as DECODE_SELF_DESCRIBED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
+    MAP_OTHER as DECODE_MAP_OTHER, NULLABLE as DECODE_NULLABLE, Next, OPTION as DECODE_OPTION,
+    RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED, SEQUENCE as DECODE_SEQUENCE,
+    SEQUENCE_COUNTED as DECODE_SEQUENCE_COUNTED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
@@ -61,11 +63,12 @@ pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
 pub(crate) use encode::SEQ as ENCODE_SEQ;
 pub use encode::{
     ADJACENT as ENCODE_ADJACENT, ADMITTED as ENCODE_ADMITTED, ARRAY as ENCODE_ARRAY, BYTEWISE,
-    CBOR_TAG as ENCODE_CBOR_TAG, DeterministicOps, ELEMENTS as ENCODE_ELEMENTS,
-    EXTERNAL as ENCODE_EXTERNAL, EncOps, INDEX as ENCODE_INDEX, INTERNAL as ENCODE_INTERNAL,
-    LENGTH_FIRST, LIMITED as ENCODE_LIMITED, MAP as ENCODE_MAP, MAP_OTHER as ENCODE_MAP_OTHER,
-    OPTION as ENCODE_OPTION, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED, WithEncode,
-    WithEncoding,
+    CBOR_TAG as ENCODE_CBOR_TAG, COUNTED as ENCODE_COUNTED, DeterministicOps,
+    ELEMENTS as ENCODE_ELEMENTS, EXTERNAL as ENCODE_EXTERNAL, EncOps, INDEX as ENCODE_INDEX,
+    INTERNAL as ENCODE_INTERNAL, LENGTH_FIRST, LIMITED as ENCODE_LIMITED, MAP as ENCODE_MAP,
+    MAP_OTHER as ENCODE_MAP_OTHER, OPTION as ENCODE_OPTION, SEQUENCE as ENCODE_SEQUENCE,
+    SEQUENCE_COUNTED as ENCODE_SEQUENCE_COUNTED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
+    WithEncode, WithEncoding,
 };
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -110,6 +113,8 @@ pub use raw::{
 pub(crate) use raw::{EmbeddedDecoding, WrappedDecoding};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use raw::{distinct, distinct_from};
+pub use sequence::{DecodeContents, EncodeContents, SequenceDecode, SequenceEncode, Sequenced};
+pub(crate) use sequence::{sequenced, sequenced_slot};
 pub(crate) use skip::Skip;
 #[cfg(any(test, feature = "serde"))]
 pub(crate) use skip::item_len;

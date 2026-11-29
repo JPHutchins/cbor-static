@@ -3,6 +3,7 @@
 
 mod array;
 mod cbor_tag;
+mod counted;
 mod defaulted;
 mod described;
 mod elements;
@@ -18,12 +19,14 @@ mod limited;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod linear_map;
 mod map;
+mod nullable;
 mod option;
 mod other;
 mod owned;
 mod raw;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod seq;
+mod sequence;
 mod steps;
 mod tagged;
 mod untagged;
@@ -33,6 +36,7 @@ use core::ptr;
 
 pub use array::ARRAY;
 pub use cbor_tag::CBOR_TAG;
+pub use counted::COUNTED;
 pub use defaulted::DEFAULTED;
 pub use described::SELF_DESCRIBED;
 pub use elements::ELEMENTS;
@@ -53,11 +57,13 @@ pub use map::{
     MAP, MAP_DENY, MAP_INT, MAP_INT_DENY, MAP_INT_OTHER, MAP_MIXED, MAP_MIXED_DENY,
     MAP_MIXED_OTHER, MAP_OTHER,
 };
+pub use nullable::NULLABLE;
 pub use option::OPTION;
 pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_OWNED};
 pub use raw::{RAW, StoreFn};
 #[cfg(feature = "heapless")]
 pub use seq::SEQ;
+pub use sequence::{SEQUENCE, SEQUENCE_COUNTED};
 pub(crate) use tagged::claim_tag;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::UNTAGGED;

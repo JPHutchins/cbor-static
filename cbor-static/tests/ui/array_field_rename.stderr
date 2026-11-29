@@ -1,4 +1,4 @@
-error: cbor-static: `array` fields are positional and take no `key` or `rename`
+error: cbor-static: `array` and `sequence` fields are positional and take no `key` or `rename`
  --> tests/ui/array_field_rename.rs:4:5
   |
 4 |     #[serde(rename = "x")]

@@ -45,7 +45,7 @@ fn open(
     .map(|()| None)
 }
 
-fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     let EncKind::Struct {
         layout,
         kinds,

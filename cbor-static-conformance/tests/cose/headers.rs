@@ -1,7 +1,7 @@
 //! Header maps at every layer: as written, through the order-preserving map, and typed, compared
 //! as data with it.
 
-use cbor_static_conformance::cose::{HeaderMap, Headers, Label};
+use cbor_static_conformance::cose::{GenericHeaders, HeaderMap, Label};
 
 use crate::common::vectors::{Kind, Vector, vector};
 use crate::common::{encode, reencode};
@@ -56,7 +56,7 @@ fn every_map_round_trips_and_types_alike(name: &str) {
         assert_eq!(reencode::<HeaderMap>(&bytes).as_ref(), Ok(&bytes), "{at}");
         if TEXT_KID.contains(&(name, at.as_str())) {
             assert_eq!(
-                cbor_static::from_slice::<Headers>(&bytes)
+                cbor_static::from_slice::<GenericHeaders>(&bytes)
                     .map(|_| ())
                     .map_err(|e| e.kind),
                 Err(ErrorKind::TypeMismatch),
@@ -72,7 +72,8 @@ fn same_entries(at: &str, bytes: &[u8]) {
     use std::collections::BTreeMap;
 
     let map: HeaderMap = cbor_static::from_slice(bytes).expect("decodes");
-    let typed: Headers = cbor_static::from_slice(bytes).unwrap_or_else(|e| panic!("{at}: {e:?}"));
+    let typed: GenericHeaders =
+        cbor_static::from_slice(bytes).unwrap_or_else(|e| panic!("{at}: {e:?}"));
     assert_eq!(
         map.iter()
             .filter_map(|(label, value)| declared(label).map(|key| (key, value.as_bytes().to_vec())))
@@ -103,7 +104,7 @@ fn same_entries(at: &str, bytes: &[u8]) {
         "{at}: the other headers differ"
     );
     assert_eq!(
-        reencode::<Headers>(bytes).expect("typed") == bytes,
+        reencode::<GenericHeaders>(bytes).expect("typed") == bytes,
         map.keys()
             .map(|label| declared(label).unwrap_or(u64::MAX))
             .is_sorted(),
@@ -159,7 +160,7 @@ fn a_repeated_unnamed_label_fails_the_typed_headers_and_the_map() {
             cbor_static::from_slice::<HeaderMap>(repeated)
                 .map(|_| ())
                 .map_err(|e| e.kind),
-            cbor_static::from_slice::<Headers>(repeated)
+            cbor_static::from_slice::<GenericHeaders>(repeated)
                 .map(|_| ())
                 .map_err(|e| e.kind),
         ),

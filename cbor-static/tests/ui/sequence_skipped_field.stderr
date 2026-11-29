@@ -1,0 +1,5 @@
+error: cbor-static: a `sequence` struct reads an item into each field, so it takes no `skip`ped field
+ --> tests/ui/sequence_skipped_field.rs:5:5
+  |
+5 |     #[serde(skip)]
+  |     ^

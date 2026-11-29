@@ -6,10 +6,10 @@
 //! Table 6 (AES-CCM, §4.2), Table 7 (ChaCha20/Poly1305, §4.3) and Table 13 (AES Key Wrap,
 //! §6.2.1). Table 16 (§6.4.1) gives the key wrap each ECDH-with-key-wrap algorithm derives for.
 
-use cbor_static::{ErrorKind, RawCbor};
+use cbor_static::{ErrorKind, Nullable, RawCbor};
 use cbor_static_conformance::cose::{
-    BytesOrNil, EncContext, EncStructure, HeaderMap, KdfContext, Label, MacContext, MacStructure,
-    Message, Nonce, PartyInfo, Protected, SigContext, SigStructure, SigStructure1, Signature,
+    EncContext, EncStructure, HeaderMap, KdfContext, Label, MacContext, MacStructure, Message,
+    Nonce, PartyInfo, Protected, SigContext, SigStructure, Signature,
 };
 
 use crate::common::vectors::{
@@ -57,15 +57,13 @@ fn of_another_message(vector: &Vector<Kind>, step: &Intermediate) -> bool {
         || NOT_OF_THIS_MESSAGE.contains(&(vector.name, step.at))
 }
 
-/// The intermediate decoded as the structure its role names, a five-element `Sig_structure` or a
-/// four-element `Signature1` one for a signature, and re-encoded.
+/// The intermediate decoded as the structure its role names, and re-encoded.
 pub fn structure_reencoded(role: Role, bytes: &[u8]) -> Result<Vec<u8>, cbor_static::Error> {
-    match (role, bytes.first()) {
-        (Role::ToBeSign, Some(0x85)) => reencode::<SigStructure>(bytes),
-        (Role::ToBeSign, _) => reencode::<SigStructure1>(bytes),
-        (Role::ToMac, _) => reencode::<MacStructure>(bytes),
-        (Role::Aad, _) => reencode::<EncStructure>(bytes),
-        (Role::Context, _) => reencode::<KdfContext>(bytes),
+    match role {
+        Role::ToBeSign => reencode::<SigStructure>(bytes),
+        Role::ToMac => reencode::<MacStructure>(bytes),
+        Role::Aad => reencode::<EncStructure>(bytes),
+        Role::Context => reencode::<KdfContext>(bytes),
     }
 }
 
@@ -211,9 +209,10 @@ fn built(
 ) -> Result<Built, String> {
     let message_layer = &walked[0];
     match (&step.role, step.at, decoded) {
-        (Role::ToBeSign, "", Message::Sign1(sign1)) => bytes(&SigStructure1 {
+        (Role::ToBeSign, "", Message::Sign1(sign1)) => bytes(&SigStructure {
             context: SigContext::Signature1,
-            body_protected: sign1.protected,
+            body_protected: sign1.headers.protected,
+            sign_protected: None,
             external_aad: vector.external_aad,
             payload: message_layer.content,
         }),
@@ -277,7 +276,7 @@ fn signed(
     bytes(&SigStructure {
         context: SigContext::Signature,
         body_protected: message_layer.protected,
-        sign_protected: layer(walked, at)?.protected,
+        sign_protected: Some(layer(walked, at)?.protected),
         external_aad: vector.external_aad,
         payload: message_layer.content,
     })
@@ -306,7 +305,7 @@ fn countersigned(
             SigContext::CounterSignature,
             countersignatures(header(signed, 7)?)?
                 .get(index)
-                .map(|signature| signature.protected)
+                .map(|signature| signature.headers.protected)
                 .ok_or("too few countersignatures")?,
         ),
         Countersignature::Bare => {
@@ -317,7 +316,7 @@ fn countersigned(
     bytes(&SigStructure {
         context,
         body_protected: signed.protected,
-        sign_protected,
+        sign_protected: Some(sign_protected),
         external_aad: vector.external_aad,
         payload: signed.content,
     })
@@ -492,7 +491,7 @@ fn a_nonce_is_bytes_an_integer_or_nil() {
         ]
     );
     assert_eq!(
-        cbor_static::from_slice::<BytesOrNil>(b"\x01").map_err(|e| e.kind),
+        cbor_static::from_slice::<Nullable<&[u8]>>(b"\x01").map_err(|e| e.kind),
         Err(ErrorKind::TypeMismatch)
     );
 }

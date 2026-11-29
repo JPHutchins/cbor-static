@@ -1,11 +1,10 @@
 //! Every CDDL construct RFC 9052 and RFC 9053 use, one test each: how the COSE types express it,
 //! or, where the derive cannot yet, the nearest form and the check it needs after decoding.
 
-use cbor_static::{Cbor, ErrorKind, RawCbor, RawEntry};
+use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry};
 use cbor_static_conformance::cose::{
-    BytesOrNil, ContentType, EncContext, Encrypt, HeaderMap, Headers, Key, KeySet, Label, Mac,
-    Message, Nonce, Protected, Recipient, SigStructure, SigStructure1, Sign, Sign1, Signature,
-    SuppPubInfo,
+    ContentType, EncContext, Encrypt, GenericHeaders, HeaderMap, Key, KeySet, Label, Mac, Message,
+    Nonce, Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
 };
 
 use crate::common::{encode, reencode};
@@ -39,17 +38,13 @@ fn an_untagged_message_is_decoded_as_the_type_its_context_names() {
     assert!(cbor_static::from_slice::<Sign1>(untagged).is_ok());
 }
 
-/// `label = int / tstr`, `bstr / nil`, `bstr / int / nil`, `uint / tstr`: alternatives that
+/// `label = int / tstr`, `bstr / int / nil`, `uint / tstr`: alternatives that
 /// start with different major types are an untagged enum.
 #[test]
 fn a_type_choice_by_major_type_is_an_untagged_enum() {
     assert_eq!(
         [b"\x20".as_slice(), b"\x61a"].map(cbor_static::from_slice::<Label>),
         [Ok(Label::int(-1)), Ok(Label::Text("a"))]
-    );
-    assert_eq!(
-        [b"\xf6".as_slice(), b"\x40"].map(cbor_static::from_slice::<BytesOrNil>),
-        [Ok(BytesOrNil::Nil(())), Ok(BytesOrNil::Bytes(b""))]
     );
     assert_eq!(cbor_static::from_slice::<Nonce>(b"\x01"), Ok(Nonce::Int(1)));
     assert_eq!(
@@ -62,9 +57,10 @@ fn a_type_choice_by_major_type_is_an_untagged_enum() {
 /// written as their names.
 #[test]
 fn a_choice_of_text_values_is_an_enum_of_names() {
-    let structure = SigStructure1 {
+    let structure = SigStructure {
         context: cbor_static_conformance::cose::SigContext::Signature1,
         body_protected: Protected(b""),
+        sign_protected: None,
         external_aad: b"",
         payload: b"",
     };
@@ -84,23 +80,23 @@ fn a_choice_of_text_values_is_an_enum_of_names() {
 fn an_array_of_named_entries_is_an_array_struct() {
     let sign1: Sign1 = cbor_static::from_slice(b"\x84\x41\xa0\xa0\x40\x41\x00").expect("decodes");
     assert_eq!(
-        (sign1.protected, sign1.signature),
+        (sign1.headers.protected, sign1.signature),
         (Protected(b"\xa0"), b"\x00".as_slice())
     );
 }
 
 /// `Headers = ( protected : ..., unprotected : header_map )`, a group spliced into every
-/// message's array. An array struct cannot splice another, so each message declares the group's
-/// two fields itself.
+/// message's array: one array struct, `Headers`, which each message flattens.
 #[test]
-fn a_group_spliced_into_an_array_is_declared_in_each_struct() {
+fn a_group_spliced_into_an_array_is_flattened() {
     let signature: Signature =
         cbor_static::from_slice(b"\x83\x40\xa1\x04\x41\x31\x40").expect("decodes");
     let sign1: Sign1 =
         cbor_static::from_slice(b"\x84\x40\xa1\x04\x41\x31\xf6\x40").expect("decodes");
+    assert_eq!(signature.headers, sign1.headers);
     assert_eq!(
-        (signature.protected, &signature.unprotected),
-        (sign1.protected, &sign1.unprotected)
+        encode(&sign1.headers).expect("encodes"),
+        b"\x82\x40\xa1\x04\x41\x31"
     );
 }
 
@@ -113,10 +109,19 @@ fn an_optional_last_element_is_an_option() {
     assert_eq!(encode(&info).expect("encodes"), b"\x82\x18\x80\x40");
 }
 
-/// `ciphertext : bstr / nil` last in `COSE_Encrypt0`: an `Option` there would drop a written nil,
-/// so the choice is its own type and keeps the element.
+/// `ciphertext : bstr / nil` last in `COSE_Encrypt0`: `Nullable<&[u8]>` always writes its nil.
 #[test]
 fn a_nullable_last_element_keeps_its_nil() {
+    let written = b"\x83\x40\xa0\xf6";
+    assert_eq!(
+        reencode::<cbor_static_conformance::cose::Encrypt0>(written).as_deref(),
+        Ok(written.as_slice())
+    );
+}
+
+/// An `Option` last in an array struct drops a written nil, where `Nullable` keeps it.
+#[test]
+fn an_option_last_element_drops_its_nil() {
     #[derive(Cbor, Debug, PartialEq)]
     #[cbor(array)]
     struct OptionLast<'a> {
@@ -124,26 +129,65 @@ fn a_nullable_last_element_keeps_its_nil() {
         ciphertext: Option<&'a [u8]>,
     }
 
-    let written = b"\x83\x40\xa0\xf6";
-    assert_eq!(
-        reencode::<cbor_static_conformance::cose::Encrypt0>(written).as_deref(),
-        Ok(written.as_slice())
-    );
     assert_eq!(
         reencode::<OptionLast>(b"\x82\x40\xf6").as_deref(),
         Ok(b"\x81\x40".as_slice())
     );
 }
 
-/// `[ context, body_protected, ? sign_protected, external_aad, payload ]`: an optional element
-/// before required ones has no array-struct form, so its two shapes are two types.
 #[test]
-fn an_optional_element_mid_array_is_two_types() {
-    let with = b"\x85\x69Signature\x40\x40\x40\x40";
-    let without = b"\x84\x6aSignature1\x40\x40\x40";
-    assert!(cbor_static::from_slice::<SigStructure>(with).is_ok());
-    assert!(cbor_static::from_slice::<SigStructure1>(without).is_ok());
-    assert!(cbor_static::from_slice::<SigStructure>(without).is_err());
+fn nil_decodes_as_no_nullable_bytes() {
+    assert_eq!(
+        cbor_static::from_slice::<Nullable<&[u8]>>(b"\xf6"),
+        Ok(Nullable(None))
+    );
+}
+
+#[test]
+fn a_missing_nullable_last_element_is_a_missing_field() {
+    assert_eq!(
+        cbor_static::from_slice::<cbor_static_conformance::cose::Encrypt0>(b"\x82\x40\xa0")
+            .map_err(|e| e.kind),
+        Err(ErrorKind::MissingField)
+    );
+}
+
+/// `[ context, body_protected, ? sign_protected, external_aad, payload ]`: an optional element
+/// before required ones takes `skip_serializing_if`, and the element count says whether it is
+/// there.
+#[test]
+fn an_optional_element_mid_array_is_present_in_five_elements() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x85\x69Signature\x40\x41\x01\x40\x40")
+            .map(|structure| structure.sign_protected),
+        Ok(Some(Protected(b"\x01")))
+    );
+}
+
+#[test]
+fn an_optional_element_mid_array_is_absent_in_four_elements() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x84\x6aSignature1\x40\x41\x01\x40")
+            .map(|structure| (structure.sign_protected, structure.external_aad)),
+        Ok((None, b"\x01".as_slice()))
+    );
+}
+
+#[test]
+fn a_sig_structure_of_three_elements_is_a_missing_field() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x83\x6aSignature1\x40\x40").map_err(|e| e.kind),
+        Err(ErrorKind::MissingField)
+    );
+}
+
+#[test]
+fn a_sig_structure_of_six_elements_is_a_type_mismatch() {
+    assert_eq!(
+        cbor_static::from_slice::<SigStructure>(b"\x86\x69Signature\x40\x40\x40\x40\x40")
+            .map_err(|e| e.kind),
+        Err(ErrorKind::TypeMismatch)
+    );
 }
 
 /// `COSE_recipient = [ Headers, ciphertext, ? recipients : [+ COSE_recipient] ]` refers to
@@ -205,7 +249,7 @@ fn an_empty_nested_recipient_array_is_out_of_range() {
 #[test]
 fn an_empty_crit_is_out_of_range() {
     assert_eq!(
-        cbor_static::from_slice::<Headers>(b"\xa1\x02\x80").map_err(|e| e.kind),
+        cbor_static::from_slice::<GenericHeaders>(b"\xa1\x02\x80").map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)
     );
 }
@@ -213,7 +257,7 @@ fn an_empty_crit_is_out_of_range() {
 /// One label is `crit`'s fewest.
 #[test]
 fn a_crit_of_one_label_decodes() {
-    let headers: Headers = cbor_static::from_slice(b"\xa1\x02\x81\x01").expect("decodes");
+    let headers: GenericHeaders = cbor_static::from_slice(b"\xa1\x02\x81\x01").expect("decodes");
     assert_eq!(headers.crit.map(|labels| labels.len()), Some(1));
 }
 
@@ -255,7 +299,7 @@ fn encoding_an_empty_signature_array_is_out_of_range() {
 #[test]
 fn a_map_with_known_and_wildcard_entries_is_fields_and_other() {
     let written = b"\xa2\x01\x26\x20\x01";
-    let typed: Headers = cbor_static::from_slice(written).expect("decodes");
+    let typed: GenericHeaders = cbor_static::from_slice(written).expect("decodes");
     assert_eq!(typed.alg, Some(Label::int(-7)));
     assert_eq!(
         typed
@@ -302,7 +346,7 @@ fn a_group_spliced_into_a_map_is_a_flattened_struct() {
 /// is a check after decoding.
 #[test]
 fn a_group_choice_is_options_and_a_check_after_decoding() {
-    let both: Headers = cbor_static::from_slice(b"\xa2\x05\x40\x06\x40").expect("decodes");
+    let both: GenericHeaders = cbor_static::from_slice(b"\xa2\x05\x40\x06\x40").expect("decodes");
     assert!(both.iv.is_some() && both.partial_iv.is_some());
 }
 

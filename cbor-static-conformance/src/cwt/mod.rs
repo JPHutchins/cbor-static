@@ -2,14 +2,15 @@
 //! the CWT tag. Keys are COSE keys. No cryptography.
 //!
 //! ```
-//! use cbor_static_conformance::cose::{BytesOrNil, Message};
+//! use cbor_static::Nullable;
+//! use cbor_static_conformance::cose::Message;
 //! use cbor_static_conformance::cwt::{Claims, Tagged};
 //!
 //! let maced = include_bytes!(concat!(env!("RFC_VECTORS"), "/rfc8392/appendix_a_4.cbor"));
 //! let cbor_static::Tagged(Message::Mac0(mac0)) = cbor_static::from_slice::<Tagged>(maced)? else {
 //!     panic!("RFC 8392 A.4 is a COSE_Mac0 under the CWT tag")
 //! };
-//! let BytesOrNil::Bytes(payload) = mac0.payload else { panic!("A.4 has a payload") };
+//! let Nullable(Some(payload)) = mac0.payload else { panic!("A.4 has a payload") };
 //! assert_eq!(cbor_static::from_slice::<Claims>(payload)?.sub, Some("erikw"));
 //! # Ok::<(), cbor_static::Error>(())
 //! ```

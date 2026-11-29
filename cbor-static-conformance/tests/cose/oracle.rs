@@ -288,13 +288,13 @@ fn rfc_9711_appendix_d_parses() {
 #[test]
 fn the_cddl_admits_a_negative_content_type_and_the_typed_headers_do_not() {
     use cbor_static::ErrorKind;
-    use cbor_static_conformance::cose::Headers;
+    use cbor_static_conformance::cose::GenericHeaders;
 
     let negative = b"\xa1\x03\x20";
     assert_eq!(
         (
             matches("header_map", negative),
-            cbor_static::from_slice::<Headers>(negative)
+            cbor_static::from_slice::<GenericHeaders>(negative)
                 .map(|_| ())
                 .map_err(|e| e.kind),
         ),

@@ -1,0 +1,5 @@
+error: cbor-static: a struct is an `array` or a `sequence`, not both
+ --> tests/ui/sequence_and_array.rs:2:15
+  |
+2 | #[cbor(array, sequence)]
+  |               ^^^^^^^^

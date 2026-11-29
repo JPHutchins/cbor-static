@@ -2,7 +2,9 @@
 //! A value carried as the contents of a byte string, with no tag: CDDL's `bstr .cbor T`, or
 //! `<< T >>` (RFC 8610 §3.8.4, Appendix G.3).
 
-use crate::engine::{DeterministicOps, WrappedDecoding, WrappedEncoding};
+use crate::engine::{
+    DecodeContents, DeterministicOps, EncodeContents, WrappedDecoding, WrappedEncoding,
+};
 use crate::lead::Lead;
 use crate::schema::{DecKind, Decode, EncKind, Encode, Order};
 use crate::stack::Level;
@@ -47,17 +49,17 @@ use crate::stack::Level;
 pub struct Wrapped<T>(pub T);
 
 #[allow(unsafe_code)]
-unsafe impl<T: Encode> Encode for Wrapped<T> {
-    const ENCODE: &'static EncKind = WrappedEncoding::<T>::ENCODE;
-    type Stack = Level<T::Stack>;
-    const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
-    const DETERMINISTIC: Option<&'static DeterministicOps> = T::DETERMINISTIC;
-    const ORDER: Order = T::ORDER;
+unsafe impl<T: EncodeContents> Encode for Wrapped<T> {
+    const ENCODE: &'static EncKind = WrappedEncoding::<T::Root>::ENCODE;
+    type Stack = Level<<T::Root as Encode>::Stack>;
+    const MAX_DEPTH: usize = 1 + <T::Root as Encode>::MAX_DEPTH;
+    const DETERMINISTIC: Option<&'static DeterministicOps> = <T::Root as Encode>::DETERMINISTIC;
+    const ORDER: Order = <T::Root as Encode>::ORDER;
 }
 
 #[allow(unsafe_code)]
-unsafe impl<'de, T: Decode<'de>> Decode<'de> for Wrapped<T> {
-    const DECODE: &'static DecKind = WrappedDecoding::<'de, T>::DECODE;
+unsafe impl<'de, T: DecodeContents<'de>> Decode<'de> for Wrapped<T> {
+    const DECODE: &'static DecKind = WrappedDecoding::<'de, T::Root>::DECODE;
     type Stack = ();
     const MAX_DEPTH: usize = 0;
     type OptionStack = Level<()>;

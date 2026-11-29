@@ -4,9 +4,35 @@
 use cbor_static::ErrorKind;
 use cbor_static_conformance::edhoc::{ConnectionId, Sequence, Suites};
 
-/// `message_1 = ( METHOD : int, SUITES_I : suites, ... )`: a group sent as a CBOR sequence, not
-/// an array. The derive writes one item, so the nearest form is a `Sequence` that chains
-/// `from_slice_partial` over its items (#64).
+/// `info = ( info_label : int, context : bstr, length : uint )`: a group sent as a CBOR sequence,
+/// not an array, is a `#[cbor(sequence)]` struct.
+#[test]
+fn a_group_sent_as_a_sequence_is_a_sequence_struct() {
+    use cbor_static_conformance::edhoc::Info;
+
+    let written = b"\x0a\x40\x18\x20";
+    let info = cbor_static::from_sequence::<Info>(written).expect("decodes");
+    let mut out = [0u8; 8];
+    assert_eq!(
+        cbor_static::to_sequence(&info, &mut out).map(|len| &out[..len]),
+        Ok(written.as_slice())
+    );
+}
+
+#[test]
+fn a_group_sent_as_a_sequence_is_not_an_array() {
+    use cbor_static_conformance::edhoc::Info;
+
+    assert_eq!(
+        cbor_static::from_sequence::<Info>(b"\x83\x0a\x40\x18\x20").map_err(|e| e.kind),
+        Err(ErrorKind::TypeMismatch)
+    );
+}
+
+/// `message_1 = ( METHOD : int, SUITES_I : suites, G_X : bstr, C_I : bstr / -24..23, ? EAD_1 )`
+/// ends in EAD items, each a label and a value the next item's head decides. The sequence form
+/// decides optional items by their count, so message 1 keeps the nearest form, a `Sequence` that
+/// chains `from_slice_partial` over its items.
 #[test]
 fn a_group_sent_as_a_sequence_chains_its_items() {
     use cbor_static_conformance::edhoc::Message1;
@@ -178,7 +204,7 @@ fn trailing_ead_items_are_zero_or_more() {
 fn any_is_a_raw_item() {
     use cbor_static_conformance::edhoc::ErrorMessage;
 
-    let error = ErrorMessage::from_sequence(b"\x01\x63abc").expect("decodes");
+    let error = cbor_static::from_sequence::<ErrorMessage>(b"\x01\x63abc").expect("decodes");
     assert_eq!(
         (error.err_code, error.err_info.as_bytes()),
         (1, b"\x63abc".as_slice())
@@ -191,25 +217,51 @@ fn a_uint_rejects_a_negative_integer() {
     use cbor_static_conformance::edhoc::Info;
 
     assert_eq!(
-        Info::from_sequence(b"\x00\x40\x20").map_err(|e| e.kind),
+        cbor_static::from_sequence::<Info>(b"\x00\x40\x20").map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)
     );
 }
 
-/// RFC 9528 §5.3.2's `<< TH_2, CRED_R, ? EAD_2 >>`: a sequence wrapped in a byte string, without
-/// tag 24. `Wrapped` holds one item, and a group sent as a sequence is hand-written, so the nearest
-/// form is the bytes and a second decode as a sequence.
-#[test]
-fn a_wrapped_sequence_is_decoded_a_second_time() {
-    use cbor_static_conformance::cose::SigStructure1;
-    use cbor_static_conformance::edhoc::Th2Input;
+/// RFC 9528 §5.3.2's message to be signed, whose external AAD is `<< TH_2, CRED_R, ? EAD_2 >>`: a
+/// sequence in a byte string, without tag 24, is a `Wrapped` sequence struct.
+#[derive(cbor_static::Cbor, Debug, PartialEq)]
+#[cbor(array)]
+struct Signed2<'a> {
+    context: cbor_static_conformance::cose::SigContext,
+    #[serde(borrow)]
+    id_cred_r: cbor_static_conformance::cose::Protected<'a>,
+    external_aad: cbor_static::Wrapped<cbor_static_conformance::edhoc::ExternalAad<'a>>,
+    mac_2: &'a [u8],
+}
 
+/// RFC 9529 §2.2's message to be signed, which has no EAD items.
+fn signed_2() -> Signed2<'static> {
+    cbor_static::from_slice(rfc9529!(section_2_2_message_to_be_signed_in_message_2))
+        .expect("decodes")
+}
+
+#[test]
+fn a_wrapped_sequence_holds_its_transcript_hash() {
     assert_eq!(
-        cbor_static::from_slice::<SigStructure1>(b"\x84\x6aSignature1\x40\x44\x41\x01\x41\x02\x40")
-            .and_then(|signed| Th2Input::from_sequence(signed.external_aad)),
-        Ok(Th2Input {
-            g_y: b"\x01",
-            hash_message_1: b"\x02"
-        })
+        Ok(signed_2().external_aad.0.th),
+        cbor_static::from_slice::<&[u8]>(rfc9529!(section_2_2_th_2))
     );
+}
+
+#[test]
+fn a_wrapped_sequence_holds_its_credential() {
+    use cbor_static_conformance::edhoc::Cred;
+
+    assert!(matches!(
+        signed_2().external_aad.0.cred,
+        Cred::Certificate(_)
+    ));
+}
+
+#[test]
+fn a_wrapped_sequence_re_encodes_as_written() {
+    use crate::common::reencode;
+
+    let written = rfc9529!(section_2_2_message_to_be_signed_in_message_2);
+    assert_eq!(reencode::<Signed2>(written).as_deref(), Ok(written));
 }
