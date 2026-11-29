@@ -66,7 +66,7 @@ pub trait ByteCapacity {
 /// ```
 ///
 /// # Errors
-/// [`crate::ErrorKind::LimitExceeded`] when a field is longer than its `#[cbor(max_len = N)]`.
+/// As [`crate::to_slice`], but for a buffer too small, which `MaxEncodedLen` rules out.
 pub fn encode_into<T: Encode + MaxEncodedLen, const N: usize>(
     value: &T,
     out: &mut [u8; N],

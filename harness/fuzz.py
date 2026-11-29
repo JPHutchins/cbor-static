@@ -18,7 +18,8 @@ from harness.backends.backend import serde_bytes_dependency, serde_dependency
 from harness.crosscheck import COUNT, VARIANTS, both
 from harness.daily.fuzz import found
 from harness.differential import CONFORMANCE, Lock, Manifest
-from harness.features import HEAPLESS, dependencies
+from harness.feature_rows import HEAPLESS
+from harness.features import dependencies
 from harness.generate import messages
 from harness.manifests import FuzzManifest
 from harness.measure import CRATES, HARNESS, write_crate

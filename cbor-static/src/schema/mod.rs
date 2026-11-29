@@ -366,6 +366,7 @@ pub trait MakeDefault {
 pub(crate) mod sealed {
     pub trait ByteString {}
     pub trait Other {}
+    pub trait LimitedOther {}
 }
 
 /// Field or variant names (pre-encoded text items, concatenated) and per-entry placement.

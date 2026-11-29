@@ -125,8 +125,8 @@
 //! struct Meters(#[serde(rename = "m")] u32);
 //! ```
 //!
-//! A newtype variant's field is positional too: it takes `#[cbor(bytes)]`, `max_len`, `with` and
-//! `borrow`, and nothing else.
+//! A newtype variant's field is positional too: it takes `#[cbor(bytes)]`, `min_len`, `max_len`,
+//! `range`, `literal`, `with` and `borrow`, and nothing else.
 //!
 //! ```
 //! #[derive(cbor_static::Cbor)]
@@ -287,6 +287,7 @@ pub mod io;
 mod keys;
 mod lead;
 mod limits;
+mod minimums;
 mod resumable;
 mod scalar;
 mod schema;
@@ -345,7 +346,9 @@ pub use wrapped::Wrapped;
 ///
 /// # Errors
 /// [`ErrorKind::BufferTooSmall`] when `out` cannot hold the whole encoding, and
-/// [`ErrorKind::LimitExceeded`] when a field is longer than its `#[cbor(max_len = N)]`.
+/// [`ErrorKind::LimitExceeded`] when a field is longer than its `#[cbor(max_len = N)]`, and
+/// [`ErrorKind::OutOfRange`] when one is shorter than its `#[cbor(min_len = M)]` or outside its
+/// `range` or `literal`.
 pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     match Encoder::new(value).resume(out)? {
         Progress::Done(written) => Ok(written),
@@ -458,7 +461,12 @@ pub mod __private {
         permuted, sorted,
     };
     pub use crate::lead::Lead;
-    pub use crate::limits::{Limit, Limited, LimitedBytes, LimitedDecode, encode_limited};
+    pub use crate::limits::{
+        Limit, Limited, LimitedBytes, LimitedDecode, LimitedOther, encode_limited,
+    };
+    pub use crate::minimums::{
+        AtLeast, AtLeastBytes, AtLeastDecode, encode_at_least, encode_between,
+    };
     pub use crate::resumable::resumable;
     pub use crate::schema::{
         Assemble, Concat, DecKind, DecVariant, Decoding, EncKind, Encoding, EnumGlue, FieldLayout,

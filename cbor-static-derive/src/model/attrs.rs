@@ -5,7 +5,7 @@ use proc_macro2::Span;
 use syn::{Attribute, Expr, ExprLit, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
 
 use super::case::{Case, RULES};
-use super::{Bound, Fallback, Mode};
+use super::{Bound, Fallback, Len, Mode};
 
 /// One attribute and where it was written.
 pub struct Spanned<T> {
@@ -38,8 +38,8 @@ pub enum Attr {
     Tag(String),
     Content(String),
     Untagged,
-    /// `max_len = N`, `range = a..=b` or `literal = v`.
-    Bound(Bound),
+    /// `min_len = M`, `max_len = N`, `range = a..=b` or `literal = v`.
+    Bound(Box<Bound>),
     /// `max_encoded_len`: the item implements `MaxEncodedLen` (#5 Q2).
     MaxEncodedLen,
     /// `with = module`: the module's `encode` and `decode` write and read the field (#5 Q19).
@@ -242,16 +242,19 @@ impl FieldAttrs {
                 role: role(self.role, Role::Other, attr.span)?,
                 ..self
             }),
-            Attr::Bound(bound) => match self.bound {
-                None => Ok(Self {
-                    bound: Some(bound),
-                    ..self
+            Attr::Bound(bound) => Ok(Self {
+                bound: Some(match self.bound {
+                    None => *bound,
+                    Some(held) => joined(held, *bound).ok_or_else(|| {
+                        syn::Error::new(
+                            attr.span,
+                            "cbor-static: a field takes at most one `min_len` and one `max_len`, \
+                             or one `range` or `literal`",
+                        )
+                    })?,
                 }),
-                Some(_) => Err(syn::Error::new(
-                    attr.span,
-                    "cbor-static: a field takes at most one `max_len`, `range` or `literal`",
-                )),
-            },
+                ..self
+            }),
             Attr::With(module) => Ok(Self {
                 with_module: Some(module),
                 ..self
@@ -350,11 +353,10 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                     ("other", true) => Attr::Other,
                     ("deterministic", true) => Attr::Order(Mode::Bytewise),
                     ("length_first", true) => Attr::Order(Mode::LengthFirst),
-                    ("max_len", true) => Attr::Bound(Bound::MaxLen(meta.value()?.parse::<Expr>()?)),
-                    ("range", true) => Attr::Bound(Bound::Range(range(&meta)?)),
-                    ("literal", true) => {
-                        Attr::Bound(Bound::Literal(meta.value()?.parse::<Expr>()?))
-                    }
+                    ("max_len", true) => bound(Bound::Len(Len::AtMost(meta.value()?.parse()?))),
+                    ("min_len", true) => bound(Bound::Len(Len::AtLeast(meta.value()?.parse()?))),
+                    ("range", true) => bound(Bound::Range(range(&meta)?)),
+                    ("literal", true) => bound(Bound::Literal(meta.value()?.parse()?)),
                     ("max_encoded_len", true) => Attr::MaxEncodedLen,
                     ("with", true) => Attr::With(meta.value()?.parse::<Path>()?),
                     ("with", false) => {
@@ -378,6 +380,24 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
             })?;
             Ok(parsed)
         })
+}
+
+fn bound(bound: Bound) -> Attr {
+    Attr::Bound(Box::new(bound))
+}
+
+/// `held` and `more` as one bound: a `min_len` and a `max_len`, each given once.
+fn joined(held: Bound, more: Bound) -> Option<Bound> {
+    match (held, more) {
+        (Bound::Len(Len::AtMost(max)), Bound::Len(Len::AtLeast(min)))
+        | (Bound::Len(Len::AtLeast(min)), Bound::Len(Len::AtMost(max))) => {
+            Some(Bound::Len(Len::Between(min, max)))
+        }
+        (
+            Bound::Len(_) | Bound::Range(_) | Bound::Literal(_),
+            Bound::Len(_) | Bound::Range(_) | Bound::Literal(_),
+        ) => None,
+    }
 }
 
 /// A `range` attribute's value, which must be written as a range with a start, an end or both.

@@ -55,8 +55,8 @@ pub fn to_vec<T: Encode>(value: &T) -> Result<Vec<u8>, Error> {
 /// ```
 ///
 /// # Errors
-/// [`crate::ErrorKind::OutOfMemory`] when `alloc` refuses the vector, and
-/// [`crate::ErrorKind::LimitExceeded`] when a field is longer than its `#[cbor(max_len = N)]`.
+/// [`crate::ErrorKind::OutOfMemory`] when `alloc` refuses the vector, and otherwise as
+/// [`crate::to_slice`], but for a buffer too small.
 pub fn to_vec_in<T: Encode, A: Allocator>(value: &T, alloc: A) -> Result<Vec<u8, A>, Error> {
     let mut out = Vec::new_in(alloc);
     let written = crate::to_slice(

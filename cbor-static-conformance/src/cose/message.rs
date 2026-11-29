@@ -63,6 +63,7 @@ pub struct Sign<'a> {
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
     pub payload: BytesOrNil<'a>,
+    #[cbor(min_len = 1)]
     pub signatures: Vec<Signature<'a>, LAYER>,
 }
 
@@ -120,6 +121,7 @@ pub struct Encrypt<'a> {
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
     pub ciphertext: BytesOrNil<'a>,
+    #[cbor(min_len = 1)]
     pub recipients: Vec<Recipient<'a, Recipient<'a>>, LAYER>,
 }
 
@@ -142,6 +144,7 @@ pub struct Recipient<'a, Inner = RawCbor<'a>> {
     pub protected: Protected<'a>,
     pub unprotected: HeaderMap<'a>,
     pub ciphertext: BytesOrNil<'a>,
+    #[cbor(min_len = 1)]
     pub recipients: Option<Vec<Inner, LAYER>>,
 }
 
@@ -180,6 +183,7 @@ pub struct Mac<'a> {
     pub unprotected: HeaderMap<'a>,
     pub payload: BytesOrNil<'a>,
     pub tag: &'a [u8],
+    #[cbor(min_len = 1)]
     pub recipients: Vec<Recipient<'a, Recipient<'a>>, LAYER>,
 }
 

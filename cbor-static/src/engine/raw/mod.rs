@@ -6,6 +6,7 @@
 mod codec;
 mod embedded;
 mod other;
+mod other_within;
 mod with;
 
 use core::marker::PhantomData;

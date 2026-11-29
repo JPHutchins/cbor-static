@@ -5,7 +5,7 @@ from camas import Claude, Config, Parallel, Task
 from harness.backends import BACKENDS
 from harness.backends.cbor_static import CBOR_STATIC
 from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
-from harness.features import BY_TEMPLATE
+from harness.feature_rows import BY_TEMPLATE
 from harness.model import SHAPES
 
 fix = Task("uv run ruff check --fix --exit-zero {paths}", paths=".", mutates=True) + Task(

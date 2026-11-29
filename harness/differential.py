@@ -14,7 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from harness.backends.backend import SERDE, SERDE_BYTES, flake_input
 from harness.crosscheck import COUNT, VARIANTS, both
-from harness.features import HEAPLESS, dependencies
+from harness.feature_rows import HEAPLESS
+from harness.features import dependencies
 from harness.generate import messages
 from harness.measure import CRATES, HARNESS, write_crate
 from harness.model import SHAPES

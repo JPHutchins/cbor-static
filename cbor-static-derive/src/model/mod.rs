@@ -146,7 +146,7 @@ pub struct Field {
     pub omit_if_absent: bool,
     /// `#[cbor(bytes)]`: the type's byte-string encoding, not its own (#12 Q21).
     pub bytes: bool,
-    /// `#[cbor(max_len = N)]`, `range` or `literal`.
+    /// `#[cbor(min_len = M)]` and `max_len = N`, `range` or `literal`.
     pub bound: Option<Bound>,
     /// `#[cbor(with = module)]`: the module that writes and reads the field (#5 Q19).
     pub with_module: Option<Path>,
@@ -154,12 +154,19 @@ pub struct Field {
 
 /// What a field's value is checked against as it is written and read.
 pub enum Bound {
-    /// `max_len = N`: the field's `len()` is at most `N`.
-    MaxLen(Expr),
+    /// `min_len`, `max_len` or both.
+    Len(Len),
     /// `range = a..=b`: the value is in the range.
     Range(Expr),
     /// `literal = v`: the value is `v`.
     Literal(Expr),
+}
+
+/// What a field's `len()` is bounded by: `min_len`, `max_len`, or both.
+pub enum Len {
+    AtLeast(Expr),
+    AtMost(Expr),
+    Between(Expr, Expr),
 }
 
 impl Field {

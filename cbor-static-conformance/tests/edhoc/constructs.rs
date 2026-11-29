@@ -47,14 +47,23 @@ fn a_one_item_group_is_a_newtype() {
     );
 }
 
-/// `suites = [ 2* int ] / int`: alternatives by major type are an untagged enum; the array's
-/// minimum of two is a check after decoding (#64).
+/// `suites = [ 2* int ] / int`: alternatives by major type are an untagged enum, and the array
+/// takes `min_len = 2`, so an array of one is out of range.
 #[test]
-fn suites_are_an_int_or_an_array_whose_minimum_is_checked_after_decoding() {
-    let Ok(Suites::Many(one)) = cbor_static::from_slice::<Suites>(b"\x81\x02") else {
-        panic!("an array of one decodes")
+fn an_array_of_one_suite_is_out_of_range() {
+    assert_eq!(
+        cbor_static::from_slice::<Suites>(b"\x81\x02").map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// Two suites are the array's fewest.
+#[test]
+fn an_array_of_two_suites_decodes() {
+    let Ok(Suites::Many(two)) = cbor_static::from_slice::<Suites>(b"\x82\x06\x02") else {
+        panic!("an array of two decodes")
     };
-    assert!(one.len() < 2);
+    assert_eq!(two, [6, 2]);
 }
 
 /// `C_I : bstr / -24..23`: an untagged enum whose integer takes `range = -24..=23`, so -24 is its

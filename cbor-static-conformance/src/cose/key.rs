@@ -28,7 +28,7 @@ pub struct Key<'a> {
     pub kid: Option<&'a [u8]>,
     #[cbor(key = 3, default, skip_serializing_if = "Option::is_none")]
     pub alg: Option<Label<'a>>,
-    #[cbor(key = 4, default, skip_serializing_if = "Option::is_none")]
+    #[cbor(key = 4, default, skip_serializing_if = "Option::is_none", min_len = 1)]
     pub key_ops: Option<Vec<Label<'a>, ENTRIES>>,
     #[cbor(key = 5, default, skip_serializing_if = "Option::is_none")]
     pub base_iv: Option<&'a [u8]>,
@@ -46,4 +46,8 @@ pub struct Key<'a> {
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
-pub struct KeySet<'a>(#[serde(borrow)] pub Vec<Key<'a>, KEYS>);
+pub struct KeySet<'a>(
+    #[serde(borrow)]
+    #[cbor(min_len = 1)]
+    pub Vec<Key<'a>, KEYS>,
+);

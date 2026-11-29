@@ -13,6 +13,7 @@ mod glue;
 mod heap;
 mod input;
 mod leaf;
+mod least;
 mod limited;
 mod pending;
 mod raw;
@@ -41,6 +42,8 @@ pub use decode::{
     MAP_OTHER as DECODE_MAP_OTHER, Next, OPTION as DECODE_OPTION, RAW as DECODE_RAW,
     SELF_DESCRIBED as DECODE_SELF_DESCRIBED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
 };
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
 #[cfg(feature = "alloc")]
 pub(crate) use decode::{
     BOXED as DECODE_BOXED, BTREE_MAP as DECODE_BTREE_MAP, BYTES_HEAP, HeapLimited, SEQ_HEAP,
@@ -52,8 +55,6 @@ pub(crate) use decode::{
 };
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use encode::ENTRIES as ENCODE_ENTRIES;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -67,6 +68,8 @@ pub use encode::{
     WithEncoding,
 };
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use encode::{ENTRIES as ENCODE_ENTRIES, EntriesWithin};
 pub(crate) use encode::{EmbeddedEncoding, WrappedEncoding};
 #[cfg(feature = "alloc")]
 pub use glue::{AfterFn, SettleFn};
@@ -94,6 +97,9 @@ pub(crate) use leaf::{
     dec_i128, dec_option, dec_scalar, dec_skipped, dec_tagged, dec_u128, enc_i128, enc_option,
     enc_scalar, enc_u128, none,
 };
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use least::finish_at_least;
+pub(crate) use least::{at_least, bytes_at_least, bytes_between, str_at_least, str_between};
 #[cfg(feature = "heapless")]
 pub use limited::{append_string_limited, append_vec_limited, at_limited};
 pub use limited::{bytes_limited, limited, str_limited};
@@ -306,9 +312,10 @@ impl<'v, T: Encode> Encoder<'v, T> {
     /// ```
     ///
     /// # Errors
-    /// [`ErrorKind::LimitExceeded`] for a field longer than its `#[cbor(max_len = N)]`, which
-    /// every later call returns too, writing nothing; any other error indicates a corrupt
-    /// descriptor.
+    /// [`ErrorKind::LimitExceeded`] for a field longer than its `#[cbor(max_len = N)]`, and
+    /// [`ErrorKind::OutOfRange`] for one shorter than its `#[cbor(min_len = M)]` or outside its
+    /// `range` or `literal`, which every later call returns too, writing nothing; any other error
+    /// indicates a corrupt descriptor.
     pub fn resume(&mut self, out: &mut [u8]) -> Result<Progress, Error> {
         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)

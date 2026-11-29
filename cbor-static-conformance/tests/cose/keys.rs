@@ -37,18 +37,21 @@ fn declared(label: &Label) -> Option<u64> {
 }
 
 /// Each key decodes with its entries as written, compared as data, and re-encodes byte for byte
-/// exactly when the written order is the typed struct's; the example's keys as a set round-trip.
+/// exactly when the written order is the typed struct's; an example's keys, when it has any,
+/// round-trip as a set, which holds one or more.
 fn every_key_decodes_as_written(name: &str) {
     let keys = keys(vector(name));
     for (at, bytes) in &keys {
         same_entries(at, bytes);
     }
-    let set = key_set(&keys);
-    let written = encode(&set).expect("encodes");
-    assert_eq!(
-        cbor_static::from_slice::<KeySet>(&written).as_ref(),
-        Ok(&set)
-    );
+    if !keys.is_empty() {
+        let set = key_set(&keys);
+        let written = encode(&set).expect("encodes");
+        assert_eq!(
+            cbor_static::from_slice::<KeySet>(&written).as_ref(),
+            Ok(&set)
+        );
+    }
 }
 
 /// The keys as one `COSE_KeySet`, as the types write it.

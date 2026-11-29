@@ -11,6 +11,8 @@ mod elements;
 mod embedded;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod entries;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+mod entries_within;
 mod enums;
 mod index;
 mod limited;
@@ -39,6 +41,8 @@ pub use elements::ELEMENTS;
 pub use embedded::{EmbeddedEncoding, WrappedEncoding};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use entries::ENTRIES;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use entries_within::Within as EntriesWithin;
 pub use enums::EXTERNAL;
 pub use index::INDEX;
 pub use limited::{ADMITTED, LIMITED};

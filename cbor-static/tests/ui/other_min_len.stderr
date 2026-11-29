@@ -1,0 +1,5 @@
+error: cbor-static: an `other` field takes no other field attribute but `max_len`
+ --> tests/ui/other_min_len.rs:5:5
+  |
+5 |     #[cbor(other, min_len = 1)]
+  |     ^

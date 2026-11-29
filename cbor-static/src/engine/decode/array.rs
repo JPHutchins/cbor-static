@@ -91,4 +91,4 @@ pub(super) fn element(
     }
 }
 
-const BREAK: u8 = (Major::Simple as u8) << 5 | BREAK_INFO;
+pub(super) const BREAK: u8 = (Major::Simple as u8) << 5 | BREAK_INFO;

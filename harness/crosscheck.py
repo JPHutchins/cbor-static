@@ -14,7 +14,8 @@ from typing import Final
 from harness.backends.backend import SERDE, SERDE_BYTES, Backend, no_impls, serde_map_field_attrs
 from harness.backends.cbor_static import CBOR_STATIC
 from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS, minicbor
-from harness.features import HEAPLESS, dependencies
+from harness.feature_rows import HEAPLESS
+from harness.features import dependencies
 from harness.generate import messages, render_message
 from harness.measure import CRATES, HARNESS, write_crate
 from harness.model import SHAPES, EnumDef

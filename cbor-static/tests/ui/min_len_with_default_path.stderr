@@ -1,0 +1,5 @@
+error: cbor-static: `min_len` checks each decoded value, and a `default` is written without one, so it takes no `default`
+ --> tests/ui/min_len_with_default_path.rs:7:5
+  |
+7 |     #[cbor(default = "two", min_len = 2)]
+  |     ^

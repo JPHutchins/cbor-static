@@ -28,7 +28,7 @@ static REFUSED: EncKind = EncKind::Select { ops: &REFUSING };
     clippy::cast_ptr_alignment,
     reason = "a capture's view is its vector's buffer of entries"
 )]
-fn open(
+pub(super) fn open(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     kind: &'static EncKind,
@@ -91,7 +91,7 @@ fn refused(entries: &[RawEntry<'_>], parent: &EncKind) -> Result<Option<usize>, 
         })
 }
 
-fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     Ok(entry_part(frame)?.map_or(Part::Finished, Part::Child))
 }
 

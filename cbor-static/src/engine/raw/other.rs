@@ -86,7 +86,7 @@ impl Other for Skipped {
 
 /// Counts one more entry, which its map then skips.
 #[expect(clippy::unnecessary_wraps, reason = "a DecodeFn")]
-unsafe fn count(dst: *mut u8, _: &Item<'_>) -> Result<Next, ErrorKind> {
+pub(super) unsafe fn count(dst: *mut u8, _: &Item<'_>) -> Result<Next, ErrorKind> {
     unsafe {
         dst.cast::<Skipped>()
             .write(Skipped(dst.cast::<Skipped>().read().0.saturating_add(1)));
@@ -188,7 +188,7 @@ fn identity(key: RawCbor<'_>) -> Result<KeyIdentity<'_>, ErrorKind> {
 }
 
 #[cfg(feature = "heapless")]
-mod captured {
+pub(super) mod captured {
     use heapless::{LenType, Vec};
 
     use super::super::RawCbor;
@@ -258,7 +258,7 @@ mod captured {
         const CONTIGUOUS: bool = Self::DECODE_OTHER.takes_payload();
     }
 
-    unsafe fn capture<const N: usize, L: LenType>(
+    pub(in crate::engine::raw) unsafe fn capture<const N: usize, L: LenType>(
         dst: *mut u8,
         item: &Item<'_>,
     ) -> Result<Next, ErrorKind> {
@@ -271,7 +271,7 @@ mod captured {
 }
 
 #[cfg(feature = "alloc")]
-mod allocated {
+pub(super) mod allocated {
     use alloc::vec::Vec;
 
     use super::super::RawCbor;
@@ -332,7 +332,10 @@ mod allocated {
         const CONTIGUOUS: bool = Self::DECODE_OTHER.takes_payload();
     }
 
-    unsafe fn capture(dst: *mut u8, item: &Item<'_>) -> Result<Next, ErrorKind> {
+    pub(in crate::engine::raw) unsafe fn capture(
+        dst: *mut u8,
+        item: &Item<'_>,
+    ) -> Result<Next, ErrorKind> {
         let (entry, len) = unsafe { whole(item) }?;
         let captured = unsafe { &mut *dst.cast::<Vec<RawEntry<'_>>>() };
         distinct(captured, entry.key)?;
