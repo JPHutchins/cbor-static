@@ -4,7 +4,7 @@ use cbor_static_conformance::cose::{
     EncStructure, Encrypt, Encrypt0, GenericHeaders, HeaderMap, Headers, KdfContext, Key, KeySet,
     Mac, Mac0, MacStructure, Message, Protected, Recipient, SigStructure, Sign, Sign1, Signature,
 };
-use cbor_static_conformance::cwt::{Claims, Tagged};
+use cbor_static_conformance::cwt;
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     cbor_static_fuzz::typed!(
@@ -29,8 +29,8 @@ libfuzzer_sys::fuzz_target!(|input: &[u8]| {
             EncStructure<'_>,
             MacStructure<'_>,
             KdfContext<'_>,
-            Claims<'_>,
-            Tagged<'_>,
+            cwt::Claims<'_>,
+            cwt::Message<'_>,
         ]
     );
 });

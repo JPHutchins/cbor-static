@@ -11,7 +11,7 @@ use crate::engine::{
     DECODE_MAP_MIXED, DECODE_MAP_MIXED_DENY, DECODE_MAP_MIXED_OTHER, DECODE_MAP_OTHER, DecOps,
     ENCODE_MAP, ENCODE_MAP_OTHER, EncOps, filled, get, offset, set,
 };
-use crate::lead::Lead;
+use crate::lead::{Lead, Narrow};
 use crate::schema::{FieldLayout, Layout, Storage, head_before};
 use crate::wire::{Head, Major};
 
@@ -20,8 +20,11 @@ pub enum Key {
     Text(&'static str),
     Int(i64),
     Tag(u64),
-    /// The first-item classes an untagged variant accepts, as [`Lead::to_le_bytes`]; never written.
+    /// The first-item classes an untagged variant accepts, as [`Narrow::to_le_bytes`]; never
+    /// written.
     Lead(Lead),
+    /// The same, with its tag numbers, as [`Lead::to_wide_bytes`]; never written.
+    Wide(Lead),
     /// Positional: no identifier.
     None,
     /// A `skip`ped field's: one byte of text that is not UTF-8, which no key can match.
@@ -301,7 +304,7 @@ const fn head(key: &Key) -> Option<Head> {
         Key::Int(int) => Some(Head::new(Major::Uint, int.cast_unsigned())),
         Key::Tag(tag) => Some(Head::new(Major::Tag, tag)),
         Key::Skipped | Key::Other => Some(Head::new(Major::Text, 1)),
-        Key::Lead(_) | Key::None => None,
+        Key::Lead(_) | Key::Wide(_) | Key::None => None,
     }
 }
 
@@ -309,7 +312,8 @@ const fn payload(key: &Key) -> &[u8] {
     match key {
         Key::Text(text) => text.as_bytes(),
         Key::Int(_) | Key::Tag(_) | Key::None => &[],
-        Key::Lead(_) => &[0; Lead::ENCODED_LEN],
+        Key::Lead(_) => &[0; Narrow::ENCODED_LEN],
+        Key::Wide(_) => &[0; Lead::WIDE_LEN],
         Key::Skipped => &[0xff],
         Key::Other => &[0xfe],
     }
@@ -333,7 +337,7 @@ const fn prefix(key: &Key) -> usize {
     match key {
         Key::Text(_) | Key::Skipped | Key::Other => head_len(key),
         Key::Int(_) | Key::Tag(_) => 1,
-        Key::Lead(_) | Key::None => 0,
+        Key::Lead(_) | Key::Wide(_) | Key::None => 0,
     }
 }
 
@@ -350,7 +354,8 @@ const fn written<const N: usize>(keys: &[Key], blob: [u8; N], at: usize) -> [u8;
 
 const fn item<const N: usize>(key: &Key, blob: [u8; N], at: usize) -> [u8; N] {
     match (key, head(key)) {
-        (Key::Lead(lead), _) => copied(blob, at, &lead.to_le_bytes()),
+        (Key::Lead(lead), _) => copied(blob, at, &lead.narrow().to_le_bytes()),
+        (Key::Wide(lead), _) => copied(blob, at, &lead.to_wide_bytes()),
         (_, Some(head)) => copied(
             copied(blob, at, head.as_bytes()),
             at + head_len(key),
@@ -360,7 +365,7 @@ const fn item<const N: usize>(key: &Key, blob: [u8; N], at: usize) -> [u8; N] {
     }
 }
 
-const fn copied<const N: usize>(blob: [u8; N], at: usize, bytes: &[u8]) -> [u8; N] {
+pub(crate) const fn copied<const N: usize>(blob: [u8; N], at: usize, bytes: &[u8]) -> [u8; N] {
     match bytes.split_first() {
         None => blob,
         Some((&byte, rest)) => {
@@ -387,9 +392,7 @@ mod tests {
         Key::Int(1000),
         Key::Tag(18),
         Key::Text("a twenty-four byte name!"),
-        Key::Lead(Lead::from_le_bytes([
-            0x23, 0x01, 1, 18, 0, 0, 0, 0, 0, 0, 0,
-        ])),
+        Key::Lead(Lead::MAP.union(Lead::tagged(18))),
         Key::None,
     ];
     const NAMES: [u8; names_len(KEYS)] = names(KEYS);
@@ -411,7 +414,7 @@ mod tests {
             [
                 b"\x62id\x20\x19\x03\xe8\xd2\x78\x18".as_slice(),
                 b"a twenty-four byte name!",
-                b"\x23\x01\x01\x12\0\0\0\0\0\0\0",
+                b"\x60\x00\x01\x12\0\0\0\0\0\0\0",
             ]
             .concat()
         );

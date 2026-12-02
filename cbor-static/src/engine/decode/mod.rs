@@ -66,7 +66,7 @@ pub use seq::SEQ;
 pub use sequence::{SEQUENCE, SEQUENCE_COUNTED};
 pub(crate) use tagged::claim_tag;
 pub use tagged::{ADJACENT, INTERNAL};
-pub use untagged::UNTAGGED;
+pub use untagged::{UNTAGGED, UNTAGGED_TAGS};
 
 use super::input::{Carry, Input};
 use super::skip::Skip;

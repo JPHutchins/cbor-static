@@ -391,13 +391,18 @@ fn decode_kind(
             }
         });
     let (stack, depth) = stack(variants, (Trait::Decode, path), unit_payload_frames(form));
-    let layout = forms::decode_layout(form, variants, path, layouts.own);
+    let forms::Walked {
+        prelude,
+        ops,
+        layout,
+    } = forms::decode_walk(form, variants, path, (&ops, layouts.own));
     let checks = layouts.checks;
     Body {
         kind: quote!(&{
             #(#fits)*
             #checks
-            __p::DecKind::Enum { ops: &#ops, layout: #layout, variants: &[#(#entries),*], drop: __p::drop_fn::<Self>() }
+            #prelude
+            __p::DecKind::Enum { ops: #ops, layout: #layout, variants: &[#(#entries),*], drop: __p::drop_fn::<Self>() }
         }),
         stack,
         depth,

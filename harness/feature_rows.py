@@ -115,6 +115,12 @@ FEATURES: Final = (
 		"untagged", "untagged", "enum", (f"{DECODE}::untagged::UNTAGGED", f"{ENCODE}::untagged::UNTAGGED")
 	),
 	Feature(
+		"untagged tag sets",
+		"untagged_tag_sets",
+		"untagged_tag_set",
+		(f"{DECODE}::untagged::UNTAGGED_TAGS",),
+	),
+	Feature(
 		"`Chunks`",
 		"chunks",
 		"strings",

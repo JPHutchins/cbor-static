@@ -43,6 +43,7 @@ pub use decode::{
     MAP_OTHER as DECODE_MAP_OTHER, NULLABLE as DECODE_NULLABLE, Next, OPTION as DECODE_OPTION,
     RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED, SEQUENCE as DECODE_SEQUENCE,
     SEQUENCE_COUNTED as DECODE_SEQUENCE_COUNTED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
+    UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
