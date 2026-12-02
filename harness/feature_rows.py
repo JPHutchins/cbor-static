@@ -65,6 +65,30 @@ FEATURES: Final = (
 	),
 	Feature("`flatten` in `#[cbor(array)]` (descriptors only)", "spliced", "array_struct", ()),
 	Feature(
+		"`flatten` of an `Option` of a keyed enum",
+		"flatten_choice",
+		"flatten_choice_reference",
+		(f"{DECODE}::chosen::CHOSEN", f"{DECODE}::chosen::MAP_INT_CHOICE"),
+	),
+	Feature(
+		"`flatten` of a keyed enum in 8 parents, one per other map ops form (the cost is all 8's)",
+		"flatten_choice_forms",
+		"flatten_choice_forms_reference",
+		tuple(
+			f"{DECODE}::chosen::MAP_{keys}{unknown}CHOICE"
+			for keys, unknown in (
+				("", ""),
+				("", "DENY_"),
+				("", "OTHER_"),
+				("INT_", "DENY_"),
+				("INT_", "OTHER_"),
+				("MIXED_", ""),
+				("MIXED_", "DENY_"),
+				("MIXED_", "OTHER_"),
+			)
+		),
+	),
+	Feature(
 		"`#[cbor(sequence)]`",
 		"sequence",
 		"array_struct",

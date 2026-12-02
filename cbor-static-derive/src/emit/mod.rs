@@ -1,4 +1,5 @@
 mod admitted;
+mod choice;
 mod claims;
 mod contiguous;
 mod enums;
@@ -80,7 +81,8 @@ struct Body {
     depth: TokenStream,
     lead: TokenStream,
     order: Order,
-    /// An `array` struct's group consts, which a flattened collection of it reads.
+    /// Consts only some forms have: an `array` struct's group, which a flattened collection of it
+    /// reads, and a keyed enum's choice, which a map-form struct flattening it reads.
     group: TokenStream,
 }
 

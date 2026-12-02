@@ -1,7 +1,7 @@
 //! Header maps at every layer: as written, through the order-preserving map, and typed, compared
 //! as data with it.
 
-use cbor_static_conformance::cose::{GenericHeaders, HeaderMap, Label};
+use cbor_static_conformance::cose::{GenericHeaders, HeaderMap, Iv, Label};
 
 use crate::common::vectors::{Kind, Vector, vector};
 use crate::common::{encode, reencode};
@@ -83,8 +83,14 @@ fn same_entries(at: &str, bytes: &[u8]) {
         (2, typed.crit.as_ref().map(encode)),
         (3, typed.content_type.map(|ct| encode(&ct))),
         (4, typed.kid.map(|kid| encode(&kid))),
-        (5, typed.iv.map(|iv| encode(&iv))),
-        (6, typed.partial_iv.map(|piv| encode(&piv))),
+        (5, typed.iv.and_then(|iv| match iv {
+            Iv::Full(bytes) => Some(encode(&bytes)),
+            Iv::Partial(_) => None,
+        })),
+        (6, typed.iv.and_then(|iv| match iv {
+            Iv::Full(_) => None,
+            Iv::Partial(bytes) => Some(encode(&bytes)),
+        })),
     ]
     .into_iter()
     .filter_map(|(key, value)| value.map(|value| (key, value.expect("encodes"))))

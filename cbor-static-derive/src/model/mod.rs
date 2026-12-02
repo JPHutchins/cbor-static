@@ -458,7 +458,7 @@ fn flattens_no_parameter(generics: &Generics, shape: &Shape) -> syn::Result<()> 
         .find(|field| {
             generics
                 .type_params()
-                .any(|param| matches!(&field.ty, Type::Path(path) if path.qself.is_none() && path.path.is_ident(&param.ident)))
+                .any(|param| names_parameter(&field.ty, &param.ident))
         })
         .map_or(Ok(()), |field| {
             Err(syn::Error::new(
@@ -467,4 +467,28 @@ fn flattens_no_parameter(generics: &Generics, shape: &Shape) -> syn::Result<()> 
                  https://github.com/JPHutchins/cbor-static/issues/25",
             ))
         })
+}
+
+/// Whether `ty` is the type parameter `param`, or an `Option` of it.
+fn names_parameter(ty: &Type, param: &Ident) -> bool {
+    use syn::{GenericArgument, PathArguments};
+
+    match ty {
+        Type::Path(path) if path.qself.is_none() => {
+            path.path.is_ident(param)
+                || path.path.segments.last().is_some_and(|segment| {
+                    segment.ident == "Option"
+                        && matches!(
+                            &segment.arguments,
+                            PathArguments::AngleBracketed(arguments)
+                                if arguments.args.len() == 1
+                                    && matches!(
+                                        arguments.args.first(),
+                                        Some(GenericArgument::Type(inner)) if names_parameter(inner, param)
+                                    )
+                        )
+                })
+        }
+        _ => false,
+    }
 }

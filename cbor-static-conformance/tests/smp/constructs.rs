@@ -261,3 +261,15 @@ fn a_boot_mode_above_255_is_out_of_range() {
         Err(ErrorKind::OutOfRange)
     );
 }
+
+/// A slot holds its size or the errno it failed to open with (`img_mgmt.c:558-565`): a flattened
+/// enum, one of whose keys is required.
+#[test]
+fn a_slot_with_neither_size_nor_rc_is_missing_its_state() {
+    use cbor_static_conformance::smp::image::ImageSlot;
+
+    assert_eq!(
+        cbor_static::from_slice::<ImageSlot>(b"\xa1\x64slot\x01").map_err(|e| e.kind),
+        Err(ErrorKind::MissingField)
+    );
+}

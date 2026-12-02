@@ -7,12 +7,15 @@
 //! 24. A text item's payload is exactly `name_at .. name_at + name_len`.
 
 use crate::engine::{
-    DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT, DECODE_MAP_INT_DENY, DECODE_MAP_INT_OTHER,
-    DECODE_MAP_MIXED, DECODE_MAP_MIXED_DENY, DECODE_MAP_MIXED_OTHER, DECODE_MAP_OTHER, DecOps,
-    ENCODE_MAP, ENCODE_MAP_OTHER, EncOps, filled, get, offset, set,
+    DECODE_MAP, DECODE_MAP_CHOICE, DECODE_MAP_DENY, DECODE_MAP_DENY_CHOICE, DECODE_MAP_INT,
+    DECODE_MAP_INT_CHOICE, DECODE_MAP_INT_DENY, DECODE_MAP_INT_DENY_CHOICE, DECODE_MAP_INT_OTHER,
+    DECODE_MAP_INT_OTHER_CHOICE, DECODE_MAP_MIXED, DECODE_MAP_MIXED_CHOICE, DECODE_MAP_MIXED_DENY,
+    DECODE_MAP_MIXED_DENY_CHOICE, DECODE_MAP_MIXED_OTHER, DECODE_MAP_MIXED_OTHER_CHOICE,
+    DECODE_MAP_OTHER, DECODE_MAP_OTHER_CHOICE, DecOps, ENCODE_MAP, ENCODE_MAP_OTHER, EncOps,
+    filled, get, holds_choice, offset, set,
 };
 use crate::lead::{Lead, Narrow};
-use crate::schema::{FieldLayout, Layout, Storage, head_before};
+use crate::schema::{DecKind, FieldLayout, Layout, Storage, head_before};
 use crate::wire::{Head, Major};
 
 /// An entry's identifier on the wire.
@@ -174,6 +177,64 @@ const fn bytewise_less(a: &[u8], b: &[u8]) -> bool {
 /// At compile time, for more than one `other` field, or one beside `deny`.
 #[must_use]
 pub const fn map_ops(layout: &Layout, deny: bool) -> &'static DecOps {
+    of_maps(&MAPS, layout, deny)
+}
+
+/// [`map_ops`] for a flattening struct, whose `kinds` may hold a keyed enum's variants: then the
+/// ops that keep one variant at most and default the enum once.
+///
+/// # Panics
+/// As [`map_ops`].
+#[must_use]
+pub const fn flat_map_ops(
+    layout: &Layout,
+    kinds: &[&'static DecKind],
+    deny: bool,
+) -> &'static DecOps {
+    of_maps(
+        if holds_choice(kinds) {
+            &CHOICE_MAPS
+        } else {
+            &MAPS
+        },
+        layout,
+        deny,
+    )
+}
+
+/// Map ops by the keys they match (text, integer, or both) and by what they do with an unknown
+/// entry (skip, reject, or hand it to an `other` field).
+type Maps = [[&'static DecOps; 3]; 3];
+
+const MAPS: Maps = [
+    [&DECODE_MAP, &DECODE_MAP_DENY, &DECODE_MAP_OTHER],
+    [&DECODE_MAP_INT, &DECODE_MAP_INT_DENY, &DECODE_MAP_INT_OTHER],
+    [
+        &DECODE_MAP_MIXED,
+        &DECODE_MAP_MIXED_DENY,
+        &DECODE_MAP_MIXED_OTHER,
+    ],
+];
+
+const CHOICE_MAPS: Maps = [
+    [
+        &DECODE_MAP_CHOICE,
+        &DECODE_MAP_DENY_CHOICE,
+        &DECODE_MAP_OTHER_CHOICE,
+    ],
+    [
+        &DECODE_MAP_INT_CHOICE,
+        &DECODE_MAP_INT_DENY_CHOICE,
+        &DECODE_MAP_INT_OTHER_CHOICE,
+    ],
+    [
+        &DECODE_MAP_MIXED_CHOICE,
+        &DECODE_MAP_MIXED_DENY_CHOICE,
+        &DECODE_MAP_MIXED_OTHER_CHOICE,
+    ],
+];
+
+const fn of_maps(maps: &Maps, layout: &Layout, deny: bool) -> &'static DecOps {
     let (mut int, mut text, mut at) = (false, false, 0);
     while at < layout.fields.len() {
         let name = identifier(layout.names, layout.fields[at]);
@@ -184,19 +245,18 @@ pub const fn map_ops(layout: &Layout, deny: bool) -> &'static DecOps {
         }
         at += 1;
     }
-    match (int, text, deny, other(layout)) {
-        (_, _, true, true) => panic!(
+    let keys = match (int, text) {
+        (false, _) => &maps[0],
+        (true, false) => &maps[1],
+        (true, true) => &maps[2],
+    };
+    match (deny, other(layout)) {
+        (true, true) => panic!(
             "cbor-static: an `other` field takes the unknown entries `deny_unknown_fields` rejects"
         ),
-        (false, _, false, false) => &DECODE_MAP,
-        (false, _, true, false) => &DECODE_MAP_DENY,
-        (false, _, false, true) => &DECODE_MAP_OTHER,
-        (true, false, false, false) => &DECODE_MAP_INT,
-        (true, false, true, false) => &DECODE_MAP_INT_DENY,
-        (true, false, false, true) => &DECODE_MAP_INT_OTHER,
-        (true, true, false, false) => &DECODE_MAP_MIXED,
-        (true, true, true, false) => &DECODE_MAP_MIXED_DENY,
-        (true, true, false, true) => &DECODE_MAP_MIXED_OTHER,
+        (false, false) => keys[0],
+        (true, false) => keys[1],
+        (false, true) => keys[2],
     }
 }
 

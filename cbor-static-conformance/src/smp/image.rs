@@ -197,9 +197,9 @@ pub struct ImageSlotInfo {
 /// out of scope, and decode as `UnknownField`.
 ///
 /// ```
-/// use cbor_static_conformance::smp::image::ImageSlot;
+/// use cbor_static_conformance::smp::image::{ImageSlot, SlotState};
 ///
-/// let failed = ImageSlot { slot: 1, size: None, rc: Some(-2), upload_image_id: None };
+/// let failed = ImageSlot { slot: 1, state: SlotState::Rc(-2), upload_image_id: None };
 /// let mut out = [0u8; 16];
 /// let len = cbor_static::to_slice(&failed, &mut out)?;
 /// assert_eq!(&out[..len], b"\xa2\x62rc\x21\x64slot\x01");
@@ -210,12 +210,29 @@ pub struct ImageSlotInfo {
 #[cbor(length_first, deny_unknown_fields)]
 pub struct ImageSlot {
     pub slot: i64,
-    #[cbor(skip_serializing_if = "Option::is_none")]
-    pub size: Option<i64>,
-    #[cbor(skip_serializing_if = "Option::is_none")]
-    pub rc: Option<i64>,
+    #[cbor(flatten)]
+    pub state: SlotState,
     #[cbor(skip_serializing_if = "Option::is_none")]
     pub upload_image_id: Option<i64>,
+}
+
+/// A slot's size, or the errno it failed to open with: one of the two keys, never both.
+///
+/// ```
+/// use cbor_static_conformance::smp::image::ImageSlot;
+///
+/// let both = b"\xa3\x62rc\x21\x64size\x00\x64slot\x01";
+/// assert_eq!(
+///     cbor_static::from_slice::<ImageSlot>(both).map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::DuplicateKey)
+/// );
+/// ```
+#[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlotState {
+    #[serde(rename = "size")]
+    Size(i64),
+    #[serde(rename = "rc")]
+    Rc(i64),
 }
 
 /// State of images (command 0), read: no fields.

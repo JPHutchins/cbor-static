@@ -12,8 +12,8 @@ use crate::engine::{
 use crate::lead::Lead;
 
 pub use flat::{
-    ArrayForm, Concat, Flat, Run, Storage, entries, flattened, holds_omissible, holds_written,
-    regrouped,
+    ArrayForm, Choice, Concat, Flat, Keyed, Run, Storage, chosen_fields, entries, flattened,
+    holds_omissible, holds_written, regrouped,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use kinds::MapGlue;
@@ -149,6 +149,9 @@ pub unsafe trait Encode: Sized {
     /// The map key order this type's encoding commits to (D-11b).
     #[doc(hidden)]
     const ORDER: Order = Order::Any;
+    /// A keyed enum's variants as the entries of a map that flattens it.
+    #[doc(hidden)]
+    const CHOICE: Option<Choice<EncKind>> = None;
 }
 
 /// Decodes through the engine via a constant descriptor; implemented by `#[derive(Decode)]`.
@@ -260,6 +263,9 @@ pub unsafe trait Decode<'de>: Sized {
     /// adjacently tagged enums (D-10, D-16), and anything holding one.
     #[doc(hidden)]
     const CONTIGUOUS: bool;
+    /// As [`Encode::CHOICE`].
+    #[doc(hidden)]
+    const CHOICE: Option<Choice<DecKind>> = None;
 }
 
 /// A byte array or vector's byte-string encoding, which a field selects with `#[cbor(bytes)]`;

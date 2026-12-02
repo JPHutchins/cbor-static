@@ -37,7 +37,7 @@ pub fn flattening(
         let kinds = fields.iter().map(|field| {
             let ty = &field.ty;
             if flattened(field) {
-                quote!(__p::EncKind::kinds(<#ty as #path>::ENCODE))
+                quote!(__p::Choice::kinds(<#ty as #path>::CHOICE, __p::EncKind::kinds(<#ty as #path>::ENCODE)))
             } else {
                 let kind = field_encode(field, site, path);
                 quote!(&[#kind])
@@ -79,7 +79,7 @@ pub fn flattening(
         let kinds = fields.iter().enumerate().map(|(index, field)| {
             let ty = &field.ty;
             if flattened(field) {
-                quote!(__p::DecKind::kinds(<#ty as #path>::DECODE))
+                quote!(__p::Choice::kinds(<#ty as #path>::CHOICE, __p::DecKind::kinds(<#ty as #path>::DECODE)))
             } else {
                 let kind = field_decode(field, index, site, path);
                 quote!(&[#kind])
@@ -100,8 +100,9 @@ pub fn flattening(
             group: TokenStream::new(),
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
+                let kinds: &'static [&'static __p::DecKind] = #kinds;
                 #checks
-                __p::DecKind::Struct { ops: __p::map_ops(layout, #deny), layout, kinds: #kinds, drop: __p::drop_fn::<Self>() }
+                __p::DecKind::Struct { ops: __p::flat_map_ops(layout, kinds, #deny), layout, kinds, drop: __p::drop_fn::<Self>() }
             }),
             stack,
             depth,
@@ -175,12 +176,12 @@ fn built(
     let children = fields
         .iter()
         .filter(|field| flattened(field))
-        .map(|field| child_layout(field, which, path));
+        .map(|field| entries_layout(field, which, path));
     let names = quote!(__p::gathered::<u8, #flat::Names>(&[&LAYOUT_NAMES #(, #children.names)*]));
     let runs = fields.iter().scan(0usize, |own, field| {
         let member = &field.member;
         Some(if flattened(field) {
-            let layout = child_layout(field, which, path);
+            let layout = entries_layout(field, which, path);
             quote!(__p::Run::Flattened(#layout, ::core::mem::offset_of!(Self, #member)))
         } else {
             let index = Literal::usize_unsuffixed(*own);
@@ -235,6 +236,20 @@ pub fn child_layout(field: &Field, which: Trait, path: &TokenStream) -> TokenStr
     match which {
         Trait::Encode => quote!(__p::flattened(__p::EncKind::layout(<#ty as #path>::ENCODE))),
         Trait::Decode => quote!(__p::flattened(__p::DecKind::layout(<#ty as #path>::DECODE))),
+    }
+}
+
+/// A flattened field's entries' layout, from its type's descriptor in the direction `which`: a
+/// keyed enum's choice, else its struct's.
+fn entries_layout(field: &Field, which: Trait, path: &TokenStream) -> TokenStream {
+    let ty = &field.ty;
+    match which {
+        Trait::Encode => {
+            quote!(__p::Choice::layout(<#ty as #path>::CHOICE, __p::EncKind::layout(<#ty as #path>::ENCODE)))
+        }
+        Trait::Decode => {
+            quote!(__p::Choice::layout(<#ty as #path>::CHOICE, __p::DecKind::layout(<#ty as #path>::DECODE)))
+        }
     }
 }
 

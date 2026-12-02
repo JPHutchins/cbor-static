@@ -4,7 +4,18 @@ error[E0080]: evaluation panicked: cbor-static: an `other` field takes the unkno
 10 | #[derive(cbor_static::Cbor)]
    |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Denying>::DECODE` failed inside this call
    |
-note: inside `cbor_static::__private::map_ops`
+note: inside `cbor_static::__private::flat_map_ops`
+  --> src/keys.rs
+   |
+   | /     of_maps(
+   | |         if holds_choice(kinds) {
+   | |             &CHOICE_MAPS
+   | |         } else {
+...  |
+   | |         deny,
+   | |     )
+   | |_____^
+note: inside `cbor_static::keys::of_maps`
   --> $RUST/core/src/panic.rs
    |
    |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
@@ -12,8 +23,8 @@ note: inside `cbor_static::__private::map_ops`
    |
   ::: src/keys.rs
    |
-   |           (_, _, true, true) => panic!(
-   |  _______________________________-
+   |           (true, true) => panic!(
+   |  _________________________-
    | |             "cbor-static: an `other` field takes the unknown entries `deny_unknown_fields` rejects"
    | |         ),
    | |_________- in this macro invocation
@@ -36,11 +47,22 @@ error[E0080]: evaluation panicked: cbor-static: a struct takes one `other` field
 18 | #[derive(cbor_static::Cbor)]
    |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Twice>::DECODE` failed inside this call
    |
-note: inside `cbor_static::__private::map_ops`
+note: inside `cbor_static::__private::flat_map_ops`
   --> src/keys.rs
    |
-   |     match (int, text, deny, other(layout)) {
-   |                             ^^^^^^^^^^^^^
+   | /     of_maps(
+   | |         if holds_choice(kinds) {
+   | |             &CHOICE_MAPS
+   | |         } else {
+...  |
+   | |         deny,
+   | |     )
+   | |_____^
+note: inside `cbor_static::keys::of_maps`
+  --> src/keys.rs
+   |
+   |     match (deny, other(layout)) {
+   |                  ^^^^^^^^^^^^^
 note: inside `cbor_static::keys::other`
   --> $RUST/core/src/panic.rs
    |

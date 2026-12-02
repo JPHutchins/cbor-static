@@ -214,7 +214,7 @@ fn pools(blksiz: Option<i64>) -> os::MemoryPoolStatisticsReadResponse<'static> {
 /// Slot info whose second slot failed to open: `rc` in place of `size` (`img_mgmt.c:558-565`).
 fn a_slot_that_failed_to_open() -> image::ImageSlotInfoReadResponse {
     use cbor_static_conformance::smp::image::{
-        ImageSlot, ImageSlotInfo, ImageSlotInfoReadResponse,
+        ImageSlot, ImageSlotInfo, ImageSlotInfoReadResponse, SlotState,
     };
 
     ImageSlotInfoReadResponse {
@@ -223,14 +223,12 @@ fn a_slot_that_failed_to_open() -> image::ImageSlotInfoReadResponse {
             slots: [
                 ImageSlot {
                     slot: 0,
-                    size: Some(0x6_0000),
-                    rc: None,
+                    state: SlotState::Size(0x6_0000),
                     upload_image_id: None,
                 },
                 ImageSlot {
                     slot: 1,
-                    size: None,
-                    rc: Some(-2),
+                    state: SlotState::Rc(-2),
                     upload_image_id: None,
                 },
             ]

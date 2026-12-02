@@ -2,6 +2,7 @@ use proc_macro2::{Literal, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::Ident;
 
+use super::choice;
 use super::claims::{self, Claims, Encoded};
 use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow};
 use super::{
@@ -107,6 +108,7 @@ pub fn enumeration(
         )
     });
     let withs = payload_withs(item, variants, directions);
+    let flats = choice::flats(item, form, variants, directions);
     quote! {
         #(#definitions)*
         #mirror_definition
@@ -114,6 +116,7 @@ pub fn enumeration(
         #(#payload_consts)*
         #glue
         #withs
+        #flats
         #encode
         #decode
     }
@@ -331,7 +334,7 @@ fn encode_kind(
     .collect();
     let kind = quote!(__p::EncKind::Enum { ops: #ops, layout: #layout, payloads: &[#(#payloads),*], index: #index, field_ptr: #field_ptr });
     Body {
-        group: TokenStream::new(),
+        group: choice::choice(form, variants, layouts.own, Trait::Encode),
         kind: if checks.is_empty() {
             quote!(&#kind)
         } else {
@@ -411,7 +414,7 @@ fn decode_kind(
     } = forms::decode_walk(form, variants, path, (&ops, layouts.own));
     let checks = layouts.checks;
     Body {
-        group: TokenStream::new(),
+        group: choice::choice(form, variants, layouts.own, Trait::Decode),
         kind: quote!(&{
             #(#fits)*
             #checks

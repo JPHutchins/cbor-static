@@ -3,8 +3,8 @@
 
 use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry, Wrapped};
 use cbor_static_conformance::cose::{
-    ContentType, EncContext, Encrypt, GenericHeaders, HeaderMap, Key, KeySet, Label, Mac, Message,
-    Nonce, Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
+    ContentType, EncContext, Encrypt, GenericHeaders, HeaderMap, Iv, Key, KeySet, Label, Mac,
+    Message, Nonce, Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
 };
 
 use crate::common::{encode, reencode};
@@ -370,12 +370,30 @@ fn a_group_spliced_into_a_map_is_a_flattened_struct() {
     assert_eq!(reencode::<Map>(written).as_deref(), Ok(written.as_slice()));
 }
 
-/// `? ( 5 => bstr // 6 => bstr )`, IV or Partial IV but not both: two `Option`s, and "not both"
-/// is a check after decoding.
+/// `? ( 5 => bstr // 6 => bstr )`, IV or Partial IV but not both: a flattened `Option` of a keyed
+/// enum, whose variants' keys are entries of the header map.
 #[test]
-fn a_group_choice_is_options_and_a_check_after_decoding() {
-    let both: GenericHeaders = cbor_static::from_slice(b"\xa2\x05\x40\x06\x40").expect("decodes");
-    assert!(both.iv.is_some() && both.partial_iv.is_some());
+fn a_group_choice_is_a_flattened_enum() {
+    assert_eq!(
+        cbor_static::from_slice::<GenericHeaders>(b"\xa1\x05\x41\x00").map(|headers| headers.iv),
+        Ok(Some(Iv::Full(b"\x00")))
+    );
+}
+
+#[test]
+fn a_group_choice_absent_is_none() {
+    assert_eq!(
+        cbor_static::from_slice::<GenericHeaders>(b"\xa0").map(|headers| headers.iv),
+        Ok(None)
+    );
+}
+
+#[test]
+fn a_group_choice_refuses_both_of_its_keys() {
+    assert_eq!(
+        cbor_static::from_slice::<GenericHeaders>(b"\xa2\x05\x40\x06\x40").map_err(|e| e.kind),
+        Err(ErrorKind::DuplicateKey)
+    );
 }
 
 /// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: a `Wrapped` option, whose

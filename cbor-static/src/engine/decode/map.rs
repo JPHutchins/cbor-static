@@ -27,7 +27,8 @@ pub static MAP_OTHER: DecOps = ops::<true, false, false, true>();
 pub static MAP_INT_OTHER: DecOps = ops::<false, true, false, true>();
 pub static MAP_MIXED_OTHER: DecOps = ops::<true, true, false, true>();
 
-const fn ops<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>() -> DecOps {
+pub(super) const fn ops<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>()
+-> DecOps {
     DecOps {
         value: Begin::Header(value),
         entry: entry::<TEXT, INT, DENY, OTHER>,

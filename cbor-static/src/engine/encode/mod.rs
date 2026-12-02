@@ -57,6 +57,7 @@ pub use entries::ENTRIES;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use entries_within::Within as EntriesWithin;
 pub use enums::EXTERNAL;
+pub(in crate::engine) use enums::payload_at;
 pub use index::INDEX;
 pub use limited::{ADMITTED, LIMITED};
 #[cfg(feature = "heapless")]
