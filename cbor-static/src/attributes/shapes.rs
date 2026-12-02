@@ -232,10 +232,10 @@
 //!
 //! A struct whose fields are consecutive top-level items, with no array around them: an RFC 8742
 //! CBOR sequence, as EDHOC sends its messages. It is the `array` form without the head, so its
-//! trailing absent `Option`s are left out, its `skip_serializing_if` fields follow the element
-//! count, and its `flatten` fields splice `array` structs. On decode its items run to the input's
-//! end, one per field at most. It is coded only whole, by [`crate::to_sequence`],
-//! [`crate::from_sequence`] and their siblings, or as the contents of a [`crate::Wrapped`]:
+//! trailing absent `Option`s are left out and its `flatten` fields splice `array` structs. On
+//! decode it takes at most one item per field, and leaves the items after them to the caller. It is
+//! coded only whole, by [`crate::to_sequence`], [`crate::from_sequence`] and their siblings, or as
+//! the contents of a [`crate::Wrapped`]:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -257,8 +257,52 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! A sequence always writes a field, or its encoding could be no bytes at all, which no decoder
-//! reads:
+//! With no head to count its items, a sequence's `skip_serializing_if` field is present when the
+//! next item's head starts its value, and its value cannot start an item a field it may stand
+//! before also starts:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(sequence)]
+//! struct Ead<'a> {
+//!     label: i8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     value: Option<&'a [u8]>,
+//!     next: i8,
+//! }
+//!
+//! assert_eq!(cbor_static::from_sequence::<Ead>(b"\x01\x41\x00\x02")?.value, Some(b"\x00".as_slice()));
+//! assert_eq!(cbor_static::from_sequence::<Ead>(b"\x01\x02")?.value, None);
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! ```compile_fail,E0080
+//! #[derive(cbor_static::Decode)]
+//! #[cbor(sequence)]
+//! struct Overlapping {
+//!     first: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     middle: Option<u8>,
+//!     last: u8,
+//! }
+//!
+//! let _ = cbor_static::from_sequence::<Overlapping>(b"\x01\x02");
+//! ```
+//!
+//! A sequence whose every field is such may be empty. Any other always writes a field, or its
+//! encoding could be no bytes at all, which no decoder reads:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(sequence)]
+//! struct Notes<'a> {
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     note: Option<&'a str>,
+//! }
+//!
+//! assert_eq!(cbor_static::from_sequence::<Notes>(b"")?, Notes { note: None });
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
 //!
 //! ```compile_fail,E0080
 //! #[derive(cbor_static::Encode)]

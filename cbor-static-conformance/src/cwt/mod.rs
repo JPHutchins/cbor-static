@@ -3,22 +3,21 @@
 //!
 //! ```
 //! use cbor_static::Nullable;
-//! use cbor_static_conformance::cose::Message;
-//! use cbor_static_conformance::cwt::{Claims, Tagged};
+//! use cbor_static_conformance::{cose, cwt};
 //!
 //! let maced = include_bytes!(concat!(env!("RFC_VECTORS"), "/rfc8392/appendix_a_4.cbor"));
-//! let cbor_static::Tagged(Message::Mac0(mac0)) = cbor_static::from_slice::<Tagged>(maced)? else {
+//! let cwt::Message::Tagged(cbor_static::Tagged(cose::Message::Mac0(mac0))) = cbor_static::from_slice(maced)? else {
 //!     panic!("RFC 8392 A.4 is a COSE_Mac0 under the CWT tag")
 //! };
 //! let Nullable(Some(payload)) = mac0.payload else { panic!("A.4 has a payload") };
-//! assert_eq!(cbor_static::from_slice::<Claims>(payload)?.sub, Some("erikw"));
+//! assert_eq!(cbor_static::from_slice::<cwt::Claims>(payload)?.sub, Some("erikw"));
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 
 use cbor_static::{Cbor, Int, RawEntry, Wrapped};
 use heapless::Vec;
 
-use crate::cose::Message;
+use crate::cose;
 
 /// The most claims a [`Claims`] holds beyond those it names.
 pub(crate) const OTHER_CLAIMS: usize = 8;
@@ -26,33 +25,24 @@ pub(crate) const OTHER_CLAIMS: usize = 8;
 /// The most recipients an [`Audience`] names.
 pub(crate) const AUDIENCES: usize = 4;
 
-/// RFC 8392 §6's CWT tag over a COSE message. The tag is optional, and an untagged CWT decodes
-/// as the bare [`Message`]. One untagged enum cannot hold both forms: it takes a tag-dispatched
-/// enum such as [`Message`] to start with any tag, so the CWT tag collides with it.
-///
-/// ```compile_fail,E0080
-/// use cbor_static::Cbor;
-/// use cbor_static_conformance::cose::Message;
-///
-/// #[derive(Cbor)]
-/// #[serde(untagged)]
-/// enum EitherForm<'a> {
-///     Tagged(#[serde(borrow)] cbor_static::Tagged<61, Message<'a>>),
-///     Untagged(Message<'a>),
-/// }
-///
-/// let _ = cbor_static::from_slice::<EitherForm>(b"\xd8\x3d\xd2\x84\x40\xa0\xf6\x40");
-/// ```
+/// RFC 8392 §6's CWT: a COSE message under the optional CWT tag. Each COSE message type has its
+/// own tag, so the head tells the CWT tag from every one of them.
 ///
 /// ```
-/// use cbor_static_conformance::cose::Message;
-/// use cbor_static_conformance::cwt::Tagged;
+/// use cbor_static_conformance::{cose, cwt};
 ///
-/// let tagged: Tagged = cbor_static::from_slice(b"\xd8\x3d\xd2\x84\x40\xa0\xf6\x40")?;
-/// assert!(matches!(tagged.0, Message::Sign1(_)));
+/// let tagged: cwt::Message = cbor_static::from_slice(b"\xd8\x3d\xd2\x84\x40\xa0\xf6\x40")?;
+/// assert!(matches!(tagged, cwt::Message::Tagged(cbor_static::Tagged(cose::Message::Sign1(_)))));
+/// let untagged: cwt::Message = cbor_static::from_slice(b"\xd2\x84\x40\xa0\xf6\x40")?;
+/// assert!(matches!(untagged, cwt::Message::Untagged(cose::Message::Sign1(_))));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-pub type Tagged<'a> = cbor_static::Tagged<61, Message<'a>>;
+#[derive(Cbor, Debug, PartialEq)]
+#[serde(untagged)]
+pub enum Message<'a> {
+    Tagged(#[serde(borrow)] cbor_static::Tagged<61, cose::Message<'a>>),
+    Untagged(cose::Message<'a>),
+}
 
 /// RFC 8392 §3's claims set: the claims §4 registers, and every other claim as written.
 ///

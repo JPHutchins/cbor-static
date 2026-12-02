@@ -64,7 +64,7 @@ fn open_wrapped<T: Encode>(
 
 /// Writes the tag when `TAGGED`, and opens a frame whose `remaining` is the value's length and whose
 /// `seen` counts the parts written: the head, then the value.
-fn counted_open<T: Encode, const TAGGED: bool>(
+pub(super) fn counted_open<T: Encode, const TAGGED: bool>(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     kind: &'static EncKind,
@@ -92,7 +92,7 @@ fn counted_open<T: Encode, const TAGGED: bool>(
     }
 }
 
-fn next(out: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+pub(super) fn next(out: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     let EncKind::Tagged { inner, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };

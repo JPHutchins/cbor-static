@@ -1,0 +1,5 @@
+error: cbor-static: a flattened `Vec` is a `sequence` struct's last field
+  --> tests/ui/repeated_not_last.rs:11:10
+   |
+11 |     ead: heapless::Vec<Ead, 2>,
+   |          ^^^^^^^^

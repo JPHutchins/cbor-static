@@ -161,6 +161,45 @@ pub const fn holds_written(layout: &Layout) -> bool {
     false
 }
 
+/// `fields`, each omissible as `omissible` says: an `array` struct's layout as a group, whose only
+/// omissible fields are those the next item's head decides.
+///
+/// ```
+/// use cbor_static::__private::{Key, field, regrouped};
+///
+/// const KEYS: &[Key] = &[Key::None, Key::None];
+/// const FIELDS: [cbor_static::__private::FieldLayout; 2] = regrouped(&[field(KEYS, 0, 0, true), field(KEYS, 1, 8, false)], [false, true]);
+/// assert_eq!(FIELDS.map(|place| (place.offset, place.omit_if_absent)), [(0, false), (8, true)]);
+/// ```
+///
+/// # Panics
+/// At compile time, when `fields` holds other than `N` fields.
+#[must_use]
+pub const fn regrouped<const N: usize>(
+    fields: &[FieldLayout],
+    omissible: [bool; N],
+) -> [FieldLayout; N] {
+    assert!(
+        fields.len() == N,
+        "cbor-static: a group regroups each of its fields"
+    );
+    let mut regrouped = [FieldLayout {
+        offset: 0,
+        name_at: 0,
+        name_len: 0,
+        omit_if_absent: false,
+    }; N];
+    let mut field = 0;
+    while field < N {
+        regrouped[field] = FieldLayout {
+            omit_if_absent: omissible[field],
+            ..fields[field]
+        };
+        field += 1;
+    }
+    regrouped
+}
+
 mod sealed {
     pub trait Storage {}
 

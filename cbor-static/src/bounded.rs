@@ -6,9 +6,9 @@ use core::mem::offset_of;
 use heapless::{LenType, LinearMap, String, Vec};
 
 use crate::engine::{
-    AtFn, BYTES_OWNED, DECODE_LINEAR_MAP, DECODE_SEQ, ENCODE_LINEAR_MAP, ENCODE_SEQ, TEXT_OWNED,
-    any_length, append_string, append_vec, assemble_map, at, drop_fn, empty, enc_string, enc_view,
-    entry, fresh, len_of, shadow_fits, view,
+    AtFn, BYTES_OWNED, DECODE_LINEAR_MAP, DECODE_SEQ, DECODE_SPLICED, ENCODE_LINEAR_MAP,
+    ENCODE_SEQ, ENCODE_SPLICED, TEXT_OWNED, any_length, append_string, append_vec, assemble_map,
+    at, drop_fn, empty, enc_string, enc_view, entry, fresh, len_of, shadow_fits, view,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -20,6 +20,12 @@ unsafe impl<T: Encode, const N: usize, L: LenType> Encode for Vec<T, N, L> {
     const ENCODE: &'static EncKind = &EncKind::Seq {
         ops: &ENCODE_SEQ,
         elem: T::ENCODE,
+        stride: size_of::<T>(),
+        view: view::<T, N, L>,
+    };
+    const SPLICED_ENCODE: &'static EncKind = &EncKind::Seq {
+        ops: &ENCODE_SPLICED,
+        elem: T::GROUP_ENCODE,
         stride: size_of::<T>(),
         view: view::<T, N, L>,
     };
@@ -47,6 +53,58 @@ unsafe impl<T: Encode, const N: usize, L: LenType> Encode for Vec<T, N, L> {
 /// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
+///
+/// Flattened as a `#[cbor(sequence)]` struct's last field, an alloc `Vec`'s too, its elements are
+/// `array` structs whose fields follow one another as items, until the input ends or an item
+/// starts no element. An element's `skip_serializing_if` field is present when the next item's head
+/// starts its value, which then starts no item the fields it may stand before start, the next
+/// element's first among them:
+///
+/// ```
+/// #[derive(cbor_static::Cbor, Debug, PartialEq)]
+/// #[cbor(array)]
+/// struct Ead<'a> {
+///     label: i64,
+///     #[serde(skip_serializing_if = "Option::is_none")]
+///     value: Option<&'a [u8]>,
+/// }
+///
+/// #[derive(cbor_static::Cbor, Debug, PartialEq)]
+/// #[cbor(sequence)]
+/// struct Message<'a> {
+///     method: u8,
+///     #[cbor(flatten)]
+///     ead: heapless::Vec<Ead<'a>, 4>,
+/// }
+///
+/// let message = cbor_static::from_sequence::<Message>(b"\x01\x05\x20\x41\x00")?;
+/// assert_eq!(
+///     message.ead.as_slice(),
+///     [Ead { label: 5, value: None }, Ead { label: -1, value: Some(b"\x00") }]
+/// );
+/// assert!(cbor_static::from_sequence::<Message>(b"\x01")?.ead.is_empty());
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+///
+/// ```compile_fail,E0080
+/// #[derive(cbor_static::Decode)]
+/// #[cbor(array)]
+/// struct Ead {
+///     label: i64,
+///     #[serde(skip_serializing_if = "Option::is_none")]
+///     value: Option<i64>,
+/// }
+///
+/// #[derive(cbor_static::Decode)]
+/// #[cbor(sequence)]
+/// struct Message {
+///     method: u8,
+///     #[cbor(flatten)]
+///     ead: heapless::Vec<Ead, 4>,
+/// }
+///
+/// let _ = cbor_static::from_sequence::<Message>(b"\x01\x05");
+/// ```
 #[allow(unsafe_code)]
 unsafe impl<'de, T: Decode<'de>, const N: usize, L: LenType> Decode<'de> for Vec<T, N, L> {
     const DECODE: &'static DecKind = &DecKind::Seq {
@@ -54,6 +112,13 @@ unsafe impl<'de, T: Decode<'de>, const N: usize, L: LenType> Decode<'de> for Vec
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
         elem: T::DECODE,
+        at: at::<T, N, L>,
+    };
+    const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
+        ops: &DECODE_SPLICED,
+        begin: empty::<Self>,
+        drop: drop_fn::<Self>(),
+        elem: T::GROUP_DECODE,
         at: at::<T, N, L>,
     };
     type Stack = Level<T::Stack>;

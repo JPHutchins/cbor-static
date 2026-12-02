@@ -1,7 +1,9 @@
-use cbor_static::{Cbor, Error};
+use cbor_static::{Cbor, Error, ErrorKind, SequenceDecode, SequenceEncode};
 
 use super::identifier::{ConnectionId, Cred, IdCred};
-use super::sequence::{Eads, Profile, Sequence, group, item, last_item, placed, put};
+use super::sequence::{
+    EAD_ITEMS, Ead, Profile, item, last_item, placed, put, put_sequence, sequence,
+};
 
 /// RFC 9528 §4.1.2's `info`, the input of `EDHOC_Expand`.
 ///
@@ -24,95 +26,46 @@ pub struct Info<'a> {
 /// RFC 9528 §5.3.2's `context_2`, which `MAC_2` is computed over.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{Context2, Cred, Sequence};
+/// use cbor_static_conformance::edhoc::{Context2, Cred};
 ///
 /// let written = include_bytes!(concat!(env!("RFC_VECTORS"), "/rfc9529/section_3_4_context_2.cbor"));
-/// let context = Context2::from_sequence(written)?;
+/// let context = cbor_static::from_sequence::<Context2>(written)?;
 /// assert!(matches!(context.cred_r, Cred::Ccs(_)));
 /// let mut out = [0u8; 256];
-/// let len = context.to_sequence(&mut out)?;
+/// let len = cbor_static::to_sequence(&context, &mut out)?;
 /// assert_eq!(&out[..len], written);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
 pub struct Context2<'a> {
     pub c_r: ConnectionId<'a>,
     pub id_cred_r: IdCred<'a>,
     pub th_2: &'a [u8],
     pub cred_r: Cred<'a>,
-    pub ead_2: Eads<'a>,
-}
-
-impl<'a> Sequence<'a> for Context2<'a> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
-        let (c_r, rest) = item(profile, input, input)?;
-        let (id_cred_r, rest) = item(profile, input, rest)?;
-        let (th_2, rest) = item(profile, input, rest)?;
-        let (cred_r, rest) = item(profile, input, rest)?;
-        let (ead_2, rest) = group::<Eads>(profile, input, rest)?;
-        Ok((
-            Self {
-                c_r,
-                id_cred_r,
-                th_2,
-                cred_r,
-                ead_2,
-            },
-            rest,
-        ))
-    }
-
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        put(&self.c_r, out, at)
-            .and_then(|at| put(&self.id_cred_r, out, at))
-            .and_then(|at| put(&self.th_2, out, at))
-            .and_then(|at| put(&self.cred_r, out, at))
-            .and_then(|at| self.ead_2.encode_at(out, at))
-    }
+    #[cbor(flatten)]
+    pub ead_2: heapless::Vec<Ead<'a>, EAD_ITEMS>,
 }
 
 /// RFC 9528 §5.4.2's `context_3`, which `MAC_3` is computed over.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{Context3, Sequence};
+/// use cbor_static_conformance::edhoc::Context3;
 ///
 /// let written = include_bytes!(concat!(env!("RFC_VECTORS"), "/rfc9529/section_3_5_context_3.cbor"));
 /// let mut out = [0u8; 256];
-/// let len = Context3::from_sequence(written)?.to_sequence(&mut out)?;
+/// let len = cbor_static::to_sequence(&cbor_static::from_sequence::<Context3>(written)?, &mut out)?;
 /// assert_eq!(&out[..len], written);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
 pub struct Context3<'a> {
     pub id_cred_i: IdCred<'a>,
     pub th_3: &'a [u8],
     pub cred_i: Cred<'a>,
-    pub ead_3: Eads<'a>,
-}
-
-impl<'a> Sequence<'a> for Context3<'a> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
-        let (id_cred_i, rest) = item(profile, input, input)?;
-        let (th_3, rest) = item(profile, input, rest)?;
-        let (cred_i, rest) = item(profile, input, rest)?;
-        let (ead_3, rest) = group::<Eads>(profile, input, rest)?;
-        Ok((
-            Self {
-                id_cred_i,
-                th_3,
-                cred_i,
-                ead_3,
-            },
-            rest,
-        ))
-    }
-
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        put(&self.id_cred_i, out, at)
-            .and_then(|at| put(&self.th_3, out, at))
-            .and_then(|at| put(&self.cred_i, out, at))
-            .and_then(|at| self.ead_3.encode_at(out, at))
-    }
+    #[cbor(flatten)]
+    pub ead_3: heapless::Vec<Ead<'a>, EAD_ITEMS>,
 }
 
 /// RFC 9528 §5.3.2's input to `TH_2`: `G_Y` and `H(message_1)`.
@@ -156,7 +109,7 @@ pub struct ExternalAad<'a> {
 /// and the plaintext as everything before it; the group runs to the end of its input.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{Cred, Ead, Plaintext3, Sequence, TranscriptInput};
+/// use cbor_static_conformance::edhoc::{Cred, Ead, Plaintext3, TranscriptInput};
 ///
 /// let written = include_bytes!(concat!(env!("RFC_VECTORS"), "/rfc9529/section_3_5_input_to_calculate_th_4.cbor"));
 /// let input = TranscriptInput::<Plaintext3>::from_sequence(written)?;
@@ -177,26 +130,55 @@ pub struct TranscriptInput<'a, Plaintext> {
     pub cred: Cred<'a>,
 }
 
-impl<'a, Plaintext: Sequence<'a>> Sequence<'a> for TranscriptInput<'a, Plaintext> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
+impl<'a, Plaintext: SequenceDecode<'a> + SequenceEncode> TranscriptInput<'a, Plaintext> {
+    /// The input that is the whole of `input`.
+    ///
+    /// # Errors
+    ///
+    /// When an item is malformed or of the wrong type, input ends inside it, or items follow it.
+    pub fn from_sequence(input: &'a [u8]) -> Result<Self, Error> {
+        Self::from_sequence_under(input, Profile::Default)
+    }
+
+    /// [`TranscriptInput::from_sequence`] under the Strict profile, which RFC 9528 §9.8 lets a
+    /// receiver apply.
+    ///
+    /// # Errors
+    ///
+    /// As [`TranscriptInput::from_sequence`], and when an item is not deterministically encoded.
+    pub fn from_sequence_strict(input: &'a [u8]) -> Result<Self, Error> {
+        Self::from_sequence_under(input, Profile::Strict)
+    }
+
+    /// The input that is the whole of `input`, each item read under `profile`.
+    ///
+    /// # Errors
+    ///
+    /// As [`TranscriptInput::from_sequence`].
+    pub fn from_sequence_under(input: &'a [u8], profile: Profile) -> Result<Self, Error> {
         let (th, rest) = item(profile, input, input)?;
         let (plaintext_items, cred_item) = rest.split_at(rest.len() - last_item(rest).len());
-        let plaintext = Plaintext::from_sequence_under(plaintext_items, profile)
-            .map_err(|e| placed(e, input, rest))?;
-        let (cred, rest) = item(profile, input, cred_item)?;
-        Ok((
-            Self {
+        let plaintext = sequence(profile, plaintext_items).map_err(|e| placed(e, input, rest))?;
+        let (cred, after) = item(profile, input, cred_item)?;
+        if after.is_empty() {
+            Ok(Self {
                 th,
                 plaintext,
                 cred,
-            },
-            rest,
-        ))
+            })
+        } else {
+            Err(placed(Error::from(ErrorKind::TrailingInput), input, after))
+        }
     }
 
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        put(&self.th, out, at)
-            .and_then(|at| self.plaintext.encode_at(out, at))
+    /// Writes the input into `out`, and returns its length.
+    ///
+    /// # Errors
+    ///
+    /// When `out` is too small.
+    pub fn to_sequence(&self, out: &mut [u8]) -> Result<usize, Error> {
+        put(&self.th, out, 0)
+            .and_then(|at| put_sequence(&self.plaintext, out, at))
             .and_then(|at| put(&self.cred, out, at))
     }
 }

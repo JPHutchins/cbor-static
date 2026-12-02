@@ -1,0 +1,37 @@
+error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements flatten no struct
+ --> tests/ui/repeated_element_splices.rs:8:10
+  |
+8 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_LEAD` failed here
+
+note: erroneous constant encountered
+  --> tests/ui/repeated_element_splices.rs:16:10
+   |
+16 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   |
+   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements flatten no struct
+ --> tests/ui/repeated_element_splices.rs:8:10
+  |
+8 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_DECODE` failed here
+
+note: erroneous constant encountered
+ --> src/bounded.rs
+  |
+  |         elem: T::GROUP_DECODE,
+  |               ^^^^^^^^^^^^^^^
+
+error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements flatten no struct
+ --> tests/ui/repeated_element_splices.rs:8:10
+  |
+8 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Ead>::GROUP_ENCODE` failed here
+
+note: erroneous constant encountered
+ --> src/bounded.rs
+  |
+  |         elem: T::GROUP_ENCODE,
+  |               ^^^^^^^^^^^^^^^

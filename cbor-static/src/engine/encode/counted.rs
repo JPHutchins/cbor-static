@@ -13,13 +13,10 @@ use crate::schema::EncKind;
 use crate::stack::{Frame, Phase};
 use crate::wire::Major;
 
-pub static COUNTED: EncOps = EncOps {
-    open: open::<true>,
-    next,
-};
+pub static COUNTED: EncOps = EncOps { open, next };
 
-/// Opens the struct's frame, after its array head when `HEAD`.
-pub(super) fn open<const HEAD: bool>(
+/// Opens the struct's frame after its array head.
+fn open(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     kind: &'static EncKind,
@@ -46,14 +43,12 @@ pub(super) fn open<const HEAD: bool>(
                 Ok(present)
             }
         })?;
-    if HEAD {
-        state.pending.head(
-            Major::Array,
-            fields
-                .filter(|&f| present(layout, kinds, *field_ptr, at, f))
-                .fold(0, |len, _| len + 1),
-        );
-    }
+    state.pending.head(
+        Major::Array,
+        fields
+            .filter(|&f| present(layout, kinds, *field_ptr, at, f))
+            .fold(0, |len, _| len + 1),
+    );
     push(
         frames,
         &mut state.depth,

@@ -1,0 +1,23 @@
+error[E0080]: evaluation panicked: cbor-static: an `AnyTag` after an untagged enum's first variant needs the enum to derive `Cbor` (both directions in one derive), without type parameters, so that encoding it refuses the tag numbers the variants before it claim
+ --> tests/ui/any_tag_untagged_generic.rs:3:10
+  |
+3 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Stamp<u8>>::ENCODE` failed here
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |                 None => encode::State::new(T::ENCODE, ptr::from_ref(value).cast()),
+  |                                            ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |                     encode::State::deterministic(T::ENCODE, ptr::from_ref(value).cast(), ops)
+  |                                                  ^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn Encoder::<'_, Stamp<u8>>::new`
+ --> src/lib.rs
+  |
+  |     match Encoder::new(value).resume(out)? {
+  |           ^^^^^^^^^^^^^^^^^^^

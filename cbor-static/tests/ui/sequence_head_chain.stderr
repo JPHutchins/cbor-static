@@ -1,0 +1,13 @@
+error[E0080]: evaluation panicked: cbor-static: `a` and `c` after it can start with the same item, so its head cannot say whether `a` is present
+ --> tests/ui/sequence_head_chain.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::SequenceDecode<'_> for Chain<'_>>::DECODE` failed here
+
+note: erroneous constant encountered
+ --> tests/ui/sequence_head_chain.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -269,6 +269,7 @@ extern crate std;
 mod admits;
 #[cfg(feature = "alloc")]
 mod allocated;
+mod any_tag;
 pub mod attributes;
 #[cfg(feature = "heapless")]
 mod bounded;
@@ -312,6 +313,7 @@ mod wrapped;
 
 use core::mem::MaybeUninit;
 
+pub use any_tag::AnyTag;
 #[cfg(feature = "alloc")]
 pub use bounded_len::Bounded;
 pub use cbor_static_derive::{Cbor, Decode, Encode};
@@ -456,20 +458,22 @@ pub mod __private {
         BYTEWISE, DECODE_ADJACENT, DECODE_ARRAY, DECODE_CBOR_TAG, DECODE_COUNTED, DECODE_EXTERNAL,
         DECODE_INDEX, DECODE_INTERNAL, DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT,
         DECODE_MAP_INT_DENY, DECODE_MAP_MIXED, DECODE_MAP_MIXED_DENY, DECODE_SEQUENCE,
-        DECODE_SEQUENCE_COUNTED, DECODE_UNTAGGED, DecodeContents, DeterministicOps,
-        ENCODE_ADJACENT, ENCODE_ARRAY, ENCODE_CBOR_TAG, ENCODE_COUNTED, ENCODE_EXTERNAL,
-        ENCODE_INDEX, ENCODE_INTERNAL, ENCODE_MAP, ENCODE_SEQUENCE, ENCODE_SEQUENCE_COUNTED,
-        ENCODE_SKIPPED, ENCODE_UNTAGGED, EncodeContents, LENGTH_FIRST, Pending, Sequenced,
-        WithDecode, WithDecoding, WithEncode, WithEncoding, as_slice, assemble, drop_fn,
-        field_ptr_of, gathered, index_of, index_tag, offset, wraps, write_default, write_made,
-        write_tag,
+        DECODE_SEQUENCE_HEADED, DECODE_SEQUENCE_HEADED_NARROW, DECODE_UNTAGGED,
+        DECODE_UNTAGGED_TAGS, DecodeContents, DeterministicOps, ENCODE_ADJACENT, ENCODE_ARRAY,
+        ENCODE_CBOR_TAG, ENCODE_COUNTED, ENCODE_EXTERNAL, ENCODE_INDEX, ENCODE_INTERNAL,
+        ENCODE_MAP, ENCODE_SEQUENCE, ENCODE_SEQUENCE_HEADED, ENCODE_SEQUENCE_HEADED_CLAIMED,
+        ENCODE_SEQUENCE_HEADED_CLAIMED_NARROW, ENCODE_SKIPPED, ENCODE_UNTAGGED,
+        ENCODE_UNTAGGED_CLAIMED, ENCODE_UNTAGGED_CLAIMED_NARROW, EncodeContents, LENGTH_FIRST,
+        Pending, Sequenced, WithDecode, WithDecoding, WithEncode, WithEncoding, as_slice, assemble,
+        drop_fn, field_ptr_of, gathered, holds_any_tag, index_of, index_tag, offset, wraps,
+        write_default, write_made, write_tag,
     };
     pub use crate::keys::item_len as key_len;
     pub use crate::keys::{
         Key, distinct, encode_ops, field, holds_other, map_ops, names, names_len, names_text,
         permuted, sorted,
     };
-    pub use crate::lead::Lead;
+    pub use crate::lead::{Lead, Narrow};
     pub use crate::limits::{
         Limit, Limited, LimitedBytes, LimitedDecode, LimitedOther, encode_limited,
     };
@@ -480,7 +484,7 @@ pub mod __private {
     pub use crate::schema::{
         ArrayForm, Assemble, Concat, DecKind, DecVariant, Decoding, EncKind, Encoding, EnumGlue,
         FieldLayout, Flat, Layout, MakeDefault, MapForm, Order, Other, Run, entries, flattened,
-        holds_omissible, holds_written, map_form,
+        holds_omissible, holds_written, map_form, regrouped,
     };
     pub use crate::sizes::{ByteCapacity, container_len, head_len, larger};
     pub use crate::stack::{Level, Unlevel, Widest, deeper};

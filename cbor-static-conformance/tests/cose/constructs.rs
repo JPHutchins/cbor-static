@@ -1,7 +1,7 @@
 //! Every CDDL construct RFC 9052 and RFC 9053 use, one test each: how the COSE types express it,
 //! or, where the derive cannot yet, the nearest form and the check it needs after decoding.
 
-use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry};
+use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry, Wrapped};
 use cbor_static_conformance::cose::{
     ContentType, EncContext, Encrypt, GenericHeaders, HeaderMap, Key, KeySet, Label, Mac, Message,
     Nonce, Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
@@ -25,6 +25,34 @@ fn a_tag_selects_the_message() {
         cbor_static::from_slice::<Message>(b"\xd1\x84\x40\xa0\xf6\x41\x00")
             .map(|m| matches!(m, Message::Mac0(_))),
         Ok(true)
+    );
+}
+
+/// A message under a tag RFC 9052 does not define, such as one a later document registers: a
+/// catch-all after the tagged messages keeps its number and its item as written.
+#[test]
+fn a_tag_number_known_at_runtime_is_any_tag() {
+    use cbor_static::AnyTag;
+
+    #[derive(Cbor, Debug)]
+    #[serde(untagged)]
+    #[expect(
+        clippy::large_enum_variant,
+        reason = "decoded once, in place, as the message types are"
+    )]
+    enum Received<'a> {
+        Known(#[serde(borrow)] Message<'a>),
+        Unknown(AnyTag<RawCbor<'a>>),
+    }
+
+    let unknown = b"\xd8\x63\x84\x40\xa0\xf6\x41\x00";
+    assert!(matches!(
+        cbor_static::from_slice::<Received>(unknown),
+        Ok(Received::Unknown(AnyTag { number: 99, .. }))
+    ));
+    assert_eq!(
+        reencode::<Received>(unknown).as_deref(),
+        Ok(unknown.as_slice())
     );
 }
 
@@ -350,10 +378,44 @@ fn a_group_choice_is_options_and_a_check_after_decoding() {
     assert!(both.iv.is_some() && both.partial_iv.is_some());
 }
 
-/// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: `Wrapped` is `.cbor`, but
-/// nothing chooses it against the empty byte string, whose head is also a byte string's, and a
-/// signature covers the bytes as written (`40` and `41 a0` both hold no header). So the bytes are
-/// kept and decoded a second time.
+/// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: a `Wrapped` option, whose
+/// empty byte string is `None`. A signature covers the bytes as written, though, and a decoded map
+/// re-encodes minimally, so `Protected` keeps the bytes and decodes them a second time.
+type SerializedMap<'a> = Wrapped<Option<HeaderMap<'a>>>;
+
+#[test]
+fn an_empty_byte_string_is_no_serialized_map() {
+    assert_eq!(
+        cbor_static::from_slice::<SerializedMap>(b"\x40").map(|map| map.0.is_none()),
+        Ok(true)
+    );
+}
+
+#[test]
+fn a_serialized_map_is_a_wrapped_option() {
+    assert_eq!(
+        cbor_static::from_slice::<SerializedMap>(b"\x43\xa1\x01\x26")
+            .map(|map| map.0.map(|headers| headers.len())),
+        Ok(Some(1))
+    );
+}
+
+#[test]
+fn a_non_minimal_serialized_map_re_encodes_minimally() {
+    assert_eq!(
+        reencode::<SerializedMap>(b"\x44\xa1\x18\x01\x26").as_deref(),
+        Ok(b"\x43\xa1\x01\x26".as_slice())
+    );
+}
+
+#[test]
+fn a_protected_header_keeps_a_non_minimal_map_as_written() {
+    assert_eq!(
+        reencode::<Protected>(b"\x44\xa1\x18\x01\x26").as_deref(),
+        Ok(b"\x44\xa1\x18\x01\x26".as_slice())
+    );
+}
+
 #[test]
 fn a_serialized_map_in_a_byte_string_is_decoded_a_second_time() {
     let protected: Protected = cbor_static::from_slice(b"\x43\xa1\x01\x26").expect("decodes");

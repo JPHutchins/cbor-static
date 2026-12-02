@@ -71,6 +71,33 @@ FEATURES: Final = (
 		(f"{DECODE}::sequence::SEQUENCE", f"{ENCODE}::sequence::SEQUENCE"),
 		decoding=ROUNDTRIP_SEQUENCE,
 	),
+	Feature(
+		"`skip_serializing_if` in `#[cbor(sequence)]` (next item's head)",
+		"sequence_headed",
+		"sequence",
+		(f"{DECODE}::sequence::SEQUENCE_HEADED_NARROW", f"{ENCODE}::sequence::SEQUENCE_HEADED"),
+		decoding=ROUNDTRIP_SEQUENCE,
+	),
+	Feature(
+		"flattened heapless `Vec` of `array` groups in `#[cbor(sequence)]`",
+		"flattened_tail",
+		"sequence_headed",
+		(
+			f"{DECODE}::spliced::SPLICED",
+			f"{ENCODE}::spliced::SPLICED",
+			f"{DECODE}::sequence::SEQUENCE_HEADED",
+		),
+		decoding=ROUNDTRIP_SEQUENCE,
+		cargo_features=(HEAPLESS,),
+	),
+	Feature(
+		"flattened alloc `Vec` of `array` groups in `#[cbor(sequence)]`",
+		"flattened_tail_alloc",
+		"sequence_headed",
+		(f"{DECODE}::heap::SPLICED", f"{ENCODE}::spliced::SPLICED"),
+		decoding=ROUNDTRIP_SEQUENCE,
+		cargo_features=(ALLOC,),
+	),
 	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature("tuple struct", "tuple_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature(
@@ -113,6 +140,12 @@ FEATURES: Final = (
 	),
 	Feature(
 		"untagged", "untagged", "enum", (f"{DECODE}::untagged::UNTAGGED", f"{ENCODE}::untagged::UNTAGGED")
+	),
+	Feature(
+		"untagged tag sets",
+		"untagged_tag_sets",
+		"untagged_tag_set",
+		(f"{DECODE}::untagged::UNTAGGED_TAGS",),
 	),
 	Feature(
 		"`Chunks`",
@@ -322,6 +355,28 @@ FEATURES: Final = (
 		(f"{ENCODE}::tag::TAG", f"{LEAF}::dec_tagged::<1, u32>"),
 	),
 	Feature(
+		"`AnyTag`",
+		"any_tag",
+		"struct",
+		(f"{ENCODE}::any_tag::open::<", f"{DECODE}::any_tag::dec_any_tag::<"),
+	),
+	Feature(
+		"`AnyTag` after untagged variants that claim tag numbers",
+		"untagged_claimed",
+		"untagged_claimed_reference",
+		(f"{ENCODE}::claimed::UNTAGGED_CLAIMED", f"{ENCODE}::claimed::UNTAGGED_CLAIMED_NARROW"),
+	),
+	Feature(
+		"`AnyTag` after head-decided fields that claim tag numbers",
+		"sequence_claimed",
+		"sequence_claimed_reference",
+		(
+			f"{ENCODE}::claimed::SEQUENCE_HEADED_CLAIMED",
+			f"{ENCODE}::claimed::SEQUENCE_HEADED_CLAIMED_NARROW",
+		),
+		decoding=ROUNDTRIP_SEQUENCE,
+	),
+	Feature(
 		"`SelfDescribed`",
 		"self_described",
 		"struct",
@@ -350,6 +405,15 @@ FEATURES: Final = (
 			f"{ENCODE}::embedded::open_wrapped::<u32>",
 			f"{ENCODE}::embedded::next",
 			"cbor_static::engine::raw::embedded::store_wrapped::<u32>",
+		),
+	),
+	Feature(
+		"`Wrapped<Option<T>>`",
+		"wrapped_option",
+		"wrapped",
+		(
+			f"{ENCODE}::wrapped_option::open::<u32>",
+			"cbor_static::engine::raw::wrapped_option::store::<u32>",
 		),
 	),
 	Feature(
@@ -548,5 +612,5 @@ FEATURES: Final = (
 		(HEAPLESS,),
 	),
 )
-REFERENCE_DECODINGS: Final = {"struct_decode": DECODE_ONLY}
+REFERENCE_DECODINGS: Final = {"struct_decode": DECODE_ONLY, "sequence_claimed_reference": ROUNDTRIP_SEQUENCE}
 BY_TEMPLATE: Final = {feature.template: feature for feature in FEATURES}

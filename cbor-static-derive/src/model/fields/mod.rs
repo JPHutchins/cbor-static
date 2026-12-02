@@ -1,3 +1,5 @@
+mod flatten;
+
 use proc_macro2::{Span, TokenStream};
 use quote::format_ident;
 use syn::ext::IdentExt;
@@ -8,6 +10,7 @@ use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role, VariantAttrs};
 use super::case::Case;
 use super::distinct;
 use super::{Bound, Fallback, Field, Key, Len, MAX_FIELDS, Payload, StructForm, Unknown, Variant};
+use flatten::{REPEATED_LAST, flattened};
 
 /// A variant, named by its `rename`, else by its identifier under the enum's `rename_all`, which
 /// by default keeps it as written.
@@ -100,7 +103,7 @@ pub fn fields_of<'a>(
                     ));
                 }
                 Role::Skip => return skip(field, ident, attrs),
-                Role::Flatten => return flattened(field, ident, &attrs),
+                Role::Flatten => return flattened(field, ident, &attrs, form),
                 Role::Other => return other(field, ident, form, attrs),
                 Role::Keyed => {}
             }
@@ -146,6 +149,14 @@ pub fn fields_of<'a>(
         .into_iter()
         .partition(|field| !matches!(field.key, Key::Skipped));
     distinct::keys(&kept)?;
+    if let Some(field) = kept
+        .iter()
+        .rev()
+        .skip(1)
+        .find(|field| matches!(field.key, Key::Repeated))
+    {
+        return Err(syn::Error::new(field.ty.span(), REPEATED_LAST));
+    }
     let counted = kept.iter().any(|field| field.counted);
     Ok(kept
         .into_iter()
@@ -229,38 +240,6 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
         _ => Err(syn::Error::new(
             field.span(),
             "cbor-static: a skipped field takes only `default`",
-        )),
-    }
-}
-
-/// A `flatten` field: its type's entries join a map-form struct's own, or its elements an
-/// array-form struct's, so it has no key of its own and takes no other attribute.
-fn flattened(field: &syn::Field, ident: Ident, attrs: &FieldAttrs) -> syn::Result<Field> {
-    match attrs {
-        FieldAttrs {
-            rename: None,
-            default: Fallback::Type,
-            skip_if_none: false,
-            role: _,
-            key: None,
-            bytes: None,
-            borrow: None,
-            bound: None,
-            with_module: None,
-        } => Ok(Field {
-            member: Member::Named(ident),
-            ty: field.ty.clone(),
-            key: Key::Flattened,
-            fallback: Fallback::Type,
-            omit_if_absent: false,
-            counted: false,
-            bytes: false,
-            bound: None,
-            with_module: None,
-        }),
-        _ => Err(syn::Error::new(
-            field.span(),
-            "cbor-static: a `flatten` field takes no other field attribute",
         )),
     }
 }

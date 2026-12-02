@@ -237,3 +237,51 @@ fn an_untagged_choice_reads_a_wrapped_value_beside_null() {
         Ok(Payload::Claims(Wrapped(7)))
     );
 }
+
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+struct Headers {
+    #[cbor(key = 1, default, skip_serializing_if = "Option::is_none")]
+    alg: Option<i8>,
+}
+
+#[test]
+fn a_wrapped_none_is_an_empty_byte_string() {
+    golden_contiguous(&Wrapped(None::<Headers>), b"\x40");
+}
+
+#[test]
+fn a_wrapped_some_is_its_value_in_the_byte_string() {
+    golden_contiguous(
+        &Wrapped(Some(Headers { alg: Some(-7) })),
+        b"\x43\xa1\x01\x26",
+    );
+}
+
+#[test]
+fn a_wrapped_some_of_an_empty_map_is_not_none() {
+    golden_contiguous(&Wrapped(Some(Headers { alg: None })), b"\x41\xa0");
+}
+
+#[test]
+fn a_wrapped_null_is_not_none() {
+    assert_eq!(
+        decode::<Wrapped<Option<Headers>>>(b"\x41\xf6"),
+        Err(ErrorKind::TypeMismatch)
+    );
+}
+
+#[test]
+fn a_wrapped_nullable_keeps_its_null() {
+    golden_contiguous(
+        &Wrapped(cbor_static::Nullable(None::<Headers>)),
+        b"\x41\xf6",
+    );
+}
+
+#[test]
+fn a_wrapped_option_takes_trailing_input_as_the_value_does() {
+    assert_eq!(
+        decode::<Wrapped<Option<u8>>>(b"\x42\x01\x02"),
+        Err(ErrorKind::TrailingInput)
+    );
+}

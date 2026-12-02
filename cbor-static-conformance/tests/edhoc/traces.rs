@@ -2,7 +2,7 @@
 //! byte for byte, and the identifiers agree wherever they reappear. One case per trace and item.
 
 use cbor_static_conformance::cose::Label;
-use cbor_static_conformance::edhoc::{Cred, Plaintext2, Sequence};
+use cbor_static_conformance::edhoc::{Cred, Plaintext2};
 
 use crate::common::encode;
 
@@ -279,7 +279,7 @@ fn section_2_carries_its_identifier_map_whole() {
     use cbor_static_conformance::edhoc::IdCred;
 
     assert!(matches!(
-        Plaintext2::from_sequence(rfc9529!(section_2_2_plaintext_2)).map(|plaintext| plaintext.id_cred_r),
+        cbor_static::from_sequence::<Plaintext2>(rfc9529!(section_2_2_plaintext_2)).map(|plaintext| plaintext.id_cred_r),
         Ok(IdCred::Map(map))
             if map.keys().eq([Label::int(34)].iter())
                 && encode(&map).as_deref() == Ok(rfc9529!(section_2_2_id_cred_r))
@@ -293,7 +293,7 @@ fn section_2_carries_its_identifier_map_whole() {
 #[test]
 fn section_3_plaintext_2_compacts_its_kid() {
     compacts_its_kid(
-        &Plaintext2::from_sequence(rfc9529!(section_3_4_plaintext_2))
+        &cbor_static::from_sequence::<Plaintext2>(rfc9529!(section_3_4_plaintext_2))
             .expect("decodes")
             .id_cred_r,
         rfc9529!(section_3_4_id_cred_r),
@@ -305,7 +305,7 @@ fn section_3_plaintext_3_compacts_its_kid() {
     use cbor_static_conformance::edhoc::Plaintext3;
 
     compacts_its_kid(
-        &Plaintext3::from_sequence(rfc9529!(section_3_5_plaintext_3))
+        &cbor_static::from_sequence::<Plaintext3>(rfc9529!(section_3_5_plaintext_3))
             .expect("decodes")
             .id_cred_i,
         rfc9529!(section_3_5_id_cred_i),
@@ -336,7 +336,8 @@ fn section_3_negotiates_its_suite_through_an_error() {
 
     let error =
         cbor_static::from_sequence::<ErrorMessage>(rfc9529!(section_3_2_error)).expect("decodes");
-    let suites_i = |message| Message1::from_sequence(message).map(|message| message.suites_i);
+    let suites_i =
+        |message| cbor_static::from_sequence::<Message1>(message).map(|message| message.suites_i);
     let Ok(Suites::One(supported)) = cbor_static::from_slice::<Suites>(error.err_info.as_bytes())
     else {
         panic!("one suite")

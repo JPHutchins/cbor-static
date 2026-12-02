@@ -43,27 +43,24 @@ pub const fn example(section: Section) -> Example {
 pub fn reencoded(section: Section, input: &[u8]) -> Result<Vec<u8>, Error> {
     use cbor_static::RawCbor;
     use cbor_static_conformance::cose::Label;
-    use cbor_static_conformance::cwt::{Claims, Tagged};
+    use cbor_static_conformance::cwt;
     use heapless::LinearMap;
 
     match example(section) {
-        Example::ClaimsSet => reencode::<Claims>(input),
+        Example::ClaimsSet => reencode::<cwt::Claims>(input),
         Example::Key => reencode::<LinearMap<Label, RawCbor, 8>>(input),
-        Example::TaggedCwt => reencode::<Tagged>(input),
-        Example::UntaggedCwt => reencode::<Message>(input),
+        Example::TaggedCwt | Example::UntaggedCwt => reencode::<cwt::Message>(input),
     }
 }
 
-/// The COSE message an example's CWT is, under its tag or not.
+/// The COSE message an example's CWT is, under the CWT tag exactly when its section says so.
 pub fn message(section: Section, input: &[u8]) -> Option<Message<'_>> {
-    match example(section) {
-        Example::TaggedCwt => {
-            cbor_static::from_slice::<cbor_static_conformance::cwt::Tagged>(input)
-                .ok()
-                .map(|tagged| tagged.0)
-        }
-        Example::UntaggedCwt => cbor_static::from_slice(input).ok(),
-        Example::ClaimsSet | Example::Key => None,
+    use cbor_static_conformance::cwt;
+
+    match (example(section), cbor_static::from_slice(input).ok()?) {
+        (Example::TaggedCwt, cwt::Message::Tagged(cbor_static::Tagged(message)))
+        | (Example::UntaggedCwt, cwt::Message::Untagged(message)) => Some(message),
+        (Example::TaggedCwt | Example::UntaggedCwt | Example::ClaimsSet | Example::Key, _) => None,
     }
 }
 

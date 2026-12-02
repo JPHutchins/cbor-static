@@ -2,7 +2,7 @@
 //! or, where the derive cannot yet, the nearest form and the check it needs after decoding.
 
 use cbor_static::ErrorKind;
-use cbor_static_conformance::edhoc::{ConnectionId, Sequence, Suites};
+use cbor_static_conformance::edhoc::{ConnectionId, Suites};
 
 /// `info = ( info_label : int, context : bstr, length : uint )`: a group sent as a CBOR sequence,
 /// not an array, is a `#[cbor(sequence)]` struct.
@@ -30,15 +30,14 @@ fn a_group_sent_as_a_sequence_is_not_an_array() {
 }
 
 /// `message_1 = ( METHOD : int, SUITES_I : suites, G_X : bstr, C_I : bstr / -24..23, ? EAD_1 )`
-/// ends in EAD items, each a label and a value the next item's head decides. The sequence form
-/// decides optional items by their count, so message 1 keeps the nearest form, a `Sequence` that
-/// chains `from_slice_partial` over its items.
+/// ends in EAD items, each a label and a value the next item's head decides: a sequence struct
+/// whose last field flattens a `Vec` of `array` groups.
 #[test]
-fn a_group_sent_as_a_sequence_chains_its_items() {
+fn a_group_sent_as_a_sequence_ends_in_a_flattened_vec() {
     use cbor_static_conformance::edhoc::Message1;
 
     assert_eq!(
-        Message1::from_sequence(b"\x03\x02\x41\x00\x2d").map(|message| (
+        cbor_static::from_sequence::<Message1>(b"\x03\x02\x41\x00\x2d").map(|message| (
             message.method,
             message.suites_i,
             message.g_x,
@@ -52,7 +51,7 @@ fn a_group_sent_as_a_sequence_chains_its_items() {
         ))
     );
     assert_eq!(
-        Message1::from_sequence(b"\x84\x03\x02\x41\x00\x2d").map_err(|e| e.kind),
+        cbor_static::from_sequence::<Message1>(b"\x84\x03\x02\x41\x00\x2d").map_err(|e| e.kind),
         Err(ErrorKind::TypeMismatch)
     );
 }
@@ -159,29 +158,28 @@ fn an_identifier_is_a_map_bytes_or_an_int() {
 /// when the next item's head says it is.
 #[test]
 fn an_optional_item_in_a_sequence_is_read_by_its_head() {
-    use cbor_static_conformance::edhoc::{Ead, Profile};
+    use cbor_static_conformance::edhoc::Ead;
+
+    use crate::items::EadItems;
 
     assert_eq!(
-        [b"\x00\x41\x00".as_slice(), b"\x00\x01"].map(|input| Ead::decode_front(
-            input,
-            Profile::Default
-        )
-        .map(|(ead, rest)| (ead, rest.len()))),
+        [b"\x00\x41\x00".as_slice(), b"\x00\x01"]
+            .map(|input| cbor_static::from_sequence::<EadItems>(input).map(|items| items.eads)),
         [
-            Ok((
-                Ead {
-                    label: 0,
-                    value: Some(b"\x00")
-                },
-                0
-            )),
-            Ok((
+            Ok(heapless::Vec::from_iter([Ead {
+                label: 0,
+                value: Some(b"\x00")
+            }])),
+            Ok(heapless::Vec::from_iter([
                 Ead {
                     label: 0,
                     value: None
                 },
-                1
-            ))
+                Ead {
+                    label: 1,
+                    value: None
+                }
+            ]))
         ]
     );
 }
@@ -190,11 +188,13 @@ fn an_optional_item_in_a_sequence_is_read_by_its_head() {
 /// empty are the same bytes, so the minimum is not a decoding rule.
 #[test]
 fn trailing_ead_items_are_zero_or_more() {
-    use cbor_static_conformance::edhoc::Eads;
+    use crate::items::EadItems;
 
     assert_eq!(
         [b"".as_slice(), b"\x00", b"\x00\x20\x41\x01"]
-            .map(|input| Eads::from_sequence(input).map(|eads| eads.len())),
+            .map(
+                |input| cbor_static::from_sequence::<EadItems>(input).map(|items| items.eads.len())
+            ),
         [Ok(0), Ok(1), Ok(2)]
     );
 }

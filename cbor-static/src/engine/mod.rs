@@ -32,6 +32,7 @@ pub use admitted::{admitted, dec_admitted, dec_some_admitted};
 #[cfg(feature = "heapless")]
 pub(crate) use capacity::{assemble as assemble_map, at, entry, fresh, len_of, shadow_fits, view};
 pub use chunks::{Chunk, ChunkIter, Chunks};
+pub(crate) use decode::AnyTagDecoding;
 pub use decode::{
     ADJACENT as DECODE_ADJACENT, ARRAY as DECODE_ARRAY, AppendFn, BYTES_OWNED, BeginFn,
     CBOR_TAG as DECODE_CBOR_TAG, COUNTED as DECODE_COUNTED, DEFAULTED as DECODE_DEFAULTED, DecOps,
@@ -42,38 +43,48 @@ pub use decode::{
     MAP_MIXED_DENY as DECODE_MAP_MIXED_DENY, MAP_MIXED_OTHER as DECODE_MAP_MIXED_OTHER,
     MAP_OTHER as DECODE_MAP_OTHER, NULLABLE as DECODE_NULLABLE, Next, OPTION as DECODE_OPTION,
     RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED, SEQUENCE as DECODE_SEQUENCE,
-    SEQUENCE_COUNTED as DECODE_SEQUENCE_COUNTED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
+    SEQUENCE_HEADED as DECODE_SEQUENCE_HEADED,
+    SEQUENCE_HEADED_NARROW as DECODE_SEQUENCE_HEADED_NARROW, StoreFn, TEXT_OWNED,
+    UNTAGGED as DECODE_UNTAGGED, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
 #[cfg(feature = "alloc")]
 pub(crate) use decode::{
     BOXED as DECODE_BOXED, BTREE_MAP as DECODE_BTREE_MAP, BYTES_HEAP, HeapLimited, SEQ_HEAP,
-    TEXT_HEAP,
+    SPLICED_HEAP, TEXT_HEAP,
 };
 #[cfg(feature = "heapless")]
 pub(crate) use decode::{
     LINEAR_MAP as DECODE_LINEAR_MAP, Limited as DecodeLimited, SEQ as DECODE_SEQ,
+    SPLICED as DECODE_SPLICED,
 };
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use encode::SEQ as ENCODE_SEQ;
+pub use encode::holds_any_tag;
 pub use encode::{
     ADJACENT as ENCODE_ADJACENT, ADMITTED as ENCODE_ADMITTED, ARRAY as ENCODE_ARRAY, BYTEWISE,
     CBOR_TAG as ENCODE_CBOR_TAG, COUNTED as ENCODE_COUNTED, DeterministicOps,
     ELEMENTS as ENCODE_ELEMENTS, EXTERNAL as ENCODE_EXTERNAL, EncOps, INDEX as ENCODE_INDEX,
     INTERNAL as ENCODE_INTERNAL, LENGTH_FIRST, LIMITED as ENCODE_LIMITED, MAP as ENCODE_MAP,
     MAP_OTHER as ENCODE_MAP_OTHER, OPTION as ENCODE_OPTION, SEQUENCE as ENCODE_SEQUENCE,
-    SEQUENCE_COUNTED as ENCODE_SEQUENCE_COUNTED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
+    SEQUENCE_HEADED as ENCODE_SEQUENCE_HEADED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
     WithEncode, WithEncoding,
 };
+pub(crate) use encode::{AnyTagEncoding, EmbeddedEncoding, WrappedEncoding, WrappedOptionEncoding};
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use encode::{ENTRIES as ENCODE_ENTRIES, EntriesWithin};
-pub(crate) use encode::{EmbeddedEncoding, WrappedEncoding};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use encode::{SEQ as ENCODE_SEQ, SPLICED as ENCODE_SPLICED};
+pub use encode::{
+    SEQUENCE_HEADED_CLAIMED as ENCODE_SEQUENCE_HEADED_CLAIMED,
+    SEQUENCE_HEADED_CLAIMED_NARROW as ENCODE_SEQUENCE_HEADED_CLAIMED_NARROW,
+    UNTAGGED_CLAIMED as ENCODE_UNTAGGED_CLAIMED,
+    UNTAGGED_CLAIMED_NARROW as ENCODE_UNTAGGED_CLAIMED_NARROW,
+};
 #[cfg(feature = "alloc")]
 pub use glue::{AfterFn, SettleFn};
 pub use glue::{
@@ -110,9 +121,12 @@ pub use pending::Pending;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,
 };
-pub(crate) use raw::{EmbeddedDecoding, WrappedDecoding};
+pub(crate) use raw::{
+    EmbeddedDecoding, WrappedDecoding, WrappedOptionDecoding, WrappedSequenceDecoding,
+};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use raw::{distinct, distinct_from};
+pub(crate) use sequence::no_items;
 pub use sequence::{DecodeContents, EncodeContents, SequenceDecode, SequenceEncode, Sequenced};
 pub(crate) use sequence::{sequenced, sequenced_slot};
 pub(crate) use skip::Skip;

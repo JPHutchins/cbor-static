@@ -15,7 +15,7 @@ pub static UNTAGGED: EncOps = EncOps {
     next: frameless,
 };
 
-fn open(
+pub(super) fn open(
     state: &mut State,
     _: &mut [MaybeUninit<Frame>],
     kind: &'static EncKind,

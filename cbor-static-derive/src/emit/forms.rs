@@ -133,16 +133,29 @@ pub fn lead(form: &EnumForm, variants: &[Variant], path: &TokenStream) -> TokenS
     }
 }
 
-/// The layout the decoder walks: the enum's own, or for an untagged enum the same placements with
-/// each variant's classes, behind asserts that no two variants share one (D-10).
-pub fn decode_layout(
+/// How the decoder walks the enum: its ops, behind any statement they need, and its layout.
+pub struct Walked {
+    pub prelude: TokenStream,
+    pub ops: TokenStream,
+    pub layout: TokenStream,
+}
+
+/// The ops and layout the decoder walks: the enum's own, or for an untagged enum the same
+/// placements with each variant's classes, behind asserts that no two variants share one save a
+/// catch-all after specific tags (D-10). Its tag numbers fit the narrow layout unless a set of them
+/// must tell variants apart.
+pub fn decode_walk(
     form: &EnumForm,
     variants: &[Variant],
     path: &TokenStream,
-    own: &Placed,
-) -> TokenStream {
+    (ops, own): (&TokenStream, &Placed),
+) -> Walked {
     if !matches!(form, EnumForm::Untagged) {
-        return own.reference.clone();
+        return Walked {
+            prelude: TokenStream::new(),
+            ops: quote!(&#ops),
+            layout: own.reference.clone(),
+        };
     }
     let fields = &own.fields;
     let leads: Vec<TokenStream> = variants
@@ -160,18 +173,43 @@ pub fn decode_layout(
                     a = a.ident,
                     b = b.ident
                 );
-                quote!(assert!(!#a_lead.overlaps(#b_lead), #message);)
+                quote!(assert!(#a_lead.dispatches_before(#b_lead), #message);)
             })
         });
-    let count = Literal::usize_unsuffixed(variants.len());
-    quote!({
-        #(#disjoint)*
-        &__p::Layout { names: &const { __p::names::<{ __p::Lead::ENCODED_LEN * #count }>(&[#(__p::Key::Lead(#leads)),*]) }, fields: #fields }
+    Walked {
+        prelude: quote! {
+            #(#disjoint)*
+            let __narrow = __p::Lead::narrow_enough(&[#(#leads),*]);
+        },
+        ops: quote!(if __narrow {
+            &__p::DECODE_UNTAGGED
+        } else {
+            &__p::DECODE_UNTAGGED_TAGS
+        }),
+        layout: lead_layout(&leads, fields),
+    }
+}
+
+/// The layout over `fields` with `leads` as its names: each one's [`Narrow`] when the `__narrow`
+/// bound before it holds, else each whole.
+pub fn lead_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
+    let count = Literal::usize_unsuffixed(leads.len());
+    let wide = wide_layout(leads, fields);
+    quote!(if __narrow {
+        &__p::Layout { names: &const { __p::names::<{ __p::Narrow::ENCODED_LEN * #count }>(&[#(__p::Key::Lead(#leads)),*]) }, fields: #fields }
+    } else {
+        #wide
     })
 }
 
+/// The layout over `fields` with each of `leads` whole as its names.
+pub fn wide_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
+    let count = Literal::usize_unsuffixed(leads.len());
+    quote!(&__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #fields })
+}
+
 /// A unit variant is null; a struct variant is a map.
-fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
+pub fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
     match &variant.payload {
         Payload::Unit => quote!(__p::Lead::NULL),
         Payload::Newtype(field) if field.with_module.is_some() => quote!(__p::Lead::ANY),

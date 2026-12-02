@@ -1,7 +1,8 @@
 //! Restricted untagged enums (D-10): the item's head picks the one variant whose payload can start
 //! with it, by its initial byte's class and, for a tag, by its tag number (#13 Q9); a unit variant
-//! is null. The layout stores each variant's [`Lead`]. The head is given back, so the payload reads
-//! it again as its own; the payload decodes into the slot, then `assemble` builds the variant.
+//! is null. The layout stores each variant's [`Narrow`] lead, or its whole [`Lead`] when a set of
+//! tag numbers must tell variants apart. The head is given back, so the payload reads it again as
+//! its own; the payload decodes into the slot, then `assemble` builds the variant.
 
 use core::mem::MaybeUninit;
 
@@ -11,7 +12,7 @@ use super::{Begin, DecOps, Flow, State, at, expect, open, top, unnamed};
 use crate::engine::NULL_ITEM;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::lead::Lead;
+use crate::lead::{Lead, Narrow};
 use crate::schema::{DecKind, Layout};
 use crate::stack::{Frame, Phase};
 use crate::wire::Header;
@@ -25,14 +26,39 @@ pub static UNTAGGED: DecOps = DecOps {
     drop: holds_nothing,
 };
 
+pub static UNTAGGED_TAGS: DecOps = DecOps {
+    value: Begin::Header(by_tags),
+    ..UNTAGGED
+};
+
 fn value(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     input: &mut Input,
     header: Header,
 ) -> Result<Flow, ErrorKind> {
+    dispatched(state, frames, input, header, starts_narrow)
+}
+
+/// [`value`] for a layout of whole leads.
+fn by_tags(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+    header: Header,
+) -> Result<Flow, ErrorKind> {
+    dispatched(state, frames, input, header, starts_wide)
+}
+
+/// Decodes from the head given back the payload of the first variant whose lead `starts` it.
+fn dispatched(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+    header: Header,
+    starts: fn(&Layout, u8, Header) -> bool,
+) -> Result<Flow, ErrorKind> {
     use super::described::give_back;
-    use crate::wire::Major;
 
     let DecKind::Enum {
         layout, variants, ..
@@ -40,13 +66,9 @@ fn value(
     else {
         return Err(ErrorKind::Unsupported);
     };
-    let starts = match header.major {
-        Major::Tag => Lead::tagged(header.arg),
-        _ => Lead::of(header.initial()),
-    };
     let variant = (0..variants.len())
         .filter_map(|index| u8::try_from(index).ok())
-        .find(|&index| accepts(layout, index).overlaps(starts))
+        .find(|&index| starts(layout, index, header))
         .ok_or(ErrorKind::TypeMismatch)?;
     give_back(state, input, header)?;
     let dst = state.target.dst;
@@ -63,12 +85,28 @@ fn value(
     ))
 }
 
-/// The leads variant `index`'s payload can start with.
-fn accepts(layout: &Layout, index: u8) -> Lead {
+/// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its
+/// [`Narrow`] lead, which the layout's names hold at a fixed stride.
+pub(in crate::engine) fn starts_narrow(layout: &Layout, index: u8, header: Header) -> bool {
+    use crate::wire::Major;
+
     layout
-        .fields
-        .get(usize::from(index))
-        .and_then(|place| layout.names.get(usize::from(place.name_at)..))
-        .and_then(|bytes| bytes.first_chunk::<{ Lead::ENCODED_LEN }>())
-        .map_or(Lead::NONE, |bytes| Lead::from_le_bytes(*bytes))
+        .names
+        .get(usize::from(index) * Narrow::ENCODED_LEN..)
+        .and_then(|bytes| bytes.first_chunk::<{ Narrow::ENCODED_LEN }>())
+        .is_some_and(|bytes| {
+            Narrow::from_le_bytes(*bytes).overlaps(match header.major {
+                Major::Tag => Narrow::tagged(header.arg),
+                _ => Narrow::of(header.initial()),
+            })
+        })
+}
+
+/// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its
+/// whole lead, which the layout's names hold at a fixed stride.
+pub(in crate::engine) fn starts_wide(layout: &Layout, index: u8, header: Header) -> bool {
+    layout
+        .names
+        .get(usize::from(index) * Lead::WIDE_LEN..)
+        .is_some_and(|entry| Lead::wide_entry_starts(entry, header.initial(), header.arg))
 }

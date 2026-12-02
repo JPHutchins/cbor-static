@@ -3,8 +3,8 @@
 //! derive cannot yet, the nearest form.
 
 use cbor_static::{ErrorKind, Int};
-use cbor_static_conformance::cose::Message;
-use cbor_static_conformance::cwt::{Audience, Claims, NumericDate, Tagged};
+use cbor_static_conformance::cose;
+use cbor_static_conformance::cwt::{Audience, Claims, Message, NumericDate};
 
 use crate::common::{encode, reencode};
 
@@ -98,30 +98,34 @@ fn a_time_spans_cddl_int() {
 fn the_cwt_tag_is_a_tag_over_the_tagged_message() {
     let tagged = b"\xd8\x3d\xd2\x84\x40\xa0\xf6\x40";
     assert!(matches!(
-        cbor_static::from_slice::<Tagged>(tagged),
-        Ok(cbor_static::Tagged(Message::Sign1(_)))
+        cbor_static::from_slice::<Message>(tagged),
+        Ok(Message::Tagged(cbor_static::Tagged(cose::Message::Sign1(
+            _
+        ))))
     ));
-    assert_eq!(reencode::<Tagged>(tagged).as_deref(), Ok(tagged.as_slice()));
+    assert_eq!(
+        reencode::<Message>(tagged).as_deref(),
+        Ok(tagged.as_slice())
+    );
 }
 
-/// `CWT-Messages = CWT-Tagged-Message / CWT-Untagged-Message`: untagged dispatch takes the
-/// tag-dispatched `Message` to start with any tag, so it collides with the CWT tag (the
-/// compile-fail doctest on `cwt::Tagged`). The nearest form is two entry points that the context
-/// chooses between (#64).
+/// `CWT-Messages = CWT-Tagged-Message / CWT-Untagged-Message`: an untagged enum, whose head tells
+/// the CWT tag from each COSE message's own.
 #[test]
-fn an_optional_cwt_tag_is_two_entry_points() {
-    let tagged = b"\xd8\x3d\xd2\x84\x40\xa0\xf6\x40";
+fn an_optional_cwt_tag_is_an_untagged_enum() {
+    let untagged = b"\xd2\x84\x40\xa0\xf6\x40";
+    assert!(matches!(
+        cbor_static::from_slice::<Message>(untagged),
+        Ok(Message::Untagged(cose::Message::Sign1(_)))
+    ));
     assert_eq!(
-        (
-            cbor_static::from_slice::<Message>(tagged).map_err(|e| e.kind),
-            cbor_static::from_slice::<Tagged>(&tagged[2..]).map_err(|e| e.kind),
-        ),
-        (Err(ErrorKind::UnexpectedTag), Err(ErrorKind::UnexpectedTag))
+        reencode::<Message>(untagged).as_deref(),
+        Ok(untagged.as_slice())
     );
 }
 
 /// Fixed tags are told apart by their number, even behind one head byte (`d8` for both 61 and
-/// 98): what collides with the CWT tag is a tag-dispatched enum, not a shared head byte.
+/// 98).
 #[test]
 fn fixed_tags_that_share_a_head_byte_are_told_apart() {
     use cbor_static::{Cbor, Tagged};

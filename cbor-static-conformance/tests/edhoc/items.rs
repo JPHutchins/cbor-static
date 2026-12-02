@@ -3,8 +3,8 @@
 
 use core::mem::MaybeUninit;
 
-use cbor_static::{Decode, Encode, Error, SequenceDecode, SequenceEncode};
-use cbor_static_conformance::edhoc::{Profile, Sequence};
+use cbor_static::{Cbor, Decode, Encode, Error, SequenceDecode, SequenceEncode};
+use cbor_static_conformance::edhoc::{Ead, Profile, TranscriptInput};
 
 /// An RFC 9529 caption, camel-cased by `nix/rfc-vectors.nix`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,14 +65,22 @@ pub enum Item {
     Th4,
 }
 
-/// A group decoded from the whole of `input` under `profile`, and written back.
-pub fn resequenced<'a, Group: Sequence<'a>>(
+/// `EAD_x` on its own: a sequence of only EAD items.
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
+pub struct EadItems<'a> {
+    #[cbor(flatten)]
+    pub eads: heapless::Vec<Ead<'a>, 4>,
+}
+
+/// A transcript input decoded from the whole of `input` under `profile`, and written back.
+pub fn transcribed<'a, Plaintext: SequenceDecode<'a> + SequenceEncode>(
     input: &'a [u8],
     profile: Profile,
 ) -> Result<Vec<u8>, Error> {
     let mut out = vec![0u8; 4096];
-    Group::from_sequence_under(input, profile)
-        .and_then(|group| group.to_sequence(&mut out))
+    TranscriptInput::<Plaintext>::from_sequence_under(input, profile)
+        .and_then(|transcript| transcript.to_sequence(&mut out))
         .map(|len| out[..len].to_vec())
 }
 
@@ -198,9 +206,8 @@ pub fn reencoded(item: Item, input: &[u8]) -> Result<Vec<u8>, Error> {
 pub fn reencoded_under(item: Item, input: &[u8], profile: Profile) -> Result<Vec<u8>, Error> {
     use cbor_static_conformance::cose::{EncStructure, SigStructure};
     use cbor_static_conformance::edhoc::{
-        ConnectionId, Context2, Context3, Cred, Eads, ErrorMessage, IdCred, Info, Message1,
-        Message2, Message3, Message4, Plaintext2, Plaintext3, Plaintext4, Suites, Th2Input,
-        TranscriptInput,
+        ConnectionId, Context2, Context3, Cred, ErrorMessage, IdCred, Info, Message1, Message2,
+        Message3, Message4, Plaintext2, Plaintext3, Plaintext4, Suites, Th2Input,
     };
 
     match kind(item) {
@@ -210,20 +217,20 @@ pub fn reencoded_under(item: Item, input: &[u8], profile: Profile) -> Result<Vec
         Kind::ConnectionId => reencode_under::<ConnectionId>(input, profile),
         Kind::IdCred => reencode_under::<IdCred>(input, profile),
         Kind::Cred => reencode_under::<Cred>(input, profile),
-        Kind::Eads(_) => resequenced::<Eads>(input, profile),
-        Kind::Message1 => resequenced::<Message1>(input, profile),
+        Kind::Eads(_) => sequenced::<EadItems>(input, profile),
+        Kind::Message1 => sequenced::<Message1>(input, profile),
         Kind::Message2 => reencode_under::<Message2>(input, profile),
         Kind::Message3 => reencode_under::<Message3>(input, profile),
         Kind::Message4 => reencode_under::<Message4>(input, profile),
-        Kind::Plaintext2 => resequenced::<Plaintext2>(input, profile),
-        Kind::Plaintext3 => resequenced::<Plaintext3>(input, profile),
-        Kind::Plaintext4 => resequenced::<Plaintext4>(input, profile),
+        Kind::Plaintext2 => sequenced::<Plaintext2>(input, profile),
+        Kind::Plaintext3 => sequenced::<Plaintext3>(input, profile),
+        Kind::Plaintext4 => sequenced::<Plaintext4>(input, profile),
         Kind::Error => sequenced::<ErrorMessage>(input, profile),
-        Kind::Context2 => resequenced::<Context2>(input, profile),
-        Kind::Context3 => resequenced::<Context3>(input, profile),
+        Kind::Context2 => sequenced::<Context2>(input, profile),
+        Kind::Context3 => sequenced::<Context3>(input, profile),
         Kind::Th2Input => sequenced::<Th2Input>(input, profile),
-        Kind::Th3Input => resequenced::<TranscriptInput<Plaintext2>>(input, profile),
-        Kind::Th4Input => resequenced::<TranscriptInput<Plaintext3>>(input, profile),
+        Kind::Th3Input => transcribed::<Plaintext2>(input, profile),
+        Kind::Th4Input => transcribed::<Plaintext3>(input, profile),
         Kind::Info => sequenced::<Info>(input, profile),
         Kind::SigStructure => reencode_under::<SigStructure>(input, profile),
         Kind::EncStructure => reencode_under::<EncStructure>(input, profile),

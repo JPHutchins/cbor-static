@@ -59,15 +59,17 @@ macro_rules! derived_sequences {
     }};
 }
 
-/// Checks `$input` as each EDHOC CBOR sequence type, by [`sequence`].
+/// Checks `$input` as the EDHOC transcript input of each plaintext type, by [`sequence`].
 #[macro_export]
-macro_rules! sequences {
+macro_rules! transcripts {
     ($input:expr, [$($ty:ty),* $(,)?]) => {{
         let input: &[u8] = $input;
         $(
-            $crate::sequence(input, core::any::type_name::<$ty>(), |bytes| {
-                $crate::whole_sequence::<$ty>(bytes)
-            });
+            $crate::sequence(
+                input,
+                core::any::type_name::<cbor_static_conformance::edhoc::TranscriptInput<$ty>>(),
+                |bytes| $crate::whole_transcript::<$ty>(bytes),
+            );
         )*
     }};
 }
@@ -164,7 +166,7 @@ pub fn two_chunks<'de, T: Decode<'de> + Encode>(
     }
 }
 
-/// `input` decoded as the EDHOC sequence `T`, written again.
+/// `input` decoded as the EDHOC transcript input of the plaintext `P`, written again.
 ///
 /// # Errors
 ///
@@ -172,12 +174,13 @@ pub fn two_chunks<'de, T: Decode<'de> + Encode>(
 ///
 /// # Panics
 ///
-/// When a decoded sequence cannot be written.
-pub fn whole_sequence<'de, T: cbor_static_conformance::edhoc::Sequence<'de>>(
+/// When a decoded transcript input cannot be written.
+pub fn whole_transcript<'de, P: SequenceDecode<'de> + SequenceEncode>(
     input: &'de [u8],
 ) -> Result<Vec<u8>, Error> {
-    T::from_sequence(input)
-        .map(|value| grown(|out| value.to_sequence(out)).expect("a decoded sequence writes itself"))
+    cbor_static_conformance::edhoc::TranscriptInput::<P>::from_sequence(input).map(|value| {
+        grown(|out| value.to_sequence(out)).expect("a decoded transcript input writes itself")
+    })
 }
 
 /// `input` decoded as the `#[cbor(sequence)]` struct `T`, written again.

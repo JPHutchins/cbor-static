@@ -1,6 +1,7 @@
 //! The decode core: header assembly, leaves and the frame stack. Every structural form is reached
 //! only through the [`DecOps`] in its descriptor, so a firmware links only the forms it uses (D-22).
 
+mod any_tag;
 mod array;
 mod cbor_tag;
 mod counted;
@@ -27,6 +28,8 @@ mod raw;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod seq;
 mod sequence;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+mod spliced;
 mod steps;
 mod tagged;
 mod untagged;
@@ -34,6 +37,7 @@ mod untagged;
 use core::mem::MaybeUninit;
 use core::ptr;
 
+pub use any_tag::AnyTagDecoding;
 pub use array::ARRAY;
 pub use cbor_tag::CBOR_TAG;
 pub use counted::COUNTED;
@@ -44,7 +48,7 @@ pub use enums::EXTERNAL;
 #[cfg(feature = "alloc")]
 pub use heap::{
     BOXED, BTREE_MAP, BYTES as BYTES_HEAP, Limited as HeapLimited, SEQ as SEQ_HEAP,
-    TEXT as TEXT_HEAP,
+    SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP,
 };
 pub use index::INDEX;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -63,10 +67,13 @@ pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_
 pub use raw::{RAW, StoreFn};
 #[cfg(feature = "heapless")]
 pub use seq::SEQ;
-pub use sequence::{SEQUENCE, SEQUENCE_COUNTED};
+pub use sequence::{SEQUENCE, SEQUENCE_HEADED, SEQUENCE_HEADED_NARROW};
+#[cfg(feature = "heapless")]
+pub use spliced::SPLICED;
 pub(crate) use tagged::claim_tag;
 pub use tagged::{ADJACENT, INTERNAL};
-pub use untagged::UNTAGGED;
+pub use untagged::{UNTAGGED, UNTAGGED_TAGS};
+pub(super) use untagged::{starts_narrow, starts_wide};
 
 use super::input::{Carry, Input};
 use super::skip::Skip;

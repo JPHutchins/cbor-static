@@ -1,11 +1,13 @@
 //! The encode core: leaves, output chunking and the frame stack. Every structural form is reached
 //! only through the [`EncOps`] in its descriptor, so a firmware links only the forms it uses (D-22).
 
+mod any_tag;
 mod array;
 #[cfg(feature = "alloc")]
 mod btree;
 mod cbor_tag;
 mod chunks;
+mod claimed;
 mod counted;
 mod deterministic;
 mod elements;
@@ -24,20 +26,28 @@ mod option;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod seq;
 mod sequence;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+mod spliced;
 mod stopped;
 mod tag;
 mod tagged;
 mod untagged;
 mod with;
+mod wrapped_option;
 
 use core::mem::MaybeUninit;
 use core::ptr;
 
+pub use any_tag::{AnyTagEncoding, holds_any_tag};
 pub use array::ARRAY;
 #[cfg(feature = "alloc")]
 pub use btree::BTREE_MAP;
 pub use cbor_tag::CBOR_TAG;
 pub use chunks::{BYTES as BYTE_CHUNKS, TEXT as TEXT_CHUNKS};
+pub use claimed::{
+    SEQUENCE_HEADED_CLAIMED, SEQUENCE_HEADED_CLAIMED_NARROW, UNTAGGED_CLAIMED,
+    UNTAGGED_CLAIMED_NARROW,
+};
 pub use counted::COUNTED;
 pub use deterministic::{BYTEWISE, DeterministicOps, LENGTH_FIRST};
 pub use elements::ELEMENTS;
@@ -55,11 +65,14 @@ pub use map::{MAP, MAP_OTHER};
 pub use option::OPTION;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use seq::SEQ;
-pub use sequence::{SEQUENCE, SEQUENCE_COUNTED};
+pub use sequence::{SEQUENCE, SEQUENCE_HEADED};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use spliced::SPLICED;
 pub use tag::TAG;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::UNTAGGED;
 pub use with::{WithEncode, WithEncoding};
+pub use wrapped_option::WrappedOptionEncoding;
 
 use super::pending::Pending;
 use super::{Progress, frame_mut, top_field};
@@ -253,7 +266,21 @@ fn emit(
     kind: &'static EncKind,
     at: *const u8,
 ) -> Result<(), ErrorKind> {
-    let mut next = Child { kind, at };
+    write(state, frames, Child { kind, at })
+}
+
+/// Writes `child` until it opens no further child: its leaf, or the head its ops write as they
+/// push its frame.
+#[expect(
+    clippy::inline_always,
+    reason = "a caller besides emit must not move emit in .text"
+)]
+#[inline(always)]
+fn write(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    mut next: Child,
+) -> Result<(), ErrorKind> {
     loop {
         match next.kind {
             EncKind::Leaf { encode, .. } => {

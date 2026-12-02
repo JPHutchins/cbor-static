@@ -7,7 +7,7 @@ use core::mem::MaybeUninit;
 use core::ptr;
 
 use crate::lead::Lead;
-use crate::schema::{DecKind, Decode, EncKind, Encode, Order};
+use crate::schema::{DecKind, Decode, EncKind, Encode, Order, holds_written};
 use crate::stack::Level;
 
 use super::DeterministicOps;
@@ -113,8 +113,42 @@ unsafe impl<'de, T: SequenceDecode<'de>> Decode<'de> for Sequenced<T> {
     type Stack = T::Stack;
     const MAX_DEPTH: usize = T::MAX_DEPTH;
     type OptionStack = Level<Self::Stack>;
+    const WRAPPED_DECODE: &'static DecKind = if may_be_empty(T::DECODE) {
+        super::WrappedSequenceDecoding::<'de, T>::DECODE
+    } else {
+        super::WrappedDecoding::<'de, Self>::DECODE
+    };
     const LEAD: Lead = Lead::ANY;
     const CONTIGUOUS: bool = true;
+}
+
+/// Whether a sequence described by `kind` may hold no items: every field it has may be absent.
+const fn may_be_empty(kind: &DecKind) -> bool {
+    match kind {
+        DecKind::Struct { layout, .. } => !holds_written(layout),
+        _ => false,
+    }
+}
+
+/// The sequence of no items, each field its default, when `T` may hold none.
+pub(crate) fn no_items<'de, T: SequenceDecode<'de>>() -> Option<T> {
+    const { may_be_empty(T::DECODE) }.then_some(())?;
+    let DecKind::Struct { layout, kinds, .. } = T::DECODE else {
+        return None;
+    };
+    let mut slot = MaybeUninit::<T>::uninit();
+    kinds
+        .iter()
+        .zip(layout.fields)
+        .try_for_each(|(kind, place)| {
+            let field = slot
+                .as_mut_ptr()
+                .cast::<u8>()
+                .wrapping_add(usize::try_from(place.offset).ok()?);
+            unsafe { kind.default_fn()?(field) };
+            Some(())
+        })?;
+    Some(unsafe { slot.assume_init() })
 }
 
 /// What [`crate::Wrapped`] encodes as its contents: a type laid out as `Self` that implements

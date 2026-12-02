@@ -1,0 +1,13 @@
+error[E0080]: evaluation panicked: cbor-static: untagged variants `Other` and `Epoch` can start with the same item
+ --> tests/ui/untagged_any_tag_first.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Stamp>::DECODE` failed here
+
+note: erroneous constant encountered
+ --> tests/ui/untagged_any_tag_first.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

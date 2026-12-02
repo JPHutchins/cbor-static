@@ -2,7 +2,10 @@
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
+use syn::Ident;
 
+use super::claims::{self, Claims, Encoded};
+use super::headed::{Leads, decode_layout, group};
 use super::splice::array_forms;
 use super::{
     Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
@@ -18,12 +21,6 @@ pub fn structure(
     (form, mode): (StructForm, Mode),
     directions: Directions,
 ) -> TokenStream {
-    let inline = generic(item);
-    let placed_in = if inline {
-        quote!(Self)
-    } else {
-        static_type(item)
-    };
     let name = format_ident!("LAYOUT");
     let sort = match form {
         StructForm::Map { .. } => mode,
@@ -32,20 +29,8 @@ pub fn structure(
     let Placed {
         consts: layout_consts,
         reference: layout,
-        ..
-    } = layout(
-        &name,
-        fields.iter().map(|field| {
-            let member = &field.member;
-            (
-                key(&field.key),
-                quote!(::core::mem::offset_of!(#placed_in, #member)),
-                field.omit_if_absent,
-            )
-        }),
-        sort,
-        inline,
-    );
+        fields: placed,
+    } = placed(item, fields, (&name, sort));
     let Forms {
         encode: encode_ops,
         decode: decode_ops,
@@ -53,6 +38,19 @@ pub fn structure(
     } = forms(form, fields.iter().any(|field| field.counted), &layout);
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
+    let Encoded {
+        prelude: claims_prelude,
+        ops: claimed_ops,
+        layout: claimed_layout,
+    } = claims::sequence(
+        (form, fields),
+        &Claims::of(
+            item,
+            directions,
+            &quote!(::cbor_static::SequenceDecode<'static>),
+        ),
+        (&encode_ops, &layout),
+    );
     let encode = impls(item, directions, Trait::Encode, |path| {
         let (stack, depth) = level(
             fields
@@ -68,9 +66,9 @@ pub fn structure(
             .iter()
             .filter_map(|field| Some((member_name(field), part_order(field, path)?)));
         let checks = admitted(mode, parts.clone());
-        let kind = quote!(__p::EncKind::Struct { ops: #encode_ops, layout: #layout, kinds: #kinds, field_ptr: None });
         Body {
-            kind: quote!(&{ #checks #kind }),
+            group: group(form, fields, &placed, (Trait::Encode, path)),
+            kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: None } }),
             stack,
             depth,
             lead: lead.clone(),
@@ -96,27 +94,62 @@ pub fn structure(
                 .enumerate()
                 .map(|(index, field)| field_decode(field, index, site, path)),
         );
+        let Leads { prelude, layout } = decode_layout(form, fields, (&layout, &placed), path);
         Body {
-            kind: quote!(&__p::DecKind::Struct { ops: #decode_ops, layout: #layout, kinds: #kinds, drop: __p::drop_fn::<Self>() }),
+            group: group(form, fields, &placed, (Trait::Decode, path)),
+            kind: quote!(&{ #prelude __p::DecKind::Struct { ops: #decode_ops, layout: #layout, kinds: #kinds, drop: __p::drop_fn::<Self>() } }),
             stack,
             depth,
             lead,
             order: Order::default(),
         }
     });
-    let labels = labels(fields);
-    let map_form = map_forms(item, fields, form, directions);
-    let array_form = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
+    let forms = form_impls(item, fields, form, directions);
     let helpers = helpers(item, fields, &params, directions);
     quote! {
         #layout_consts
-        #labels
-        #map_form
+        #forms
         #helpers
         #encode
         #decode
-        #array_form
     }
+}
+
+/// The struct's layout named `name`, its fields in `sort` order: placed in the struct itself when
+/// it is generic, else in its `'static` self.
+fn placed(item: &Item, fields: &[Field], (name, sort): (&Ident, Mode)) -> Placed {
+    let inline = generic(item);
+    let placed_in = if inline {
+        quote!(Self)
+    } else {
+        static_type(item)
+    };
+    layout(
+        name,
+        fields.iter().map(|field| {
+            let member = &field.member;
+            (
+                key(&field.key),
+                quote!(::core::mem::offset_of!(#placed_in, #member)),
+                field.omit_if_absent,
+            )
+        }),
+        sort,
+        inline,
+    )
+}
+
+/// A struct's `keys = Label` check, and its form's `MapForm` and `Flat`, or `ArrayForm`, impls.
+fn form_impls(
+    item: &Item,
+    fields: &[Field],
+    form: StructForm,
+    directions: Directions,
+) -> TokenStream {
+    let labels = labels(fields);
+    let map_form = map_forms(item, fields, form, directions);
+    let array_form = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
+    quote!(#labels #map_form #array_form)
 }
 
 /// A unit struct, as `()`, or a newtype or `transparent` struct, as its `field` (D-08): the wrapped
@@ -167,6 +200,7 @@ pub fn transparent(
                 .into_iter(),
         );
         Body {
+            group: TokenStream::new(),
             kind: quote!({ #wraps #checks #kind }),
             stack,
             depth,
@@ -184,6 +218,7 @@ pub fn transparent(
             path,
         );
         Body {
+            group: TokenStream::new(),
             kind: quote!({
                 #wraps
                 if ::core::mem::needs_drop::<Self>() {
@@ -249,8 +284,8 @@ fn map_forms(
 }
 
 /// What a struct's form chooses: its encode ops, its decode ops (for a map, those its layout's
-/// keys need; for an array, whether its element count decides its omissible fields), and the class
-/// of its first byte.
+/// keys need; for an array, whether its element count decides its omissible fields; for a
+/// sequence, whether the next item's head does), and the class of its first byte.
 struct Forms {
     encode: TokenStream,
     decode: TokenStream,
@@ -277,19 +312,20 @@ fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
             decode: quote!(&__p::DECODE_ARRAY),
             lead: quote!(__p::Lead::ARRAY),
         },
+        StructForm::Sequence if counted => Forms {
+            encode: quote!(&__p::ENCODE_SEQUENCE_HEADED),
+            decode: quote!(if __narrow {
+                &__p::DECODE_SEQUENCE_HEADED_NARROW
+            } else {
+                &__p::DECODE_SEQUENCE_HEADED
+            }),
+            lead: TokenStream::new(),
+        },
         StructForm::Sequence => {
             let written = written(layout);
-            let (encode, decode) = if counted {
-                (
-                    quote!(ENCODE_SEQUENCE_COUNTED),
-                    quote!(DECODE_SEQUENCE_COUNTED),
-                )
-            } else {
-                (quote!(ENCODE_SEQUENCE), quote!(DECODE_SEQUENCE))
-            };
             Forms {
-                encode: quote!({ #written &__p::#encode }),
-                decode: quote!({ #written &__p::#decode }),
+                encode: quote!({ #written &__p::ENCODE_SEQUENCE }),
+                decode: quote!({ #written &__p::DECODE_SEQUENCE }),
                 lead: TokenStream::new(),
             }
         }
@@ -297,7 +333,7 @@ fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
 }
 
 /// The assert that a sequence's `layout` holds a field it always writes: else its encoding may be
-/// no bytes at all, which no decoder reads.
+/// no bytes at all, which no decoder reads unless the next item's head decides every field.
 pub fn written(layout: &TokenStream) -> TokenStream {
     quote!(assert!(
         __p::holds_written(#layout),
@@ -317,6 +353,7 @@ fn labels(fields: &[Field]) -> Option<TokenStream> {
             | Key::Position
             | Key::Skipped
             | Key::Flattened
+            | Key::Repeated
             | Key::Other => None,
         })
         .unzip();
