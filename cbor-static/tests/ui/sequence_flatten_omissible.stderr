@@ -1,0 +1,41 @@
+error[E0080]: evaluation panicked: cbor-static: a `sequence` struct that flattens a struct takes no `Option` omitted when absent, its own or the flattened struct's
+ --> tests/ui/sequence_flatten_omissible.rs:9:10
+  |
+9 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::SequenceDecode<'_> for Message>::DECODE` failed here
+
+note: erroneous constant encountered
+ --> src/engine/sequence.rs
+  |
+  |     const { may_be_empty(T::DECODE) }.then_some(())?;
+  |                          ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/sequence.rs
+  |
+  |     const { may_be_empty(T::DECODE) }.then_some(())?;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/sequence.rs
+  |
+  |     let DecKind::Struct { layout, kinds, .. } = T::DECODE else {
+  |                                                 ^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn cbor_static::engine::sequence::no_items::<'_, Message>`
+ --> $RUST/core/src/ops/function.rs
+  |
+  |     extern "rust-call" fn call_once(self, args: Args) -> Self::Output;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/sequence.rs
+  |
+  |     const DECODE: &'static DecKind = T::DECODE;
+  |                                      ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
+  |                                       ^^^^^^^^^

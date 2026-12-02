@@ -9,6 +9,7 @@ mod other;
 mod other_within;
 mod with;
 mod wrapped_option;
+mod wrapped_sequence;
 
 use core::marker::PhantomData;
 
@@ -20,6 +21,7 @@ pub use other::{RawEntry, Skipped};
 pub(crate) use other::{distinct, distinct_from};
 pub use with::{WithDecode, WithDecoding};
 pub use wrapped_option::WrappedOptionDecoding;
+pub use wrapped_sequence::WrappedSequenceDecoding;
 
 /// One well-formed item, borrowed from the input.
 ///

@@ -43,7 +43,7 @@ pub use decode::{
     MAP_MIXED_DENY as DECODE_MAP_MIXED_DENY, MAP_MIXED_OTHER as DECODE_MAP_MIXED_OTHER,
     MAP_OTHER as DECODE_MAP_OTHER, NULLABLE as DECODE_NULLABLE, Next, OPTION as DECODE_OPTION,
     RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED, SEQUENCE as DECODE_SEQUENCE,
-    SEQUENCE_COUNTED as DECODE_SEQUENCE_COUNTED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
+    SEQUENCE_HEADED as DECODE_SEQUENCE_HEADED, StoreFn, TEXT_OWNED, UNTAGGED as DECODE_UNTAGGED,
     UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -69,7 +69,7 @@ pub use encode::{
     ELEMENTS as ENCODE_ELEMENTS, EXTERNAL as ENCODE_EXTERNAL, EncOps, INDEX as ENCODE_INDEX,
     INTERNAL as ENCODE_INTERNAL, LENGTH_FIRST, LIMITED as ENCODE_LIMITED, MAP as ENCODE_MAP,
     MAP_OTHER as ENCODE_MAP_OTHER, OPTION as ENCODE_OPTION, SEQUENCE as ENCODE_SEQUENCE,
-    SEQUENCE_COUNTED as ENCODE_SEQUENCE_COUNTED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
+    SEQUENCE_HEADED as ENCODE_SEQUENCE_HEADED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
     WithEncode, WithEncoding,
 };
 pub(crate) use encode::{AnyTagEncoding, EmbeddedEncoding, WrappedEncoding, WrappedOptionEncoding};
@@ -112,9 +112,12 @@ pub use pending::Pending;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,
 };
-pub(crate) use raw::{EmbeddedDecoding, WrappedDecoding, WrappedOptionDecoding};
+pub(crate) use raw::{
+    EmbeddedDecoding, WrappedDecoding, WrappedOptionDecoding, WrappedSequenceDecoding,
+};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use raw::{distinct, distinct_from};
+pub(crate) use sequence::no_items;
 pub use sequence::{DecodeContents, EncodeContents, SequenceDecode, SequenceEncode, Sequenced};
 pub(crate) use sequence::{sequenced, sequenced_slot};
 pub(crate) use skip::Skip;

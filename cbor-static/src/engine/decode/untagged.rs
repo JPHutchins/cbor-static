@@ -110,9 +110,9 @@ fn accepts(layout: &Layout, index: u8) -> Narrow {
         .map_or(Narrow::NONE, |bytes| Narrow::from_le_bytes(*bytes))
 }
 
-/// Whether the item `header` heads starts variant `index`'s payload, by its whole lead, which the
-/// layout's names hold at a fixed stride.
-fn starts_wide(layout: &Layout, index: u8, header: Header) -> bool {
+/// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its
+/// whole lead, which the layout's names hold at a fixed stride.
+pub(super) fn starts_wide(layout: &Layout, index: u8, header: Header) -> bool {
     layout
         .names
         .get(usize::from(index) * Lead::WIDE_LEN..)

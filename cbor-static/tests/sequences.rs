@@ -33,11 +33,28 @@ struct Trailing {
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 #[cbor(sequence)]
-struct Counted {
+struct Headed<'a> {
     first: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
-    middle: Option<u8>,
+    middle: Option<&'a str>,
     last: u8,
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[cbor(sequence)]
+struct Claimed {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    claims: Option<cbor_static::Tagged<61, u8>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    other: Option<cbor_static::AnyTag<u8>>,
+    last: u8,
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[cbor(sequence)]
+struct Optional<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'a str>,
 }
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -170,22 +187,22 @@ fn an_absent_trailing_option_is_not_written() {
 }
 
 #[test]
-fn a_counted_optional_item_is_present_in_three_items() {
+fn a_head_decided_item_is_present_when_its_head_fits() {
     assert_eq!(
-        from_sequence::<Counted>(b"\x01\x02\x03"),
-        Ok(Counted {
+        from_sequence::<Headed>(b"\x01\x61a\x03"),
+        Ok(Headed {
             first: 1,
-            middle: Some(2),
+            middle: Some("a"),
             last: 3
         })
     );
 }
 
 #[test]
-fn a_counted_optional_item_is_absent_in_two_items() {
+fn a_head_decided_item_is_absent_when_its_head_does_not_fit() {
     assert_eq!(
-        from_sequence::<Counted>(b"\x01\x03"),
-        Ok(Counted {
+        from_sequence::<Headed>(b"\x01\x03"),
+        Ok(Headed {
             first: 1,
             middle: None,
             last: 3
@@ -194,14 +211,124 @@ fn a_counted_optional_item_is_absent_in_two_items() {
 }
 
 #[test]
-fn an_absent_counted_item_is_not_written() {
+fn an_absent_head_decided_item_is_not_written() {
     assert_eq!(
-        written(&Counted {
+        written(&Headed {
             first: 1,
             middle: None,
             last: 3
         }),
         b"\x01\x03"
+    );
+}
+
+#[test]
+fn a_present_head_decided_item_is_written() {
+    assert_eq!(
+        written(&Headed {
+            first: 1,
+            middle: Some("a"),
+            last: 3
+        }),
+        b"\x01\x61a\x03"
+    );
+}
+
+#[test]
+fn a_head_decided_tag_is_told_by_its_number() {
+    assert_eq!(
+        from_sequence::<Claimed>(b"\xd8\x3d\x01\x02"),
+        Ok(Claimed {
+            claims: Some(cbor_static::Tagged(1)),
+            other: None,
+            last: 2
+        })
+    );
+}
+
+#[test]
+fn a_head_decided_catch_all_takes_the_other_tags() {
+    assert_eq!(
+        from_sequence::<Claimed>(b"\xd8\x3e\x01\x02"),
+        Ok(Claimed {
+            claims: None,
+            other: Some(cbor_static::AnyTag::new(62, 1)),
+            last: 2
+        })
+    );
+}
+
+#[test]
+fn a_head_cut_short_is_an_unexpected_end_where_it_is() {
+    assert_eq!(
+        from_sequence::<Headed>(b"\x01\x79\x00").map_err(|e| (e.kind, e.offset)),
+        Err((ErrorKind::UnexpectedEnd, 3))
+    );
+}
+
+#[test]
+fn an_item_no_field_takes_is_trailing_input() {
+    assert_eq!(
+        from_sequence::<Optional>(b"\x01").map_err(|e| (e.kind, e.offset)),
+        Err((ErrorKind::TrailingInput, 0))
+    );
+}
+
+#[test]
+fn a_partial_sequence_leaves_an_item_no_field_takes() {
+    assert_eq!(
+        from_sequence_partial::<Optional>(b"\x01"),
+        Ok((Optional { note: None }, b"\x01".as_slice()))
+    );
+}
+
+#[test]
+fn a_sequence_of_head_decided_items_may_be_empty() {
+    assert_eq!(from_sequence::<Optional>(b""), Ok(Optional { note: None }));
+}
+
+#[test]
+fn a_partial_sequence_of_head_decided_items_may_be_empty() {
+    assert_eq!(
+        from_sequence_partial::<Optional>(b""),
+        Ok((Optional { note: None }, [].as_slice()))
+    );
+}
+
+#[test]
+fn a_sequence_of_head_decided_items_decodes_from_nothing_into_a_slot() {
+    let mut slot = MaybeUninit::uninit();
+    assert_eq!(
+        decode_sequence_strict_into::<Optional>(b"", &mut slot).copied(),
+        Ok(Optional { note: None })
+    );
+}
+
+#[test]
+fn a_sequence_of_absent_items_writes_nothing() {
+    assert_eq!(written(&Optional { note: None }), b"");
+}
+
+#[test]
+fn a_wrapped_sequence_of_absent_items_is_an_empty_byte_string() {
+    let mut out = [0u8; 4];
+    let len = cbor_static::to_slice(&Wrapped(Optional { note: None }), &mut out).expect("encodes");
+    assert_eq!(&out[..len], b"\x40");
+}
+
+#[test]
+fn an_empty_byte_string_wraps_a_sequence_of_absent_items() {
+    assert_eq!(
+        cbor_static::from_slice::<Wrapped<Optional>>(b"\x40"),
+        Ok(Wrapped(Optional { note: None }))
+    );
+}
+
+#[test]
+fn an_empty_byte_string_wraps_no_sequence_that_needs_an_item() {
+    assert_eq!(
+        cbor_static::from_slice::<Wrapped<Info>>(b"\x40").map_err(|e| e.kind),
+        Err(ErrorKind::UnexpectedEnd)
     );
 }
 

@@ -1,7 +1,9 @@
 //! `#[cbor(sequence)]` structs: the array form without its head. The first item's head is given
 //! back, and the element count is the number of items from there to the input's end, at most one
 //! per field, so the items after the last field are left to the caller. An item that does not
-//! end within the input counts as the last, so that decoding it reports where it fails.
+//! end within the input counts as the last, so that decoding it reports where it fails. A struct
+//! with an `Option` it omits when absent is headed instead: that field is present iff the next
+//! item's head starts its value, so the items it reads end where its fields or the input do.
 
 use core::mem::MaybeUninit;
 
@@ -21,9 +23,9 @@ pub static SEQUENCE: DecOps = DecOps {
     drop: super::map::drop,
 };
 
-pub static SEQUENCE_COUNTED: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry: super::counted::entry,
+pub static SEQUENCE_HEADED: DecOps = DecOps {
+    value: Begin::Peek(headed),
+    entry: headed_entry,
     named: unnamed,
     child_done: super::array::child_done,
     close: super::map::close,
@@ -49,6 +51,46 @@ fn value(
         Phase::Value,
         items(input.rest(), layout.fields.len()),
     )
+}
+
+fn headed(state: &mut State, frames: &mut [MaybeUninit<Frame>], _: u8) -> Result<Flow, ErrorKind> {
+    open(state, frames, crate::stack::Phase::Value, 0)
+}
+
+/// Reads the next item into the first field from the current one that is required or whose lead
+/// starts it, the absent ones between taking their defaults; with no such field, or at the input's
+/// end, the sequence ends. An item whose head does not parse goes to the next field, whose decoding
+/// reports where it fails.
+fn headed_entry(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+) -> Result<Flow, ErrorKind> {
+    use super::untagged::starts_wide;
+    use super::{at, desc, end, expect, top};
+
+    let frame = top(state.depth, frames)?;
+    let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
+        return Err(ErrorKind::Unsupported);
+    };
+    let head = Input::new(input.rest()).take_head().ok().flatten();
+    match (usize::from(frame.field)..kinds.len())
+        .filter_map(|f| u8::try_from(f).ok())
+        .find(|&f| !layout.omissible(f) || head.is_none_or(|header| starts_wide(layout, f, header)))
+        .filter(|_| !input.rest().is_empty())
+    {
+        None => end(state, frames),
+        Some(field) => {
+            frame.field = field;
+            Ok(expect(
+                state,
+                kinds
+                    .get(usize::from(field))
+                    .ok_or(ErrorKind::TypeMismatch)?,
+                at(frame.base, layout, field),
+            ))
+        }
+    }
 }
 
 /// How many items `bytes` starts with, up to `most`, walking none past the last one counted.

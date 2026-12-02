@@ -71,6 +71,13 @@ FEATURES: Final = (
 		(f"{DECODE}::sequence::SEQUENCE", f"{ENCODE}::sequence::SEQUENCE"),
 		decoding=ROUNDTRIP_SEQUENCE,
 	),
+	Feature(
+		"`skip_serializing_if` in `#[cbor(sequence)]` (next item's head)",
+		"sequence_headed",
+		"sequence",
+		(f"{DECODE}::sequence::SEQUENCE_HEADED", f"{ENCODE}::sequence::SEQUENCE_HEADED"),
+		decoding=ROUNDTRIP_SEQUENCE,
+	),
 	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature("tuple struct", "tuple_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature(

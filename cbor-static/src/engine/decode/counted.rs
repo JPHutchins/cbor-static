@@ -39,7 +39,7 @@ fn value(
     }
 }
 
-pub(super) fn entry(
+fn entry(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     input: &mut Input,

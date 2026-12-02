@@ -51,7 +51,7 @@ pub fn splicing(
             ),
         );
         let ordered = admitted(mode, parts.clone());
-        let (counted_ops, plain_ops) = ops(form, Trait::Encode);
+        let ops = ops(form, Trait::Encode, &counted);
         Body {
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
@@ -59,7 +59,7 @@ pub fn splicing(
                 #written
                 #ordered
                 __p::EncKind::Struct {
-                    ops: if #counted { &__p::#counted_ops } else { &__p::#plain_ops },
+                    ops: #ops,
                     layout,
                     kinds: #kinds,
                     field_ptr: None,
@@ -90,14 +90,14 @@ pub fn splicing(
                 kinds(fields, site, (Trait::Decode, path)),
             ),
         );
-        let (counted_ops, plain_ops) = ops(form, Trait::Decode);
+        let ops = ops(form, Trait::Decode, &counted);
         Body {
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
                 #checks
                 #written
                 __p::DecKind::Struct {
-                    ops: if #counted { &__p::#counted_ops } else { &__p::#plain_ops },
+                    ops: #ops,
                     layout,
                     kinds: #kinds,
                     drop: __p::drop_fn::<Self>(),
@@ -120,23 +120,30 @@ pub fn splicing(
     }
 }
 
-/// The ops statics of a positional `form` in the direction `which`: when its count decides its
-/// omissible fields, and when not.
-fn ops(form: StructForm, which: Trait) -> (TokenStream, TokenStream) {
+/// The ops of a positional `form` in the direction `which`, as `counted` says whether its count
+/// decides its omissible fields.
+fn ops(form: StructForm, which: Trait, counted: &TokenStream) -> TokenStream {
     match (form, which) {
-        (StructForm::Sequence, Trait::Encode) => {
-            (quote!(ENCODE_SEQUENCE_COUNTED), quote!(ENCODE_SEQUENCE))
-        }
-        (StructForm::Sequence, Trait::Decode) => {
-            (quote!(DECODE_SEQUENCE_COUNTED), quote!(DECODE_SEQUENCE))
-        }
+        (StructForm::Sequence, Trait::Encode) => sequence(counted, &quote!(ENCODE_SEQUENCE)),
+        (StructForm::Sequence, Trait::Decode) => sequence(counted, &quote!(DECODE_SEQUENCE)),
         (StructForm::Array | StructForm::Map { .. }, Trait::Encode) => {
-            (quote!(ENCODE_COUNTED), quote!(ENCODE_ARRAY))
+            quote!(if #counted { &__p::ENCODE_COUNTED } else { &__p::ENCODE_ARRAY })
         }
         (StructForm::Array | StructForm::Map { .. }, Trait::Decode) => {
-            (quote!(DECODE_COUNTED), quote!(DECODE_ARRAY))
+            quote!(if #counted { &__p::DECODE_COUNTED } else { &__p::DECODE_ARRAY })
         }
     }
+}
+
+/// A splicing sequence's `ops`, behind the assert that no field it splices is omissible.
+fn sequence(counted: &TokenStream, ops: &TokenStream) -> TokenStream {
+    quote!({
+        assert!(
+            !#counted,
+            "cbor-static: a `sequence` struct that flattens a struct takes no `Option` omitted when absent, its own or the flattened struct's"
+        );
+        &__p::#ops
+    })
 }
 
 /// An array-form struct's `ArrayForm` impls in each direction it derives: the shape of its elements,

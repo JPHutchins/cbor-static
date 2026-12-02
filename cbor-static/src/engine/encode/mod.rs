@@ -58,7 +58,7 @@ pub use map::{MAP, MAP_OTHER};
 pub use option::OPTION;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use seq::SEQ;
-pub use sequence::{SEQUENCE, SEQUENCE_COUNTED};
+pub use sequence::{SEQUENCE, SEQUENCE_HEADED};
 pub use tag::TAG;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::UNTAGGED;
