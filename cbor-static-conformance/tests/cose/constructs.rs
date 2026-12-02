@@ -28,6 +28,34 @@ fn a_tag_selects_the_message() {
     );
 }
 
+/// A message under a tag RFC 9052 does not define, such as one a later document registers: a
+/// catch-all after the tagged messages keeps its number and its item as written.
+#[test]
+fn a_tag_number_known_at_runtime_is_any_tag() {
+    use cbor_static::AnyTag;
+
+    #[derive(Cbor, Debug)]
+    #[serde(untagged)]
+    #[expect(
+        clippy::large_enum_variant,
+        reason = "decoded once, in place, as the message types are"
+    )]
+    enum Received<'a> {
+        Known(#[serde(borrow)] Message<'a>),
+        Unknown(AnyTag<RawCbor<'a>>),
+    }
+
+    let unknown = b"\xd8\x63\x84\x40\xa0\xf6\x41\x00";
+    assert!(matches!(
+        cbor_static::from_slice::<Received>(unknown),
+        Ok(Received::Unknown(AnyTag { number: 99, .. }))
+    ));
+    assert_eq!(
+        reencode::<Received>(unknown).as_deref(),
+        Ok(unknown.as_slice())
+    );
+}
+
 /// `COSE_Untagged_Message = COSE_Sign / COSE_Sign1 / ...`: every alternative is an array, so the
 /// first byte cannot choose; the application knows the type from context and decodes that
 /// struct.

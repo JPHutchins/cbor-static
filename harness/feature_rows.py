@@ -328,6 +328,12 @@ FEATURES: Final = (
 		(f"{ENCODE}::tag::TAG", f"{LEAF}::dec_tagged::<1, u32>"),
 	),
 	Feature(
+		"`AnyTag`",
+		"any_tag",
+		"struct",
+		(f"{ENCODE}::any_tag::open::<", f"{DECODE}::any_tag::dec_any_tag::<"),
+	),
+	Feature(
 		"`SelfDescribed`",
 		"self_described",
 		"struct",

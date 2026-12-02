@@ -269,6 +269,7 @@ extern crate std;
 mod admits;
 #[cfg(feature = "alloc")]
 mod allocated;
+mod any_tag;
 pub mod attributes;
 #[cfg(feature = "heapless")]
 mod bounded;
@@ -312,6 +313,7 @@ mod wrapped;
 
 use core::mem::MaybeUninit;
 
+pub use any_tag::AnyTag;
 #[cfg(feature = "alloc")]
 pub use bounded_len::Bounded;
 pub use cbor_static_derive::{Cbor, Decode, Encode};

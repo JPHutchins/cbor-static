@@ -32,6 +32,7 @@ pub use admitted::{admitted, dec_admitted, dec_some_admitted};
 #[cfg(feature = "heapless")]
 pub(crate) use capacity::{assemble as assemble_map, at, entry, fresh, len_of, shadow_fits, view};
 pub use chunks::{Chunk, ChunkIter, Chunks};
+pub(crate) use decode::AnyTagDecoding;
 pub use decode::{
     ADJACENT as DECODE_ADJACENT, ARRAY as DECODE_ARRAY, AppendFn, BYTES_OWNED, BeginFn,
     CBOR_TAG as DECODE_CBOR_TAG, COUNTED as DECODE_COUNTED, DEFAULTED as DECODE_DEFAULTED, DecOps,
@@ -71,10 +72,10 @@ pub use encode::{
     SEQUENCE_COUNTED as ENCODE_SEQUENCE_COUNTED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
     WithEncode, WithEncoding,
 };
+pub(crate) use encode::{AnyTagEncoding, EmbeddedEncoding, WrappedEncoding};
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use encode::{ENTRIES as ENCODE_ENTRIES, EntriesWithin};
-pub(crate) use encode::{EmbeddedEncoding, WrappedEncoding};
 #[cfg(feature = "alloc")]
 pub use glue::{AfterFn, SettleFn};
 pub use glue::{

@@ -1,6 +1,7 @@
 //! The decode core: header assembly, leaves and the frame stack. Every structural form is reached
 //! only through the [`DecOps`] in its descriptor, so a firmware links only the forms it uses (D-22).
 
+mod any_tag;
 mod array;
 mod cbor_tag;
 mod counted;
@@ -34,6 +35,7 @@ mod untagged;
 use core::mem::MaybeUninit;
 use core::ptr;
 
+pub use any_tag::AnyTagDecoding;
 pub use array::ARRAY;
 pub use cbor_tag::CBOR_TAG;
 pub use counted::COUNTED;

@@ -1,6 +1,7 @@
 //! The encode core: leaves, output chunking and the frame stack. Every structural form is reached
 //! only through the [`EncOps`] in its descriptor, so a firmware links only the forms it uses (D-22).
 
+mod any_tag;
 mod array;
 #[cfg(feature = "alloc")]
 mod btree;
@@ -33,6 +34,7 @@ mod with;
 use core::mem::MaybeUninit;
 use core::ptr;
 
+pub use any_tag::AnyTagEncoding;
 pub use array::ARRAY;
 #[cfg(feature = "alloc")]
 pub use btree::BTREE_MAP;
