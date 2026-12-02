@@ -1,9 +1,9 @@
 //! EDHOC (RFC 9528): its messages, plaintexts, error message, credentials, and the sequences its
-//! keys and MACs are derived from. A group of several items is a [`Sequence`]; a message of one
-//! byte string is a newtype. No cryptography and no protocol state.
+//! keys and MACs are derived from. A group of several items is a `#[cbor(sequence)]` struct; a
+//! message of one byte string is a newtype. No cryptography and no protocol state.
 //!
 //! ```
-//! use cbor_static_conformance::edhoc::{Cred, Plaintext2, Sequence, TranscriptInput};
+//! use cbor_static_conformance::edhoc::{Cred, Plaintext2, TranscriptInput};
 //!
 //! let written = include_bytes!(concat!(env!("RFC_VECTORS"), "/rfc9529/section_2_3_input_to_calculate_th_3.cbor"));
 //! let input = TranscriptInput::<Plaintext2>::from_sequence(written)?;
@@ -23,5 +23,5 @@ pub use identifier::{ConnectionId, Cred, IdCred, Suites};
 pub use message::{
     ErrorMessage, Message1, Message2, Message3, Message4, Plaintext2, Plaintext3, Plaintext4,
 };
-pub use sequence::{Ead, Eads, Profile, Sequence};
+pub use sequence::{Ead, Profile};
 pub use transcript::{Context2, Context3, ExternalAad, Info, Th2Input, TranscriptInput};

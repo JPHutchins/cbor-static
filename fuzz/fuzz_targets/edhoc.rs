@@ -1,9 +1,8 @@
 #![no_main]
 
 use cbor_static_conformance::edhoc::{
-    ConnectionId, Context2, Context3, Cred, Ead, Eads, ErrorMessage, ExternalAad, IdCred, Info,
-    Message1, Message2, Message3, Message4, Plaintext2, Plaintext3, Plaintext4, Suites, Th2Input,
-    TranscriptInput,
+    ConnectionId, Context2, Context3, Cred, Ead, ErrorMessage, ExternalAad, IdCred, Info, Message1,
+    Message2, Message3, Message4, Plaintext2, Plaintext3, Plaintext4, Suites, Th2Input,
 };
 
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
@@ -17,22 +16,23 @@ libfuzzer_sys::fuzz_target!(|input: &[u8]| {
             ConnectionId<'_>,
             IdCred<'_>,
             Cred<'_>,
+            Ead<'_>,
         ]
     );
-    cbor_static_fuzz::sequences!(
+    cbor_static_fuzz::transcripts!(input, [Plaintext3<'_>, Plaintext4<'_>]);
+    cbor_static_fuzz::derived_sequences!(
         input,
         [
             Message1<'_>,
             Plaintext2<'_>,
             Plaintext3<'_>,
             Plaintext4<'_>,
-            Ead<'_>,
-            Eads<'_>,
             Context2<'_>,
             Context3<'_>,
-            TranscriptInput<'_, Plaintext3<'_>>,
-            TranscriptInput<'_, Plaintext4<'_>>,
+            ErrorMessage<'_>,
+            Info<'_>,
+            Th2Input<'_>,
+            ExternalAad<'_>,
         ]
     );
-    cbor_static_fuzz::derived_sequences!(input, [ErrorMessage<'_>, Info<'_>, Th2Input<'_>, ExternalAad<'_>]);
 });

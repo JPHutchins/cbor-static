@@ -1,56 +1,34 @@
-use cbor_static::{Cbor, Error, RawCbor};
+use cbor_static::{Cbor, RawCbor};
 
 use super::identifier::{ConnectionId, IdCred, Suites};
-use super::sequence::{Eads, Profile, Sequence, group, item, put};
+use super::sequence::{EAD_ITEMS, Ead};
 
 /// RFC 9528 §5.2.1's `message_1`.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{ConnectionId, Message1, Sequence, Suites};
+/// use cbor_static_conformance::edhoc::{ConnectionId, Message1, Suites};
 ///
 /// let written = include_bytes!(concat!(env!("RFC_VECTORS"), "/rfc9529/section_2_1_message_1.cbor"));
-/// let message = Message1::from_sequence(written)?;
+/// let message = cbor_static::from_sequence::<Message1>(written)?;
 /// assert_eq!((message.method, &message.suites_i, message.c_i), (0, &Suites::One(0), ConnectionId::Int(-14)));
 /// let mut out = [0u8; 64];
-/// let len = message.to_sequence(&mut out)?;
+/// let len = cbor_static::to_sequence(&message, &mut out)?;
 /// assert_eq!(&out[..len], written);
+/// assert_eq!(
+///     cbor_static::from_sequence::<Message1>(b"\x03\x02\x61a\x0e").map_err(|e| (e.kind, e.offset)),
+///     Err((cbor_static::ErrorKind::TypeMismatch, 4))
+/// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
 pub struct Message1<'a> {
     pub method: i64,
     pub suites_i: Suites,
     pub g_x: &'a [u8],
     pub c_i: ConnectionId<'a>,
-    pub ead_1: Eads<'a>,
-}
-
-impl<'a> Sequence<'a> for Message1<'a> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
-        let (method, rest) = item(profile, input, input)?;
-        let (suites_i, rest) = item(profile, input, rest)?;
-        let (g_x, rest) = item(profile, input, rest)?;
-        let (c_i, rest) = item(profile, input, rest)?;
-        let (ead_1, rest) = group::<Eads>(profile, input, rest)?;
-        Ok((
-            Self {
-                method,
-                suites_i,
-                g_x,
-                c_i,
-                ead_1,
-            },
-            rest,
-        ))
-    }
-
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        put(&self.method, out, at)
-            .and_then(|at| put(&self.suites_i, out, at))
-            .and_then(|at| put(&self.g_x, out, at))
-            .and_then(|at| put(&self.c_i, out, at))
-            .and_then(|at| self.ead_1.encode_at(out, at))
-    }
+    #[cbor(flatten)]
+    pub ead_1: heapless::Vec<Ead<'a>, EAD_ITEMS>,
 }
 
 /// RFC 9528 §5.3.1's `message_2`.
@@ -89,105 +67,76 @@ pub struct Message4<'a>(pub &'a [u8]);
 /// RFC 9528 §5.3.2's `PLAINTEXT_2`.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{ConnectionId, IdCred, Plaintext2, Sequence};
+/// use cbor_static_conformance::edhoc::{ConnectionId, IdCred, Plaintext2};
 ///
-/// let plaintext = Plaintext2::from_sequence(b"\x27\x32\x41\x00")?;
+/// let plaintext = cbor_static::from_sequence::<Plaintext2>(b"\x27\x32\x41\x00")?;
 /// assert_eq!((plaintext.c_r, plaintext.id_cred_r), (ConnectionId::Int(-8), IdCred::Int(-19)));
 /// assert!(plaintext.ead_2.is_empty());
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
 pub struct Plaintext2<'a> {
     pub c_r: ConnectionId<'a>,
     pub id_cred_r: IdCred<'a>,
     pub signature_or_mac_2: &'a [u8],
-    pub ead_2: Eads<'a>,
-}
-
-impl<'a> Sequence<'a> for Plaintext2<'a> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
-        let (c_r, rest) = item(profile, input, input)?;
-        let (id_cred_r, rest) = item(profile, input, rest)?;
-        let (signature_or_mac_2, rest) = item(profile, input, rest)?;
-        let (ead_2, rest) = group::<Eads>(profile, input, rest)?;
-        Ok((
-            Self {
-                c_r,
-                id_cred_r,
-                signature_or_mac_2,
-                ead_2,
-            },
-            rest,
-        ))
-    }
-
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        put(&self.c_r, out, at)
-            .and_then(|at| put(&self.id_cred_r, out, at))
-            .and_then(|at| put(&self.signature_or_mac_2, out, at))
-            .and_then(|at| self.ead_2.encode_at(out, at))
-    }
+    #[cbor(flatten)]
+    pub ead_2: heapless::Vec<Ead<'a>, EAD_ITEMS>,
 }
 
 /// RFC 9528 §5.4.2's `PLAINTEXT_3`.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{IdCred, Plaintext3, Sequence};
+/// use cbor_static::ErrorKind;
+/// use cbor_static_conformance::edhoc::{IdCred, Plaintext3};
 ///
-/// let plaintext = Plaintext3::from_sequence(b"\x2b\x41\x00")?;
-/// assert_eq!((plaintext.id_cred_i, plaintext.signature_or_mac_3), (IdCred::Int(-12), b"\x00".as_slice()));
+/// let written = b"\x2b\x41\x00";
+/// let plaintext = cbor_static::from_sequence::<Plaintext3>(written)?;
+/// assert_eq!((&plaintext.id_cred_i, plaintext.signature_or_mac_3), (&IdCred::Int(-12), b"\x00".as_slice()));
+/// assert!(plaintext.ead_3.is_empty());
+/// let mut out = [0u8; 8];
+/// let len = cbor_static::to_sequence(&plaintext, &mut out)?;
+/// assert_eq!(&out[..len], written);
+/// assert_eq!(
+///     cbor_static::from_sequence::<Plaintext3>(b"\x2b\x41\x00\xa0").map_err(|e| (e.kind, e.offset)),
+///     Err((ErrorKind::TrailingInput, 3))
+/// );
+/// assert_eq!(
+///     cbor_static::from_sequence_partial_strict::<Plaintext3>(b"\x2b\x41\x00\x19\x00\x01").map_err(|e| (e.kind, e.offset)),
+///     Err((ErrorKind::NotDeterministic, 6))
+/// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
 pub struct Plaintext3<'a> {
     pub id_cred_i: IdCred<'a>,
     pub signature_or_mac_3: &'a [u8],
-    pub ead_3: Eads<'a>,
+    #[cbor(flatten)]
+    pub ead_3: heapless::Vec<Ead<'a>, EAD_ITEMS>,
 }
 
-impl<'a> Sequence<'a> for Plaintext3<'a> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
-        let (id_cred_i, rest) = item(profile, input, input)?;
-        let (signature_or_mac_3, rest) = item(profile, input, rest)?;
-        let (ead_3, rest) = group::<Eads>(profile, input, rest)?;
-        Ok((
-            Self {
-                id_cred_i,
-                signature_or_mac_3,
-                ead_3,
-            },
-            rest,
-        ))
-    }
-
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        put(&self.id_cred_i, out, at)
-            .and_then(|at| put(&self.signature_or_mac_3, out, at))
-            .and_then(|at| self.ead_3.encode_at(out, at))
-    }
-}
-
-/// RFC 9528 §5.5.2's `PLAINTEXT_4`.
+/// RFC 9528 §5.5.2's `PLAINTEXT_4`: `EAD_4 = (+ ead)`, the EAD items while integers follow, none
+/// when nothing does. Its minimum of one is not checked, since an absent `EAD_x` and an empty one
+/// are the same bytes.
 ///
 /// ```
-/// use cbor_static_conformance::edhoc::{Plaintext4, Sequence};
+/// use cbor_static_conformance::edhoc::Plaintext4;
 ///
-/// assert!(Plaintext4::from_sequence(b"")?.ead_4.is_empty());
+/// assert!(cbor_static::from_sequence::<Plaintext4>(b"")?.ead_4.is_empty());
+/// let (plaintext, rest) = cbor_static::from_sequence_partial::<Plaintext4>(b"\x00\x40\x01\xa0")?;
+/// assert_eq!((plaintext.ead_4.len(), rest), (2, b"\xa0".as_slice()));
+/// assert_eq!(
+///     cbor_static::from_sequence::<Plaintext4>(b"\x00\x01\x02\x03\x04").map_err(|e| (e.kind, e.offset)),
+///     Err((cbor_static::ErrorKind::OutOfRange, 4))
+/// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
 pub struct Plaintext4<'a> {
-    pub ead_4: Eads<'a>,
-}
-
-impl<'a> Sequence<'a> for Plaintext4<'a> {
-    fn decode_front(input: &'a [u8], profile: Profile) -> Result<(Self, &'a [u8]), Error> {
-        group::<Eads>(profile, input, input).map(|(ead_4, rest)| (Self { ead_4 }, rest))
-    }
-
-    fn encode_at(&self, out: &mut [u8], at: usize) -> Result<usize, Error> {
-        self.ead_4.encode_at(out, at)
-    }
+    #[cbor(flatten)]
+    pub ead_4: heapless::Vec<Ead<'a>, EAD_ITEMS>,
 }
 
 /// RFC 9528 §6's `error`: a code, and information whose type the code sets.
