@@ -3,11 +3,12 @@
 //! `Option` can start with an item a later field it could stand in front of also starts with. A
 //! group repeats, so its first fields also stand after its last.
 
-use proc_macro2::{Literal, TokenStream};
+use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use syn::{GenericArgument, PathArguments, Type};
 
 use super::Trait;
+use super::forms::{lead_layout, wide_layout};
 use crate::model::{Field, Key, StructForm};
 
 /// Why an element that splices a struct is refused.
@@ -17,21 +18,45 @@ const SPLICES: &str = "cbor-static: a flattened collection's elements flatten no
 const UNWRITTEN: &str =
     "cbor-static: a flattened collection's elements need a field they always write";
 
-/// A struct's decode layout: a sequence with head-decided fields holds each field's lead in its
-/// names, behind the asserts that each such field dispatches before every field it may precede;
-/// any other keeps `layout`.
+/// A struct's decode layout behind the statements it needs: a sequence with head-decided fields
+/// holds each field's lead in its names, behind the asserts that each such field dispatches before
+/// every field it may precede, and narrow unless such a lead holds a set of tag numbers, which
+/// narrow would widen to any tag and so change whether the field is present; any other keeps
+/// `layout`.
 pub fn decode_layout(
     form: StructForm,
     fields: &[Field],
     (layout, placed): (&TokenStream, &TokenStream),
     path: &TokenStream,
-) -> TokenStream {
+) -> Leads {
     match form {
         StructForm::Sequence if fields.iter().any(|field| field.counted) => {
-            leads_layout(fields, path, placed, false)
+            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, path)).collect();
+            let decided = fields
+                .iter()
+                .zip(&leads)
+                .filter(|(field, _)| field.counted)
+                .map(|(_, lead)| quote!(#lead.holds_tags()));
+            let disjoint = disjoint(fields, &leads, false);
+            Leads {
+                prelude: quote! {
+                    #(#disjoint)*
+                    let __narrow = !(#(#decided)||*);
+                },
+                layout: lead_layout(&leads, placed),
+            }
         }
-        StructForm::Map { .. } | StructForm::Array | StructForm::Sequence => layout.clone(),
+        StructForm::Map { .. } | StructForm::Array | StructForm::Sequence => Leads {
+            prelude: TokenStream::new(),
+            layout: layout.clone(),
+        },
     }
+}
+
+/// A decode layout, and the statements it needs before it.
+pub struct Leads {
+    pub prelude: TokenStream,
+    pub layout: TokenStream,
 }
 
 /// An `array` struct's group consts in the direction `which`: its fields as consecutive items, only
@@ -67,7 +92,9 @@ pub fn group(
             }
         }
         (StructForm::Array, Trait::Decode) => {
-            let layout = leads_layout(fields, path, &regrouped, true);
+            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, path)).collect();
+            let disjoint = disjoint(fields, &leads, true);
+            let layout = wide_layout(&leads, &regrouped);
             let starts = reached(fields.iter().map(|field| (field, lead(field, path)))).fold(
                 quote!(__p::Lead::NONE),
                 |all, (_, lead)| quote!(#all.union(#lead)),
@@ -75,7 +102,7 @@ pub fn group(
             quote! {
                 const GROUP_DECODE: &'static __p::DecKind = &__p::DecKind::Struct {
                     ops: &__p::DECODE_SEQUENCE_HEADED,
-                    layout: #layout,
+                    layout: { #(#disjoint)* #layout },
                     kinds: <Self as #path>::DECODE.kinds(),
                     drop: __p::drop_fn::<Self>(),
                 };
@@ -100,27 +127,25 @@ pub fn spliced_group(form: StructForm, which: Trait) -> TokenStream {
     }
 }
 
-/// The layout over `placed` with `fields`' leads, behind the asserts that each head-decided field
-/// dispatches before every field it may precede: those after it through the first required one,
-/// and when `repeats`, on through the fields before it, itself included.
-fn leads_layout(
-    fields: &[Field],
-    path: &TokenStream,
-    placed: &TokenStream,
+/// The asserts that each head-decided field dispatches before every field it may precede: those
+/// after it through the first required one, and when `repeats`, on through the fields before it,
+/// itself included.
+fn disjoint<'a>(
+    fields: &'a [Field],
+    leads: &'a [TokenStream],
     repeats: bool,
-) -> TokenStream {
-    let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, path)).collect();
-    let disjoint = fields
+) -> impl Iterator<Item = TokenStream> + 'a {
+    fields
         .iter()
-        .zip(&leads)
+        .zip(leads)
         .enumerate()
         .filter(|(_, (field, _))| field.counted)
-        .flat_map(|(at, (field, field_lead))| {
+        .flat_map(move |(at, (field, field_lead))| {
             let wrapped = fields
                 .iter()
-                .zip(&leads)
+                .zip(leads)
                 .take(if repeats { at + 1 } else { 0 });
-            reached(fields.iter().zip(&leads).skip(at + 1).chain(wrapped)).map(
+            reached(fields.iter().zip(leads).skip(at + 1).chain(wrapped)).map(
                 move |(later, later_lead)| {
                     let message = format!(
                         "cbor-static: `{field}` and `{later}` after it can start with the same item, so its head cannot say whether `{field}` is present",
@@ -130,12 +155,7 @@ fn leads_layout(
                     quote!(assert!(#field_lead.dispatches_before(#later_lead), #message);)
                 },
             )
-        });
-    let count = Literal::usize_unsuffixed(fields.len());
-    quote!({
-        #(#disjoint)*
-        &__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #placed }
-    })
+        })
 }
 
 /// The coded fields a decoder may reach from the start of `fields`: each up to and including the

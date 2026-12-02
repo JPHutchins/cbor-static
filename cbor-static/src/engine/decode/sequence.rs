@@ -25,7 +25,17 @@ pub static SEQUENCE: DecOps = DecOps {
 
 pub static SEQUENCE_HEADED: DecOps = DecOps {
     value: Begin::Peek(headed),
-    entry: headed_entry,
+    entry: by_wide_leads,
+    named: unnamed,
+    child_done: super::array::child_done,
+    close: super::map::close,
+    drop: super::map::drop,
+};
+
+/// [`SEQUENCE_HEADED`] over a layout of [`Narrow`](crate::lead::Narrow) leads.
+pub static SEQUENCE_HEADED_NARROW: DecOps = DecOps {
+    value: Begin::Peek(headed),
+    entry: by_narrow_leads,
     named: unnamed,
     child_done: super::array::child_done,
     close: super::map::close,
@@ -57,16 +67,32 @@ fn headed(state: &mut State, frames: &mut [MaybeUninit<Frame>], _: u8) -> Result
     open(state, frames, crate::stack::Phase::Value, 0)
 }
 
-/// Reads the next item into the first field from the current one that is required or whose lead
-/// starts it, the absent ones between taking their defaults; with no such field, or at the input's
-/// end, the sequence ends. An item whose head does not parse goes to the next field, whose decoding
-/// reports where it fails.
-fn headed_entry(
+fn by_wide_leads(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     input: &mut Input,
 ) -> Result<Flow, ErrorKind> {
-    use super::untagged::starts_wide;
+    headed_entry(state, frames, input, super::untagged::starts_wide)
+}
+
+fn by_narrow_leads(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+) -> Result<Flow, ErrorKind> {
+    headed_entry(state, frames, input, super::untagged::starts_narrow)
+}
+
+/// Reads the next item into the first field from the current one that is required or whose lead
+/// `starts` it, the absent ones between taking their defaults; with no such field, or at the
+/// input's end, the sequence ends. An item whose head does not parse goes to the next field, whose
+/// decoding reports where it fails.
+fn headed_entry(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+    starts: fn(&crate::schema::Layout, u8, Header) -> bool,
+) -> Result<Flow, ErrorKind> {
     use super::{at, desc, end, expect, top};
 
     let frame = top(state.depth, frames)?;
@@ -76,7 +102,7 @@ fn headed_entry(
     let head = Input::new(input.rest()).take_head().ok().flatten();
     match (usize::from(frame.field)..kinds.len())
         .filter_map(|f| u8::try_from(f).ok())
-        .find(|&f| !layout.omissible(f) || head.is_none_or(|header| starts_wide(layout, f, header)))
+        .find(|&f| !layout.omissible(f) || head.is_none_or(|header| starts(layout, f, header)))
         .filter(|_| !input.rest().is_empty())
     {
         None => end(state, frames),

@@ -3,7 +3,7 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 
-use super::headed::{decode_layout, group};
+use super::headed::{Leads, decode_layout, group};
 use super::splice::array_forms;
 use super::{
     Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
@@ -97,10 +97,10 @@ pub fn structure(
                 .enumerate()
                 .map(|(index, field)| field_decode(field, index, site, path)),
         );
-        let layout = decode_layout(form, fields, (&layout, &placed), path);
+        let Leads { prelude, layout } = decode_layout(form, fields, (&layout, &placed), path);
         Body {
             group: group(form, fields, &placed, (Trait::Decode, path)),
-            kind: quote!(&__p::DecKind::Struct { ops: #decode_ops, layout: #layout, kinds: #kinds, drop: __p::drop_fn::<Self>() }),
+            kind: quote!(&{ #prelude __p::DecKind::Struct { ops: #decode_ops, layout: #layout, kinds: #kinds, drop: __p::drop_fn::<Self>() } }),
             stack,
             depth,
             lead,
@@ -293,7 +293,11 @@ fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
         },
         StructForm::Sequence if counted => Forms {
             encode: quote!(&__p::ENCODE_SEQUENCE_HEADED),
-            decode: quote!(&__p::DECODE_SEQUENCE_HEADED),
+            decode: quote!(if __narrow {
+                &__p::DECODE_SEQUENCE_HEADED_NARROW
+            } else {
+                &__p::DECODE_SEQUENCE_HEADED
+            }),
             lead: TokenStream::new(),
         },
         StructForm::Sequence => {

@@ -13,7 +13,7 @@ use crate::engine::NULL_ITEM;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, DecVariant, Layout};
+use crate::schema::{DecKind, Layout};
 use crate::stack::{Frame, Phase};
 use crate::wire::Header;
 
@@ -37,22 +37,7 @@ fn value(
     input: &mut Input,
     header: Header,
 ) -> Result<Flow, ErrorKind> {
-    use crate::wire::Major;
-
-    let DecKind::Enum {
-        layout, variants, ..
-    } = state.target.kind
-    else {
-        return Err(ErrorKind::Unsupported);
-    };
-    let starts = match header.major {
-        Major::Tag => Narrow::tagged(header.arg),
-        _ => Narrow::of(header.initial()),
-    };
-    let variant = (0..variants.len())
-        .filter_map(|index| u8::try_from(index).ok())
-        .find(|&index| accepts(layout, index).overlaps(starts));
-    dispatched(state, frames, input, header, (layout, variants, variant))
+    dispatched(state, frames, input, header, starts_narrow)
 }
 
 /// [`value`] for a layout of whole leads.
@@ -62,6 +47,19 @@ fn by_tags(
     input: &mut Input,
     header: Header,
 ) -> Result<Flow, ErrorKind> {
+    dispatched(state, frames, input, header, starts_wide)
+}
+
+/// Decodes from the head given back the payload of the first variant whose lead `starts` it.
+fn dispatched(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+    header: Header,
+    starts: fn(&Layout, u8, Header) -> bool,
+) -> Result<Flow, ErrorKind> {
+    use super::described::give_back;
+
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -70,21 +68,8 @@ fn by_tags(
     };
     let variant = (0..variants.len())
         .filter_map(|index| u8::try_from(index).ok())
-        .find(|&index| starts_wide(layout, index, header));
-    dispatched(state, frames, input, header, (layout, variants, variant))
-}
-
-/// Decodes `variant`'s payload from the head given back.
-fn dispatched(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-    (layout, variants, variant): (&Layout, &[DecVariant], Option<u8>),
-) -> Result<Flow, ErrorKind> {
-    use super::described::give_back;
-
-    let variant = variant.ok_or(ErrorKind::TypeMismatch)?;
+        .find(|&index| starts(layout, index, header))
+        .ok_or(ErrorKind::TypeMismatch)?;
     give_back(state, input, header)?;
     let dst = state.target.dst;
     open(state, frames, Phase::EnumPayload, 0)?;
@@ -100,14 +85,21 @@ fn dispatched(
     ))
 }
 
-/// The leads variant `index`'s payload can start with.
-fn accepts(layout: &Layout, index: u8) -> Narrow {
+/// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its
+/// [`Narrow`] lead, which the layout's names hold at a fixed stride.
+pub(super) fn starts_narrow(layout: &Layout, index: u8, header: Header) -> bool {
+    use crate::wire::Major;
+
     layout
-        .fields
-        .get(usize::from(index))
-        .and_then(|place| layout.names.get(usize::from(place.name_at)..))
+        .names
+        .get(usize::from(index) * Narrow::ENCODED_LEN..)
         .and_then(|bytes| bytes.first_chunk::<{ Narrow::ENCODED_LEN }>())
-        .map_or(Narrow::NONE, |bytes| Narrow::from_le_bytes(*bytes))
+        .is_some_and(|bytes| {
+            Narrow::from_le_bytes(*bytes).overlaps(match header.major {
+                Major::Tag => Narrow::tagged(header.arg),
+                _ => Narrow::of(header.initial()),
+            })
+        })
 }
 
 /// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its

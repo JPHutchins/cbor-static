@@ -27,6 +27,17 @@ error[E0080]: evaluation panicked: cbor-static: a flattened collection's element
  --> $RUST/core/src/panic.rs
   |
   |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<u8 as cbor_static::Decode<'_>>::GROUP_LEAD` failed here
+  |
+ ::: src/schema/mod.rs
+  |
+  |         panic!("cbor-static: a flattened collection's elements are `array` structs");
+  |         ---------------------------------------------------------------------------- in this macro invocation
+
+error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements are `array` structs
+ --> $RUST/core/src/panic.rs
+  |
+  |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<u8 as cbor_static::Decode<'_>>::GROUP_DECODE` failed here
   |
  ::: src/schema/mod.rs
@@ -39,14 +50,3 @@ note: erroneous constant encountered
   |
   |         elem: T::GROUP_DECODE,
   |               ^^^^^^^^^^^^^^^
-
-error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements are `array` structs
- --> $RUST/core/src/panic.rs
-  |
-  |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
-  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<u8 as cbor_static::Decode<'_>>::GROUP_LEAD` failed here
-  |
- ::: src/schema/mod.rs
-  |
-  |         panic!("cbor-static: a flattened collection's elements are `array` structs");
-  |         ---------------------------------------------------------------------------- in this macro invocation

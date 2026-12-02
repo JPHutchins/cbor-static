@@ -176,7 +176,6 @@ pub fn decode_walk(
                 quote!(assert!(#a_lead.dispatches_before(#b_lead), #message);)
             })
         });
-    let count = Literal::usize_unsuffixed(variants.len());
     Walked {
         prelude: quote! {
             #(#disjoint)*
@@ -187,12 +186,26 @@ pub fn decode_walk(
         } else {
             &__p::DECODE_UNTAGGED_TAGS
         }),
-        layout: quote!(if __narrow {
-            &__p::Layout { names: &const { __p::names::<{ __p::Narrow::ENCODED_LEN * #count }>(&[#(__p::Key::Lead(#leads)),*]) }, fields: #fields }
-        } else {
-            &__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #fields }
-        }),
+        layout: lead_layout(&leads, fields),
     }
+}
+
+/// The layout over `fields` with `leads` as its names: each one's [`Narrow`] when the `__narrow`
+/// bound before it holds, else each whole.
+pub fn lead_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
+    let count = Literal::usize_unsuffixed(leads.len());
+    let wide = wide_layout(leads, fields);
+    quote!(if __narrow {
+        &__p::Layout { names: &const { __p::names::<{ __p::Narrow::ENCODED_LEN * #count }>(&[#(__p::Key::Lead(#leads)),*]) }, fields: #fields }
+    } else {
+        #wide
+    })
+}
+
+/// The layout over `fields` with each of `leads` whole as its names.
+pub fn wide_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
+    let count = Literal::usize_unsuffixed(leads.len());
+    quote!(&__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #fields })
 }
 
 /// A unit variant is null; a struct variant is a map.

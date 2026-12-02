@@ -67,7 +67,7 @@ pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_
 pub use raw::{RAW, StoreFn};
 #[cfg(feature = "heapless")]
 pub use seq::SEQ;
-pub use sequence::{SEQUENCE, SEQUENCE_HEADED};
+pub use sequence::{SEQUENCE, SEQUENCE_HEADED, SEQUENCE_HEADED_NARROW};
 #[cfg(feature = "heapless")]
 pub use spliced::SPLICED;
 pub(crate) use tagged::claim_tag;

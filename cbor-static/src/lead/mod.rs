@@ -155,7 +155,10 @@ impl Lead {
         self.classes & TAG != 0
     }
 
-    const fn holds_tags(self) -> bool {
+    /// Whether the lead takes a set of two or more tag numbers, which [`Narrow`] would widen to
+    /// any tag.
+    #[must_use]
+    pub const fn holds_tags(self) -> bool {
         self.has_tag() && matches!(self.tags, Tags::Set { len: 2.., .. })
     }
 
@@ -457,6 +460,16 @@ mod tests {
     #[test]
     fn the_other_tags_stay_so_beside_a_class() {
         assert!(Lead::tagged(1).dispatches_before(Lead::OTHER_TAGS.union(Lead::NULL)));
+    }
+
+    #[test]
+    fn a_set_of_two_tag_numbers_holds_tags() {
+        assert!(COSE.holds_tags());
+    }
+
+    #[test]
+    fn a_single_tag_number_holds_no_tags() {
+        assert!(!Lead::tagged(61).holds_tags());
     }
 
     #[test]

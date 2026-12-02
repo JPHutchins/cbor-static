@@ -51,6 +51,21 @@ struct Claimed {
 }
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[serde(untagged)]
+enum Claim {
+    First(cbor_static::Tagged<61, u8>),
+    Second(cbor_static::Tagged<62, u8>),
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[cbor(sequence)]
+struct TagSet {
+    first: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    claim: Option<Claim>,
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 #[cbor(sequence)]
 struct Optional<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -255,6 +270,39 @@ fn a_head_decided_catch_all_takes_the_other_tags() {
             other: Some(cbor_static::AnyTag::new(62, 1)),
             last: 2
         })
+    );
+}
+
+#[test]
+fn a_head_decided_tag_set_takes_its_numbers() {
+    assert_eq!(
+        from_sequence::<TagSet>(b"\x01\xd8\x3e\x02"),
+        Ok(TagSet {
+            first: 1,
+            claim: Some(Claim::Second(cbor_static::Tagged(2)))
+        })
+    );
+}
+
+#[test]
+fn a_tag_outside_a_head_decided_tag_set_is_trailing_input() {
+    assert_eq!(
+        from_sequence::<TagSet>(b"\x01\xd8\x63\x02").map_err(|e| (e.kind, e.offset)),
+        Err((ErrorKind::TrailingInput, 1))
+    );
+}
+
+#[test]
+fn a_partial_sequence_leaves_a_tag_outside_a_head_decided_tag_set() {
+    assert_eq!(
+        from_sequence_partial::<TagSet>(b"\x01\xd8\x63\x02"),
+        Ok((
+            TagSet {
+                first: 1,
+                claim: None
+            },
+            &b"\xd8\x63\x02"[..]
+        ))
     );
 }
 
