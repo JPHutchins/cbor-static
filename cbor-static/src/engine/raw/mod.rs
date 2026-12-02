@@ -8,6 +8,7 @@ mod embedded;
 mod other;
 mod other_within;
 mod with;
+mod wrapped_option;
 
 use core::marker::PhantomData;
 
@@ -18,6 +19,7 @@ pub use other::{RawEntry, Skipped};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use other::{distinct, distinct_from};
 pub use with::{WithDecode, WithDecoding};
+pub use wrapped_option::WrappedOptionDecoding;
 
 /// One well-formed item, borrowed from the input.
 ///

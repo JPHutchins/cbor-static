@@ -2,8 +2,9 @@
 //! Leaf field types: each maps to engine handlers reached only through its own descriptor (D-22).
 
 use crate::engine::{
-    DEC_BYTES, DEC_CHAR, DEC_STR, ENC_BYTES, ENC_CHAR, ENC_STR, Item, Pending, absent_option,
-    dec_i128, dec_option, dec_scalar, dec_u128, enc_i128, enc_option, enc_scalar, enc_u128, none,
+    DEC_BYTES, DEC_CHAR, DEC_STR, ENC_BYTES, ENC_CHAR, ENC_STR, Item, Pending,
+    WrappedOptionDecoding, WrappedOptionEncoding, absent_option, dec_i128, dec_option, dec_scalar,
+    dec_u128, enc_i128, enc_option, enc_scalar, enc_u128, none,
 };
 use crate::error::ErrorKind;
 use crate::half::F16;
@@ -305,6 +306,7 @@ unsafe impl<T: Encode> Encode for Option<T> {
     const ENCODE: &'static EncKind = T::OPTION_ENCODE;
     type Stack = T::Stack;
     const MAX_DEPTH: usize = T::MAX_DEPTH;
+    const WRAPPED_ENCODE: &'static EncKind = WrappedOptionEncoding::<T>::ENCODE;
     const ORDER: Order = T::ORDER;
 }
 
@@ -313,6 +315,7 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
     const DECODE: &'static DecKind = T::OPTION_DECODE;
     type Stack = T::OptionStack;
     const MAX_DEPTH: usize = depth_of::<T::OptionStack>();
+    const WRAPPED_DECODE: &'static DecKind = WrappedOptionDecoding::<'de, T>::DECODE;
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::NULL.union(T::LEAD);
     const CONTIGUOUS: bool = T::CONTIGUOUS;

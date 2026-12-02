@@ -30,6 +30,7 @@ mod tag;
 mod tagged;
 mod untagged;
 mod with;
+mod wrapped_option;
 
 use core::mem::MaybeUninit;
 use core::ptr;
@@ -62,6 +63,7 @@ pub use tag::TAG;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::UNTAGGED;
 pub use with::{WithEncode, WithEncoding};
+pub use wrapped_option::WrappedOptionEncoding;
 
 use super::pending::Pending;
 use super::{Progress, frame_mut, top_field};

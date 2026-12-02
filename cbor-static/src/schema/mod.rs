@@ -6,7 +6,8 @@ mod kinds;
 mod order;
 
 use crate::engine::{
-    DECODE_OPTION, DeterministicOps, ENCODE_OPTION, absent_option, drop_fn, none, some, some_ptr,
+    DECODE_OPTION, DeterministicOps, ENCODE_OPTION, WrappedDecoding, WrappedEncoding,
+    absent_option, drop_fn, none, some, some_ptr,
 };
 use crate::lead::Lead;
 
@@ -129,6 +130,9 @@ pub unsafe trait Encode: Sized {
         some: Self::ENCODE,
         some_ptr: some_ptr::<Self>,
     };
+    /// `Self` as the contents of a byte string, which [`crate::Wrapped`] encodes.
+    #[doc(hidden)]
+    const WRAPPED_ENCODE: &'static EncKind = WrappedEncoding::<Self>::ENCODE;
     /// The deterministic encoding a value of this type selects as the root (D-11b).
     #[doc(hidden)]
     const DETERMINISTIC: Option<&'static DeterministicOps> = None;
@@ -221,6 +225,9 @@ pub unsafe trait Decode<'de>: Sized {
         some: Self::DECODE,
         assemble: some::<Self>,
     };
+    /// `Self` from the contents of a byte string, which [`crate::Wrapped`] decodes.
+    #[doc(hidden)]
+    const WRAPPED_DECODE: &'static DecKind = WrappedDecoding::<'de, Self>::DECODE;
     #[doc(hidden)]
     type OptionStack;
     /// The initial-byte classes `Self` can start with; an untagged enum's variants share none

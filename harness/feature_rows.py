@@ -365,6 +365,15 @@ FEATURES: Final = (
 		),
 	),
 	Feature(
+		"`Wrapped<Option<T>>`",
+		"wrapped_option",
+		"wrapped",
+		(
+			f"{ENCODE}::wrapped_option::open::<u32>",
+			"cbor_static::engine::raw::wrapped_option::store::<u32>",
+		),
+	),
+	Feature(
 		"`with = module`",
 		"with",
 		"struct",

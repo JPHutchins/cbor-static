@@ -72,7 +72,7 @@ pub use encode::{
     SEQUENCE_COUNTED as ENCODE_SEQUENCE_COUNTED, TAG as ENCODE_TAG, UNTAGGED as ENCODE_UNTAGGED,
     WithEncode, WithEncoding,
 };
-pub(crate) use encode::{AnyTagEncoding, EmbeddedEncoding, WrappedEncoding};
+pub(crate) use encode::{AnyTagEncoding, EmbeddedEncoding, WrappedEncoding, WrappedOptionEncoding};
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use encode::{ENTRIES as ENCODE_ENTRIES, EntriesWithin};
@@ -112,7 +112,7 @@ pub use pending::Pending;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,
 };
-pub(crate) use raw::{EmbeddedDecoding, WrappedDecoding};
+pub(crate) use raw::{EmbeddedDecoding, WrappedDecoding, WrappedOptionDecoding};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use raw::{distinct, distinct_from};
 pub use sequence::{DecodeContents, EncodeContents, SequenceDecode, SequenceEncode, Sequenced};

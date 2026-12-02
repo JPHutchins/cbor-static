@@ -46,7 +46,7 @@ unsafe fn store_wrapped<'de, T: Decode<'de>>(
 }
 
 /// Decodes a byte string's contents, all of them, into the slot, under `item`'s profile.
-unsafe fn decoded<'de, T: Decode<'de>>(
+pub(super) unsafe fn decoded<'de, T: Decode<'de>>(
     dst: *mut u8,
     contents: &[u8],
     item: &Item<'_>,
@@ -72,7 +72,7 @@ fn contents<'a>(item: &Item<'a>) -> Result<&'a [u8], ErrorKind> {
 }
 
 /// The contents of the definite byte string `encoded` starts with.
-fn byte_string(encoded: &[u8]) -> Result<&[u8], ErrorKind> {
+pub(super) fn byte_string(encoded: &[u8]) -> Result<&[u8], ErrorKind> {
     let mut input = Input::new(encoded);
     let header = input.take_head()?.ok_or(ErrorKind::UnexpectedEnd)?;
     match (header.major, header.indefinite()) {
