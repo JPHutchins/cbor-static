@@ -125,6 +125,9 @@ pub enum Key {
     /// A `flatten`ed field, which has no key of its own: its type's entries join its struct's map
     /// in its place (#14 Q34).
     Flattened,
+    /// A `sequence` struct's flattened last field, a `Vec` of `array` structs: each element's
+    /// fields as consecutive items, as long as the next item's head starts one.
+    Repeated,
     /// An `other` field, which no key names: its struct's unknown entries go to it (R-128).
     Other,
 }

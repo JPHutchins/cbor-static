@@ -36,7 +36,7 @@ fn open(
     .map(|()| None)
 }
 
-fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     let EncKind::Seq { elem, stride, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };

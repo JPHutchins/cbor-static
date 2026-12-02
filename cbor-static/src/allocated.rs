@@ -9,9 +9,9 @@ use core::mem::offset_of;
 
 use crate::engine::{
     AtFn, BYTES_HEAP, DECODE_BOXED, DECODE_BTREE_MAP, ENCODE_BTREE_MAP, ENCODE_OPTION, ENCODE_SEQ,
-    SEQ_HEAP, TEXT_HEAP, after, allocate, any_length, append_bytes, append_text, assemble_btree,
-    at_heap, deferred, drop_fn, empty, enc_text, enc_view, entry_btree, len_btree, release, settle,
-    shadow_fits_btree, unboxed, view_heap,
+    ENCODE_SPLICED, SEQ_HEAP, SPLICED_HEAP, TEXT_HEAP, after, allocate, any_length, append_bytes,
+    append_text, assemble_btree, at_heap, deferred, drop_fn, empty, enc_text, enc_view,
+    entry_btree, len_btree, release, settle, shadow_fits_btree, unboxed, view_heap,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -23,6 +23,12 @@ unsafe impl<T: Encode> Encode for Vec<T> {
     const ENCODE: &'static EncKind = &EncKind::Seq {
         ops: &ENCODE_SEQ,
         elem: T::ENCODE,
+        stride: size_of::<T>(),
+        view: view_heap::<T>,
+    };
+    const SPLICED_ENCODE: &'static EncKind = &EncKind::Seq {
+        ops: &ENCODE_SPLICED,
+        elem: T::GROUP_ENCODE,
         stride: size_of::<T>(),
         view: view_heap::<T>,
     };
@@ -58,6 +64,13 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Vec<T> {
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
         elem: T::DECODE,
+        at: at_heap::<T>,
+    };
+    const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
+        ops: &SPLICED_HEAP,
+        begin: empty::<Self>,
+        drop: drop_fn::<Self>(),
+        elem: T::GROUP_DECODE,
         at: at_heap::<T>,
     };
     type Stack = Level<T::Stack>;

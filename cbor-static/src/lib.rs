@@ -482,7 +482,7 @@ pub mod __private {
     pub use crate::schema::{
         ArrayForm, Assemble, Concat, DecKind, DecVariant, Decoding, EncKind, Encoding, EnumGlue,
         FieldLayout, Flat, Layout, MakeDefault, MapForm, Order, Other, Run, entries, flattened,
-        holds_omissible, holds_written, map_form,
+        holds_omissible, holds_written, map_form, regrouped,
     };
     pub use crate::sizes::{ByteCapacity, container_len, head_len, larger};
     pub use crate::stack::{Level, Unlevel, Widest, deeper};

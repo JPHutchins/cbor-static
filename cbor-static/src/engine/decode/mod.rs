@@ -28,6 +28,8 @@ mod raw;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod seq;
 mod sequence;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+mod spliced;
 mod steps;
 mod tagged;
 mod untagged;
@@ -46,7 +48,7 @@ pub use enums::EXTERNAL;
 #[cfg(feature = "alloc")]
 pub use heap::{
     BOXED, BTREE_MAP, BYTES as BYTES_HEAP, Limited as HeapLimited, SEQ as SEQ_HEAP,
-    TEXT as TEXT_HEAP,
+    SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP,
 };
 pub use index::INDEX;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -66,6 +68,8 @@ pub use raw::{RAW, StoreFn};
 #[cfg(feature = "heapless")]
 pub use seq::SEQ;
 pub use sequence::{SEQUENCE, SEQUENCE_HEADED};
+#[cfg(feature = "heapless")]
+pub use spliced::SPLICED;
 pub(crate) use tagged::claim_tag;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::{UNTAGGED, UNTAGGED_TAGS};

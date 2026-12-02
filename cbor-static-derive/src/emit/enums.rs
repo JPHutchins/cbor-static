@@ -319,6 +319,7 @@ fn encode_kind(
     let enum_layout = &layouts.own.reference;
     let kind = quote!(__p::EncKind::Enum { ops: &#ops, layout: #enum_layout, payloads: &[#(#payloads),*], index: #index, field_ptr: #field_ptr });
     Body {
+        group: TokenStream::new(),
         kind: if checks.is_empty() {
             quote!(&#kind)
         } else {
@@ -398,6 +399,7 @@ fn decode_kind(
     } = forms::decode_walk(form, variants, path, (&ops, layouts.own));
     let checks = layouts.checks;
     Body {
+        group: TokenStream::new(),
         kind: quote!(&{
             #(#fits)*
             #checks

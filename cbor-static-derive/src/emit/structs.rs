@@ -3,7 +3,7 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 
-use super::headed::headed_layout;
+use super::headed::{decode_layout, group};
 use super::splice::array_forms;
 use super::{
     Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
@@ -47,13 +47,11 @@ pub fn structure(
         sort,
         inline,
     );
-    let counted = fields.iter().any(|field| field.counted);
-    let headed = (form == StructForm::Sequence && counted).then_some(placed);
     let Forms {
         encode: encode_ops,
         decode: decode_ops,
         lead,
-    } = forms(form, counted, &layout);
+    } = forms(form, fields.iter().any(|field| field.counted), &layout);
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
     let encode = impls(item, directions, Trait::Encode, |path| {
@@ -72,6 +70,7 @@ pub fn structure(
             .filter_map(|field| Some((member_name(field), part_order(field, path)?)));
         let checks = admitted(mode, parts.clone());
         Body {
+            group: group(form, fields, &placed, (Trait::Encode, path)),
             kind: quote!(&{ #checks __p::EncKind::Struct { ops: #encode_ops, layout: #layout, kinds: #kinds, field_ptr: None } }),
             stack,
             depth,
@@ -98,11 +97,9 @@ pub fn structure(
                 .enumerate()
                 .map(|(index, field)| field_decode(field, index, site, path)),
         );
-        let layout = headed.as_ref().map_or_else(
-            || layout.clone(),
-            |placed| headed_layout(fields, path, placed),
-        );
+        let layout = decode_layout(form, fields, (&layout, &placed), path);
         Body {
+            group: group(form, fields, &placed, (Trait::Decode, path)),
             kind: quote!(&__p::DecKind::Struct { ops: #decode_ops, layout: #layout, kinds: #kinds, drop: __p::drop_fn::<Self>() }),
             stack,
             depth,
@@ -182,6 +179,7 @@ pub fn transparent(
                 .into_iter(),
         );
         Body {
+            group: TokenStream::new(),
             kind: quote!({ #wraps #checks #kind }),
             stack,
             depth,
@@ -199,6 +197,7 @@ pub fn transparent(
             path,
         );
         Body {
+            group: TokenStream::new(),
             kind: quote!({
                 #wraps
                 if ::core::mem::needs_drop::<Self>() {
@@ -329,6 +328,7 @@ fn labels(fields: &[Field]) -> Option<TokenStream> {
             | Key::Position
             | Key::Skipped
             | Key::Flattened
+            | Key::Repeated
             | Key::Other => None,
         })
         .unzip();

@@ -51,18 +51,17 @@ pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
 #[cfg(feature = "alloc")]
 pub(crate) use decode::{
     BOXED as DECODE_BOXED, BTREE_MAP as DECODE_BTREE_MAP, BYTES_HEAP, HeapLimited, SEQ_HEAP,
-    TEXT_HEAP,
+    SPLICED_HEAP, TEXT_HEAP,
 };
 #[cfg(feature = "heapless")]
 pub(crate) use decode::{
     LINEAR_MAP as DECODE_LINEAR_MAP, Limited as DecodeLimited, SEQ as DECODE_SEQ,
+    SPLICED as DECODE_SPLICED,
 };
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use encode::SEQ as ENCODE_SEQ;
 pub use encode::{
     ADJACENT as ENCODE_ADJACENT, ADMITTED as ENCODE_ADMITTED, ARRAY as ENCODE_ARRAY, BYTEWISE,
     CBOR_TAG as ENCODE_CBOR_TAG, COUNTED as ENCODE_COUNTED, DeterministicOps,
@@ -76,6 +75,8 @@ pub(crate) use encode::{AnyTagEncoding, EmbeddedEncoding, WrappedEncoding, Wrapp
 use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use encode::{ENTRIES as ENCODE_ENTRIES, EntriesWithin};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use encode::{SEQ as ENCODE_SEQ, SPLICED as ENCODE_SPLICED};
 #[cfg(feature = "alloc")]
 pub use glue::{AfterFn, SettleFn};
 pub use glue::{

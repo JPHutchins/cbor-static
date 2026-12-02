@@ -72,13 +72,15 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
 }
 
 /// A codec trait impl's items: `kind` is the descriptor's `&'static` expression, `lead` is
-/// `Decode`'s alone, and `order` is `Encode`'s alone.
+/// `Decode`'s alone, `order` is `Encode`'s alone, and `group` goes in either.
 struct Body {
     kind: TokenStream,
     stack: TokenStream,
     depth: TokenStream,
     lead: TokenStream,
     order: Order,
+    /// An `array` struct's group consts, which a flattened collection of it reads.
+    group: TokenStream,
 }
 
 /// Whether `directions` derives `which`. Each derive expands alone, so an impl of a trait other than
@@ -119,6 +121,7 @@ fn impls(
                 stack,
                 depth,
                 order: Order { order, selects },
+                group,
                 ..
             } = body(&quote!(::cbor_static::Encode));
             let order = order.map(|order| quote!(const ORDER: __p::Order = #order;));
@@ -149,6 +152,7 @@ fn impls(
                     const MAX_DEPTH: usize = #depth;
                     #order
                     #selects
+                    #group
                 }
             }
         }
@@ -158,6 +162,7 @@ fn impls(
                 stack,
                 depth,
                 lead,
+                group,
                 ..
             } = body(&quote!(::cbor_static::Decode<'de>));
             if sequence {
@@ -184,6 +189,7 @@ fn impls(
                     type OptionStack = __p::Level<Self::Stack>;
                     const LEAD: __p::Lead = #lead;
                     const CONTIGUOUS: bool = #contiguous;
+                    #group
                 }
             }
         }
@@ -286,7 +292,7 @@ fn key(key: &Key) -> TokenStream {
         Key::Text(text) => text_key(text),
         Key::Int(int) => quote!(__p::Key::Int(#int)),
         Key::Label { label, variant } => quote!(__p::Key::Int(#label::#variant as i64)),
-        Key::Position | Key::Flattened => quote!(__p::Key::None),
+        Key::Position | Key::Flattened | Key::Repeated => quote!(__p::Key::None),
         Key::Other => quote!(__p::Key::Other),
         Key::Skipped => quote!(__p::Key::Skipped),
     }
@@ -441,6 +447,7 @@ fn field_stack(field: &Field, which: Trait, path: &TokenStream) -> (TokenStream,
             quote!(<<#ty as #path>::Stack as __p::Unlevel>::Children),
             quote!(<#ty as #path>::MAX_DEPTH - 1),
         ),
+        (Key::Repeated, _) => child(ty, path),
         (Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position, _) => field_child(
             ty,
             (field.bytes, field.with_module.is_some()),
@@ -449,11 +456,15 @@ fn field_stack(field: &Field, which: Trait, path: &TokenStream) -> (TokenStream,
     }
 }
 
-/// A named field's descriptor for encoding: [`field_kind`]'s, or for a `skip`ped field one that is
-/// always absent.
+/// A named field's descriptor for encoding: [`field_kind`]'s, for a `skip`ped field one that is
+/// always absent, or for a flattened `Vec`, its elements' groups.
 fn field_encode(field: &Field, site: Site, path: &TokenStream) -> TokenStream {
     match field.key {
         Key::Skipped => quote!(&__p::ENCODE_SKIPPED),
+        Key::Repeated => {
+            let ty = &field.ty;
+            quote!(<#ty as #path>::SPLICED_ENCODE)
+        }
         Key::Other => {
             let captured = captured(field);
             quote!(<#captured>::ENCODE_OTHER)
@@ -471,7 +482,7 @@ fn field_encode(field: &Field, site: Site, path: &TokenStream) -> TokenStream {
 }
 
 /// A named field's descriptor for decoding: [`field_kind`]'s behind the default the field is given,
-/// or for a `skip`ped field, the default alone. `site` and `index` name the field's `MakeDefault`
+/// or for a `skip`ped field, the default alone; a flattened `Vec` is its elements' groups. `site` and `index` name the field's `MakeDefault`
 /// type for `default = "path"`, as [`makers`] defines it.
 fn field_decode(field: &Field, index: usize, site: Site, path: &TokenStream) -> TokenStream {
     let ty = &field.ty;
@@ -491,6 +502,9 @@ fn field_decode(field: &Field, index: usize, site: Site, path: &TokenStream) -> 
         (Key::Other, _) => {
             let captured = captured(field);
             quote!(<#captured>::DECODE_OTHER)
+        }
+        (Key::Repeated, Some(write)) => {
+            quote!(&const { __p::DecKind::defaulted(<#ty as #path>::SPLICED_DECODE, #write) })
         }
         (_, None) => field_kind(ty, field.coding(), via.as_ref(), Trait::Decode, path),
         (_, Some(write)) => {

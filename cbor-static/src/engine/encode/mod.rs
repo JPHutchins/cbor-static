@@ -25,6 +25,8 @@ mod option;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 mod seq;
 mod sequence;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+mod spliced;
 mod stopped;
 mod tag;
 mod tagged;
@@ -59,6 +61,8 @@ pub use option::OPTION;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use seq::SEQ;
 pub use sequence::{SEQUENCE, SEQUENCE_HEADED};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use spliced::SPLICED;
 pub use tag::TAG;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::UNTAGGED;

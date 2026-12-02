@@ -58,6 +58,7 @@ pub fn flattening(
         );
         let checks = [checks, admitted(mode, parts)];
         Body {
+            group: TokenStream::new(),
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
                 #(#checks)*
@@ -96,6 +97,7 @@ pub fn flattening(
         );
         let deny = matches!(unknown, Unknown::Deny);
         Body {
+            group: TokenStream::new(),
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
                 #checks

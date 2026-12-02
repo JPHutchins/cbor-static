@@ -9,7 +9,7 @@ use core::mem::MaybeUninit;
 use super::limited::{bytes as bytes_within, map, past, sequence, text as text_within};
 use super::option::{done, payload_only};
 use super::{
-    After, Begin, DecOps, Flow, State, desc, expect, linear_map, owned, seq, top, unnamed,
+    After, Begin, DecOps, Flow, State, desc, expect, linear_map, owned, seq, spliced, top, unnamed,
 };
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
@@ -34,6 +34,16 @@ pub static BYTES: DecOps = DecOps {
 pub static SEQ: DecOps = DecOps {
     value: Begin::Header(seq::value),
     entry: element,
+    named: unnamed,
+    child_done: seq::child_done,
+    close: done,
+    drop: seq::drop,
+};
+
+/// [`spliced::SPLICED`] for an alloc `Vec`.
+pub static SPLICED: DecOps = DecOps {
+    value: Begin::Peek(spliced::value),
+    entry: spliced_element,
     named: unnamed,
     child_done: seq::child_done,
     close: done,
@@ -195,6 +205,15 @@ fn element(
     input: &mut Input,
 ) -> Result<Flow, ErrorKind> {
     unreserved(seq::entry(state, frames, input))
+}
+
+/// [`spliced::entry`], whose slot is refused only when it cannot be reserved.
+fn spliced_element(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+) -> Result<Flow, ErrorKind> {
+    unreserved(spliced::entry(state, frames, input))
 }
 
 /// [`seq::entry`], whose element `N` is over the limit, and any earlier slot refused is one that

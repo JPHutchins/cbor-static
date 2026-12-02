@@ -13,6 +13,7 @@ use crate::lead::Lead;
 
 pub use flat::{
     ArrayForm, Concat, Flat, Run, Storage, entries, flattened, holds_omissible, holds_written,
+    regrouped,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use kinds::MapGlue;
@@ -133,6 +134,15 @@ pub unsafe trait Encode: Sized {
     /// `Self` as the contents of a byte string, which [`crate::Wrapped`] encodes.
     #[doc(hidden)]
     const WRAPPED_ENCODE: &'static EncKind = WrappedEncoding::<Self>::ENCODE;
+    /// An `array` struct's fields as consecutive items with no head, one element of a flattened
+    /// collection.
+    #[doc(hidden)]
+    const GROUP_ENCODE: &'static EncKind =
+        panic!("cbor-static: a flattened collection's elements are `array` structs");
+    /// A collection as its elements' groups one after another, a sequence's flattened last field.
+    #[doc(hidden)]
+    const SPLICED_ENCODE: &'static EncKind =
+        panic!("cbor-static: a flattened field holds a `Vec` of `array` structs");
     /// The deterministic encoding a value of this type selects as the root (D-11b).
     #[doc(hidden)]
     const DETERMINISTIC: Option<&'static DeterministicOps> = None;
@@ -228,6 +238,18 @@ pub unsafe trait Decode<'de>: Sized {
     /// `Self` from the contents of a byte string, which [`crate::Wrapped`] decodes.
     #[doc(hidden)]
     const WRAPPED_DECODE: &'static DecKind = WrappedDecoding::<'de, Self>::DECODE;
+    /// As [`Encode::GROUP_ENCODE`]: an element present iff the next item's head starts it.
+    #[doc(hidden)]
+    const GROUP_DECODE: &'static DecKind =
+        panic!("cbor-static: a flattened collection's elements are `array` structs");
+    /// The heads a group can start with: its fields' through its first required one.
+    #[doc(hidden)]
+    const GROUP_LEAD: Lead =
+        panic!("cbor-static: a flattened collection's elements are `array` structs");
+    /// As [`Encode::SPLICED_ENCODE`]: groups as long as the next item's head starts one.
+    #[doc(hidden)]
+    const SPLICED_DECODE: &'static DecKind =
+        panic!("cbor-static: a flattened field holds a `Vec` of `array` structs");
     #[doc(hidden)]
     type OptionStack;
     /// The initial-byte classes `Self` can start with; an untagged enum's variants share none

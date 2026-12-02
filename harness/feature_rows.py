@@ -78,6 +78,22 @@ FEATURES: Final = (
 		(f"{DECODE}::sequence::SEQUENCE_HEADED", f"{ENCODE}::sequence::SEQUENCE_HEADED"),
 		decoding=ROUNDTRIP_SEQUENCE,
 	),
+	Feature(
+		"flattened heapless `Vec` of `array` groups in `#[cbor(sequence)]`",
+		"flattened_tail",
+		"sequence_headed",
+		(f"{DECODE}::spliced::SPLICED", f"{ENCODE}::spliced::SPLICED"),
+		decoding=ROUNDTRIP_SEQUENCE,
+		cargo_features=(HEAPLESS,),
+	),
+	Feature(
+		"flattened alloc `Vec` of `array` groups in `#[cbor(sequence)]`",
+		"flattened_tail_alloc",
+		"sequence_headed",
+		(f"{DECODE}::heap::SPLICED", f"{ENCODE}::spliced::SPLICED"),
+		decoding=ROUNDTRIP_SEQUENCE,
+		cargo_features=(ALLOC,),
+	),
 	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature("tuple struct", "tuple_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature(

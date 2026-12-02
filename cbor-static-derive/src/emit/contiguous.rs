@@ -38,7 +38,12 @@ fn field(field: &Field) -> Option<TokenStream> {
         (Key::Skipped, _) | (_, true) => None,
         (Key::Other, false) => Some(quote!(<#ty as __p::Other>::CONTIGUOUS)),
         (
-            Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position | Key::Flattened,
+            Key::Text(_)
+            | Key::Int(_)
+            | Key::Label { .. }
+            | Key::Position
+            | Key::Flattened
+            | Key::Repeated,
             false,
         ) => Some(quote!(<#ty as ::cbor_static::Decode<'de>>::CONTIGUOUS)),
     }

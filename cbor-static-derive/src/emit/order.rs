@@ -73,9 +73,12 @@ pub fn part_order(field: &Field, path: &TokenStream) -> Option<TokenStream> {
         Key::Skipped => None,
         _ if field.with_module.is_some() => Some(quote!(__p::Order::Conflict)),
         _ if field.bytes => None,
-        Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position | Key::Flattened => {
-            Some(quote!(<#ty as #path>::ORDER))
-        }
+        Key::Text(_)
+        | Key::Int(_)
+        | Key::Label { .. }
+        | Key::Position
+        | Key::Flattened
+        | Key::Repeated => Some(quote!(<#ty as #path>::ORDER)),
         Key::Other => Some(quote!(<#ty as __p::Other>::ORDER)),
     }
 }

@@ -61,7 +61,7 @@ fn shown(key: &Key) -> Option<String> {
                 .collect::<Vec<_>>()
                 .join("::"),
         )),
-        Key::Position | Key::Skipped | Key::Flattened | Key::Other => None,
+        Key::Position | Key::Skipped | Key::Flattened | Key::Repeated | Key::Other => None,
     }
 }
 
@@ -97,7 +97,13 @@ mod tests {
         );
         assert_ne!(shown(&Key::Text("4".into())), shown(&Key::Int(4)));
         assert_ne!(shown(&label("A")), shown(&label("B")));
-        for unnamed in [Key::Position, Key::Skipped, Key::Flattened, Key::Other] {
+        for unnamed in [
+            Key::Position,
+            Key::Skipped,
+            Key::Flattened,
+            Key::Repeated,
+            Key::Other,
+        ] {
             assert_eq!(shown(&unnamed), None);
         }
     }

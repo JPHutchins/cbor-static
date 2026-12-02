@@ -1,4 +1,4 @@
-error[E0080]: evaluation panicked: cbor-static: a `sequence` struct that flattens a struct takes no `Option` omitted when absent, its own or the flattened struct's
+error[E0080]: evaluation panicked: cbor-static: a `sequence` struct that flattens a struct takes no field the next item's head decides: no `Option` omitted when absent, its own or the flattened struct's, and no flattened `Vec`
  --> tests/ui/sequence_flatten_omissible.rs:9:10
   |
 9 | #[derive(cbor_static::Cbor)]

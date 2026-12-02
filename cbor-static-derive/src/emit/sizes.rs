@@ -115,7 +115,7 @@ fn map(fields: &[Field], leading: &[TokenStream]) -> TokenStream {
 fn entry(field: &Field) -> Option<(TokenStream, TokenStream)> {
     let ty = &field.ty;
     match &field.key {
-        Key::Skipped | Key::Position => None,
+        Key::Skipped | Key::Position | Key::Repeated => None,
         Key::Other => Some((quote!(0), bound(&quote!(#ty), field))),
         Key::Flattened => Some(flattened(&quote!(#ty), field)),
         named @ (Key::Text(_) | Key::Int(_) | Key::Label { .. }) => {
@@ -156,6 +156,7 @@ fn elements(fields: &[Field]) -> (Vec<TokenStream>, Vec<TokenStream>) {
             | Key::Int(_)
             | Key::Label { .. }
             | Key::Position
+            | Key::Repeated
             | Key::Skipped
             | Key::Other => (quote!(1), value(field)),
         })

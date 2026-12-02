@@ -7,6 +7,7 @@ use proc_macro2::{Literal, TokenStream};
 use quote::{ToTokens, quote};
 
 use super::flatten::{child_layout, flattened, name, storage};
+use super::headed::spliced_group;
 use super::structs::written;
 use super::{
     Body, Order, Params, Site, Trait, admitted, derives, field_decode, field_encode, field_stack,
@@ -53,6 +54,7 @@ pub fn splicing(
         let ordered = admitted(mode, parts.clone());
         let ops = ops(form, Trait::Encode, &counted);
         Body {
+            group: spliced_group(form, Trait::Encode),
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
                 #checks
@@ -92,6 +94,7 @@ pub fn splicing(
         );
         let ops = ops(form, Trait::Decode, &counted);
         Body {
+            group: spliced_group(form, Trait::Decode),
             kind: quote!(&{
                 let layout: &'static __p::Layout = #layout;
                 #checks
@@ -140,7 +143,7 @@ fn sequence(counted: &TokenStream, ops: &TokenStream) -> TokenStream {
     quote!({
         assert!(
             !#counted,
-            "cbor-static: a `sequence` struct that flattens a struct takes no `Option` omitted when absent, its own or the flattened struct's"
+            "cbor-static: a `sequence` struct that flattens a struct takes no field the next item's head decides: no `Option` omitted when absent, its own or the flattened struct's, and no flattened `Vec`"
         );
         &__p::#ops
     })

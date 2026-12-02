@@ -93,6 +93,22 @@ fn headed_entry(
     }
 }
 
+/// Whether the item `header` heads starts a group laid out as `layout`: one of its fields through
+/// its first required one starts with it.
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(super) fn starts_group(layout: &crate::schema::Layout, header: Header) -> bool {
+    use super::untagged::starts_wide;
+
+    (0..layout.fields.len())
+        .filter_map(|f| u8::try_from(f).ok())
+        .scan(true, |reaches, f| {
+            let reached = *reaches;
+            *reaches = layout.omissible(f);
+            reached.then_some(f)
+        })
+        .any(|f| starts_wide(layout, f, header))
+}
+
 /// How many items `bytes` starts with, up to `most`, walking none past the last one counted.
 fn items(bytes: &[u8], most: usize) -> u64 {
     use crate::engine::skip::item_len;
