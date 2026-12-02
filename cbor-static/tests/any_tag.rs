@@ -2,7 +2,8 @@
 
 mod common;
 
-use cbor_static::{AnyTag, Cbor, ErrorKind, Tagged};
+use cbor_static::__private::holds_any_tag;
+use cbor_static::{AnyTag, Cbor, Encode, ErrorKind, Tagged};
 use common::{decode, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -63,4 +64,24 @@ fn a_tag_no_earlier_variant_takes_is_the_catch_all() {
 #[test]
 fn a_class_beside_the_catch_all_is_its_variant() {
     golden(&Token::Count(7), b"\x07");
+}
+
+#[test]
+fn an_optional_any_tag_holds_an_any_tag() {
+    assert!(holds_any_tag(<Option<AnyTag<u8>> as Encode>::ENCODE));
+}
+
+#[test]
+fn an_enum_with_an_any_tag_variant_holds_an_any_tag() {
+    assert!(holds_any_tag(<Token as Encode>::ENCODE));
+}
+
+#[test]
+fn a_fixed_tag_holds_no_any_tag() {
+    assert!(!holds_any_tag(<Tagged<1, u8> as Encode>::ENCODE));
+}
+
+#[test]
+fn an_enum_of_fixed_tags_holds_no_any_tag() {
+    assert!(!holds_any_tag(<Message as Encode>::ENCODE));
 }

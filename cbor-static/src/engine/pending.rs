@@ -63,6 +63,21 @@ impl Pending {
         self.tail_len = src.len();
     }
 
+    /// Where the bytes produced next will start, for [`Self::since`].
+    pub(crate) const fn written(&self) -> u8 {
+        self.len
+    }
+
+    /// The bytes produced since `mark`, which [`Self::written`] gave, and not yet drained.
+    pub(crate) fn since(&self, mark: u8) -> &[u8] {
+        unsafe {
+            self.buf
+                .get(usize::from(mark.max(self.at))..usize::from(self.len))
+                .unwrap_or(&[])
+                .assume_init_ref()
+        }
+    }
+
     pub(crate) const fn is_empty(&self) -> bool {
         self.at == self.len && self.tail_len == 0
     }
@@ -110,5 +125,32 @@ impl Pending {
             self.len = 0;
         }
         head_written + tail_written
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Pending;
+    use crate::wire::Major;
+
+    fn after_two_heads() -> (Pending, u8) {
+        let mut pending = Pending::new(None);
+        pending.head(Major::Uint, 1);
+        let mark = pending.written();
+        pending.head(Major::Tag, 61);
+        (pending, mark)
+    }
+
+    #[test]
+    fn since_a_mark_is_what_was_produced_after_it() {
+        let (pending, mark) = after_two_heads();
+        assert_eq!(pending.since(mark), [0xd8, 61]);
+    }
+
+    #[test]
+    fn since_a_drained_mark_is_only_what_is_left() {
+        let (mut pending, mark) = after_two_heads();
+        pending.drain(&mut [0; 2]);
+        assert_eq!(pending.since(mark), [61]);
     }
 }

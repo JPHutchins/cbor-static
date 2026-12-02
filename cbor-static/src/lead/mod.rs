@@ -162,6 +162,13 @@ impl Lead {
         self.has_tag() && matches!(self.tags, Tags::Set { len: 2.., .. })
     }
 
+    /// Whether the lead takes the tag numbers no other lead before it takes, as an
+    /// [`crate::AnyTag`] does: which number it writes is known only when it is written.
+    #[must_use]
+    pub const fn holds_other_tags(self) -> bool {
+        self.has_tag() && matches!(self.tags, Tags::Rest)
+    }
+
     /// The set as an untagged enum's wide layout stores it: the classes as two little-endian bytes,
     /// a byte for the tag numbers, 0 for any, 255 for the rest, or how many, then each as eight
     /// little-endian bytes.
@@ -426,6 +433,21 @@ mod tests {
     #[test]
     fn two_sets_sharing_a_number_overlap() {
         assert!(COSE.overlaps(Lead::tagged(61).union(Lead::tagged(18))));
+    }
+
+    #[test]
+    fn the_other_tags_hold_other_tags() {
+        assert!(Lead::OTHER_TAGS.holds_other_tags());
+    }
+
+    #[test]
+    fn a_tag_number_holds_no_other_tags() {
+        assert!(!Lead::tagged(1).holds_other_tags());
+    }
+
+    #[test]
+    fn any_tag_holds_no_other_tags() {
+        assert!(!Lead::TAG.holds_other_tags());
     }
 
     #[test]

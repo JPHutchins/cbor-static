@@ -73,6 +73,7 @@ pub use spliced::SPLICED;
 pub(crate) use tagged::claim_tag;
 pub use tagged::{ADJACENT, INTERNAL};
 pub use untagged::{UNTAGGED, UNTAGGED_TAGS};
+pub(super) use untagged::{starts_narrow, starts_wide};
 
 use super::input::{Carry, Input};
 use super::skip::Skip;

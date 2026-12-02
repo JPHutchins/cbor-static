@@ -1,0 +1,29 @@
+error[E0080]: evaluation panicked: cbor-static: an `AnyTag` after a field the next item's head decides needs the `sequence` struct to derive `Cbor` (both directions in one derive), without type parameters, so that encoding it refuses the tag numbers those fields claim
+ --> tests/ui/any_tag_sequence_encode_only.rs:3:10
+  |
+3 | #[derive(cbor_static::Encode)]
+  |          ^^^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::SequenceEncode for Stamped>::ENCODE` failed here
+
+note: erroneous constant encountered
+ --> src/engine/sequence.rs
+  |
+  |     const ENCODE: &'static EncKind = T::ENCODE;
+  |                                      ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |                 None => encode::State::new(T::ENCODE, ptr::from_ref(value).cast()),
+  |                                            ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |                     encode::State::deterministic(T::ENCODE, ptr::from_ref(value).cast(), ops)
+  |                                                  ^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn Encoder::<'_, cbor_static::__private::Sequenced<Stamped>>::new`
+ --> src/lib.rs
+  |
+  |     match Encoder::new(value).resume(out)? {
+  |           ^^^^^^^^^^^^^^^^^^^

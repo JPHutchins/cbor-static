@@ -87,7 +87,7 @@ fn dispatched(
 
 /// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its
 /// [`Narrow`] lead, which the layout's names hold at a fixed stride.
-pub(super) fn starts_narrow(layout: &Layout, index: u8, header: Header) -> bool {
+pub(in crate::engine) fn starts_narrow(layout: &Layout, index: u8, header: Header) -> bool {
     use crate::wire::Major;
 
     layout
@@ -104,7 +104,7 @@ pub(super) fn starts_narrow(layout: &Layout, index: u8, header: Header) -> bool 
 
 /// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its
 /// whole lead, which the layout's names hold at a fixed stride.
-pub(super) fn starts_wide(layout: &Layout, index: u8, header: Header) -> bool {
+pub(in crate::engine) fn starts_wide(layout: &Layout, index: u8, header: Header) -> bool {
     layout
         .names
         .get(usize::from(index) * Lead::WIDE_LEN..)

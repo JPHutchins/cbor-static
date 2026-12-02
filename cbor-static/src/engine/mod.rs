@@ -63,6 +63,7 @@ pub(crate) use decode::{
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
+pub use encode::holds_any_tag;
 pub use encode::{
     ADJACENT as ENCODE_ADJACENT, ADMITTED as ENCODE_ADMITTED, ARRAY as ENCODE_ARRAY, BYTEWISE,
     CBOR_TAG as ENCODE_CBOR_TAG, COUNTED as ENCODE_COUNTED, DeterministicOps,
@@ -78,6 +79,12 @@ use encode::{BYTE_CHUNKS, TEXT_CHUNKS};
 pub(crate) use encode::{ENTRIES as ENCODE_ENTRIES, EntriesWithin};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use encode::{SEQ as ENCODE_SEQ, SPLICED as ENCODE_SPLICED};
+pub use encode::{
+    SEQUENCE_HEADED_CLAIMED as ENCODE_SEQUENCE_HEADED_CLAIMED,
+    SEQUENCE_HEADED_CLAIMED_NARROW as ENCODE_SEQUENCE_HEADED_CLAIMED_NARROW,
+    UNTAGGED_CLAIMED as ENCODE_UNTAGGED_CLAIMED,
+    UNTAGGED_CLAIMED_NARROW as ENCODE_UNTAGGED_CLAIMED_NARROW,
+};
 #[cfg(feature = "alloc")]
 pub use glue::{AfterFn, SettleFn};
 pub use glue::{

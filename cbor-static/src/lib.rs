@@ -461,10 +461,12 @@ pub mod __private {
         DECODE_SEQUENCE_HEADED, DECODE_SEQUENCE_HEADED_NARROW, DECODE_UNTAGGED,
         DECODE_UNTAGGED_TAGS, DecodeContents, DeterministicOps, ENCODE_ADJACENT, ENCODE_ARRAY,
         ENCODE_CBOR_TAG, ENCODE_COUNTED, ENCODE_EXTERNAL, ENCODE_INDEX, ENCODE_INTERNAL,
-        ENCODE_MAP, ENCODE_SEQUENCE, ENCODE_SEQUENCE_HEADED, ENCODE_SKIPPED, ENCODE_UNTAGGED,
-        EncodeContents, LENGTH_FIRST, Pending, Sequenced, WithDecode, WithDecoding, WithEncode,
-        WithEncoding, as_slice, assemble, drop_fn, field_ptr_of, gathered, index_of, index_tag,
-        offset, wraps, write_default, write_made, write_tag,
+        ENCODE_MAP, ENCODE_SEQUENCE, ENCODE_SEQUENCE_HEADED, ENCODE_SEQUENCE_HEADED_CLAIMED,
+        ENCODE_SEQUENCE_HEADED_CLAIMED_NARROW, ENCODE_SKIPPED, ENCODE_UNTAGGED,
+        ENCODE_UNTAGGED_CLAIMED, ENCODE_UNTAGGED_CLAIMED_NARROW, EncodeContents, LENGTH_FIRST,
+        Pending, Sequenced, WithDecode, WithDecoding, WithEncode, WithEncoding, as_slice, assemble,
+        drop_fn, field_ptr_of, gathered, holds_any_tag, index_of, index_tag, offset, wraps,
+        write_default, write_made, write_tag,
     };
     pub use crate::keys::item_len as key_len;
     pub use crate::keys::{

@@ -1,0 +1,19 @@
+error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements hold no `AnyTag`, whose encoding could not refuse the tag numbers the fields before it claim
+ --> tests/ui/any_tag_in_group.rs:3:10
+  |
+3 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Ead>::GROUP_ENCODE` failed here
+
+note: erroneous constant encountered
+ --> src/bounded.rs
+  |
+  |         elem: T::GROUP_ENCODE,
+  |               ^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+  --> tests/ui/any_tag_in_group.rs:10:10
+   |
+10 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   |
+   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

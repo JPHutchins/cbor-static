@@ -209,7 +209,7 @@ pub fn wide_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
 }
 
 /// A unit variant is null; a struct variant is a map.
-fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
+pub fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
     match &variant.payload {
         Payload::Unit => quote!(__p::Lead::NULL),
         Payload::Newtype(field) if field.with_module.is_some() => quote!(__p::Lead::ANY),

@@ -5,37 +5,9 @@ error[E0080]: evaluation panicked: cbor-static: `a` and `c` after it can start w
   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::SequenceDecode<'_> for Chain<'_>>::DECODE` failed here
 
 note: erroneous constant encountered
- --> src/engine/sequence.rs
+ --> tests/ui/sequence_head_chain.rs:1:10
   |
-  |     const { may_be_empty(T::DECODE) }.then_some(())?;
-  |                          ^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/sequence.rs
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
   |
-  |     const { may_be_empty(T::DECODE) }.then_some(())?;
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/sequence.rs
-  |
-  |     let DecKind::Struct { layout, kinds, .. } = T::DECODE else {
-  |                                                 ^^^^^^^^^
-
-note: the above error was encountered while instantiating `fn cbor_static::engine::sequence::no_items::<'_, Chain<'_>>`
- --> $RUST/core/src/ops/function.rs
-  |
-  |     extern "rust-call" fn call_once(self, args: Args) -> Self::Output;
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/sequence.rs
-  |
-  |     const DECODE: &'static DecKind = T::DECODE;
-  |                                      ^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/mod.rs
-  |
-  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
-  |                                       ^^^^^^^^^
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -8,6 +8,7 @@ use quote::{ToTokens, quote};
 use syn::{GenericArgument, PathArguments, Type};
 
 use super::Trait;
+use super::claims::{GROUPED, unchecked};
 use super::forms::{lead_layout, wide_layout};
 use crate::model::{Field, Key, StructForm};
 
@@ -73,14 +74,20 @@ pub fn group(
     let regrouped = quote!(&__p::regrouped(#placed, [#(#omissible),*]));
     match (form, which) {
         (StructForm::Map { .. } | StructForm::Sequence, _) => TokenStream::new(),
-        (StructForm::Array, Trait::Encode) => quote! {
-            const GROUP_ENCODE: &'static __p::EncKind = &__p::EncKind::Struct {
-                ops: &__p::ENCODE_SEQUENCE_HEADED,
-                layout: &__p::Layout { names: &[], fields: #regrouped },
-                kinds: <Self as #path>::ENCODE.kinds(),
-                field_ptr: None,
-            };
-        },
+        (StructForm::Array, Trait::Encode) => {
+            let unchecked = unchecked(fields.iter(), GROUPED);
+            quote! {
+                const GROUP_ENCODE: &'static __p::EncKind = &{
+                    #unchecked
+                    __p::EncKind::Struct {
+                        ops: &__p::ENCODE_SEQUENCE_HEADED,
+                        layout: &__p::Layout { names: &[], fields: #regrouped },
+                        kinds: <Self as #path>::ENCODE.kinds(),
+                        field_ptr: None,
+                    }
+                };
+            }
+        }
         (StructForm::Array, Trait::Decode)
             if fields
                 .iter()
@@ -174,7 +181,7 @@ fn reached<'a, T>(
 
 /// The heads a field's item can start with: a head-decided `Option`'s are its value's, and a
 /// flattened collection's are its elements' group's.
-fn lead(field: &Field, path: &TokenStream) -> TokenStream {
+pub fn lead(field: &Field, path: &TokenStream) -> TokenStream {
     match (&field.key, field.with_module.is_some(), field.bytes) {
         (Key::Skipped, ..) => quote!(__p::Lead::NONE),
         (Key::Repeated, ..) => {

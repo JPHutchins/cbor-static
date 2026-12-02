@@ -5,13 +5,9 @@ error[E0080]: evaluation panicked: cbor-static: untagged variants `Seconds` and 
   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Stamp>::DECODE` failed here
 
 note: erroneous constant encountered
- --> src/engine/mod.rs
+ --> tests/ui/untagged_same_tag.rs:1:10
   |
-  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
-  |                                       ^^^^^^^^^
-
-note: the above error was encountered while instantiating `fn Decoder::<'_, '_, Stamp>::new`
- --> src/lib.rs
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
   |
-  |     whole(&mut Decoder::new(slot), input)
-  |                ^^^^^^^^^^^^^^^^^^
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

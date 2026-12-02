@@ -361,6 +361,22 @@ FEATURES: Final = (
 		(f"{ENCODE}::any_tag::open::<", f"{DECODE}::any_tag::dec_any_tag::<"),
 	),
 	Feature(
+		"`AnyTag` after untagged variants that claim tag numbers",
+		"untagged_claimed",
+		"untagged_claimed_reference",
+		(f"{ENCODE}::claimed::UNTAGGED_CLAIMED", f"{ENCODE}::claimed::UNTAGGED_CLAIMED_NARROW"),
+	),
+	Feature(
+		"`AnyTag` after head-decided fields that claim tag numbers",
+		"sequence_claimed",
+		"sequence_claimed_reference",
+		(
+			f"{ENCODE}::claimed::SEQUENCE_HEADED_CLAIMED",
+			f"{ENCODE}::claimed::SEQUENCE_HEADED_CLAIMED_NARROW",
+		),
+		decoding=ROUNDTRIP_SEQUENCE,
+	),
+	Feature(
 		"`SelfDescribed`",
 		"self_described",
 		"struct",
@@ -596,5 +612,5 @@ FEATURES: Final = (
 		(HEAPLESS,),
 	),
 )
-REFERENCE_DECODINGS: Final = {"struct_decode": DECODE_ONLY}
+REFERENCE_DECODINGS: Final = {"struct_decode": DECODE_ONLY, "sequence_claimed_reference": ROUNDTRIP_SEQUENCE}
 BY_TEMPLATE: Final = {feature.template: feature for feature in FEATURES}

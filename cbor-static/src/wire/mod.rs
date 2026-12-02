@@ -27,6 +27,8 @@ pub const UNDEFINED: u8 = 23;
 pub const SELF_DESCRIBE: u64 = 55_799;
 /// The tag of an embedded CBOR data item in a byte string (RFC 8949 §3.4.5.1): `d8 18`.
 pub const ENCODED_CBOR: u64 = 24;
+/// The tag number the IANA CBOR tags registry lists as always invalid.
+pub const INVALID_TAG: u64 = u64::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {

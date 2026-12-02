@@ -2,7 +2,9 @@
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
+use syn::Ident;
 
+use super::claims::{self, Claims, Encoded};
 use super::headed::{Leads, decode_layout, group};
 use super::splice::array_forms;
 use super::{
@@ -19,12 +21,6 @@ pub fn structure(
     (form, mode): (StructForm, Mode),
     directions: Directions,
 ) -> TokenStream {
-    let inline = generic(item);
-    let placed_in = if inline {
-        quote!(Self)
-    } else {
-        static_type(item)
-    };
     let name = format_ident!("LAYOUT");
     let sort = match form {
         StructForm::Map { .. } => mode,
@@ -34,19 +30,7 @@ pub fn structure(
         consts: layout_consts,
         reference: layout,
         fields: placed,
-    } = layout(
-        &name,
-        fields.iter().map(|field| {
-            let member = &field.member;
-            (
-                key(&field.key),
-                quote!(::core::mem::offset_of!(#placed_in, #member)),
-                field.omit_if_absent,
-            )
-        }),
-        sort,
-        inline,
-    );
+    } = placed(item, fields, (&name, sort));
     let Forms {
         encode: encode_ops,
         decode: decode_ops,
@@ -54,6 +38,19 @@ pub fn structure(
     } = forms(form, fields.iter().any(|field| field.counted), &layout);
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
+    let Encoded {
+        prelude: claims_prelude,
+        ops: claimed_ops,
+        layout: claimed_layout,
+    } = claims::sequence(
+        (form, fields),
+        &Claims::of(
+            item,
+            directions,
+            &quote!(::cbor_static::SequenceDecode<'static>),
+        ),
+        (&encode_ops, &layout),
+    );
     let encode = impls(item, directions, Trait::Encode, |path| {
         let (stack, depth) = level(
             fields
@@ -71,7 +68,7 @@ pub fn structure(
         let checks = admitted(mode, parts.clone());
         Body {
             group: group(form, fields, &placed, (Trait::Encode, path)),
-            kind: quote!(&{ #checks __p::EncKind::Struct { ops: #encode_ops, layout: #layout, kinds: #kinds, field_ptr: None } }),
+            kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: None } }),
             stack,
             depth,
             lead: lead.clone(),
@@ -116,6 +113,30 @@ pub fn structure(
         #encode
         #decode
     }
+}
+
+/// The struct's layout named `name`, its fields in `sort` order: placed in the struct itself when
+/// it is generic, else in its `'static` self.
+fn placed(item: &Item, fields: &[Field], (name, sort): (&Ident, Mode)) -> Placed {
+    let inline = generic(item);
+    let placed_in = if inline {
+        quote!(Self)
+    } else {
+        static_type(item)
+    };
+    layout(
+        name,
+        fields.iter().map(|field| {
+            let member = &field.member;
+            (
+                key(&field.key),
+                quote!(::core::mem::offset_of!(#placed_in, #member)),
+                field.omit_if_absent,
+            )
+        }),
+        sort,
+        inline,
+    )
 }
 
 /// A struct's `keys = Label` check, and its form's `MapForm` and `Flat`, or `ArrayForm`, impls.

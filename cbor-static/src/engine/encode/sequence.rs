@@ -21,7 +21,7 @@ pub static SEQUENCE_HEADED: EncOps = EncOps {
 };
 
 /// Opens a headed struct's frame: each field is written when present, as its head says it is.
-fn headed(
+pub(super) fn headed(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     kind: &'static EncKind,

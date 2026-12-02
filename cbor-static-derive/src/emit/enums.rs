@@ -2,6 +2,7 @@ use proc_macro2::{Literal, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::Ident;
 
+use super::claims::{self, Claims, Encoded};
 use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow};
 use super::{
     Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
@@ -87,7 +88,10 @@ pub fn enumeration(
             (ident, &params.named),
             variants,
             (repr, mode),
-            form,
+            (
+                form,
+                &Claims::of(item, directions, &quote!(::cbor_static::Decode<'static>)),
+            ),
             (&ops.encode, &layouts),
             path,
         )
@@ -263,7 +267,7 @@ fn encode_kind(
     (ident, named): (&Ident, &TokenStream),
     variants: &[Variant],
     (repr, mode): (Repr, Mode),
-    form: &EnumForm,
+    (form, claims): (&EnumForm, &Claims),
     (ops, layouts): (&TokenStream, &Layouts),
     path: &TokenStream,
 ) -> Body {
@@ -313,11 +317,19 @@ fn encode_kind(
             })
             .collect(),
     });
-    let checks: TokenStream = [admitted(mode, parts.clone()), layouts.checks.clone()]
-        .into_iter()
-        .collect();
-    let enum_layout = &layouts.own.reference;
-    let kind = quote!(__p::EncKind::Enum { ops: &#ops, layout: #enum_layout, payloads: &[#(#payloads),*], index: #index, field_ptr: #field_ptr });
+    let Encoded {
+        prelude,
+        ops,
+        layout,
+    } = claims::untagged(form, variants, claims, (ops, &layouts.own.reference));
+    let checks: TokenStream = [
+        admitted(mode, parts.clone()),
+        layouts.checks.clone(),
+        prelude,
+    ]
+    .into_iter()
+    .collect();
+    let kind = quote!(__p::EncKind::Enum { ops: #ops, layout: #layout, payloads: &[#(#payloads),*], index: #index, field_ptr: #field_ptr });
     Body {
         group: TokenStream::new(),
         kind: if checks.is_empty() {

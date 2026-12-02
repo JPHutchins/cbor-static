@@ -10,7 +10,7 @@ use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Encode};
 use crate::stack::{Frame, Phase};
-use crate::wire::ENCODED_CBOR;
+use crate::wire::INVALID_TAG;
 
 /// The descriptor of an `AnyTag<T>`.
 pub struct AnyTagEncoding<T>(PhantomData<T>);
@@ -22,8 +22,36 @@ impl<T: Encode> AnyTagEncoding<T> {
             next: tag::next,
         },
         inner: T::ENCODE,
-        tag: &ENCODED_CBOR,
+        tag: &INVALID_TAG,
     };
+}
+
+/// Whether `kind` may write an [`AnyTag`] first: as itself, an `Option`'s payload or any enum
+/// variant's. Its descriptor's tag number, which its encoding never reads, is one no valid tag has.
+#[must_use]
+pub const fn holds_any_tag(kind: &EncKind) -> bool {
+    match kind {
+        EncKind::Tagged { tag, .. } => **tag == INVALID_TAG,
+        EncKind::Option { some, .. } => holds_any_tag(some),
+        EncKind::Enum { payloads, .. } => any_payload_holds_any_tag(payloads),
+        EncKind::Leaf { .. }
+        | EncKind::Struct { .. }
+        | EncKind::Array { .. }
+        | EncKind::Chunks { .. }
+        | EncKind::Seq { .. }
+        | EncKind::Map { .. }
+        | EncKind::Select { .. } => false,
+        #[cfg(feature = "alloc")]
+        EncKind::Ordered { .. } => false,
+    }
+}
+
+const fn any_payload_holds_any_tag(payloads: &[Option<&EncKind>]) -> bool {
+    match payloads {
+        [] => false,
+        [Some(payload), ..] if holds_any_tag(payload) => true,
+        [_, rest @ ..] => any_payload_holds_any_tag(rest),
+    }
 }
 
 fn open<T: Encode>(
