@@ -77,8 +77,8 @@ fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenS
             quote!(__p::head_len(1) + #name + #payload)
         }
         (EnumForm::CborTag, Some(payload)) => quote!(#name + #payload),
-        (EnumForm::Untagged, None) => null(),
-        (EnumForm::Untagged, Some(payload)) => payload,
+        (EnumForm::Untagged { .. }, None) => null(),
+        (EnumForm::Untagged { .. }, Some(payload)) => payload,
         (EnumForm::Adjacent { tag, content }, payload) => {
             let tagged = quote!(__p::key_len(&__p::Key::Text(#tag)) + #name);
             payload.map_or_else(
@@ -126,12 +126,12 @@ fn entry(field: &Field) -> Option<(TokenStream, TokenStream)> {
     }
 }
 
-/// A map-form type's entries joined to another map: as many as its kinds, and its bound but for
-/// its own head, which is at least one byte.
+/// A map-form type's entries joined to another map: as many as its kinds, or one of a keyed enum's
+/// variants, and its bound but for its own head, which is at least one byte.
 fn flattened(ty: &TokenStream, field: &Field) -> (TokenStream, TokenStream) {
     let own = bound(ty, field);
     (
-        quote!(__p::EncKind::kinds(<#ty as ::cbor_static::Encode>::ENCODE).len()),
+        quote!(__p::Choice::entries(<#ty as ::cbor_static::Encode>::CHOICE, __p::EncKind::kinds(<#ty as ::cbor_static::Encode>::ENCODE).len())),
         quote!((#own - 1)),
     )
 }

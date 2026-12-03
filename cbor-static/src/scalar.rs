@@ -9,7 +9,7 @@ use crate::engine::{
 use crate::error::ErrorKind;
 use crate::half::F16;
 use crate::lead::Lead;
-use crate::schema::{DecKind, Decode, EncKind, Encode, Order, Payload};
+use crate::schema::{Choice, DecKind, Decode, EncKind, Encode, Order, Payload};
 use crate::stack::{Level, depth_of};
 use crate::wire::{FALSE, Major, NULL, TRUE, float};
 
@@ -308,6 +308,7 @@ unsafe impl<T: Encode> Encode for Option<T> {
     const MAX_DEPTH: usize = T::MAX_DEPTH;
     const WRAPPED_ENCODE: &'static EncKind = WrappedOptionEncoding::<T>::ENCODE;
     const ORDER: Order = T::ORDER;
+    const CHOICE: Option<Choice<EncKind>> = Choice::optional(T::CHOICE);
 }
 
 #[allow(unsafe_code)]
@@ -319,4 +320,5 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::NULL.union(T::LEAD);
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const CHOICE: Option<Choice<DecKind>> = Choice::optional(T::CHOICE);
 }

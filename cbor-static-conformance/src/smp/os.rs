@@ -73,24 +73,41 @@ pub struct ResetWriteRequest {
 /// (RFC 8949 §5.6), so such a response decodes as `DuplicateKey`, where smp keeps the last.
 ///
 /// ```
-/// use cbor_static_conformance::smp::os::TaskStatisticsReadResponse;
+/// use cbor_static_conformance::smp::os::{Task, TaskStatistics, TaskStatisticsReadResponse};
 ///
 /// let written = include_bytes!(concat!(env!("SMP_VECTORS"), "/os/task_statistics_read_response/1.cbor"));
 /// let response: TaskStatisticsReadResponse = cbor_static::from_slice(written)?;
-/// assert_eq!(response.tasks.get("task_2").map(|task| task.prio), Some(8));
+/// assert!(matches!(response.tasks.get("task_2"), Some(Task::Full(TaskStatistics { prio: 8, .. }))));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Clone, Debug, PartialEq, Eq)]
 #[cbor(length_first, deny_unknown_fields)]
 pub struct TaskStatisticsReadResponse<'a> {
     #[serde(borrow)]
-    pub tasks: LinearMap<&'a str, TaskStatisticsZephyr, TASKS>,
+    pub tasks: LinearMap<&'a str, Task, TASKS>,
+}
+
+/// One task's statistics, every field present or the fields Zephyr's Kconfig selects, told apart
+/// by the keys its map holds, in smp's order: a task with every field is [`TaskStatistics`].
+///
+/// ```
+/// use cbor_static_conformance::smp::os::{Task, TaskStatisticsZephyr};
+///
+/// let task: Task = cbor_static::from_slice(b"\xa3\x63tid\x00\x64prio\x20\x65state\x01")?;
+/// assert_eq!(task, Task::Zephyr(TaskStatisticsZephyr { prio: -1, tid: 0, state: 1, ..TaskStatisticsZephyr::default() }));
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+#[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(untagged)]
+#[cbor(by_keys)]
+pub enum Task {
+    Full(TaskStatistics),
+    Zephyr(TaskStatisticsZephyr),
 }
 
 /// One task's statistics as Zephyr writes them: the priority, signed by default
 /// (`os_mgmt.c:308-316`; Zephyr's docs say unsigned, zephyrproject-rtos/zephyr#126660), the ID
-/// and the state, and the rest only as its Kconfig selects (`os_mgmt.c:258-316`). smp reads a
-/// task as [`TaskStatistics`] or as this; every [`TaskStatistics`] also reads as this.
+/// and the state, and the rest only as its Kconfig selects (`os_mgmt.c:258-316`).
 ///
 /// ```
 /// use cbor_static_conformance::smp::os::TaskStatisticsZephyr;

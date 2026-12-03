@@ -1,0 +1,19 @@
+error[E0080]: evaluation panicked: cbor-static: a flattened enum is not zero-sized, since its variants' entries are told apart by its place
+ --> tests/ui/flatten_choice_zero_sized.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Only>::CHOICE` failed here
+
+note: erroneous constant encountered
+ --> tests/ui/flatten_choice_zero_sized.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0080]: evaluation panicked: cbor-static: a flattened enum is not zero-sized, since its variants' entries are told apart by its place
+ --> tests/ui/flatten_choice_zero_sized.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Only>::CHOICE` failed here

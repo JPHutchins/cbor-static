@@ -4,7 +4,7 @@
 //! encoding of the firmware's shapes no fixture holds, built here.
 
 use cbor_static::Encode;
-use cbor_static_conformance::smp::{ErrorV1, ErrorV2, image, os, smp_only};
+use cbor_static_conformance::smp::{ErrorV1, ErrorV2, Outcome, image, os, smp_only};
 use serde::{Deserialize, Serialize};
 
 const VECTORS: &str = env!("SMP_VECTORS");
@@ -176,8 +176,8 @@ fn built() -> [Line<'static>; 6] {
                 issue: "JPHutchins/smp#81",
                 reason: "ImageEraseResponse\nrc\n  Extra inputs are not permitted",
             },
-            &encoded(&ImageEraseResponse { rc: Some(0) }),
-            |payload| refused::<ImageEraseResponse>(payload),
+            &encoded(&ErrorV1 { rc: 0, rsn: None }),
+            |payload| refused::<Outcome<ImageEraseResponse>>(payload),
         ),
         built_line(
             "built/os/task_statistics_read_response/repeated_names",
@@ -214,7 +214,7 @@ fn pools(blksiz: Option<i64>) -> os::MemoryPoolStatisticsReadResponse<'static> {
 /// Slot info whose second slot failed to open: `rc` in place of `size` (`img_mgmt.c:558-565`).
 fn a_slot_that_failed_to_open() -> image::ImageSlotInfoReadResponse {
     use cbor_static_conformance::smp::image::{
-        ImageSlot, ImageSlotInfo, ImageSlotInfoReadResponse,
+        ImageSlot, ImageSlotInfo, ImageSlotInfoReadResponse, SlotState,
     };
 
     ImageSlotInfoReadResponse {
@@ -223,14 +223,12 @@ fn a_slot_that_failed_to_open() -> image::ImageSlotInfoReadResponse {
             slots: [
                 ImageSlot {
                     slot: 0,
-                    size: Some(0x6_0000),
-                    rc: None,
+                    state: SlotState::Size(0x6_0000),
                     upload_image_id: None,
                 },
                 ImageSlot {
                     slot: 1,
-                    size: None,
-                    rc: Some(-2),
+                    state: SlotState::Rc(-2),
                     upload_image_id: None,
                 },
             ]

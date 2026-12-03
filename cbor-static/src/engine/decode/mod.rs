@@ -3,7 +3,9 @@
 
 mod any_tag;
 mod array;
+mod by_keys;
 mod cbor_tag;
+mod chosen;
 mod counted;
 mod defaulted;
 mod described;
@@ -39,7 +41,14 @@ use core::ptr;
 
 pub use any_tag::AnyTagDecoding;
 pub use array::ARRAY;
+pub(in crate::engine) use by_keys::{KeySet, holds, key_set, reserved, stride};
+pub use by_keys::{MapKeys, UNTAGGED_KEYS, UNTAGGED_KEYS_TAGS};
 pub use cbor_tag::CBOR_TAG;
+pub use chosen::{
+    CHOSEN, MAP_CHOICE, MAP_DENY_CHOICE, MAP_INT_CHOICE, MAP_INT_DENY_CHOICE, MAP_INT_OTHER_CHOICE,
+    MAP_MIXED_CHOICE, MAP_MIXED_DENY_CHOICE, MAP_MIXED_OTHER_CHOICE, MAP_OTHER_CHOICE,
+    holds_choice,
+};
 pub use counted::COUNTED;
 pub use defaulted::DEFAULTED;
 pub use described::SELF_DESCRIBED;

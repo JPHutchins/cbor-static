@@ -8,7 +8,10 @@ use crate::model::{EnumForm, Field, Key, Payload, Shape};
 pub fn contiguous(shape: &Shape) -> TokenStream {
     match shape {
         Shape::Enum {
-            form: EnumForm::Internal { .. } | EnumForm::Adjacent { .. },
+            form:
+                EnumForm::Internal { .. }
+                | EnumForm::Adjacent { .. }
+                | EnumForm::Untagged { by_keys: true },
             ..
         } => quote!(true),
         Shape::Enum { variants, .. } => {

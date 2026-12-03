@@ -15,6 +15,7 @@ mod constructs;
 #[cfg(not(miri))]
 mod differential;
 mod hand_built;
+mod outcomes;
 mod records;
 mod smp_only;
 mod zephyr;

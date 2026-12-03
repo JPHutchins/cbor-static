@@ -5,12 +5,13 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
+use super::by_keys;
 use super::forms::variant_lead;
 use super::headed::lead;
 use super::params::generic;
 use super::static_type;
 use crate::Directions;
-use crate::model::{EnumForm, Field, Item, Key, Payload, StructForm, Variant};
+use crate::model::{EnumForm, Field, Item, Key, Payload, Shape, StructForm, Variant};
 
 /// Why an untagged enum that only encodes, or has type parameters, holds no `AnyTag` after its
 /// first variant.
@@ -27,6 +28,9 @@ pub const GROUPED: &str = "cbor-static: a flattened collection's elements hold n
 pub enum Claims {
     /// In the layout of the decode kind `decoder` names, whose ops these leads choose.
     Decoded { decoder: TokenStream },
+    /// A `by_keys` enum's: in its decoder, the `'static` self `decoder` names, which also says
+    /// which map variants a decoder reaches first.
+    Keyed { decoder: TokenStream },
     /// Nowhere, so an `AnyTag` such a lead may stand before is refused.
     Unchecked,
 }
@@ -41,6 +45,18 @@ pub struct Encoded {
 impl Claims {
     /// The claims `item`'s encoding can check: through its `'static` self's `decoder` trait.
     pub fn of(item: &Item, directions: Directions, decoder: &TokenStream) -> Self {
+        if let (
+            Shape::Enum {
+                form: EnumForm::Untagged { by_keys: true },
+                ..
+            },
+            Directions::Both,
+        ) = (&item.shape, directions)
+        {
+            return Self::Keyed {
+                decoder: by_keys::decoder(item),
+            };
+        }
         match directions {
             Directions::Both if !generic(item) => {
                 let ty = static_type(item);
@@ -62,7 +78,17 @@ pub fn untagged(
     (ops, layout): (&TokenStream, &TokenStream),
 ) -> Encoded {
     match (form, claims) {
-        (EnumForm::Untagged, Claims::Decoded { decoder }) => {
+        (EnumForm::Untagged { by_keys: true }, Claims::Keyed { decoder }) => {
+            by_keys::encoded(variants, decoder, (ops, layout))
+        }
+        (EnumForm::Untagged { by_keys: true }, Claims::Decoded { .. } | Claims::Unchecked) => {
+            Encoded {
+                prelude: quote!(::core::compile_error!("cbor-static: a `by_keys` enum derives `Cbor`, both directions in one derive, so that encoding refuses a map whose keys a variant before its own accepts");),
+                ops: quote!(&#ops),
+                layout: layout.clone(),
+            }
+        }
+        (EnumForm::Untagged { .. }, Claims::Decoded { decoder }) => {
             let leads: Vec<TokenStream> = variants
                 .iter()
                 .map(|variant| variant_lead(variant, &quote!(::cbor_static::Decode<'static>)))
@@ -82,7 +108,7 @@ pub fn untagged(
                 layout: claimed_layout(decoder, layout),
             }
         }
-        (EnumForm::Untagged, Claims::Unchecked) => Encoded {
+        (EnumForm::Untagged { .. }, Claims::Unchecked) => Encoded {
             prelude: unchecked(
                 variants
                     .iter()
@@ -103,7 +129,8 @@ pub fn untagged(
             | EnumForm::Internal { .. }
             | EnumForm::Adjacent { .. },
             _,
-        ) => Encoded {
+        )
+        | (EnumForm::Untagged { .. }, Claims::Keyed { .. }) => Encoded {
             prelude: TokenStream::new(),
             ops: quote!(&#ops),
             layout: layout.clone(),

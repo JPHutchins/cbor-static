@@ -129,12 +129,31 @@ pub struct GenericHeaders<'a> {
     pub content_type: Option<ContentType<'a>>,
     #[cbor(key = 4, default, skip_serializing_if = "Option::is_none")]
     pub kid: Option<&'a [u8]>,
-    #[cbor(key = 5, default, skip_serializing_if = "Option::is_none")]
-    pub iv: Option<&'a [u8]>,
-    #[cbor(key = 6, default, skip_serializing_if = "Option::is_none")]
-    pub partial_iv: Option<&'a [u8]>,
+    #[cbor(flatten)]
+    pub iv: Option<Iv<'a>>,
     #[cbor(other)]
     pub other: Vec<RawEntry<'a>, ENTRIES>,
+}
+
+/// RFC 9052 §3.1's `IV` and `Partial IV`, of which a header map holds one at most.
+///
+/// ```
+/// use cbor_static_conformance::cose::{GenericHeaders, Iv};
+///
+/// let headers: GenericHeaders = cbor_static::from_slice(b"\xa1\x06\x41\x01")?;
+/// assert_eq!(headers.iv, Some(Iv::Partial(b"\x01")));
+/// assert_eq!(
+///     cbor_static::from_slice::<GenericHeaders>(b"\xa2\x05\x40\x06\x40").map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::DuplicateKey)
+/// );
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+#[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+#[cbor(index)]
+pub enum Iv<'a> {
+    Full(&'a [u8]) = 5,
+    Partial(&'a [u8]) = 6,
 }
 
 /// RFC 9052 §3.1's content type, `uint / tstr`.

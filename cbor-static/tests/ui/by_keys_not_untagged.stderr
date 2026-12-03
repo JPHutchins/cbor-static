@@ -1,0 +1,7 @@
+error: cbor-static: `by_keys` goes on a `#[serde(untagged)]` enum
+ --> tests/ui/by_keys_not_untagged.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

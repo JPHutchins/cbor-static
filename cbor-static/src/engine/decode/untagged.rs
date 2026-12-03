@@ -13,7 +13,7 @@ use crate::engine::NULL_ITEM;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, Layout};
+use crate::schema::{DecKind, DecVariant, Layout};
 use crate::stack::{Frame, Phase};
 use crate::wire::Header;
 
@@ -51,15 +51,13 @@ fn by_tags(
 }
 
 /// Decodes from the head given back the payload of the first variant whose lead `starts` it.
-fn dispatched(
+pub(super) fn dispatched(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     input: &mut Input,
     header: Header,
     starts: fn(&Layout, u8, Header) -> bool,
 ) -> Result<Flow, ErrorKind> {
-    use super::described::give_back;
-
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -70,6 +68,19 @@ fn dispatched(
         .filter_map(|index| u8::try_from(index).ok())
         .find(|&index| starts(layout, index, header))
         .ok_or(ErrorKind::TypeMismatch)?;
+    decoded(state, frames, input, header, (layout, variants, variant))
+}
+
+/// Decodes from the head given back the payload of `variant`.
+pub(super) fn decoded(
+    state: &mut State,
+    frames: &mut [MaybeUninit<Frame>],
+    input: &mut Input,
+    header: Header,
+    (layout, variants, variant): (&Layout, &[DecVariant], u8),
+) -> Result<Flow, ErrorKind> {
+    use super::described::give_back;
+
     give_back(state, input, header)?;
     let dst = state.target.dst;
     open(state, frames, Phase::EnumPayload, 0)?;

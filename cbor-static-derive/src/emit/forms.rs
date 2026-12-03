@@ -17,7 +17,7 @@ pub struct Ops {
 pub fn ops(form: &EnumForm) -> Ops {
     let (encode, decode) = match form {
         EnumForm::External => (quote!(__p::ENCODE_EXTERNAL), quote!(__p::DECODE_EXTERNAL)),
-        EnumForm::Untagged => (quote!(__p::ENCODE_UNTAGGED), quote!(__p::DECODE_UNTAGGED)),
+        EnumForm::Untagged { .. } => (quote!(__p::ENCODE_UNTAGGED), quote!(__p::DECODE_UNTAGGED)),
         EnumForm::Index => (quote!(__p::ENCODE_INDEX), quote!(__p::DECODE_INDEX)),
         EnumForm::CborTag => (quote!(__p::ENCODE_CBOR_TAG), quote!(__p::DECODE_CBOR_TAG)),
         EnumForm::Internal { .. } => (quote!(__p::ENCODE_INTERNAL), quote!(__p::DECODE_INTERNAL)),
@@ -39,7 +39,7 @@ pub fn variant_keys(form: &EnumForm, variants: &[Variant]) -> Vec<TokenStream> {
             .filter_map(|variant| variant.cbor_tag)
             .map(|tag| quote!(__p::Key::Tag(#tag)))
             .collect(),
-        EnumForm::Untagged => variants
+        EnumForm::Untagged { .. } => variants
             .iter()
             .map(|_| quote!(__p::Key::Lead(__p::Lead::NONE)))
             .collect(),
@@ -75,7 +75,9 @@ pub fn extras(form: &EnumForm) -> Vec<TokenStream> {
     match form {
         EnumForm::Internal { tag } => vec![text_key(tag)],
         EnumForm::Adjacent { tag, content } => vec![text_key(tag), text_key(content)],
-        EnumForm::External | EnumForm::Index | EnumForm::CborTag | EnumForm::Untagged => vec![],
+        EnumForm::External | EnumForm::Index | EnumForm::CborTag | EnumForm::Untagged { .. } => {
+            vec![]
+        }
     }
 }
 
@@ -129,7 +131,9 @@ pub fn lead(form: &EnumForm, variants: &[Variant], path: &TokenStream) -> TokenS
                 .map(|tag| quote!(__p::Lead::tagged(#tag))),
         ),
         EnumForm::Internal { .. } | EnumForm::Adjacent { .. } => quote!(__p::Lead::MAP),
-        EnumForm::Untagged => union(variants.iter().map(|variant| variant_lead(variant, path))),
+        EnumForm::Untagged { .. } => {
+            union(variants.iter().map(|variant| variant_lead(variant, path)))
+        }
     }
 }
 
@@ -146,16 +150,26 @@ pub struct Walked {
 /// must tell variants apart.
 pub fn decode_walk(
     form: &EnumForm,
-    variants: &[Variant],
+    (variants, payloads): (&[Variant], &[TokenStream]),
     path: &TokenStream,
     (ops, own): (&TokenStream, &Placed),
 ) -> Walked {
-    if !matches!(form, EnumForm::Untagged) {
-        return Walked {
-            prelude: TokenStream::new(),
-            ops: quote!(&#ops),
-            layout: own.reference.clone(),
-        };
+    let by_keys = match form {
+        EnumForm::Untagged { by_keys } => *by_keys,
+        EnumForm::External
+        | EnumForm::Index
+        | EnumForm::CborTag
+        | EnumForm::Internal { .. }
+        | EnumForm::Adjacent { .. } => {
+            return Walked {
+                prelude: TokenStream::new(),
+                ops: quote!(&#ops),
+                layout: own.reference.clone(),
+            };
+        }
+    };
+    if by_keys {
+        return super::by_keys::walk(variants, payloads, path, &own.fields);
     }
     let fields = &own.fields;
     let leads: Vec<TokenStream> = variants

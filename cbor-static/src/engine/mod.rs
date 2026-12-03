@@ -5,6 +5,7 @@
 mod admitted;
 #[cfg(feature = "heapless")]
 mod capacity;
+mod choice;
 mod chunks;
 mod decode;
 mod encode;
@@ -31,21 +32,28 @@ use core::ptr;
 pub use admitted::{admitted, dec_admitted, dec_some_admitted};
 #[cfg(feature = "heapless")]
 pub(crate) use capacity::{assemble as assemble_map, at, entry, fresh, len_of, shadow_fits, view};
+pub use choice::{ChosenDecoding, ChosenEncoding};
 pub use chunks::{Chunk, ChunkIter, Chunks};
 pub(crate) use decode::AnyTagDecoding;
 pub use decode::{
     ADJACENT as DECODE_ADJACENT, ARRAY as DECODE_ARRAY, AppendFn, BYTES_OWNED, BeginFn,
     CBOR_TAG as DECODE_CBOR_TAG, COUNTED as DECODE_COUNTED, DEFAULTED as DECODE_DEFAULTED, DecOps,
     ELEMENTS as DECODE_ELEMENTS, EXTERNAL as DECODE_EXTERNAL, FinishFn, INDEX as DECODE_INDEX,
-    INTERNAL as DECODE_INTERNAL, Item, MAP as DECODE_MAP, MAP_DENY as DECODE_MAP_DENY,
-    MAP_INT as DECODE_MAP_INT, MAP_INT_DENY as DECODE_MAP_INT_DENY,
-    MAP_INT_OTHER as DECODE_MAP_INT_OTHER, MAP_MIXED as DECODE_MAP_MIXED,
-    MAP_MIXED_DENY as DECODE_MAP_MIXED_DENY, MAP_MIXED_OTHER as DECODE_MAP_MIXED_OTHER,
-    MAP_OTHER as DECODE_MAP_OTHER, NULLABLE as DECODE_NULLABLE, Next, OPTION as DECODE_OPTION,
-    RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED, SEQUENCE as DECODE_SEQUENCE,
-    SEQUENCE_HEADED as DECODE_SEQUENCE_HEADED,
+    INTERNAL as DECODE_INTERNAL, Item, MAP as DECODE_MAP, MAP_CHOICE as DECODE_MAP_CHOICE,
+    MAP_DENY as DECODE_MAP_DENY, MAP_DENY_CHOICE as DECODE_MAP_DENY_CHOICE,
+    MAP_INT as DECODE_MAP_INT, MAP_INT_CHOICE as DECODE_MAP_INT_CHOICE,
+    MAP_INT_DENY as DECODE_MAP_INT_DENY, MAP_INT_DENY_CHOICE as DECODE_MAP_INT_DENY_CHOICE,
+    MAP_INT_OTHER as DECODE_MAP_INT_OTHER, MAP_INT_OTHER_CHOICE as DECODE_MAP_INT_OTHER_CHOICE,
+    MAP_MIXED as DECODE_MAP_MIXED, MAP_MIXED_CHOICE as DECODE_MAP_MIXED_CHOICE,
+    MAP_MIXED_DENY as DECODE_MAP_MIXED_DENY, MAP_MIXED_DENY_CHOICE as DECODE_MAP_MIXED_DENY_CHOICE,
+    MAP_MIXED_OTHER as DECODE_MAP_MIXED_OTHER,
+    MAP_MIXED_OTHER_CHOICE as DECODE_MAP_MIXED_OTHER_CHOICE, MAP_OTHER as DECODE_MAP_OTHER,
+    MAP_OTHER_CHOICE as DECODE_MAP_OTHER_CHOICE, NULLABLE as DECODE_NULLABLE, Next,
+    OPTION as DECODE_OPTION, RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED,
+    SEQUENCE as DECODE_SEQUENCE, SEQUENCE_HEADED as DECODE_SEQUENCE_HEADED,
     SEQUENCE_HEADED_NARROW as DECODE_SEQUENCE_HEADED_NARROW, StoreFn, TEXT_OWNED,
-    UNTAGGED as DECODE_UNTAGGED, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
+    UNTAGGED as DECODE_UNTAGGED, UNTAGGED_KEYS as DECODE_UNTAGGED_KEYS,
+    UNTAGGED_KEYS_TAGS as DECODE_UNTAGGED_KEYS_TAGS, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
@@ -59,8 +67,10 @@ pub(crate) use decode::{
     LINEAR_MAP as DECODE_LINEAR_MAP, Limited as DecodeLimited, SEQ as DECODE_SEQ,
     SPLICED as DECODE_SPLICED,
 };
+pub use decode::{MapKeys, holds_choice};
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
+pub use encode::KeysEncoding;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
 pub use encode::holds_any_tag;

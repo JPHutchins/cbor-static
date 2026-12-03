@@ -21,7 +21,7 @@ mod key;
 mod message;
 mod structure;
 
-pub use header::{ContentType, GenericHeaders, HeaderMap, Label, Protected};
+pub use header::{ContentType, GenericHeaders, HeaderMap, Iv, Label, Protected};
 pub use key::{Key, KeySet};
 pub use message::{
     Encrypt, Encrypt0, Headers, Mac, Mac0, Message, Recipient, Sign, Sign1, Signature,

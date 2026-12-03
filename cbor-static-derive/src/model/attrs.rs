@@ -39,6 +39,7 @@ pub enum Attr {
     Tag(String),
     Content(String),
     Untagged,
+    ByKeys,
     /// `min_len = M`, `max_len = N`, `range = a..=b` or `literal = v`.
     Bound(Box<Bound>),
     /// `max_encoded_len`: the item implements `MaxEncodedLen` (#5 Q2).
@@ -93,6 +94,8 @@ pub struct FormAttrs {
     pub tag: Option<String>,
     pub content: Option<String>,
     pub untagged: bool,
+    /// `by_keys`: an untagged enum's map variants told apart by the keys a map holds.
+    pub by_keys: bool,
 }
 
 #[derive(Default)]
@@ -194,6 +197,13 @@ impl EnumAttrs {
             Attr::Untagged => Ok(Self {
                 form: FormAttrs {
                     untagged: true,
+                    ..self.form
+                },
+                ..self
+            }),
+            Attr::ByKeys => Ok(Self {
+                form: FormAttrs {
+                    by_keys: true,
                     ..self.form
                 },
                 ..self
@@ -360,6 +370,7 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                     ("tag", _) => Attr::Tag(meta.value()?.parse::<LitStr>()?.value()),
                     ("content", _) => Attr::Content(meta.value()?.parse::<LitStr>()?.value()),
                     ("untagged", _) => Attr::Untagged,
+                    ("by_keys", true) => Attr::ByKeys,
                     ("key", true) => Attr::Key(key(&meta.value()?.parse::<Expr>()?)?),
                     ("keys", true) => Attr::Keys(meta.value()?.parse::<Path>()?),
                     ("array", true) => Attr::Array,

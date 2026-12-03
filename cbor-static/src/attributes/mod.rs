@@ -4,6 +4,7 @@
 //! error. Each family of attributes is a module of its own, which holds no items.
 
 pub mod bounds;
+pub mod by_keys;
 pub mod bytes;
 pub mod defaults;
 pub mod max_encoded_len;

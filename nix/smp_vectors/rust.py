@@ -41,8 +41,8 @@ def literal(value: object, module: str = "") -> str:
 			return f"vec([{', '.join(literal(item, module) for item in value)}])"
 		case dict():
 			return f"map([{', '.join(f'({literal(key)}, {literal(item, module)})' for key, item in value.items())}])"
-		case BaseModel() if (rendered := RENDERED_AS.get(type(value))) is not None:
-			return model_literal(rendered.model_validate(dict(value)), module)
+		case BaseModel() if (variant := WRAPPED_IN.get(type(value))) is not None:
+			return f"{module}{variant}({model_literal(value, module)})"
 		case BaseModel():
 			return model_literal(value, module)
 		case _:
@@ -51,23 +51,26 @@ def literal(value: object, module: str = "") -> str:
 
 def model_literal(value: BaseModel, module: str) -> str:
 	"""The Rust literal of a model, named as smp names its class. Its fields are those smp's
-	message base does not add, and a field that may be absent, in smp's class or in the firmware's
-	shape, is an `Option`, present when the model sets it. A field only the firmware writes is
-	`None`. A model of named extra entries is a newtype over a map of them.
+	message base does not add, and a field that may be absent is an `Option`, present when the
+	model sets it. A field the firmware writes as one of a choice of keys is that choice's variant.
+	A model of named extra entries is a newtype over a map of them.
 	"""
 	name = f"{module}{type(value).__name__}"
 	if (entry := EXTRA_ENTRIES.get(type(value))) is not None:
 		extra = {key: entry.model_validate(item) for key, item in (value.model_extra or {}).items()}
 		return f"{name}({literal(extra, module)})"
-	optional = FIRMWARE_OPTIONAL.get(type(value), frozenset())
+	chosen = FIRMWARE_CHOICES.get(type(value), {})
 	fields = ", ".join(
 		[
 			*(
-				f"{rust_field(field)}: {field_literal(value, field, info.is_required() and field not in optional, module)}"
+				f"{rust_field(field)}: {field_literal(value, field, info.is_required(), module)}"
 				for field, info in type(value).model_fields.items()
-				if not (isinstance(value, _MessageBase) and field in MESSAGE_FIELDS)
+				if not (isinstance(value, _MessageBase) and field in MESSAGE_FIELDS) and field not in chosen
 			),
-			*(f"{rust_field(field)}: None" for field in FIRMWARE_ONLY_FIELDS.get(type(value), ())),
+			*(
+				f"{choice}: {module}{variant}({literal(getattr(value, field), module)})"
+				for field, (choice, variant) in chosen.items()
+			),
 		]
 	)
 	return f"{name} {{ {fields} }}" if fields else f"{name} {{}}"
@@ -166,19 +169,14 @@ EXTRA_ENTRIES: Final[dict[type[BaseModel], type[BaseModel]]] = {
 }
 
 
-RENDERED_AS: Final[dict[type[BaseModel], type[BaseModel]]] = {
-	os_management.TaskStatistics: os_management.TaskStatisticsZephyr
+WRAPPED_IN: Final[dict[type[BaseModel], str]] = {
+	os_management.TaskStatistics: "Task::Full",
+	os_management.TaskStatisticsZephyr: "Task::Zephyr",
 }
 
 
-FIRMWARE_OPTIONAL: Final[dict[type[BaseModel], frozenset[str]]] = {
-	image_management.ImageSlot: frozenset(["size"])
-}
-
-
-FIRMWARE_ONLY_FIELDS: Final[dict[type[BaseModel], tuple[str, ...]]] = {
-	image_management.ImageSlot: ("rc",),
-	image_management.ImageEraseResponse: ("rc",),
+FIRMWARE_CHOICES: Final[dict[type[BaseModel], dict[str, tuple[str, str]]]] = {
+	image_management.ImageSlot: {"size": ("state", "SlotState::Size")}
 }
 
 

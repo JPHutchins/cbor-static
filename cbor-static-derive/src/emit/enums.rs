@@ -2,6 +2,7 @@ use proc_macro2::{Literal, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::Ident;
 
+use super::choice;
 use super::claims::{self, Claims, Encoded};
 use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow};
 use super::{
@@ -107,6 +108,7 @@ pub fn enumeration(
         )
     });
     let withs = payload_withs(item, variants, directions);
+    let flats = choice::flats(item, form, variants, directions);
     quote! {
         #(#definitions)*
         #mirror_definition
@@ -114,6 +116,7 @@ pub fn enumeration(
         #(#payload_consts)*
         #glue
         #withs
+        #flats
         #encode
         #decode
     }
@@ -331,7 +334,7 @@ fn encode_kind(
     .collect();
     let kind = quote!(__p::EncKind::Enum { ops: #ops, layout: #layout, payloads: &[#(#payloads),*], index: #index, field_ptr: #field_ptr });
     Body {
-        group: TokenStream::new(),
+        group: choice::choice(form, variants, layouts.own, Trait::Encode),
         kind: if checks.is_empty() {
             quote!(&#kind)
         } else {
@@ -361,13 +364,8 @@ fn decode_kind(
     path: &TokenStream,
 ) -> Body {
     let ops = forms::ops(form).decode;
-    let entries = variants.iter().zip(layouts.payloads).enumerate().map(|(index, (variant, placed))| {
-        let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
-        let assemble = match repr {
-            Repr::Rust => quote!(__p::assemble::<Self, #index>),
-            Repr::U8 | Repr::CU8 => quote!(__p::write_tag::<#index>),
-        };
-        let payload = match (&variant.payload, placed) {
+    let payloads: Vec<TokenStream> = variants.iter().zip(layouts.payloads).map(|(variant, placed)| {
+        match (&variant.payload, placed) {
             (Payload::Newtype(field), _) => {
                 let check = forms::newtype_check(form, &field.ty, Trait::Decode, path);
                 let kind = field_kind(
@@ -386,6 +384,13 @@ fn decode_kind(
                 quote!(Some(&__p::DecKind::Struct { ops: __p::map_ops(#reference, false), layout: #reference, kinds: #kinds, drop: None }))
             }
             (Payload::Unit | Payload::Struct(_), _) => quote!(None),
+        }
+    }).collect();
+    let entries = payloads.iter().enumerate().map(|(index, payload)| {
+        let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
+        let assemble = match repr {
+            Repr::Rust => quote!(__p::assemble::<Self, #index>),
+            Repr::U8 | Repr::CU8 => quote!(__p::write_tag::<#index>),
         };
         quote!(__p::DecVariant { payload: #payload, assemble: #assemble })
     });
@@ -408,10 +413,10 @@ fn decode_kind(
         prelude,
         ops,
         layout,
-    } = forms::decode_walk(form, variants, path, (&ops, layouts.own));
+    } = forms::decode_walk(form, (variants, &payloads), path, (&ops, layouts.own));
     let checks = layouts.checks;
     Body {
-        group: TokenStream::new(),
+        group: choice::choice(form, variants, layouts.own, Trait::Decode),
         kind: quote!(&{
             #(#fits)*
             #checks

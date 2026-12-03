@@ -78,6 +78,56 @@
 //! }
 //! ```
 //!
+//! A field whose type is a derived externally tagged or `index` enum, every variant of which holds
+//! a payload, or an `Option` of one, brings each variant's key into its struct's map: one of them
+//! at most, as CDDL's `( 5 => bstr // 6 => bstr )` reads. A second is a duplicate key, and none is
+//! `None`, or a missing field for the enum itself.
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[repr(u8)]
+//! #[cbor(index)]
+//! enum Iv<'a> {
+//!     Full(&'a [u8]) = 5,
+//!     Partial(&'a [u8]) = 6,
+//! }
+//!
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! struct Header<'a> {
+//!     #[cbor(key = 1)]
+//!     alg: i8,
+//!     #[cbor(flatten)]
+//!     iv: Option<Iv<'a>>,
+//! }
+//!
+//! let header = Header { alg: -7, iv: Some(Iv::Partial(b"\x01")) };
+//! let mut out = [0u8; 16];
+//! let len = cbor_static::to_slice(&header, &mut out)?;
+//! assert_eq!(&out[..len], b"\xa2\x01\x26\x06\x41\x01");
+//! assert_eq!(cbor_static::from_slice::<Header>(&out[..len])?, header);
+//! assert_eq!(
+//!     cbor_static::from_slice::<Header>(b"\xa3\x01\x26\x05\x40\x06\x40").map_err(|e| e.kind),
+//!     Err(cbor_static::ErrorKind::DuplicateKey)
+//! );
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! An enum with a unit variant has no entry to stand for it:
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! enum State {
+//!     Size(i64),
+//!     Unknown,
+//! }
+//!
+//! #[derive(cbor_static::Encode)]
+//! struct Slot {
+//!     #[cbor(flatten)]
+//!     state: State,
+//! }
+//! ```
+//!
 //! In an `array` struct, a field whose type is a derived `array` struct brings that struct's
 //! elements into its own array, in its place, as COSE's `Headers` group joins each message array:
 //!
