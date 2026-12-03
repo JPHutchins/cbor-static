@@ -1,0 +1,17 @@
+error[E0080]: evaluation panicked: cbor-static: `by_keys` tells apart two map variants or more
+ --> tests/ui/by_keys_unit_variants.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Outcome>::DECODE` failed here
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
+  |                                       ^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn Decoder::<'_, '_, Outcome>::new`
+ --> src/lib.rs
+  |
+  |     whole(&mut Decoder::new(slot), input)
+  |                ^^^^^^^^^^^^^^^^^^

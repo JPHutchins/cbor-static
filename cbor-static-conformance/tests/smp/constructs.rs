@@ -73,7 +73,7 @@ fn a_repeated_task_name_is_a_duplicate_key() {
 #[test]
 fn one_more_task_or_pool_than_the_capacity_is_out_of_range() {
     use cbor_static_conformance::smp::os::{
-        MEMORY_POOLS, MemoryPoolStatistics, MemoryPoolStatisticsReadResponse, TASKS,
+        MEMORY_POOLS, MemoryPoolStatistics, MemoryPoolStatisticsReadResponse, TASKS, Task,
         TaskStatisticsReadResponse, TaskStatisticsZephyr,
     };
     use heapless::LinearMap;
@@ -86,7 +86,7 @@ fn one_more_task_or_pool_than_the_capacity_is_out_of_range() {
                 &encode(
                     &names
                         .iter()
-                        .map(|name| (name.as_str(), TaskStatisticsZephyr::default()))
+                        .map(|name| (name.as_str(), Task::Zephyr(TaskStatisticsZephyr::default())))
                         .collect::<LinearMap<_, _, { TASKS + 1 }>>()
                 )
                 .expect("the tasks encode"),
@@ -159,54 +159,105 @@ fn an_indefinite_length_map_is_compared_as_data() {
     );
 }
 
-/// A response is the command's map or an error map. Both begin with a map's head, so an untagged
-/// enum cannot tell them apart by the first byte; the nearest form is an entry point for each,
-/// chosen by context (#64).
+/// A response is the command's map or an error map. Both begin with a map's head, and an
+/// `Outcome` tells them apart by the keys the map holds, errors first.
 #[test]
-fn a_response_or_an_error_is_an_entry_point_each() {
-    use cbor_static_conformance::smp::ErrorV1;
+fn a_response_or_an_error_is_told_apart_by_its_keys() {
+    use cbor_static_conformance::smp::os::EchoWriteResponse;
+    use cbor_static_conformance::smp::{ErrorV1, Outcome};
+
+    let error = twin!("zephyr/os_mgmt_echo/expected_response_no_data");
+    assert_eq!(
+        cbor_static::from_slice::<Outcome<EchoWriteResponse>>(error),
+        Ok(Outcome::ErrorV1(ErrorV1 { rc: 3, rsn: None }))
+    );
+}
+
+#[test]
+fn a_response_is_the_commands_own_through_its_outcome() {
+    use cbor_static_conformance::smp::Outcome;
     use cbor_static_conformance::smp::os::EchoWriteResponse;
 
-    let (success, error) = (
-        twin!("zephyr/os_mgmt_echo/expected_response"),
-        twin!("zephyr/os_mgmt_echo/expected_response_no_data"),
-    );
-    assert!(cbor_static::from_slice::<EchoWriteResponse>(success).is_ok());
-    assert!(cbor_static::from_slice::<ErrorV1>(error).is_ok());
+    let success = twin!("zephyr/os_mgmt_echo/expected_response");
+    assert!(matches!(
+        cbor_static::from_slice::<Outcome<EchoWriteResponse>>(success),
+        Ok(Outcome::Response(EchoWriteResponse {
+            r: "short MCUMGR test application message..."
+        }))
+    ));
+}
+
+/// Each type is closed, which is what lets the keys tell them apart.
+#[test]
+fn an_error_refuses_a_responses_keys() {
+    use cbor_static_conformance::smp::ErrorV1;
+
     assert_eq!(
-        cbor_static::from_slice::<ErrorV1>(success).map_err(|e| e.kind),
-        Err(ErrorKind::UnknownField)
-    );
-    assert_eq!(
-        cbor_static::from_slice::<EchoWriteResponse>(error).map_err(|e| e.kind),
+        cbor_static::from_slice::<ErrorV1>(twin!("zephyr/os_mgmt_echo/expected_response"))
+            .map_err(|e| e.kind),
         Err(ErrorKind::UnknownField)
     );
 }
 
-/// smp reads a task as `TaskStatistics`, every field present, or as `TaskStatisticsZephyr`, the
-/// fields Zephyr's Kconfig selects. A choice between maps has no expression yet, so the nearest
-/// form is the superset, which reads both; `TaskStatistics` rejects the firmware's subset (#64).
 #[test]
-fn a_choice_between_maps_is_their_superset() {
-    use cbor_static_conformance::smp::os::{TaskStatistics, TaskStatisticsZephyr};
+fn a_response_refuses_an_errors_keys() {
+    use cbor_static_conformance::smp::os::EchoWriteResponse;
 
-    let subset = encode(&TaskStatisticsZephyr {
+    assert_eq!(
+        cbor_static::from_slice::<EchoWriteResponse>(twin!(
+            "zephyr/os_mgmt_echo/expected_response_no_data"
+        ))
+        .map_err(|e| e.kind),
+        Err(ErrorKind::UnknownField)
+    );
+}
+
+/// smp reads a task as `TaskStatistics`, every field present, then as `TaskStatisticsZephyr`, the
+/// fields Zephyr's Kconfig selects: `Task` picks the same by the keys a task's map holds.
+#[test]
+fn a_task_with_every_field_is_full() {
+    use cbor_static_conformance::smp::os::{Task, TaskStatistics};
+
+    let full = TaskStatistics::default();
+    assert_eq!(
+        cbor_static::from_slice::<Task>(&encode(&full).expect("every field encodes")),
+        Ok(Task::Full(full))
+    );
+}
+
+#[test]
+fn a_task_with_the_fields_zephyr_selects_is_zephyr() {
+    use cbor_static_conformance::smp::os::{Task, TaskStatisticsZephyr};
+
+    let zephyr = TaskStatisticsZephyr {
         prio: -1,
         tid: 0,
         state: 1,
         ..TaskStatisticsZephyr::default()
-    })
-    .expect("the subset encodes");
-    assert!(cbor_static::from_slice::<TaskStatisticsZephyr>(&subset).is_ok());
-    assert!(
-        cbor_static::from_slice::<TaskStatisticsZephyr>(
-            &encode(&TaskStatistics::default()).expect("every field encodes")
-        )
-        .is_ok()
-    );
+    };
     assert_eq!(
-        cbor_static::from_slice::<TaskStatistics>(&subset).map_err(|e| e.kind),
-        Err(ErrorKind::MissingField)
+        cbor_static::from_slice::<Task>(&encode(&zephyr).expect("the subset encodes")),
+        Ok(Task::Zephyr(zephyr))
+    );
+}
+
+/// A Zephyr task with every field would decode as `Task::Full`, so it does not encode.
+#[test]
+fn a_zephyr_task_with_every_field_is_out_of_range() {
+    use cbor_static_conformance::smp::os::{Task, TaskStatisticsZephyr};
+
+    let every = TaskStatisticsZephyr {
+        stkuse: Some(1),
+        stksiz: Some(2),
+        cswcnt: Some(3),
+        runtime: Some(4),
+        last_checkin: Some(5),
+        next_checkin: Some(6),
+        ..TaskStatisticsZephyr::default()
+    };
+    assert_eq!(
+        encode(&Task::Zephyr(every)).map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
     );
 }
 

@@ -77,8 +77,8 @@ fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenS
             quote!(__p::head_len(1) + #name + #payload)
         }
         (EnumForm::CborTag, Some(payload)) => quote!(#name + #payload),
-        (EnumForm::Untagged, None) => null(),
-        (EnumForm::Untagged, Some(payload)) => payload,
+        (EnumForm::Untagged { .. }, None) => null(),
+        (EnumForm::Untagged { .. }, Some(payload)) => payload,
         (EnumForm::Adjacent { tag, content }, payload) => {
             let tagged = quote!(__p::key_len(&__p::Key::Text(#tag)) + #name);
             payload.map_or_else(

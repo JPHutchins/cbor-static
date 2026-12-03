@@ -35,7 +35,6 @@ pub(crate) use capacity::{assemble as assemble_map, at, entry, fresh, len_of, sh
 pub use choice::{ChosenDecoding, ChosenEncoding};
 pub use chunks::{Chunk, ChunkIter, Chunks};
 pub(crate) use decode::AnyTagDecoding;
-pub use decode::holds_choice;
 pub use decode::{
     ADJACENT as DECODE_ADJACENT, ARRAY as DECODE_ARRAY, AppendFn, BYTES_OWNED, BeginFn,
     CBOR_TAG as DECODE_CBOR_TAG, COUNTED as DECODE_COUNTED, DEFAULTED as DECODE_DEFAULTED, DecOps,
@@ -53,7 +52,8 @@ pub use decode::{
     OPTION as DECODE_OPTION, RAW as DECODE_RAW, SELF_DESCRIBED as DECODE_SELF_DESCRIBED,
     SEQUENCE as DECODE_SEQUENCE, SEQUENCE_HEADED as DECODE_SEQUENCE_HEADED,
     SEQUENCE_HEADED_NARROW as DECODE_SEQUENCE_HEADED_NARROW, StoreFn, TEXT_OWNED,
-    UNTAGGED as DECODE_UNTAGGED, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
+    UNTAGGED as DECODE_UNTAGGED, UNTAGGED_KEYS as DECODE_UNTAGGED_KEYS,
+    UNTAGGED_KEYS_TAGS as DECODE_UNTAGGED_KEYS_TAGS, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
@@ -67,8 +67,10 @@ pub(crate) use decode::{
     LINEAR_MAP as DECODE_LINEAR_MAP, Limited as DecodeLimited, SEQ as DECODE_SEQ,
     SPLICED as DECODE_SPLICED,
 };
+pub use decode::{MapKeys, holds_choice};
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
+pub use encode::KeysEncoding;
 #[cfg(feature = "heapless")]
 pub(crate) use encode::LINEAR_MAP as ENCODE_LINEAR_MAP;
 pub use encode::holds_any_tag;

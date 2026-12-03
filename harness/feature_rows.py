@@ -385,6 +385,18 @@ FEATURES: Final = (
 		(f"{ENCODE}::any_tag::open::<", f"{DECODE}::any_tag::dec_any_tag::<"),
 	),
 	Feature(
+		"`by_keys`: two map variants told apart by their keys",
+		"by_keys",
+		"by_keys_reference",
+		(f"{DECODE}::by_keys::UNTAGGED_KEYS", f"{ENCODE}::by_keys::open::<"),
+	),
+	Feature(
+		"`by_keys` beside variants whose tag numbers tell them apart",
+		"by_keys_tags",
+		"by_keys_tags_reference",
+		(f"{DECODE}::by_keys::UNTAGGED_KEYS_TAGS", f"{ENCODE}::by_keys::open::<"),
+	),
+	Feature(
 		"`AnyTag` after untagged variants that claim tag numbers",
 		"untagged_claimed",
 		"untagged_claimed_reference",

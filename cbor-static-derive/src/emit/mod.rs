@@ -1,4 +1,5 @@
 mod admitted;
+mod by_keys;
 mod choice;
 mod claims;
 mod contiguous;
@@ -183,6 +184,7 @@ fn impls(
                 };
             }
             let contiguous = contiguous::contiguous(&item.shape);
+            let denies = by_keys::denies(&item.shape);
             quote! {
                 #[automatically_derived]
                 unsafe impl #generics ::cbor_static::Decode<'de> for #ty #bounds {
@@ -193,6 +195,7 @@ fn impls(
                     const LEAD: __p::Lead = #lead;
                     const CONTIGUOUS: bool = #contiguous;
                     #group
+                    #denies
                 }
             }
         }

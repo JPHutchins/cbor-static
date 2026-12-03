@@ -34,7 +34,7 @@ pub mod smp_only;
 
 use cbor_static::Cbor;
 
-pub use error::{ErrorV1, ErrorV2};
+pub use error::{ErrorV1, ErrorV2, Outcome};
 
 /// The empty map that a command without fields sends, such as a read of task statistics, or
 /// the success response of a reset.

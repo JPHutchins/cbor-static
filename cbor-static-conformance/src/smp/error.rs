@@ -1,8 +1,32 @@
 use cbor_static::Cbor;
 
+/// What a device answers a command with: an error of either SMP version, or the command's own
+/// response `R`. Errors are tried first, so a map holding only `rc`, and `rsn` if any, is version
+/// 1's status for every command.
+///
+/// ```
+/// use cbor_static_conformance::smp::{ErrorV1, Outcome};
+/// use cbor_static_conformance::smp::os::EchoWriteResponse;
+///
+/// let firmware = include_bytes!(concat!(env!("SMP_VECTORS"), "/zephyr/os_mgmt_echo/expected_response_no_data.cbor"));
+/// assert_eq!(
+///     cbor_static::from_slice::<Outcome<EchoWriteResponse>>(firmware)?,
+///     Outcome::ErrorV1(ErrorV1 { rc: 3, rsn: None })
+/// );
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+#[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(untagged)]
+#[cbor(by_keys)]
+pub enum Outcome<'a, R> {
+    ErrorV1(ErrorV1<'a>),
+    ErrorV2(ErrorV2),
+    Response(R),
+}
+
 /// SMP version 1's error response, which any command can answer with: the `MCUmgr` error code, and
-/// optionally why. It replaces the command's own response, and both are maps, so the application
-/// decodes it as this type by context.
+/// optionally why. It replaces the command's own response, and both are maps, which an [`Outcome`]
+/// tells apart by their keys.
 ///
 /// ```
 /// use cbor_static_conformance::smp::ErrorV1;

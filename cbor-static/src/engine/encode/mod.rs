@@ -5,6 +5,7 @@ mod any_tag;
 mod array;
 #[cfg(feature = "alloc")]
 mod btree;
+mod by_keys;
 mod cbor_tag;
 mod chunks;
 mod claimed;
@@ -42,6 +43,7 @@ pub use any_tag::{AnyTagEncoding, holds_any_tag};
 pub use array::ARRAY;
 #[cfg(feature = "alloc")]
 pub use btree::BTREE_MAP;
+pub use by_keys::KeysEncoding;
 pub use cbor_tag::CBOR_TAG;
 pub use chunks::{BYTES as BYTE_CHUNKS, TEXT as TEXT_CHUNKS};
 pub use claimed::{

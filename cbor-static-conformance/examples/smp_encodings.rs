@@ -4,7 +4,7 @@
 //! encoding of the firmware's shapes no fixture holds, built here.
 
 use cbor_static::Encode;
-use cbor_static_conformance::smp::{ErrorV1, ErrorV2, image, os, smp_only};
+use cbor_static_conformance::smp::{ErrorV1, ErrorV2, Outcome, image, os, smp_only};
 use serde::{Deserialize, Serialize};
 
 const VECTORS: &str = env!("SMP_VECTORS");
@@ -176,8 +176,8 @@ fn built() -> [Line<'static>; 6] {
                 issue: "JPHutchins/smp#81",
                 reason: "ImageEraseResponse\nrc\n  Extra inputs are not permitted",
             },
-            &encoded(&ImageEraseResponse { rc: Some(0) }),
-            |payload| refused::<ImageEraseResponse>(payload),
+            &encoded(&ErrorV1 { rc: 0, rsn: None }),
+            |payload| refused::<Outcome<ImageEraseResponse>>(payload),
         ),
         built_line(
             "built/os/task_statistics_read_response/repeated_names",

@@ -143,7 +143,7 @@ pub const fn distinct(layout: &Layout) -> bool {
     true
 }
 
-const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
+pub(crate) const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
     let name_at = place.name_at as usize;
     names
         .split_at(name_at + place.name_len as usize)
@@ -311,7 +311,7 @@ const fn other(layout: &Layout) -> bool {
 }
 
 /// Whether `name` is a `skip`ped or an `other` field's, which no key can match.
-const fn reserved(name: &[u8]) -> bool {
+pub(crate) const fn reserved(name: &[u8]) -> bool {
     named(name, &Key::Skipped) || named(name, &Key::Other)
 }
 
@@ -350,7 +350,7 @@ const fn names_from(layout: &Layout, head: &[u8], name: &[u8], index: usize) -> 
 }
 
 /// Whether `blob` holds `bytes` from `at`.
-const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
+pub(crate) const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
     match bytes.split_first() {
         None => true,
         Some((&byte, rest)) => at < blob.len() && blob[at] == byte && holds(blob, at + 1, rest),

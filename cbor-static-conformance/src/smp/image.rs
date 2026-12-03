@@ -246,24 +246,23 @@ pub enum SlotState {
 /// ```
 pub type ImageStatesReadRequest = super::Empty;
 
-/// Image erase's response: no fields, or, under `CONFIG_MCUMGR_SMP_LEGACY_RC_BEHAVIOUR` and in
-/// every Zephyr before v3.3, an `rc` of 0 (`img_mgmt.c:497-502`), which smp's class does not read
-/// (JPHutchins/smp#81).
+/// Image erase's response: no fields. Under `CONFIG_MCUMGR_SMP_LEGACY_RC_BEHAVIOUR`, and in every
+/// Zephyr before v3.3, success is an `rc` of 0 (`img_mgmt.c:497-502`), which smp's class does not
+/// read (JPHutchins/smp#81): through an [`Outcome`](super::Outcome), that is version 1's status.
 ///
 /// ```
+/// use cbor_static_conformance::smp::{ErrorV1, Outcome};
 /// use cbor_static_conformance::smp::image::ImageEraseResponse;
 ///
 /// let written = include_bytes!(concat!(env!("SMP_VECTORS"), "/image/image_erase_response/1.cbor"));
-/// assert_eq!(cbor_static::from_slice::<ImageEraseResponse>(written)?, ImageEraseResponse::default());
-/// assert_eq!(cbor_static::from_slice::<ImageEraseResponse>(b"\xa1\x62rc\x00")?.rc, Some(0));
+/// assert_eq!(cbor_static::from_slice::<ImageEraseResponse>(written)?, ImageEraseResponse {});
+/// assert_eq!(
+///     cbor_static::from_slice::<Outcome<ImageEraseResponse>>(b"\xa1\x62rc\x00")?,
+///     Outcome::ErrorV1(ErrorV1 { rc: 0, rsn: None })
+/// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Cbor, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cbor(length_first, deny_unknown_fields)]
-pub struct ImageEraseResponse {
-    #[cbor(skip_serializing_if = "Option::is_none")]
-    pub rc: Option<i64>,
-}
+pub type ImageEraseResponse = super::Empty;
 
 /// Set state of image's response: the states after the write, shaped as the read's response.
 ///

@@ -97,9 +97,17 @@ pub enum EnumForm {
     External,
     Index,
     CborTag,
-    Internal { tag: String },
-    Adjacent { tag: String, content: String },
-    Untagged,
+    Internal {
+        tag: String,
+    },
+    Adjacent {
+        tag: String,
+        content: String,
+    },
+    /// `by_keys`: map variants told apart by the keys a map holds.
+    Untagged {
+        by_keys: bool,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

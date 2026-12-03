@@ -54,6 +54,7 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
                 tag: None,
                 content: None,
                 untagged: false,
+                by_keys: false,
             },
             0,
         ) => Ok(EnumForm::External),
@@ -63,6 +64,7 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
                 tag: None,
                 content: None,
                 untagged: false,
+                by_keys: false,
             },
             all,
         ) if all == variants.len() => Ok(EnumForm::CborTag),
@@ -72,6 +74,7 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
                 tag: None,
                 content: None,
                 untagged: false,
+                by_keys: false,
             },
             0,
         ) => Ok(EnumForm::Index),
@@ -81,6 +84,7 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
                 tag: Some(tag),
                 content: None,
                 untagged: false,
+                by_keys: false,
             },
             0,
         ) => Ok(EnumForm::Internal { tag }),
@@ -90,6 +94,7 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
                 tag: Some(tag),
                 content: Some(content),
                 untagged: false,
+                by_keys: false,
             },
             0,
         ) => Ok(EnumForm::Adjacent { tag, content }),
@@ -99,15 +104,28 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
                 tag: None,
                 content: None,
                 untagged: true,
+                by_keys,
             },
             0,
-        ) => Ok(EnumForm::Untagged),
+        ) => Ok(EnumForm::Untagged { by_keys }),
+        (
+            FormAttrs {
+                by_keys: true,
+                untagged: false,
+                ..
+            },
+            _,
+        ) => Err(syn::Error::new(
+            Span::call_site(),
+            "cbor-static: `by_keys` goes on a `#[serde(untagged)]` enum",
+        )),
         (
             FormAttrs {
                 index: false,
                 tag: None,
                 content: None,
                 untagged: false,
+                by_keys: false,
             },
             _,
         ) => Err(syn::Error::new(
@@ -138,7 +156,7 @@ fn names_written(
     ) {
         (EnumForm::External | EnumForm::Internal { .. } | EnumForm::Adjacent { .. }, ..)
         | (_, None, None) => Ok(()),
-        (EnumForm::Index | EnumForm::CborTag | EnumForm::Untagged, _, renamed) => {
+        (EnumForm::Index | EnumForm::CborTag | EnumForm::Untagged { .. }, _, renamed) => {
             Err(syn::Error::new(
                 renamed.map_or_else(Span::call_site, |variant| variant.ident.span()),
                 "cbor-static: an `index`, `cbor_tag` or untagged enum writes no variant names, \
@@ -220,7 +238,7 @@ fn tag_keys(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
         | EnumForm::Index
         | EnumForm::CborTag
         | EnumForm::Adjacent { .. }
-        | EnumForm::Untagged => Ok(()),
+        | EnumForm::Untagged { .. } => Ok(()),
     }
 }
 

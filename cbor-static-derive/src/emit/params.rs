@@ -34,6 +34,11 @@ pub fn params(item: &Item) -> Params {
 /// as serde bounds them, and for `Decode`, the input lifetime `'de`, outliving the item's own.
 pub fn codec_generics(item: &Item, which: Trait) -> Generics {
     match which {
+        Trait::Encode if super::by_keys::reads_decoder(item) => bounded(
+            item,
+            &quote!(::cbor_static::Encode + ::cbor_static::Decode<'static>),
+            None,
+        ),
         Trait::Encode => bounded(item, &quote!(::cbor_static::Encode), None),
         Trait::Decode => bounded(
             item,

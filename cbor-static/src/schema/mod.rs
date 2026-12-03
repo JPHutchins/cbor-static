@@ -266,6 +266,9 @@ pub unsafe trait Decode<'de>: Sized {
     /// As [`Encode::CHOICE`].
     #[doc(hidden)]
     const CHOICE: Option<Choice<DecKind>> = None;
+    /// Whether `Self` is a map-form struct that rejects the keys it does not name.
+    #[doc(hidden)]
+    const DENIES_UNKNOWN: bool = false;
 }
 
 /// A byte array or vector's byte-string encoding, which a field selects with `#[cbor(bytes)]`;
