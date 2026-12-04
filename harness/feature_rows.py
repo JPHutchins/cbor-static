@@ -658,6 +658,14 @@ FEATURES: Final = (
 		(EMBEDDED_IO,),
 	),
 	Feature(
+		"`embedded-io` `from_buf_reader`",
+		"embedded_io_buffered",
+		"struct",
+		("cbor_static::streams::consumed::<!>",),
+		"roundtrip_embedded_io_buffered",
+		(EMBEDDED_IO,),
+	),
+	Feature(
 		"`to_slice_indefinite`",
 		"indefinite",
 		"struct",

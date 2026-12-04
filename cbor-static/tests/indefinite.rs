@@ -231,12 +231,29 @@ fn an_encode_error_is_reported_at_the_bytes_written_before_it() {
     );
 }
 
-#[cfg(feature = "std")]
+#[cfg(feature = "embedded-io")]
 #[test]
 fn a_writer_takes_the_encoding_a_byte_at_a_time() {
+    let mut out = [0u8; 64];
+    let value = [Group { group: 1, rc: 2 }; 2];
+    let written = cbor_static::embedded_io::to_writer_indefinite(
+        &value,
+        &mut out.as_mut_slice(),
+        &mut [0u8; 1],
+    )
+    .ok();
+    assert_eq!(
+        written.map(|len| out[..len].to_vec()),
+        Some(indefinite(&value))
+    );
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn a_std_writer_takes_the_whole_encoding() {
     let mut out = Vec::new();
     let value = [Group { group: 1, rc: 2 }; 2];
-    let written = cbor_static::io::to_writer_indefinite(&value, &mut out, &mut [0u8; 1]).ok();
+    let written = cbor_static::io::to_writer_indefinite(&value, &mut out).ok();
     assert_eq!(written, Some(out.len()));
     assert_eq!(out, indefinite(&value));
 }

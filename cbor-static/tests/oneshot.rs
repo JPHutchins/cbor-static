@@ -75,3 +75,32 @@ fn an_item_longer_than_the_indefinite_scratch_is_too_small_only_in_one_shot() {
         }
     );
 }
+
+/// `std::io`'s writers encode through an 8 KiB buffer on the stack, which the one-shot drain fills
+/// only with whole items: an item longer than that is too small only in one shot.
+#[cfg(feature = "std")]
+fn a_std_write_of_a_string_item_of(len: usize) -> Result<usize, Option<(ErrorKind, u32)>> {
+    cbor_static::io::to_writer(&"a".repeat(len), &mut Vec::new()).map_err(|error| match error {
+        cbor_static::IoError::Cbor(error) => Some((error.kind, error.offset)),
+        cbor_static::IoError::Io(_) => None,
+    })
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn an_item_as_long_as_the_std_scratch_is_written() {
+    assert_eq!(a_std_write_of_a_string_item_of(8 * 1024 - 3), Ok(8 * 1024));
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn an_item_longer_than_the_std_scratch_is_too_small_only_in_one_shot() {
+    assert_eq!(
+        a_std_write_of_a_string_item_of(8 * 1024 - 2),
+        if cfg!(cbor_static_oneshot) {
+            Err(Some((ErrorKind::BufferTooSmall, 0)))
+        } else {
+            Ok(8 * 1024 + 1)
+        }
+    );
+}

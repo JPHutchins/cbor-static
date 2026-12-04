@@ -1,33 +1,33 @@
 #![deny(unsafe_code)]
-//! Encoding to and decoding from [`std::io::Write`] and [`std::io::Read`] (#5 Q16).
+//! Encoding to [`std::io::Write`] and decoding from [`std::io::BufRead`] (#5 Q16).
 
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, Write};
 
 use crate::schema::{Decode, Encode};
-use crate::streams::IoError;
+use crate::streams::{Buffered, IoError};
 
-/// Encodes `value` to `writer` through the scratch `buf`, returning the bytes written. Nothing is
-/// flushed.
+/// Encodes `value` to `writer`, returning the bytes written. Nothing is flushed.
 ///
 /// ```
 /// let mut out = Vec::new();
-/// assert_eq!(cbor_static::io::to_writer(&[1u8, 2], &mut out, &mut [0u8; 2])?, 3);
+/// assert_eq!(cbor_static::io::to_writer(&[1u8, 2], &mut out)?, 3);
 /// assert_eq!(out, b"\x82\x01\x02");
 /// # Ok::<(), cbor_static::IoError<std::io::Error>>(())
 /// ```
 ///
 /// # Errors
 /// [`IoError::Io`] for the writer's error, [`std::io::ErrorKind::WriteZero`] included.
-/// [`IoError::Cbor`] as [`crate::Encoder::resume`], or with [`crate::ErrorKind::BufferTooSmall`]
-/// for an empty `buf`.
+/// [`IoError::Cbor`] as [`crate::Encoder::resume`]. In one-shot builds
+/// (`--cfg cbor_static_oneshot`), whose encoder moves an item whole,
+/// [`crate::ErrorKind::BufferTooSmall`] also for an item longer than the buffer it is encoded
+/// through on its way to `writer`.
 pub fn to_writer<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
-    buf: &mut [u8],
 ) -> Result<usize, IoError<io::Error>> {
     use crate::streams::encoded;
 
-    encoded(value, buf, &mut |part, _| {
+    encoded(value, &mut [0; SCRATCH], &mut |part, _| {
         writer.write_all(part).map_err(IoError::Io)
     })
 }
@@ -37,7 +37,7 @@ pub fn to_writer<T: Encode, W: Write>(
 ///
 /// ```
 /// let mut out = Vec::new();
-/// assert_eq!(cbor_static::io::to_writer_indefinite(&[[1u8]], &mut out, &mut [0u8; 2])?, 5);
+/// assert_eq!(cbor_static::io::to_writer_indefinite(&[[1u8]], &mut out)?, 5);
 /// assert_eq!(out, b"\x9f\x9f\x01\xff\xff");
 /// # Ok::<(), cbor_static::IoError<std::io::Error>>(())
 /// ```
@@ -47,50 +47,78 @@ pub fn to_writer<T: Encode, W: Write>(
 pub fn to_writer_indefinite<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
-    buf: &mut [u8],
 ) -> Result<usize, IoError<io::Error>> {
     use crate::streams::encoded_indefinite;
 
-    encoded_indefinite(value, buf, &mut |part, _| {
+    encoded_indefinite(value, &mut [0; SCRATCH], &mut |part, _| {
         writer.write_all(part).map_err(IoError::Io)
     })
 }
 
-/// Decodes one item from `reader` through the scratch `buf`, returning it with the rest of the
-/// last read: the start of the next item of an RFC 8742 sequence. Nothing past that read is read.
+/// Decodes one item from `reader`, consuming only its bytes, so the rest of an RFC 8742 sequence
+/// stays in `reader` for the next call.
 ///
 /// ```
-/// let mut reader = std::io::Cursor::new(b"\x01\x19\x01\xf4");
-/// let mut buf = [0u8; 8];
-/// let (first, rest) = cbor_static::io::from_reader::<u16, _>(&mut reader, &mut buf)?;
-/// assert_eq!((first, rest), (1, b"\x19\x01\xf4".as_slice()));
+/// let mut reader = b"\x01\x19\x01\xf4".as_slice();
+/// assert_eq!(cbor_static::io::from_reader::<u16, _>(&mut reader)?, 1);
+/// assert_eq!(cbor_static::io::from_reader::<u16, _>(&mut reader)?, 500);
+/// assert!(reader.is_empty());
 /// # Ok::<(), cbor_static::IoError<std::io::Error>>(())
 /// ```
 ///
-/// A type that borrows its input can't be read:
+/// A reader that isn't buffered, such as a [`std::fs::File`], is wrapped in one
+/// [`std::io::BufReader`] that every call reads through, since what it reads ahead stays in it;
+/// one that isn't wrapped doesn't compile:
+///
+/// ```
+/// let mut reader = std::io::BufReader::new(std::io::repeat(0x07));
+/// assert_eq!(cbor_static::io::from_reader::<u8, _>(&mut reader)?, 7);
+/// # Ok::<(), cbor_static::IoError<std::io::Error>>(())
+/// ```
+///
+/// ```compile_fail,E0277
+/// let _ = cbor_static::io::from_reader::<u8, _>(&mut std::io::repeat(0x07));
+/// ```
+///
+/// Nor does a type that borrows its input:
 ///
 /// ```compile_fail
-/// let mut reader = std::io::Cursor::new(b"\x61a");
-/// let _ = cbor_static::io::from_reader::<&str, _>(&mut reader, &mut [0u8; 4]);
+/// let mut reader = b"\x61a".as_slice();
+/// let _ = cbor_static::io::from_reader::<&str, _>(&mut reader);
 /// ```
 ///
 /// # Errors
 /// [`IoError::Io`] for the reader's error, save [`std::io::ErrorKind::Interrupted`], which is
 /// retried. [`IoError::Cbor`] as [`crate::Decoder::feed`], or with
 /// [`crate::ErrorKind::UnexpectedEnd`] at the bytes read when the reader ends first, offset 0 for
-/// an empty stream, or [`crate::ErrorKind::BufferTooSmall`] for an empty `buf`.
-pub fn from_reader<'b, T: for<'de> Decode<'de>, R: Read>(
+/// an empty stream. After an error, how much of the item `reader` has given up is unspecified.
+pub fn from_reader<T: for<'de> Decode<'de>, R: BufRead>(
     reader: &mut R,
-    buf: &'b mut [u8],
-) -> Result<(T, &'b [u8]), IoError<io::Error>> {
-    use crate::streams::decoded;
+) -> Result<T, IoError<io::Error>> {
+    use crate::streams::buffered;
 
-    decoded(buf, &mut |chunk| {
+    buffered(&mut Retried(reader))
+}
+
+/// A reader whose interrupted fills are retried.
+struct Retried<'r, R>(&'r mut R);
+
+impl<R: BufRead> Buffered<io::Error> for Retried<'_, R> {
+    fn fill(&mut self) -> Result<&[u8], io::Error> {
         loop {
-            match reader.read(chunk) {
+            match self.0.fill_buf() {
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                read => return read,
+                Err(error) => return Err(error),
+                Ok([]) => return Ok(&[]),
+                Ok(_) => return self.0.fill_buf(),
             }
         }
-    })
+    }
+
+    fn consume(&mut self, used: usize) {
+        self.0.consume(used);
+    }
 }
+
+/// The bytes encoded at a time on their way to the writer.
+const SCRATCH: usize = 8 * 1024;

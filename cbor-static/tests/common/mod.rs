@@ -101,18 +101,19 @@ where
 }
 
 #[cfg(any(feature = "embedded-io", feature = "std"))]
-/// R-206: `value` written through every scratch buffer size up to 64 is `bytes`, and `bytes` read
-/// through each is `value`, over `embedded-io` and `std::io`.
+/// R-206: `value` written through every scratch buffer size up to 64 over `embedded-io`, or once
+/// over `std::io`, is `bytes`; and `bytes` read through each scratch size over `embedded-io`, or
+/// through a `BufReader` holding that many bytes over `std::io`, is `value`.
 pub fn streamed<T>(value: &T, bytes: &[u8])
 where
     T: Encode + for<'de> Decode<'de> + PartialEq + Debug,
 {
     for size in (1..=64).filter(|size| !cfg!(miri) || [1, 2, 9, 64].contains(size)) {
-        let mut scratch = vec![0u8; size];
         #[cfg(feature = "embedded-io")]
         {
             use cbor_static::embedded_io::{from_reader, to_writer};
 
+            let mut scratch = vec![0u8; size];
             let mut out = vec![0u8; bytes.len()];
             assert_eq!(
                 to_writer(value, &mut out.as_mut_slice(), &mut scratch),
@@ -130,22 +131,29 @@ where
         }
         #[cfg(feature = "std")]
         {
-            use cbor_static::io::{from_reader, to_writer};
-
-            let mut out = Vec::new();
+            let mut reader = std::io::BufReader::with_capacity(size, bytes);
             assert_eq!(
-                to_writer(value, &mut out, &mut scratch).ok(),
-                Some(bytes.len()),
-                "std write through {size}"
+                cbor_static::io::from_reader::<T, _>(&mut reader)
+                    .ok()
+                    .as_ref(),
+                Some(value),
+                "std read through {size}"
             );
-            assert_eq!(out, bytes, "std write through {size}");
-            let (read, rest) = from_reader::<T, _>(&mut &*bytes, &mut scratch).expect("std read");
-            assert_eq!(
-                (&read, rest),
-                (value, [].as_slice()),
+            assert!(
+                std::io::BufRead::fill_buf(&mut reader).is_ok_and(<[u8]>::is_empty),
                 "std read through {size}"
             );
         }
+    }
+    #[cfg(feature = "std")]
+    {
+        let mut out = Vec::new();
+        assert_eq!(
+            cbor_static::io::to_writer(value, &mut out).ok(),
+            Some(bytes.len()),
+            "std write"
+        );
+        assert_eq!(out, bytes, "std write");
     }
 }
 
