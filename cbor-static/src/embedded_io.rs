@@ -1,10 +1,11 @@
 #![deny(unsafe_code)]
-//! Encoding to and decoding from `embedded-io` 0.7's blocking [`Write`] and [`Read`] (#5 Q16).
+//! Encoding to and decoding from `embedded-io` 0.7's blocking [`Write`], [`Read`] and
+//! [`BufRead`] (#5 Q16).
 
-use ::embedded_io::{Read, Write};
+use ::embedded_io::{BufRead, Read, Write};
 
 use crate::schema::{Decode, Encode};
-use crate::streams::IoError;
+use crate::streams::{Buffered, IoError};
 
 /// Encodes `value` to `writer` through the scratch `buf`, returning the bytes written. Nothing is
 /// flushed.
@@ -110,4 +111,55 @@ pub fn from_reader<'b, T: for<'de> Decode<'de>, R: Read>(
     use crate::streams::decoded;
 
     decoded(buf, &mut |chunk| reader.read(chunk))
+}
+
+/// Decodes one item from `reader`, consuming only its bytes, so the rest of an RFC 8742 sequence
+/// stays in `reader` for the next call.
+///
+/// ```
+/// let mut reader = b"\x82\x01\x02\x63abc".as_slice();
+/// assert_eq!(
+///     cbor_static::embedded_io::from_buf_reader::<(u8, u8), _>(&mut reader)?,
+///     (1, 2)
+/// );
+/// assert_eq!(reader, b"\x63abc");
+/// # Ok::<(), cbor_static::IoError<core::convert::Infallible>>(())
+/// ```
+///
+/// A reader that is only [`Read`] doesn't compile:
+///
+/// ```compile_fail,E0277
+/// struct Unbuffered;
+///
+/// impl embedded_io::ErrorType for Unbuffered {
+///     type Error = core::convert::Infallible;
+/// }
+///
+/// impl embedded_io::Read for Unbuffered {
+///     fn read(&mut self, _: &mut [u8]) -> Result<usize, Self::Error> {
+///         Ok(0)
+///     }
+/// }
+///
+/// let _ = cbor_static::embedded_io::from_buf_reader::<u8, _>(&mut Unbuffered);
+/// ```
+///
+/// # Errors
+/// As [`from_reader`], but for a buffer too small.
+pub fn from_buf_reader<T: for<'de> Decode<'de>, R: BufRead>(
+    reader: &mut R,
+) -> Result<T, IoError<R::Error>> {
+    use crate::streams::buffered;
+
+    buffered(reader)
+}
+
+impl<R: BufRead> Buffered<R::Error> for R {
+    fn fill(&mut self) -> Result<&[u8], R::Error> {
+        self.fill_buf()
+    }
+
+    fn consume(&mut self, used: usize) {
+        BufRead::consume(self, used);
+    }
 }

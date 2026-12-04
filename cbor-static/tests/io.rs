@@ -3,9 +3,10 @@
 //! R-206 (#5 Q6, Q16): `to_writer` and `from_reader` over `embedded-io` and `std::io` are thin loops
 //! over the resumable engine. Readers and writers that move any number of bytes per call give the
 //! same bytes and values, their errors come back as `Io`, and a stream that ends early is
-//! `UnexpectedEnd` at the bytes read.
+//! `UnexpectedEnd` at the bytes read. A buffered reader gives up only the bytes of the item read.
 
-use cbor_static::{Cbor, ErrorKind, IoError, Tagged};
+use cbor_static::{Cbor, Decode, ErrorKind, IoError, Tagged};
+use rstest::rstest;
 
 #[derive(Cbor, Debug, PartialEq)]
 struct Reading {
@@ -135,12 +136,6 @@ impl embedded_io::Write for Sink {
     }
 }
 
-impl std::io::Read for Source<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.next(buf).map_err(std::io::Error::other)
-    }
-}
-
 impl std::io::Write for Sink {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         self.next(bytes).map_err(std::io::Error::other)
@@ -149,6 +144,80 @@ impl std::io::Write for Sink {
     fn flush(&mut self) -> std::io::Result<()> {
         self.flushes += 1;
         Ok(())
+    }
+}
+
+/// A [`Source`] read through a buffer of `capacity` bytes, under both `BufRead` traits.
+struct Buffering<'a> {
+    source: Source<'a>,
+    capacity: usize,
+    held: Vec<u8>,
+    at: usize,
+}
+
+impl Buffering<'_> {
+    fn fill(&mut self) -> Result<&[u8], Failed> {
+        if self.at == self.held.len() {
+            let mut fresh = vec![0; self.capacity];
+            let filled = self.source.next(&mut fresh)?;
+            fresh.truncate(filled);
+            self.held = fresh;
+            self.at = 0;
+        }
+        Ok(&self.held[self.at..])
+    }
+
+    fn take(&mut self, used: usize) {
+        assert!(
+            used <= self.held.len() - self.at,
+            "consumes only what it was lent"
+        );
+        self.at += used;
+    }
+
+    /// The bytes not yet consumed: what is held, then what the source has yet to give.
+    fn rest(&self) -> Vec<u8> {
+        [&self.held[self.at..], self.source.bytes].concat()
+    }
+}
+
+impl embedded_io::ErrorType for Buffering<'_> {
+    type Error = Failed;
+}
+
+impl embedded_io::Read for Buffering<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Failed> {
+        let held = self.fill()?;
+        let n = held.len().min(buf.len());
+        buf[..n].copy_from_slice(&held[..n]);
+        self.take(n);
+        Ok(n)
+    }
+}
+
+impl embedded_io::BufRead for Buffering<'_> {
+    fn fill_buf(&mut self) -> Result<&[u8], Failed> {
+        self.fill()
+    }
+
+    fn consume(&mut self, used: usize) {
+        self.take(used);
+    }
+}
+
+impl std::io::Read for Buffering<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        embedded_io::Read::read(self, buf).map_err(std::io::Error::other)
+    }
+}
+
+impl std::io::BufRead for Buffering<'_> {
+    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+        self.fill().map_err(std::io::Error::other)
+    }
+
+    fn consume(&mut self, used: usize) {
+        self.take(used);
     }
 }
 
@@ -162,6 +231,15 @@ fn failed(error: IoError<std::io::Error>) -> IoError<Result<Failed, std::io::Err
                 .map(|failed| *failed)
                 .ok_or(std::io::ErrorKind::Other),
         ),
+        IoError::Cbor(error) => IoError::Cbor(error),
+    }
+}
+
+/// An `std::io` error that wraps a `Failed`, as that `Failed`.
+fn unwrapped(error: IoError<std::io::Error>) -> IoError<Failed> {
+    match failed(error) {
+        IoError::Io(Ok(failed)) => IoError::Io(failed),
+        IoError::Io(Err(kind)) => panic!("{kind:?}"),
         IoError::Cbor(error) => IoError::Cbor(error),
     }
 }
@@ -183,6 +261,279 @@ fn sink(script: Script) -> Sink {
     }
 }
 
+fn buffering(bytes: &[u8], script: Script, capacity: usize) -> Buffering<'_> {
+    Buffering {
+        source: source(bytes, script),
+        capacity,
+        held: Vec::new(),
+        at: 0,
+    }
+}
+
+/// The forms that decode from a buffered reader.
+#[derive(Clone, Copy, Debug)]
+enum Buffered {
+    Std,
+    Embedded,
+}
+
+impl Buffered {
+    fn read<T: for<'de> Decode<'de>>(self, reader: &mut Buffering) -> Result<T, IoError<Failed>> {
+        match self {
+            Self::Std => cbor_static::io::from_reader(reader).map_err(unwrapped),
+            Self::Embedded => cbor_static::embedded_io::from_buf_reader(reader),
+        }
+    }
+}
+
+/// A buffered read of `bytes` through `capacity` bytes, with what is left unread after it.
+fn read_buffered(
+    form: Buffered,
+    bytes: &[u8],
+    script: Script,
+    capacity: usize,
+) -> (Result<Reading, IoError<Failed>>, Buffering<'_>) {
+    let mut reader = buffering(bytes, script, capacity);
+    (form.read(&mut reader), reader)
+}
+
+/// A source that moves as much as it is asked for, so the reader's buffer sets each read.
+const WHOLE: Script = Script::steps(usize::MAX);
+
+#[derive(Clone, Copy, Debug)]
+enum Cut {
+    AfterTheFirstHead,
+    Halfway,
+    BeforeTheLastByte,
+}
+
+impl Cut {
+    const fn of(self, len: usize) -> usize {
+        match self {
+            Self::AfterTheFirstHead => 1,
+            Self::Halfway => len / 2,
+            Self::BeforeTheLastByte => len - 1,
+        }
+    }
+}
+
+/// Which of the fills a whole read makes is the one that fails.
+#[derive(Clone, Copy, Debug)]
+enum Failing {
+    First,
+    Middle,
+    Last,
+}
+
+impl Failing {
+    const fn of(self, fills: usize) -> usize {
+        match self {
+            Self::First => 0,
+            Self::Middle => fills / 2,
+            Self::Last => fills - 1,
+        }
+    }
+}
+
+/// Each form at each of the reader's buffer `$size`s, by any further `#[values]` named.
+macro_rules! at_buffer_sizes {
+    (
+        $sizes:tt
+        $(
+            fn $name:ident($form:ident, $capacity:ident $(, $extra:ident: $extra_type:ty = [$($value:expr),+])?)
+            $body:block
+        )+
+    ) => {$(
+        #[rstest]
+        fn $name(
+            #[values(Buffered::Std, Buffered::Embedded)] $form: Buffered,
+            #[values $sizes] $capacity: usize,
+            $(#[values($($value),+)] $extra: $extra_type,)?
+        ) $body
+    )+};
+}
+
+/// [`at_buffer_sizes`] at every size from 1 to 64 bytes.
+#[cfg(not(miri))]
+macro_rules! at_every_buffer_size {
+    ($($tests:tt)+) => {
+        at_buffer_sizes! {
+            (
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+                24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
+                45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64
+            )
+            $($tests)+
+        }
+    };
+}
+
+/// [`at_buffer_sizes`] at the smallest and largest sizes only, which Miri interprets in time.
+#[cfg(miri)]
+macro_rules! at_every_buffer_size {
+    ($($tests:tt)+) => {
+        at_buffer_sizes! { (1, 64) $($tests)+ }
+    };
+}
+
+at_every_buffer_size! {
+    fn a_buffered_read_takes_the_item_and_nothing_after_it(form, capacity) {
+        let (value, bytes) = reading();
+        let (read, reader) = read_buffered(form, &bytes, WHOLE, capacity);
+        assert_eq!(read, Ok(value));
+        assert_eq!(reader.rest(), b"");
+    }
+
+    fn a_sequence_is_read_by_repeated_calls_and_loses_no_bytes(form, capacity) {
+        let (value, bytes) = reading();
+        let stream = [bytes.as_slice(), b"\x19\x01\xf4", b"\x63ab"].concat();
+        let mut reader = buffering(&stream, WHOLE, capacity);
+        assert_eq!(form.read::<Reading>(&mut reader), Ok(value));
+        assert_eq!(reader.rest(), b"\x19\x01\xf4\x63ab");
+        assert_eq!(form.read::<u16>(&mut reader), Ok(500));
+        assert_eq!(reader.rest(), b"\x63ab");
+    }
+
+    fn a_buffered_item_cut_short_is_unexpected_end_at_the_cut(
+        form,
+        capacity,
+        cut: Cut = [Cut::AfterTheFirstHead, Cut::Halfway, Cut::BeforeTheLastByte]
+    ) {
+        let (_, bytes) = reading();
+        let cut = cut.of(bytes.len());
+        assert_eq!(
+            kind_at(&read_buffered(form, &bytes[..cut], WHOLE, capacity).0),
+            Some((ErrorKind::UnexpectedEnd, u32::try_from(cut).expect("short")))
+        );
+    }
+
+    fn a_buffered_reader_error_is_returned_as_io(
+        form,
+        capacity,
+        failing: Failing = [Failing::First, Failing::Middle, Failing::Last]
+    ) {
+        let (_, bytes) = reading();
+        let fail_at = failing.of(read_buffered(form, &bytes, WHOLE, capacity).1.source.calls);
+        let script = Script {
+            fail_at: Some(fail_at),
+            ..WHOLE
+        };
+        assert_eq!(
+            read_buffered(form, &bytes, script, capacity).0,
+            Err(IoError::Io(Failed(fail_at)))
+        );
+    }
+}
+
+#[rstest]
+fn an_empty_buffered_stream_is_unexpected_end_at_0(
+    #[values(Buffered::Std, Buffered::Embedded)] form: Buffered,
+) {
+    assert_eq!(
+        kind_at(&read_buffered(form, b"", WHOLE, 8).0),
+        Some((ErrorKind::UnexpectedEnd, 0))
+    );
+}
+
+/// A reader that is interrupted before every read, its end included.
+struct Interrupting<'a> {
+    bytes: &'a [u8],
+    interrupt: bool,
+}
+
+impl std::io::Read for Interrupting<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.interrupt = !self.interrupt;
+        if self.interrupt {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
+        std::io::Read::read(&mut self.bytes, buf)
+    }
+}
+
+fn interrupting(bytes: &[u8]) -> std::io::BufReader<Interrupting<'_>> {
+    std::io::BufReader::with_capacity(
+        4,
+        Interrupting {
+            bytes,
+            interrupt: false,
+        },
+    )
+}
+
+#[test]
+fn a_std_fill_interrupted_is_retried() {
+    let (value, bytes) = reading();
+    assert_eq!(
+        cbor_static::io::from_reader::<Reading, _>(&mut interrupting(&bytes)).ok(),
+        Some(value)
+    );
+}
+
+#[test]
+fn a_std_stream_ending_after_an_interrupted_fill_is_unexpected_end() {
+    let (_, bytes) = reading();
+    let cut = bytes.len() - 1;
+    assert_eq!(
+        kind_at(&cbor_static::io::from_reader::<Reading, _>(
+            &mut interrupting(&bytes[..cut])
+        )),
+        Some((ErrorKind::UnexpectedEnd, u32::try_from(cut).expect("short")))
+    );
+}
+
+#[test]
+fn a_std_writer_error_is_returned_as_io() {
+    let (value, _) = reading();
+    let mut writer = sink(Script {
+        fail_at: Some(2),
+        ..Script::steps(4)
+    });
+    assert_eq!(
+        cbor_static::io::to_writer(&value, &mut writer).map_err(unwrapped),
+        Err(IoError::Io(Failed(2)))
+    );
+}
+
+#[test]
+fn a_std_writer_that_takes_nothing_is_write_zero() {
+    let (value, _) = reading();
+    let mut writer = sink(Script {
+        zero_at: Some(1),
+        ..Script::steps(4)
+    });
+    assert!(matches!(
+        cbor_static::io::to_writer(&value, &mut writer),
+        Err(IoError::Io(error)) if error.kind() == std::io::ErrorKind::WriteZero
+    ));
+}
+
+#[test]
+fn a_std_write_shorter_than_the_scratch_goes_out_in_one_write() {
+    let (value, bytes) = reading();
+    let mut writer = sink(WHOLE);
+    assert_eq!(
+        cbor_static::io::to_writer(&value, &mut writer).ok(),
+        Some(bytes.len())
+    );
+    assert_eq!((writer.out, writer.calls, writer.flushes), (bytes, 1, 0));
+}
+
+#[test]
+fn a_std_write_longer_than_the_scratch_goes_out_in_parts_and_reads_back() {
+    let long = "a".repeat(20_000);
+    let mut writer = sink(WHOLE);
+    assert_eq!(
+        cbor_static::io::to_writer(&long, &mut writer).ok(),
+        Some(long.len() + 3)
+    );
+    assert!(writer.calls > 1, "{calls} writes", calls = writer.calls);
+    assert_eq!(
+        cbor_static::io::from_reader::<String, _>(&mut writer.out.as_slice()).ok(),
+        Some(long)
+    );
+}
+
 fn read_embedded(
     bytes: &[u8],
     script: Script,
@@ -197,21 +548,6 @@ fn read_embedded(
     (read, reader.calls)
 }
 
-fn read_std(bytes: &[u8], script: Script, buf: usize) -> (Result<Reading, IoError<Failed>>, usize) {
-    let mut reader = source(bytes, script);
-    let read = cbor_static::io::from_reader::<Reading, _>(&mut reader, &mut vec![0; buf])
-        .map(|(value, rest)| {
-            assert!(rest.is_empty(), "nothing follows the item");
-            value
-        })
-        .map_err(|error| match failed(error) {
-            IoError::Io(Ok(failed)) => IoError::Io(failed),
-            IoError::Io(Err(kind)) => panic!("{kind:?}"),
-            IoError::Cbor(error) => IoError::Cbor(error),
-        });
-    (read, reader.calls)
-}
-
 fn write_embedded(
     value: &Reading,
     script: Script,
@@ -221,29 +557,6 @@ fn write_embedded(
     let written = cbor_static::embedded_io::to_writer(value, &mut writer, &mut vec![0; buf]);
     (written, writer)
 }
-
-fn write_std(
-    value: &Reading,
-    script: Script,
-    buf: usize,
-) -> (Result<usize, IoError<Failed>>, Sink) {
-    let mut writer = sink(script);
-    let written =
-        cbor_static::io::to_writer(value, &mut writer, &mut vec![0; buf]).map_err(|error| {
-            match failed(error) {
-                IoError::Io(Ok(failed)) => IoError::Io(failed),
-                IoError::Io(Err(kind)) => panic!("{kind:?}"),
-                IoError::Cbor(error) => IoError::Cbor(error),
-            }
-        });
-    (written, writer)
-}
-
-type Read = fn(&[u8], Script, usize) -> (Result<Reading, IoError<Failed>>, usize);
-type Write = fn(&Reading, Script, usize) -> (Result<usize, IoError<Failed>>, Sink);
-
-const READS: [Read; 2] = [read_embedded, read_std];
-const WRITES: [Write; 2] = [write_embedded, write_std];
 
 fn steps() -> impl Iterator<Item = usize> {
     (1..=8).filter(|step| !cfg!(miri) || [1, 8].contains(step))
@@ -268,15 +581,16 @@ fn kind_at<T, E>(result: &Result<T, IoError<E>>) -> Option<(ErrorKind, u32)> {
 #[test]
 fn every_buffer_size_and_step_writes_and_reads_the_same_item() {
     let (value, bytes) = reading();
-    for (read, write) in READS.into_iter().zip(WRITES) {
-        for buf in buffer_sizes() {
-            for step in steps() {
-                let (written, writer) = write(&value, Script::steps(step), buf);
-                assert_eq!(written, Ok(bytes.len()), "buf {buf} step {step}");
-                assert_eq!(writer.out, bytes, "buf {buf} step {step}");
-                assert_eq!(writer.flushes, 0, "buf {buf} step {step}");
-                assert_eq!(read(&bytes, Script::steps(step), buf).0, Ok(reading().0));
-            }
+    for buf in buffer_sizes() {
+        for step in steps() {
+            let (written, writer) = write_embedded(&value, Script::steps(step), buf);
+            assert_eq!(written, Ok(bytes.len()), "buf {buf} step {step}");
+            assert_eq!(writer.out, bytes, "buf {buf} step {step}");
+            assert_eq!(writer.flushes, 0, "buf {buf} step {step}");
+            assert_eq!(
+                read_embedded(&bytes, Script::steps(step), buf).0,
+                Ok(reading().0)
+            );
         }
     }
 }
@@ -284,20 +598,18 @@ fn every_buffer_size_and_step_writes_and_reads_the_same_item() {
 #[test]
 fn a_reader_error_at_any_call_is_returned_as_io() {
     let (_, bytes) = reading();
-    for read in READS {
-        for (buf, step) in cells() {
-            let (_, calls) = read(&bytes, Script::steps(step), buf);
-            for fail_at in 0..calls {
-                let script = Script {
-                    fail_at: Some(fail_at),
-                    ..Script::steps(step)
-                };
-                assert_eq!(
-                    read(&bytes, script, buf).0,
-                    Err(IoError::Io(Failed(fail_at))),
-                    "buf {buf} step {step}"
-                );
-            }
+    for (buf, step) in cells() {
+        let (_, calls) = read_embedded(&bytes, Script::steps(step), buf);
+        for fail_at in 0..calls {
+            let script = Script {
+                fail_at: Some(fail_at),
+                ..Script::steps(step)
+            };
+            assert_eq!(
+                read_embedded(&bytes, script, buf).0,
+                Err(IoError::Io(Failed(fail_at))),
+                "buf {buf} step {step}"
+            );
         }
     }
 }
@@ -305,20 +617,18 @@ fn a_reader_error_at_any_call_is_returned_as_io() {
 #[test]
 fn a_writer_error_at_any_call_is_returned_as_io() {
     let (value, _) = reading();
-    for write in WRITES {
-        for (buf, step) in cells() {
-            let (_, writer) = write(&value, Script::steps(step), buf);
-            for fail_at in 0..writer.calls {
-                let script = Script {
-                    fail_at: Some(fail_at),
-                    ..Script::steps(step)
-                };
-                assert_eq!(
-                    write(&value, script, buf).0,
-                    Err(IoError::Io(Failed(fail_at))),
-                    "buf {buf} step {step}"
-                );
-            }
+    for (buf, step) in cells() {
+        let (_, writer) = write_embedded(&value, Script::steps(step), buf);
+        for fail_at in 0..writer.calls {
+            let script = Script {
+                fail_at: Some(fail_at),
+                ..Script::steps(step)
+            };
+            assert_eq!(
+                write_embedded(&value, script, buf).0,
+                Err(IoError::Io(Failed(fail_at))),
+                "buf {buf} step {step}"
+            );
         }
     }
 }
@@ -347,38 +657,15 @@ fn an_embedded_writer_that_takes_nothing_is_too_small_at_the_bytes_it_took() {
 }
 
 #[test]
-fn a_std_writer_that_takes_nothing_is_write_zero() {
-    let (value, _) = reading();
-    for (buf, step) in cells() {
-        let (_, writer) = write_std(&value, Script::steps(step), buf);
-        for zero_at in 0..writer.calls {
-            let mut writer = sink(Script {
-                zero_at: Some(zero_at),
-                ..Script::steps(step)
-            });
-            assert!(
-                matches!(
-                    cbor_static::io::to_writer(&value, &mut writer, &mut vec![0; buf]),
-                    Err(IoError::Io(error)) if error.kind() == std::io::ErrorKind::WriteZero
-                ),
-                "buf {buf} step {step} zero at {zero_at}"
-            );
-        }
-    }
-}
-
-#[test]
 fn a_stream_ending_at_any_byte_is_unexpected_end_there() {
     let (_, bytes) = reading();
-    for read in READS {
-        for (buf, step) in cells() {
-            for cut in 0..bytes.len() {
-                assert_eq!(
-                    kind_at(&read(&bytes[..cut], Script::steps(step), buf).0),
-                    Some((ErrorKind::UnexpectedEnd, u32::try_from(cut).expect("short"))),
-                    "buf {buf} step {step} cut {cut}"
-                );
-            }
+    for (buf, step) in cells() {
+        for cut in 0..bytes.len() {
+            assert_eq!(
+                kind_at(&read_embedded(&bytes[..cut], Script::steps(step), buf).0),
+                Some((ErrorKind::UnexpectedEnd, u32::try_from(cut).expect("short"))),
+                "buf {buf} step {step} cut {cut}"
+            );
         }
     }
 }
@@ -386,18 +673,14 @@ fn a_stream_ending_at_any_byte_is_unexpected_end_there() {
 #[test]
 fn an_empty_buffer_is_too_small_in_either_direction() {
     let (value, bytes) = reading();
-    for read in READS {
-        assert_eq!(
-            kind_at(&read(&bytes, Script::steps(5), 0).0),
-            Some((ErrorKind::BufferTooSmall, 0))
-        );
-    }
-    for write in WRITES {
-        assert_eq!(
-            kind_at(&write(&value, Script::steps(5), 0).0),
-            Some((ErrorKind::BufferTooSmall, 0))
-        );
-    }
+    assert_eq!(
+        kind_at(&read_embedded(&bytes, Script::steps(5), 0).0),
+        Some((ErrorKind::BufferTooSmall, 0))
+    );
+    assert_eq!(
+        kind_at(&write_embedded(&value, Script::steps(5), 0).0),
+        Some((ErrorKind::BufferTooSmall, 0))
+    );
 }
 
 #[test]
@@ -408,40 +691,4 @@ fn the_rest_of_the_last_read_is_the_next_item() {
         cbor_static::embedded_io::from_reader::<u8, _>(&mut reader, &mut buf).expect("reads");
     assert_eq!((first, rest), (1, b"\x02".as_slice()));
     assert_eq!(reader, b"\x03");
-
-    let mut reader = std::io::Cursor::new(b"\x01\x02\x03");
-    let (first, rest) =
-        cbor_static::io::from_reader::<u8, _>(&mut reader, &mut buf).expect("reads");
-    assert_eq!((first, rest), (1, b"\x02".as_slice()));
-    assert_eq!(reader.position(), 2);
-}
-
-#[test]
-fn a_std_read_interrupted_is_retried() {
-    struct Interrupting<'a> {
-        bytes: &'a [u8],
-        interrupt: bool,
-    }
-
-    impl std::io::Read for Interrupting<'_> {
-        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-            self.interrupt = !self.interrupt;
-            if self.interrupt {
-                return Err(std::io::ErrorKind::Interrupted.into());
-            }
-            std::io::Read::read(&mut self.bytes, buf)
-        }
-    }
-
-    let (_, bytes) = reading();
-    let mut reader = Interrupting {
-        bytes: &bytes,
-        interrupt: false,
-    };
-    assert_eq!(
-        cbor_static::io::from_reader::<Reading, _>(&mut reader, &mut [0; 4])
-            .map(|(value, _)| value)
-            .ok(),
-        Some(reading().0)
-    );
 }

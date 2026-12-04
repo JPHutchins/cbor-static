@@ -13,6 +13,16 @@ impl embedded_io::Read for Source<'_> {
     }
 }
 
+impl embedded_io::BufRead for Source<'_> {
+    fn fill_buf(&mut self) -> Result<&[u8], Self::Error> {
+        Ok(self.0)
+    }
+
+    fn consume(&mut self, used: usize) {
+        self.0 = self.0.get(used..).unwrap_or_default();
+    }
+}
+
 struct Sink<'a>(&'a mut [u8]);
 
 impl embedded_io::ErrorType for Sink<'_> {
@@ -37,4 +47,11 @@ fn roundtrip_embedded_io<T: for<'de> cbor_static::Decode<'de> + cbor_static::Enc
         return 0;
     };
     cbor_static::embedded_io::to_writer(&value, &mut Sink(out), &mut scratch).unwrap_or(0)
+}
+
+fn roundtrip_embedded_io_buffered<T: for<'de> cbor_static::Decode<'de> + cbor_static::Encode>(input: &[u8], out: &mut [u8]) -> usize {
+    let Ok(value) = cbor_static::embedded_io::from_buf_reader::<T, _>(&mut Source(input)) else {
+        return 0;
+    };
+    cbor_static::embedded_io::to_writer(&value, &mut Sink(out), &mut [0u8; 64]).unwrap_or(0)
 }

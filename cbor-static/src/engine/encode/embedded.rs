@@ -70,10 +70,8 @@ pub(super) fn counted_open<T: Encode, const TAGGED: bool>(
     kind: &'static EncKind,
     at: *const u8,
 ) -> Result<Option<Child>, ErrorKind> {
-    match counted(Encoder::under(
-        unsafe { &*at.cast::<T>() },
-        state.pending.deterministic(),
-    )) {
+    let mut encoder = Encoder::under(unsafe { &*at.cast::<T>() }, state.pending.deterministic());
+    match counted(|out| encoder.resume(out)) {
         Ok(len) => {
             if TAGGED {
                 state.pending.head(Major::Tag, ENCODED_CBOR);
