@@ -11,7 +11,7 @@ use crate::engine::{DECODE_RAW as RAW, Item, Pending, StrictOps};
 use crate::error::ErrorKind;
 use crate::lead::Lead;
 use crate::schema::{DecKind, Decode, EncKind, Encode};
-use crate::stack::Level;
+use crate::stack::{Level, deeper};
 use crate::wire::{INDEFINITE, Major};
 
 #[expect(clippy::unnecessary_wraps, reason = "a StoreFn can fail")]
@@ -137,6 +137,7 @@ unsafe impl<'de: 'a, 'a> Decode<'de> for RawCbor<'a> {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::ANY;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 unsafe impl<T> Encode for ArrayRef<'_, T> {
@@ -156,6 +157,7 @@ unsafe impl<'de: 'a, 'a, T: Decode<'a>> Decode<'de> for ArrayRef<'a, T> {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::ARRAY;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 1 + T::NESTED_DECODERS;
 }
 
 unsafe impl<K, V> Encode for MapRef<'_, K, V> {
@@ -175,6 +177,7 @@ unsafe impl<'de: 'a, 'a, K: Decode<'a>, V: Decode<'a>> Decode<'de> for MapRef<'a
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::MAP;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 1 + deeper(K::NESTED_DECODERS, V::NESTED_DECODERS);
 }
 
 static ENC_RAW: EncKind = EncKind::Leaf {

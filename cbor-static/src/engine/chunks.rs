@@ -221,6 +221,7 @@ unsafe impl<'de: 'a, 'a, T: ?Sized + Chunk> Decode<'de> for Chunks<'a, T> {
     type OptionStack = Level<()>;
     const LEAD: Lead = <T as sealed::Chunk>::LEAD;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 unsafe fn decode<T: ?Sized + Chunk>(dst: *mut u8, item: &Item<'_>) -> Result<Next, ErrorKind> {

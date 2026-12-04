@@ -75,6 +75,7 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Nullable<T> {
     type OptionStack = <Option<T> as Decode<'de>>::OptionStack;
     const LEAD: Lead = <Option<T> as Decode<'de>>::LEAD;
     const CONTIGUOUS: bool = <Option<T> as Decode<'de>>::CONTIGUOUS;
+    const NESTED_DECODERS: usize = <Option<T> as Decode<'de>>::NESTED_DECODERS;
 }
 
 impl<T: MaxEncodedLen> MaxEncodedLen for Nullable<T> {

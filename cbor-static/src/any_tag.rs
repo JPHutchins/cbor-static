@@ -94,6 +94,7 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for AnyTag<T> {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::OTHER_TAGS;
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 impl<T: MaxEncodedLen> MaxEncodedLen for AnyTag<T> {

@@ -7,6 +7,7 @@ mod enums;
 mod flatten;
 mod forms;
 mod headed;
+mod nested;
 mod order;
 mod params;
 mod shadows;
@@ -64,12 +65,14 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
         } => enums::enumeration(item, variants, (*repr, *offsets, *order), form, directions),
     };
     let max_encoded_len = sizes::max_encoded_len(item, directions);
+    let nests = nested::checked(item, directions);
     quote! {
         #[allow(non_camel_case_types, non_upper_case_globals, dead_code, clippy::all, clippy::pedantic)]
         const _: () = {
             use ::cbor_static::__private as __p;
             #body
             #max_encoded_len
+            #nests
         };
     }
 }
@@ -169,6 +172,7 @@ fn impls(
                 group,
                 ..
             } = body(&quote!(::cbor_static::Decode<'de>));
+            let nested = nested::nested(&item.shape);
             if sequence {
                 return quote! {
                     #[automatically_derived]
@@ -176,6 +180,7 @@ fn impls(
                         const DECODE: &'static __p::DecKind = #kind;
                         type Stack = #stack;
                         const MAX_DEPTH: usize = #depth;
+                        const NESTED_DECODERS: usize = #nested;
                     }
                     #[automatically_derived]
                     unsafe impl #generics __p::DecodeContents<'de> for #ty #bounds {
@@ -194,6 +199,7 @@ fn impls(
                     type OptionStack = __p::Level<Self::Stack>;
                     const LEAD: __p::Lead = #lead;
                     const CONTIGUOUS: bool = #contiguous;
+                    const NESTED_DECODERS: usize = #nested;
                     #group
                     #denies
                 }

@@ -164,7 +164,8 @@ pub unsafe trait Encode: Sized {
 /// was written. `Self` borrows the input only through lifetimes `'de`
 /// outlives. `Stack` must hold `MAX_DEPTH` frames, and `MAX_DEPTH` must be the deepest nesting
 /// `DECODE` reaches. `OPTION_DECODE` must describe `Option<Self>`, and `OptionStack` must hold the
-/// frames it reaches.
+/// frames it reaches. `NESTED_DECODERS` must count the decoders `DECODE` nests on the machine stack
+/// along its deepest path, at least.
 ///
 /// A `Stack` that does not hold `MAX_DEPTH` frames does not compile where the type is decoded
 /// (D-14, R-111):
@@ -180,6 +181,7 @@ pub unsafe trait Encode: Sized {
 ///     const MAX_DEPTH: usize = 2;
 ///     type OptionStack = ();
 ///     const CONTIGUOUS: bool = false;
+///     const NESTED_DECODERS: usize = 0;
 /// }
 ///
 /// let mut slot = core::mem::MaybeUninit::uninit();
@@ -199,6 +201,7 @@ pub unsafe trait Encode: Sized {
 ///     const MAX_DEPTH: usize = 2;
 ///     type OptionStack = ();
 ///     const CONTIGUOUS: bool = false;
+///     const NESTED_DECODERS: usize = 0;
 /// }
 ///
 /// let mut slot = core::mem::MaybeUninit::uninit();
@@ -220,6 +223,44 @@ pub unsafe trait Encode: Sized {
 ///
 /// let mut slot = core::mem::MaybeUninit::uninit();
 /// let _ = cbor_static::decode_into::<Levels256>(&[0x81; 257], &mut slot);
+/// ```
+///
+/// Raw views decode their contents with decoders of their own, nested on the machine stack, so
+/// they may hold each other:
+///
+/// ```
+/// use cbor_static::{ArrayRef, Embedded, MapRef, Wrapped};
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Nested<'a> {
+///     rows: ArrayRef<'a, ArrayRef<'a, u8>>,
+///     index: MapRef<'a, u8, Wrapped<Embedded<u8>>>,
+/// }
+///
+/// let nested: Nested = cbor_static::from_slice(
+///     b"\xa2\x64rows\x81\x82\x01\x02\x65index\xa1\x07\x44\xd8\x18\x41\x09",
+/// )?;
+/// assert_eq!(
+///     nested.rows.iter().map(|row| row.iter().collect()).collect::<Vec<Vec<u8>>>(),
+///     [[1, 2]]
+/// );
+/// assert_eq!(nested.index.iter().map(|(k, v)| (k, v.0.0)).collect::<Vec<_>>(), [(7, 9)]);
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+///
+/// A type that holds itself through one, in a field it decodes, would recurse as deep as its input,
+/// so it does not compile, however the recursion is spelled:
+///
+/// ```compile_fail,E0391
+/// use cbor_static::ArrayRef;
+///
+/// type Alias<'a> = Node<'a>;
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Node<'a> {
+///     children: ArrayRef<'a, Alias<'a>>,
+/// }
+/// # fn main() {}
 /// ```
 #[allow(unsafe_code)]
 pub unsafe trait Decode<'de>: Sized {
@@ -263,6 +304,11 @@ pub unsafe trait Decode<'de>: Sized {
     /// adjacently tagged enums (D-10, D-16), and anything holding one.
     #[doc(hidden)]
     const CONTIGUOUS: bool;
+    /// The decoders nested on the deepest path through `Self`: a raw view checks its contents with
+    /// a decoder of its own, on the machine stack. A type that holds itself through one depends on
+    /// its own count, which does not compile.
+    #[doc(hidden)]
+    const NESTED_DECODERS: usize;
     /// As [`Encode::CHOICE`].
     #[doc(hidden)]
     const CHOICE: Option<Choice<DecKind>> = None;

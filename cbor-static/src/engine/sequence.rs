@@ -81,7 +81,8 @@ pub unsafe trait SequenceEncode: Sized {
 /// ```
 ///
 /// # Safety
-/// As [`Decode`]'s: `DECODE` describes `Self` exactly and `Stack` holds `MAX_DEPTH` frames.
+/// As [`Decode`]'s: `DECODE` describes `Self` exactly, `Stack` holds `MAX_DEPTH` frames, and
+/// `NESTED_DECODERS` counts the decoders `DECODE` nests.
 #[allow(unsafe_code)]
 pub unsafe trait SequenceDecode<'de>: Sized {
     #[doc(hidden)]
@@ -90,6 +91,9 @@ pub unsafe trait SequenceDecode<'de>: Sized {
     type Stack;
     #[doc(hidden)]
     const MAX_DEPTH: usize;
+    /// As [`Decode::NESTED_DECODERS`].
+    #[doc(hidden)]
+    const NESTED_DECODERS: usize;
 }
 
 /// A sequence as the root of an encoding or a decoding: laid out as the `T` it holds, and coded
@@ -120,6 +124,7 @@ unsafe impl<'de, T: SequenceDecode<'de>> Decode<'de> for Sequenced<T> {
     };
     const LEAD: Lead = Lead::ANY;
     const CONTIGUOUS: bool = true;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 /// Whether a sequence described by `kind` may hold no items: every field it has may be absent.

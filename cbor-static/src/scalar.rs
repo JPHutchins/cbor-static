@@ -188,6 +188,7 @@ macro_rules! scalar {
 			type OptionStack = ();
 			const LEAD: Lead = <$ty as Scalar>::LEAD;
 			const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+			const NESTED_DECODERS: usize = 0;
 		}
 	)+};
 }
@@ -212,6 +213,7 @@ macro_rules! leaf {
             type OptionStack = Level<()>;
             const LEAD: Lead = $lead;
             const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+            const NESTED_DECODERS: usize = 0;
         }
     };
 }
@@ -264,6 +266,7 @@ unsafe impl<'de: 'a, 'a> Decode<'de> for &'a str {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::TEXT;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 /// A one-character text string, which may arrive in chunks.
@@ -282,6 +285,7 @@ unsafe impl Decode<'_> for char {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::TEXT;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 #[allow(unsafe_code)]
@@ -299,6 +303,7 @@ unsafe impl<'de: 'a, 'a> Decode<'de> for &'a [u8] {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::BYTES;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 #[allow(unsafe_code)]
@@ -320,5 +325,6 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::NULL.union(T::LEAD);
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
     const CHOICE: Option<Choice<DecKind>> = Choice::optional(T::CHOICE);
 }

@@ -40,6 +40,7 @@ unsafe impl Decode<'_> for Tracked {
     const MAX_DEPTH: usize = 0;
     type OptionStack = crate::stack::Level<()>;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 /// A text leaf that knows nothing of indefinite strings: it takes any text payload whole.
@@ -72,6 +73,7 @@ unsafe impl Decode<'_> for Naive {
     const MAX_DEPTH: usize = 0;
     type OptionStack = crate::stack::Level<()>;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 unsafe impl Decode<'_> for Greedy {
@@ -85,6 +87,7 @@ unsafe impl Decode<'_> for Greedy {
     const MAX_DEPTH: usize = 0;
     type OptionStack = crate::stack::Level<()>;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 fn kind_of<'de, T: Decode<'de>>(bytes: &'de [u8]) -> Option<ErrorKind> {

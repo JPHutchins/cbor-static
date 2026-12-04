@@ -136,6 +136,7 @@ unsafe impl<'de, const TAG: u64, T: Decode<'de>> Decode<'de> for Tagged<TAG, T> 
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::tagged(TAG);
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 #[allow(unsafe_code)]
@@ -162,6 +163,7 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for SelfDescribed<T> {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::TAG.union(T::LEAD);
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 #[allow(unsafe_code)]
@@ -181,4 +183,5 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Embedded<T> {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::tagged(ENCODED_CBOR);
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 1 + T::NESTED_DECODERS;
 }

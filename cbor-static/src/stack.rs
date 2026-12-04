@@ -72,6 +72,130 @@ pub const fn deeper(a: usize, b: usize) -> usize {
     if a > b { a } else { b }
 }
 
+/// Whether `nested` decoders fit as many levels as a type's stack may hold: the derive asserts it
+/// of a decoded type where it is defined, and a decoder of its type where it is decoded, so a type
+/// that holds itself through a raw view, in a field it decodes, does not compile.
+///
+/// A path from the crate root:
+///
+/// ```compile_fail,E0391
+/// use cbor_static::ArrayRef;
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Node<'a> {
+///     children: ArrayRef<'a, crate::Node<'a>>,
+/// }
+/// # fn main() {}
+/// ```
+///
+/// Another type that holds it:
+///
+/// ```compile_fail,E0391
+/// use cbor_static::ArrayRef;
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Tree<'a> {
+///     branches: ArrayRef<'a, Branch<'a>>,
+/// }
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Branch<'a> {
+///     trees: ArrayRef<'a, Tree<'a>>,
+/// }
+/// # fn main() {}
+/// ```
+///
+/// A generic type that holds it in its type parameter:
+///
+/// ```compile_fail,E0391
+/// use cbor_static::ArrayRef;
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Labelled<T> {
+///     inner: Option<T>,
+/// }
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Node<'a> {
+///     children: ArrayRef<'a, Labelled<Node<'a>>>,
+/// }
+/// # fn main() {}
+/// ```
+///
+/// A sequence in a byte string:
+///
+/// ```compile_fail,E0391
+/// use cbor_static::{ArrayRef, Wrapped};
+///
+/// type Alias<'a> = Group<'a>;
+///
+/// #[derive(cbor_static::Cbor)]
+/// #[cbor(sequence)]
+/// struct Group<'a> {
+///     id: u8,
+///     groups: ArrayRef<'a, Wrapped<Alias<'a>>>,
+/// }
+/// # fn main() {}
+/// ```
+///
+/// And a generic type that holds itself, where it is decoded:
+///
+/// ```compile_fail,E0391
+/// use cbor_static::ArrayRef;
+///
+/// type Same<'a, const N: usize> = Node<'a, N>;
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Node<'a, const N: usize> {
+///     id: [u8; N],
+///     children: ArrayRef<'a, Same<'a, N>>,
+/// }
+///
+/// let _ = cbor_static::from_slice::<Node<1>>(b"\xa0");
+/// ```
+///
+/// A type that nests more raw views than a stack holds frames does not compile where it is defined,
+///
+/// ```compile_fail,E0080
+/// #![recursion_limit = "1024"]
+/// # use cbor_static::ArrayRef;
+/// # type By2<'a, T> = ArrayRef<'a, ArrayRef<'a, T>>;
+/// # type By4<'a, T> = By2<'a, By2<'a, T>>;
+/// # type By8<'a, T> = By4<'a, By4<'a, T>>;
+/// # type By16<'a, T> = By8<'a, By8<'a, T>>;
+/// # type By32<'a, T> = By16<'a, By16<'a, T>>;
+/// # type By64<'a, T> = By32<'a, By32<'a, T>>;
+/// # type By128<'a, T> = By64<'a, By64<'a, T>>;
+/// type Views256<'a> = By128<'a, By128<'a, u8>>;
+///
+/// #[derive(cbor_static::Cbor)]
+/// struct Deep<'a> {
+///     views: Views256<'a>,
+/// }
+/// # fn main() {}
+/// ```
+///
+/// nor where it is decoded:
+///
+/// ```compile_fail,E0080
+/// #![recursion_limit = "1024"]
+/// # use cbor_static::ArrayRef;
+/// # type By2<'a, T> = ArrayRef<'a, ArrayRef<'a, T>>;
+/// # type By4<'a, T> = By2<'a, By2<'a, T>>;
+/// # type By8<'a, T> = By4<'a, By4<'a, T>>;
+/// # type By16<'a, T> = By8<'a, By8<'a, T>>;
+/// # type By32<'a, T> = By16<'a, By16<'a, T>>;
+/// # type By64<'a, T> = By32<'a, By32<'a, T>>;
+/// # type By128<'a, T> = By64<'a, By64<'a, T>>;
+/// type Views256<'a> = By128<'a, By128<'a, u8>>;
+///
+/// let _ = cbor_static::from_slice::<Views256>(b"\x80");
+/// ```
+#[must_use]
+pub const fn nests_within(nested: usize) -> bool {
+    nested <= MAX_FRAMES
+}
+
 /// The frames `S` holds.
 pub(crate) const fn depth_of<S>() -> usize {
     size_of::<S>() / size_of::<Frame>()

@@ -442,6 +442,7 @@ impl<'de, 's, T: Decode<'de>> Decoder<'de, 's, T> {
     /// Any decode error; the fields decoded so far are dropped and later calls repeat it.
     pub fn feed(&mut self, chunk: &'de [u8]) -> Result<Fed, Error> {
         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+        const { assert!(crate::stack::nests_within(T::NESTED_DECODERS)) };
         decode::feed(
             &mut self.state,
             frames(&mut self.stack, T::MAX_DEPTH),
@@ -480,6 +481,11 @@ impl<T: for<'de> Decode<'de>> Decoder<'static, '_, T> {
                 <T as Decode<'static>>::MAX_DEPTH
             ));
         };
+        const {
+            assert!(crate::stack::nests_within(
+                <T as Decode<'static>>::NESTED_DECODERS
+            ));
+        };
         decode::feed(
             &mut self.state,
             frames(&mut self.stack, <T as Decode<'static>>::MAX_DEPTH),
@@ -491,6 +497,7 @@ impl<T: for<'de> Decode<'de>> Decoder<'static, '_, T> {
 impl<'de, T: Decode<'de>> Drop for Decoder<'de, '_, T> {
     fn drop(&mut self) {
         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+        const { assert!(crate::stack::nests_within(T::NESTED_DECODERS)) };
         decode::abandon(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH));
     }
 }
