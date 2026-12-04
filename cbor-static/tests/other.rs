@@ -361,6 +361,12 @@ mod repeated {
             an_indefinite_text_key: b"\xa2\x7f\x61z\xff\x01\x7f\x61z\xff\x02" => Err((ErrorKind::DuplicateKey, REST, 10));
             a_label_past_a_named_one: b"\xa3\x20\x01\x01\x26\x20\x02" => Err((ErrorKind::DuplicateKey, REST, 6));
             a_label_once_the_capture_is_full: b"\xa5\x20\x00\x21\x00\x22\x00\x23\x00\x20\x00" => Err((ErrorKind::DuplicateKey, REST, 10));
+            a_non_preferred_head_nested_in_a_key: b"\xa2\x81\x01\x01\x81\x18\x01\x02" => Err((ErrorKind::DuplicateKey, REST, 7));
+            one_float_in_two_widths: b"\xa2\xf9\x3c\x00\x01\xfa\x3f\x80\x00\x00\x02" => Err((ErrorKind::DuplicateKey, REST, 10));
+            negative_and_positive_zero: b"\xa2\xf9\x80\x00\x01\xf9\x00\x00\x02" => Err((ErrorKind::DuplicateKey, REST, 8));
+            definite_and_indefinite_text: b"\xa2\x61z\x01\x7f\x61z\xff\x02" => Err((ErrorKind::DuplicateKey, REST, 8));
+            definite_and_indefinite_empty_arrays: b"\xa2\x80\x01\x9f\xff\x02" => Err((ErrorKind::DuplicateKey, REST, 5));
+            maps_of_one_count_in_another_order: b"\xa2\xa2\x00\x00\x01\x01\x01\xa2\x01\x01\x00\x00\x02" => Err((ErrorKind::Unsupported, REST, 12));
         }
 
         cases! { named:
@@ -398,8 +404,7 @@ mod repeated {
         }
     }
 
-    /// Distinct keys, and the encodings of one key this comparison does not equate: a non-preferred
-    /// head nested in a key, one float in two widths, and definite against indefinite text.
+    /// Distinct keys.
     mod captured {
         use super::labels;
 
@@ -408,9 +413,7 @@ mod repeated {
             an_unsigned_and_a_negative_label_of_one_argument: b"\xa2\x00\x01\x20\x02" => Ok(2);
             text_and_bytes_of_one_content: b"\xa2\x61z\x01\x41z\x02" => Ok(2);
             false_and_the_half_float_of_its_bits: b"\xa2\xf4\x01\xf9\x00\x14\x02" => Ok(2);
-            a_non_preferred_head_nested_in_a_key: b"\xa2\x81\x01\x01\x81\x18\x01\x02" => Ok(2);
-            one_float_in_two_widths: b"\xa2\xf9\x3c\x00\x01\xfa\x3f\x80\x00\x00\x02" => Ok(2);
-            definite_and_indefinite_text: b"\xa2\x61z\x01\x7f\x61z\xff\x02" => Ok(2);
+            maps_of_other_counts: b"\xa2\xa1\x00\x00\x01\xa2\x00\x00\x01\x01\x02" => Ok(2);
         }
     }
 
@@ -821,10 +824,16 @@ macro_rules! written_keys {
                 a_captured_label_in_a_wider_head: None, &[(b"\x20", b"\x01"), (b"\x38\x00", b"\x02")] => Err((ErrorKind::DuplicateKey, REST, 3));
                 a_captured_label_past_others: Some(-7), &[(b"\x20", b"\x01"), (b"\x61z", b"\x02"), (b"\x20", b"\x03")] => Err((ErrorKind::DuplicateKey, REST, 8));
                 a_captured_text_key_of_a_wider_length: None, &[(b"\x61z", b"\x01"), (b"\x78\x01z", b"\x02")] => Err((ErrorKind::DuplicateKey, REST, 4));
+                a_non_preferred_head_nested_in_a_key: None, &[(b"\x81\x01", b"\x01"), (b"\x81\x18\x01", b"\x02")] => Err((ErrorKind::DuplicateKey, REST, 4));
+                one_float_in_two_widths: None, &[(b"\xf9\x3c\x00", b"\x01"), (b"\xfa\x3f\x80\x00\x00", b"\x02")] => Err((ErrorKind::DuplicateKey, REST, 5));
+                definite_and_indefinite_text: None, &[(b"\x61z", b"\x01"), (b"\x7f\x61z\xff", b"\x02")] => Err((ErrorKind::DuplicateKey, REST, 4));
+                definite_and_indefinite_empty_arrays: None, &[(b"\x80", b"\x01"), (b"\x9f\xff", b"\x02")] => Err((ErrorKind::DuplicateKey, REST, 3));
+                maps_of_one_count_in_another_order: None, &[(b"\xa2\x00\x00\x01\x01", b"\x01"), (b"\xa2\x01\x01\x00\x00", b"\x02")] => Err((ErrorKind::Unsupported, REST, 1));
             }
 
             written_cases! { named:
                 a_written_text_key: Some(7), &[(b"\x62id", b"\x08")] => Err((ErrorKind::DuplicateKey, REST, 5));
+                a_written_text_key_in_chunks: Some(7), &[(b"\x7f\x61i\x61d\xff", b"\x08")] => Err((ErrorKind::DuplicateKey, REST, 5));
             }
 
             written_cases! { trailing:
@@ -844,8 +853,7 @@ macro_rules! written_keys {
             }
         }
 
-        /// What decoding accepts as distinct keys, encoding writes: the encodings of one key the
-        /// comparison does not equate.
+        /// What decoding accepts as distinct keys, encoding writes.
         mod agreed {
             use super::{decoded_again, labels};
 
@@ -853,9 +861,7 @@ macro_rules! written_keys {
                 a_distinct_label: Some(-7), &[(b"\x02", b"\x01")] => b"\xa2\x01\x26\x02\x01";
                 an_unsigned_and_a_negative_label_of_one_argument: Some(-7), &[(b"\x20", b"\x01")] => b"\xa2\x01\x26\x20\x01";
                 text_and_bytes_of_one_content: None, &[(b"\x61z", b"\x01"), (b"\x41z", b"\x02")] => b"\xa2\x61z\x01\x41z\x02";
-                a_non_preferred_head_nested_in_a_key: None, &[(b"\x81\x01", b"\x01"), (b"\x81\x18\x01", b"\x02")] => b"\xa2\x81\x01\x01\x81\x18\x01\x02";
-                one_float_in_two_widths: None, &[(b"\xf9\x3c\x00", b"\x01"), (b"\xfa\x3f\x80\x00\x00", b"\x02")] => b"\xa2\xf9\x3c\x00\x01\xfa\x3f\x80\x00\x00\x02";
-                definite_and_indefinite_text: None, &[(b"\x61z", b"\x01"), (b"\x7f\x61z\xff", b"\x02")] => b"\xa2\x61z\x01\x7f\x61z\xff\x02";
+                maps_of_other_counts: None, &[(b"\xa1\x00\x00", b"\x01"), (b"\xa2\x00\x00\x01\x01", b"\x02")] => b"\xa2\xa1\x00\x00\x01\xa2\x00\x00\x01\x01\x02";
             }
         }
 

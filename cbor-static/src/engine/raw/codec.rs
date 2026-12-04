@@ -114,7 +114,7 @@ pub(super) unsafe fn borrowed<'de>(bytes: &[u8]) -> &'de [u8] {
     unsafe { core::slice::from_raw_parts(bytes.as_ptr(), bytes.len()) }
 }
 
-const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE;
+pub(super) const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE;
 
 unsafe fn enc_raw(src: *const u8, out: &mut Pending) {
     out.tail(unsafe { src.cast::<RawCbor>().read() }.bytes);

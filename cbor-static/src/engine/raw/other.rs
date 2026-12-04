@@ -10,8 +10,6 @@ use super::RawCbor;
 use crate::engine::{ENCODE_SKIPPED, Item, Next, write_default};
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, EncKind, Order, Other, Payload, sealed};
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-use crate::wire::Major;
 
 /// An entry of a map that no field claims, captured by `#[cbor(other)]`: its key and its value,
 /// each the item it arrived as, which it encodes back as, verbatim (D-11a).
@@ -120,71 +118,24 @@ unsafe fn whole<'de>(item: &Item<'_>) -> Result<(RawEntry<'de>, usize), ErrorKin
     ))
 }
 
+/// Refuses `key` when it is the key of an entry `captured` holds, compared as values.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 #[inline(never)]
 pub(crate) fn distinct(captured: &[RawEntry<'_>], key: RawCbor<'_>) -> Result<(), ErrorKind> {
-    let wanted = identity(key)?;
-    captured.iter().try_for_each(|earlier| {
-        if identity(earlier.key)? == wanted {
-            Err(ErrorKind::DuplicateKey)
-        } else {
-            Ok(())
-        }
-    })
+    captured
+        .iter()
+        .try_for_each(|earlier| distinct_from(key, earlier.key.as_bytes()))
 }
 
-/// Refuses `key` when it is the key `claimed` encodes, compared as a field's key is.
+/// Refuses `key` when it is the key `claimed` encodes, compared as values.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 #[inline(never)]
 pub(crate) fn distinct_from(key: RawCbor<'_>, claimed: &[u8]) -> Result<(), ErrorKind> {
-    if identity(key)? == identity(RawCbor { bytes: claimed })? {
+    if super::equal::same(key.as_bytes(), claimed)? {
         Err(ErrorKind::DuplicateKey)
     } else {
         Ok(())
     }
-}
-
-/// What two keys share when they are one key, as a field's key is matched.
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-#[derive(PartialEq, Eq)]
-struct KeyIdentity<'a> {
-    major: Major,
-    form: HeadForm,
-    arg: u64,
-    after_head: &'a [u8],
-}
-
-/// What a head's additional information says beyond its argument's width.
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-#[derive(PartialEq, Eq)]
-enum HeadForm {
-    Definite,
-    Indefinite,
-    SimpleOrFloat(u8),
-}
-
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-#[inline(never)]
-fn identity(key: RawCbor<'_>) -> Result<KeyIdentity<'_>, ErrorKind> {
-    use crate::wire::{header_len, parse};
-
-    let (head, after_head) = key
-        .bytes
-        .split_at_checked(header_len(
-            *key.bytes.first().ok_or(ErrorKind::Unsupported)?,
-        )?)
-        .ok_or(ErrorKind::Unsupported)?;
-    let header = parse(head)?;
-    Ok(KeyIdentity {
-        major: header.major,
-        form: match (header.major, header.indefinite()) {
-            (Major::Simple, _) => HeadForm::SimpleOrFloat(header.info),
-            (_, true) => HeadForm::Indefinite,
-            (_, false) => HeadForm::Definite,
-        },
-        arg: header.arg,
-        after_head,
-    })
 }
 
 #[cfg(feature = "heapless")]
@@ -353,36 +304,8 @@ mod tests {
 
     #[cfg(any(feature = "heapless", feature = "alloc"))]
     mod keys {
-        use super::super::{RawCbor, RawEntry, distinct, distinct_from, identity};
+        use super::super::{RawCbor, RawEntry, distinct, distinct_from};
         use crate::error::ErrorKind;
-
-        fn same(a: &[u8], b: &[u8]) -> bool {
-            identity(RawCbor { bytes: a }).expect("a key")
-                == identity(RawCbor { bytes: b }).expect("a key")
-        }
-
-        macro_rules! cases {
-            ($($name:ident: $a:expr, $b:expr => $same:expr;)*) => {$(
-                #[test]
-                fn $name() {
-                    assert_eq!(same($a, $b), $same);
-                }
-            )*};
-        }
-
-        cases! {
-            one_label_in_two_widths: b"\x20", b"\x38\x00" => true;
-            one_label_in_the_widest_head: b"\x01", b"\x1b\x00\x00\x00\x00\x00\x00\x00\x01" => true;
-            one_text_of_two_length_widths: b"\x61z", b"\x78\x01z" => true;
-            one_tag_of_two_widths: b"\xc1\x00", b"\xd8\x01\x00" => true;
-            an_unsigned_and_a_negative_label: b"\x00", b"\x20" => false;
-            text_and_bytes: b"\x61z", b"\x41z" => false;
-            two_texts: b"\x61z", b"\x61y" => false;
-            false_and_a_half_float_of_its_bits: b"\xf4", b"\xf9\x00\x14" => false;
-            an_empty_text_and_an_empty_indefinite_one: b"\x60", b"\x7f\xff" => false;
-            one_float_in_two_widths: b"\xf9\x3c\x00", b"\xfa\x3f\x80\x00\x00" => false;
-            a_nested_head_in_two_widths: b"\x81\x01", b"\x81\x18\x01" => false;
-        }
 
         #[test]
         fn a_key_is_refused_only_when_held() {
@@ -395,8 +318,24 @@ mod tests {
                     distinct(&held, RawCbor { bytes: b"\x38\x00" }),
                     distinct(&held, RawCbor { bytes: b"\x21" }),
                     distinct(&[], RawCbor { bytes: b"\x20" }),
+                    distinct(
+                        &[RawEntry {
+                            key: RawCbor {
+                                bytes: b"\xa2\x00\x00\x01\x01",
+                            },
+                            value: RawCbor { bytes: b"\x01" },
+                        }],
+                        RawCbor {
+                            bytes: b"\xa2\x01\x01\x00\x00"
+                        }
+                    ),
                 ),
-                (Err(ErrorKind::DuplicateKey), Ok(()), Ok(()))
+                (
+                    Err(ErrorKind::DuplicateKey),
+                    Ok(()),
+                    Ok(()),
+                    Err(ErrorKind::Unsupported)
+                )
             );
         }
 
@@ -412,7 +351,7 @@ mod tests {
                 (
                     Err(ErrorKind::DuplicateKey),
                     Ok(()),
-                    Err(ErrorKind::Unsupported)
+                    Err(ErrorKind::UnexpectedEnd)
                 )
             );
         }

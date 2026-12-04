@@ -66,6 +66,27 @@ pub fn nan_head((info, arg): (u8, u64)) -> bool {
     value(info, arg).is_some_and(nan)
 }
 
+/// Whether two float heads are one map key (RFC 8949 §5.6.1): numerically equal, so -0.0 is 0.0;
+/// or NaNs whose significands, zero-extended at the right to 64 bits, are equal, whatever their
+/// signs.
+pub fn equivalent((info, arg): (u8, u64), (other_info, other_arg): (u8, u64)) -> bool {
+    value(info, arg)
+        .zip(value(other_info, other_arg))
+        .is_some_and(|(bits, other)| key(bits) == key(other))
+}
+
+/// What [`equivalent`] compares of binary64 `bits`: a NaN's significand alone, and 0 for either
+/// zero.
+const fn key(bits: u64) -> (bool, u64) {
+    if nan(bits) {
+        (true, bits & BINARY64_FRACTION)
+    } else if bits << 1 == 0 {
+        (false, 0)
+    } else {
+        (false, bits)
+    }
+}
+
 const fn nan(bits: u64) -> bool {
     bits >> BINARY64_MANTISSA & BINARY64_SPECIAL == BINARY64_SPECIAL
         && bits & BINARY64_FRACTION != 0
