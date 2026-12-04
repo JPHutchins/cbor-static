@@ -4,7 +4,7 @@
 
 use core::mem::MaybeUninit;
 
-use super::{Encoder, Progress};
+use super::{Encoder, Progress, bit};
 use crate::error::{Error, ErrorKind};
 use crate::schema::Encode;
 use crate::sizes::SCRATCH;
@@ -89,7 +89,10 @@ enum Head {
     Argument { major: u8, left: u8, arg: u64 },
 }
 
-/// The definite encoding's bytes not yet re-formed, and where the re-forming stands.
+/// The definite encoding's bytes not yet re-formed, and where the re-forming stands. Each open
+/// level has a bit in `maps`, `keys` and `values`: whether it is a map, whether it was opened in a
+/// map's key position, which a decoder's skip saves an outer count for, and, for an indefinite-length
+/// map, whether a value comes next.
 struct Transcoder {
     scratch: [u8; SCRATCH],
     at: usize,
@@ -97,6 +100,9 @@ struct Transcoder {
     source: Source,
     taken: usize,
     depth: usize,
+    maps: u64,
+    keys: u64,
+    values: u64,
     head: Head,
     string: u64,
     breaks: usize,
@@ -112,6 +118,9 @@ impl Transcoder {
             source: Source::Open,
             taken: 0,
             depth: 0,
+            maps: 0,
+            keys: 0,
+            values: 0,
             head: Head::Initial,
             string: 0,
             breaks: 0,
@@ -229,10 +238,10 @@ impl Transcoder {
                         };
                     }
                     INDEFINITE if major == SIMPLE => {
-                        self.depth = self.depth.saturating_sub(1);
+                        self.pop();
                         self.ended_item(open);
                     }
-                    INDEFINITE => self.push(UNCOUNTED, open)?,
+                    INDEFINITE => self.push(major, UNCOUNTED, open)?,
                     _ => return Err(ErrorKind::NotWellFormed),
                 }
                 Ok(Some(if container(major) {
@@ -252,8 +261,12 @@ impl Transcoder {
         open: &mut [MaybeUninit<u64>],
     ) -> Result<(), ErrorKind> {
         match major {
-            ARRAY => self.container(arg, open),
-            MAP => self.container(arg.checked_mul(2).ok_or(ErrorKind::LimitExceeded)?, open),
+            ARRAY => self.container(major, arg, open),
+            MAP => self.container(
+                major,
+                arg.checked_mul(2).ok_or(ErrorKind::LimitExceeded)?,
+                open,
+            ),
             BYTES | TEXT if arg > 0 => {
                 self.string = arg;
                 Ok(())
@@ -266,23 +279,76 @@ impl Transcoder {
         }
     }
 
-    /// A definite container of `items` items, which an empty one ends at once.
-    fn container(&mut self, items: u64, open: &mut [MaybeUninit<u64>]) -> Result<(), ErrorKind> {
+    /// A definite container of `items` items, which an empty one ends at once: its indefinite
+    /// form, `9f ff` or `bf ff`, opens a level all the same.
+    fn container(
+        &mut self,
+        major: u8,
+        items: u64,
+        open: &mut [MaybeUninit<u64>],
+    ) -> Result<(), ErrorKind> {
+        self.push(major, items, open)?;
         if items == 0 {
+            self.pop();
             self.breaks += 1;
             self.ended_item(open);
-            Ok(())
-        } else {
-            self.push(items, open)
         }
+        Ok(())
     }
 
-    fn push(&mut self, items: u64, open: &mut [MaybeUninit<u64>]) -> Result<(), ErrorKind> {
+    /// Opens a level of `major`, unless its decoder's skip could not walk it back: past
+    /// [`MAX_INDEFINITE`](super::skip::MAX_INDEFINITE) open levels, or past [`MAX_SAVED`](super::skip::MAX_SAVED) opened in a map's key position.
+    fn push(
+        &mut self,
+        major: u8,
+        items: u64,
+        open: &mut [MaybeUninit<u64>],
+    ) -> Result<(), ErrorKind> {
+        use super::skip::{MAX_INDEFINITE, MAX_SAVED};
+
+        let level = u8::try_from(self.depth)
+            .ok()
+            .filter(|&level| level < MAX_INDEFINITE)
+            .map(bit)
+            .ok_or(ErrorKind::LimitExceeded)?;
+        let keys = if container(major) && self.at_key(open) {
+            self.keys | level
+        } else {
+            self.keys
+        };
+        if u32::try_from(MAX_SAVED).is_ok_and(|saved| keys.count_ones() > saved) {
+            return Err(ErrorKind::LimitExceeded);
+        }
         open.get_mut(self.depth)
             .ok_or(ErrorKind::LimitExceeded)?
             .write(items);
+        self.keys = keys;
+        self.maps = (self.maps & !level) | if major == MAP { level } else { 0 };
+        self.values &= !level;
         self.depth += 1;
         Ok(())
+    }
+
+    /// Closes the innermost level.
+    fn pop(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
+        self.keys &= !u8::try_from(self.depth).map_or(0, bit);
+    }
+
+    /// Whether the next item is a key of the innermost level, a map: of a definite one, when an
+    /// even count of items is left; of an indefinite-length one, unless a value is owed.
+    fn at_key(&self, open: &[MaybeUninit<u64>]) -> bool {
+        self.depth.checked_sub(1).is_some_and(|top| {
+            let level = u8::try_from(top).map_or(0, bit);
+            self.maps & level != 0
+                && open
+                    .get(top)
+                    .map(|counter| unsafe { counter.assume_init_read() })
+                    .is_some_and(|left| match left {
+                        UNCOUNTED => self.values & level == 0,
+                        left => left % 2 == 0,
+                    })
+        })
     }
 
     /// One item ended: so does each definite container it was the last item of, with a break.
@@ -295,9 +361,12 @@ impl Transcoder {
                 return;
             };
             match *left {
-                UNCOUNTED => return,
+                UNCOUNTED => {
+                    self.values ^= self.maps & u8::try_from(top).map_or(0, bit);
+                    return;
+                }
                 1 => {
-                    self.depth = top;
+                    self.pop();
                     self.breaks += 1;
                 }
                 _ => {
@@ -316,6 +385,7 @@ const fn container(major: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::RAW_NESTING;
+    use crate::engine::skip::{MAX_INDEFINITE, MAX_SAVED};
     use crate::error::ErrorKind;
     use crate::{RawCbor, to_slice_indefinite};
 
@@ -348,6 +418,107 @@ mod tests {
                 ErrorKind::LimitExceeded,
                 u32::try_from(RAW_NESTING).unwrap()
             ))
+        );
+    }
+
+    /// `depth` arrays, one inside the other, around an empty one.
+    fn nested_empty(depth: usize) -> std::vec::Vec<u8> {
+        core::iter::repeat_n(0x81, depth).chain([0x80]).collect()
+    }
+
+    /// `bytes`, decoded as raw contents, re-formed.
+    fn reformed(bytes: &[u8]) -> Result<std::vec::Vec<u8>, (ErrorKind, u32)> {
+        let raw: RawCbor = crate::from_slice(bytes).unwrap();
+        let mut out = [0u8; 64];
+        to_slice_indefinite(&raw, &mut out)
+            .map(|len| out[..len].to_vec())
+            .map_err(|e| (e.kind, e.offset))
+    }
+
+    #[test]
+    fn an_empty_container_takes_a_level_as_its_indefinite_form_does() {
+        let twin = reformed(&nested_empty(RAW_NESTING - 1)).unwrap();
+        assert_eq!(reformed(&twin), Ok(twin));
+    }
+
+    #[test]
+    fn an_empty_container_past_the_room_exceeds_the_limit() {
+        assert_eq!(
+            reformed(&nested_empty(RAW_NESTING)),
+            Err((
+                ErrorKind::LimitExceeded,
+                u32::try_from(RAW_NESTING).unwrap()
+            ))
+        );
+    }
+
+    /// Ten arrays deep, which leaves raw contents beside it room for ten levels more.
+    type Deep = [[[[[[[[[[u8; 1]; 1]; 1]; 1]; 1]; 1]; 1]; 1]; 1]; 1];
+
+    /// `raw` re-formed beside a [`Deep`] array.
+    fn beside_deep(raw: &[u8]) -> Result<usize, ErrorKind> {
+        let raw: RawCbor = crate::from_slice(raw).unwrap();
+        to_slice_indefinite(&(Deep::default(), raw), &mut [0u8; 128]).map_err(|e| e.kind)
+    }
+
+    /// `maps` maps, each the key of the one around it, around a 0: one fewer key containers.
+    fn keyed(maps: usize, key: &[u8]) -> std::vec::Vec<u8> {
+        [
+            std::vec![0xa1],
+            key.repeat(maps - 1),
+            std::vec![0; maps + 1],
+        ]
+        .concat()
+    }
+
+    #[test]
+    fn as_many_key_containers_as_a_skip_saves_counts_are_written() {
+        assert!(beside_deep(&keyed(MAX_SAVED + 1, b"\xa1")).is_ok());
+    }
+
+    #[test]
+    fn one_key_container_more_than_a_skip_saves_counts_exceeds_the_limit() {
+        assert_eq!(
+            beside_deep(&keyed(MAX_SAVED + 2, b"\xa1")),
+            Err(ErrorKind::LimitExceeded)
+        );
+    }
+
+    #[test]
+    fn a_tagged_key_container_counts_as_a_key_container() {
+        assert_eq!(
+            beside_deep(&keyed(MAX_SAVED + 2, b"\xc1\xa1")),
+            Err(ErrorKind::LimitExceeded)
+        );
+    }
+
+    /// An indefinite-length map whose first key is an empty array, and whose second entry's value
+    /// is `value`: past the empty key, the value of each entry is told from its key.
+    fn after_a_container_key(value: &[u8]) -> std::vec::Vec<u8> {
+        [b"\xbf\x80\x00\x00".as_slice(), value, b"\xff"].concat()
+    }
+
+    #[test]
+    fn a_container_in_a_value_position_is_no_key_container() {
+        assert!(beside_deep(&after_a_container_key(&keyed(MAX_SAVED + 1, b"\xa1"))).is_ok());
+    }
+
+    #[test]
+    fn key_containers_in_a_value_count_past_an_indefinite_maps_container_key() {
+        assert_eq!(
+            beside_deep(&after_a_container_key(&keyed(MAX_SAVED + 2, b"\xa1"))),
+            Err(ErrorKind::LimitExceeded)
+        );
+    }
+
+    #[test]
+    fn no_more_levels_open_than_a_skip_walks() {
+        let mut open = std::vec![core::mem::MaybeUninit::uninit(); 2 * usize::from(MAX_INDEFINITE)];
+        let mut transcoder = super::Transcoder::new();
+        assert!((0..MAX_INDEFINITE).all(|_| transcoder.push(super::ARRAY, 1, &mut open).is_ok()));
+        assert_eq!(
+            transcoder.push(super::ARRAY, 1, &mut open),
+            Err(ErrorKind::LimitExceeded)
         );
     }
 

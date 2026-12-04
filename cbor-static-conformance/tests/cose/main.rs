@@ -8,6 +8,7 @@ mod decoded;
 #[cfg(not(miri))]
 mod differential;
 mod headers;
+mod indefinite;
 mod intermediates;
 mod keys;
 mod messages;
