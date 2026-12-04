@@ -4,7 +4,7 @@
 
 use cbor_static::Error;
 use cbor_static_conformance::cose::{
-    Encrypt, Encrypt0, HeaderMap, Key, KeySet, Mac, Mac0, Message, Recipient, Sign, Sign1,
+    Encrypt, Encrypt0, HeaderMap, Key, KeySet, Mac, Mac0, Message, Recipients, Sign, Sign1,
     Signature,
 };
 
@@ -61,7 +61,7 @@ fn layers(name: &str) {
         Message::Encrypt(Encrypt { recipients, .. }) | Message::Mac(Mac { recipients, .. }) => {
             recipients.iter().for_each(|recipient| {
                 round_trip(&encode(recipient).expect("encodes"), |bytes| {
-                    reencode::<Recipient<Recipient>>(bytes)
+                    reencode::<Recipients>(bytes)
                 });
             });
         }

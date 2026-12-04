@@ -270,7 +270,7 @@ impl Item {
     }
 }
 
-/// D-14: a type that holds itself has no bounded depth, and recursive types are unsupported. The
+/// A type that holds itself has no bounded depth; a bounded one nests a type parameter. The
 /// derive names the field, where rustc would report E0072 or E0275, or, through a raw view such as
 /// `ArrayRef`, compile a decoder whose nested decoders recurse as deep as the input.
 fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
@@ -292,7 +292,11 @@ fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
     .map_or(Ok(()), |field| {
         Err(syn::Error::new(
             field.ty.span(),
-            format!("cbor-static: `{ident}` holds itself; recursive types are unsupported"),
+            format!(
+                "cbor-static: `{ident}` holds itself; a recursive type takes a type parameter at \
+                 the recursive field, in an owned container such as `Option` or a `Vec`, nested \
+                 to the depth it allows and ended by `cbor_static::TooDeep`"
+            ),
         ))
     })
 }
