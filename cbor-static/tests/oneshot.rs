@@ -49,3 +49,29 @@ fn a_scratch_buffer_shorter_than_an_item_is_too_small_only_in_one_shot() {
         }
     );
 }
+
+/// The indefinite-length encoder re-forms the definite encoding 64 bytes at a time, which the
+/// one-shot drain fills only with whole items: an item longer than that is too small only in one
+/// shot, as a `Wrapped` one is.
+fn a_string_item_of(len: usize) -> Result<usize, (ErrorKind, u32)> {
+    let text = "a".repeat(len);
+    cbor_static::to_slice_indefinite(&[text.as_str()], &mut [0u8; 128])
+        .map_err(|e| (e.kind, e.offset))
+}
+
+#[test]
+fn an_item_as_long_as_the_indefinite_scratch_is_re_formed() {
+    assert_eq!(a_string_item_of(62), Ok(66));
+}
+
+#[test]
+fn an_item_longer_than_the_indefinite_scratch_is_too_small_only_in_one_shot() {
+    assert_eq!(
+        a_string_item_of(63),
+        if cfg!(cbor_static_oneshot) {
+            Err((ErrorKind::BufferTooSmall, 1))
+        } else {
+            Ok(67)
+        }
+    );
+}

@@ -44,6 +44,18 @@ pub(crate) fn encoded<T: Encode, E>(
     drained(&mut |out| encoder.resume(out), buf, write_all)
 }
 
+/// [`encoded`] in the indefinite-length form of [`crate::to_slice_indefinite`].
+pub(crate) fn encoded_indefinite<T: Encode, E>(
+    value: &T,
+    buf: &mut [u8],
+    write_all: &mut WriteAll<'_, E>,
+) -> Result<usize, IoError<E>> {
+    use crate::engine::IndefiniteEncoder;
+
+    let mut encoder = IndefiniteEncoder::new(value);
+    drained(&mut |out| encoder.resume(out), buf, write_all)
+}
+
 /// `encoded`'s loop, which no value type reaches but through `resume`.
 #[inline(never)]
 fn drained<E>(

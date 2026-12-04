@@ -43,6 +43,20 @@ fn decode_only<'a, T: cbor_static::Decode<'a>>(input: &'a [u8], _: &mut [u8]) ->
     })
 }
 
+fn roundtrip_indefinite<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: &'a [u8], out: &mut [u8]) -> usize {
+    let mut slot = core::mem::MaybeUninit::<T>::uninit();
+    let mut decoder = cbor_static::Decoder::new(&mut slot);
+    let _ = input.chunks(black_box(64usize).max(1)).try_for_each(|piece| match decoder.feed(piece) {
+        Ok(cbor_static::Fed::NeedInput) => Ok(()),
+        _ => Err(()),
+    });
+    decoder
+        .finish()
+        .ok()
+        .and_then(|value| cbor_static::to_slice_indefinite(&*value, out).ok())
+        .unwrap_or(0)
+}
+
 fn roundtrip_sequence<'a, T: cbor_static::SequenceDecode<'a> + cbor_static::SequenceEncode>(input: &'a [u8], out: &mut [u8]) -> usize {
     let mut slot = core::mem::MaybeUninit::<T>::uninit();
     cbor_static::decode_sequence_into(input, &mut slot)

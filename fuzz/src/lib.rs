@@ -29,21 +29,45 @@ impl From<Error> for Refused {
         }
     }
 }
-/// Checks `$input` as each type, by [`typed`]; a type that borrows is written with `'_`.
+/// Checks `$input` as each type, by [`typed`]; a type that borrows is written with `'_`, and one
+/// marked `#[counted]` may refuse its own indefinite-length form (see [`indefinite_form`]).
 #[macro_export]
 macro_rules! typed {
-    ($input:expr, [$($ty:ty),* $(,)?]) => {{
+    ($input:expr, [$($(#[$counted:ident])? $ty:ty),* $(,)?]) => {{
         let input: &[u8] = $input;
         $(
             $crate::typed(
                 input,
                 core::any::type_name::<$ty>(),
                 <$ty as cbor_static::Decode<'_>>::CONTIGUOUS,
+                $crate::indefinite_form!($($counted)?),
                 |bytes| $crate::whole::<$ty>(bytes),
+                |bytes| $crate::whole_indefinite::<$ty>(bytes),
                 |bytes, at| $crate::two_chunks::<$ty>(bytes, at),
             );
         )*
     }};
+}
+
+/// What a type's decoder makes of its own indefinite-length form: [`IndefiniteForm::Refused`] for
+/// an entry marked `#[counted]`, whose array count says which optional elements are present, so it
+/// refuses indefinite-length input (#123).
+#[macro_export]
+macro_rules! indefinite_form {
+    () => {
+        $crate::IndefiniteForm::FixPoint
+    };
+    (counted) => {
+        $crate::IndefiniteForm::Refused
+    };
+}
+
+/// Whether a type's indefinite-length form must decode and write itself again, or may be refused
+/// as `Unsupported`.
+#[derive(Clone, Copy)]
+pub enum IndefiniteForm {
+    FixPoint,
+    Refused,
 }
 
 /// Checks `$input` as each `#[cbor(sequence)]` struct, by [`sequence`].
@@ -75,7 +99,9 @@ macro_rules! transcripts {
 }
 
 /// Decoding `input` as the type `name` never panics; what decodes writes bytes that decode and
-/// write the same bytes again; and fed in two chunks it decodes as at once, value or error alike.
+/// write the same bytes again, in the definite and the indefinite-length form alike (raw contents
+/// nested past the indefinite form's room aside); and fed in two chunks it decodes as at once,
+/// value or error alike.
 /// A type that needs contiguous input may refuse the split as `NeedContiguous`.
 ///
 /// # Panics
@@ -85,7 +111,9 @@ pub fn typed(
     input: &[u8],
     name: &str,
     contiguous: bool,
+    form: IndefiniteForm,
     whole: impl Fn(&[u8]) -> Result<Vec<u8>, Refused>,
+    indefinite: impl Fn(&[u8]) -> Result<Vec<u8>, Refused>,
     two_chunks: impl Fn(&[u8], usize) -> Result<Vec<u8>, Refused>,
 ) {
     let once = whole(input);
@@ -95,6 +123,22 @@ pub fn typed(
             Ok(written),
             "{name} rewrites its own bytes {written:02x?}, decoded from {input:02x?}"
         );
+        match indefinite(input) {
+            Ok(reformed) => match (indefinite(&reformed), form) {
+                (Err(refused), IndefiniteForm::Refused)
+                    if refused.kind == ErrorKind::Unsupported => {}
+                (again, _) => assert_eq!(
+                    again.as_ref(),
+                    Ok(&reformed),
+                    "{name} rewrites its own indefinite-length bytes {reformed:02x?}, decoded from {input:02x?}"
+                ),
+            },
+            Err(refused) => assert_eq!(
+                refused.kind,
+                ErrorKind::LimitExceeded,
+                "{name} writes no indefinite-length form of {input:02x?}"
+            ),
+        }
     }
     let at = split_point(input);
     match two_chunks(input, at) {
@@ -130,6 +174,21 @@ pub fn whole<'de, T: Decode<'de> + Encode>(input: &'de [u8]) -> Result<Vec<u8>, 
     cbor_static::from_slice::<T>(input)
         .map(|value| written(&value))
         .map_err(Refused::from)
+}
+
+/// `input` decoded at once as `T`, written again indefinite-length.
+///
+/// # Errors
+///
+/// The decode error, or the indefinite-length encoder's.
+pub fn whole_indefinite<'de, T: Decode<'de> + Encode>(
+    input: &'de [u8],
+) -> Result<Vec<u8>, Refused> {
+    let value = cbor_static::from_slice::<T>(input)?;
+    let mut out = vec![0u8; 2 * written(&value).len()];
+    let len = cbor_static::to_slice_indefinite(&value, &mut out)?;
+    out.truncate(len);
+    Ok(out)
 }
 
 /// `input` fed to a [`Decoder`] as `input[..at]` then `input[at..]`, written again; the errors

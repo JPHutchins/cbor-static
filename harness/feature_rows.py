@@ -647,6 +647,13 @@ FEATURES: Final = (
 		(EMBEDDED_IO,),
 	),
 	Feature(
+		"`to_slice_indefinite`",
+		"indefinite",
+		"struct",
+		("<cbor_static::engine::indefinite::Transcoder>::resume",),
+		"roundtrip_indefinite",
+	),
+	Feature(
 		"heapless `LinearMap`, decode-only",
 		"heapless_map_decode",
 		"struct_decode",

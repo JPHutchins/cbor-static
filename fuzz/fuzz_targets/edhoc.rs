@@ -16,6 +16,7 @@ libfuzzer_sys::fuzz_target!(|input: &[u8]| {
             ConnectionId<'_>,
             IdCred<'_>,
             Cred<'_>,
+            #[counted]
             Ead<'_>,
         ]
     );

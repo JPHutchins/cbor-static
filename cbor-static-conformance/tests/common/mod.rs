@@ -19,3 +19,11 @@ pub fn encode<T: Encode>(value: &T) -> Result<std::vec::Vec<u8>, Error> {
     out.truncate(len);
     Ok(out)
 }
+
+/// `value`'s encoding with every map and array indefinite-length.
+pub fn encode_indefinite<T: Encode>(value: &T) -> Result<std::vec::Vec<u8>, Error> {
+    let mut out = std::vec![0u8; ENCODED_CAPACITY];
+    let len = cbor_static::to_slice_indefinite(value, &mut out)?;
+    out.truncate(len);
+    Ok(out)
+}

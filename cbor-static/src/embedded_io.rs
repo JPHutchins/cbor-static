@@ -29,9 +29,45 @@ pub fn to_writer<T: Encode, W: Write>(
     writer: &mut W,
     buf: &mut [u8],
 ) -> Result<usize, IoError<W::Error>> {
-    use crate::streams::{encoded, too_small};
+    use crate::streams::encoded;
 
-    encoded(value, buf, &mut |mut part, mut written| {
+    encoded(value, buf, &mut written_to(writer))
+}
+
+/// [`to_writer`] in the indefinite-length form of [`crate::to_slice_indefinite`], every map and
+/// array in the output re-formed, a raw view's included.
+///
+/// ```
+/// let mut out = [0u8; 8];
+/// let mut writer = out.as_mut_slice();
+/// assert_eq!(
+///     cbor_static::embedded_io::to_writer_indefinite(&("hi", [1u8]), &mut writer, &mut [0u8; 2])?,
+///     8
+/// );
+/// assert_eq!(out, *b"\x9f\x62hi\x9f\x01\xff\xff");
+/// # Ok::<(), cbor_static::IoError<embedded_io::SliceWriteError>>(())
+/// ```
+///
+/// # Errors
+/// As [`to_writer`], and as [`crate::to_slice_indefinite`].
+pub fn to_writer_indefinite<T: Encode, W: Write>(
+    value: &T,
+    writer: &mut W,
+    buf: &mut [u8],
+) -> Result<usize, IoError<W::Error>> {
+    use crate::streams::encoded_indefinite;
+
+    encoded_indefinite(value, buf, &mut written_to(writer))
+}
+
+/// Writes each part whole to `writer`, given the bytes written before it, looping over `write`
+/// rather than taking embedded-io's `write_all`, whose `Ok(0)` panics.
+fn written_to<W: Write>(
+    writer: &mut W,
+) -> impl FnMut(&[u8], usize) -> Result<(), IoError<W::Error>> + '_ {
+    use crate::streams::too_small;
+
+    |mut part, mut written| {
         while !part.is_empty() {
             match writer.write(part).map_err(IoError::Io)? {
                 0 => return Err(too_small(written)),
@@ -42,7 +78,7 @@ pub fn to_writer<T: Encode, W: Write>(
             }
         }
         Ok(())
-    })
+    }
 }
 
 /// Decodes one item from `reader` through the scratch `buf`, returning it with the rest of the

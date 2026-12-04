@@ -283,6 +283,7 @@ pub mod embedded_io;
 mod engine;
 mod error;
 mod half;
+mod indefinite;
 mod int;
 #[cfg(feature = "std")]
 pub mod io;
@@ -325,6 +326,7 @@ pub use engine::{
 };
 pub use error::{Error, ErrorKind};
 pub use half::F16;
+pub use indefinite::{encode_into_indefinite, to_slice_indefinite};
 pub use int::Int;
 pub use nullable::Nullable;
 pub use schema::{ByteString, Decode, Encode, Other};

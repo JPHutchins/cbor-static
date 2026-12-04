@@ -94,9 +94,12 @@ pub fn encoded_len<T: Encode>(value: &T) -> Result<usize, Error> {
     counted(Encoder::new(value))
 }
 
+/// The bytes of an encoding counted, or re-formed as indefinite-length, per resume of its encoder.
+pub(crate) const SCRATCH: usize = 64;
+
 /// The length of the encoding `encoder` writes, which it counts in a small buffer on the stack.
 pub(crate) fn counted<T: Encode>(mut encoder: Encoder<'_, T>) -> Result<usize, Error> {
-    let mut scratch = [0u8; 64];
+    let mut scratch = [0u8; SCRATCH];
     let mut counted = 0;
     loop {
         match encoder.resume(&mut scratch)? {
