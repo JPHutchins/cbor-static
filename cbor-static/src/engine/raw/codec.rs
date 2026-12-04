@@ -180,7 +180,7 @@ unsafe impl<'de: 'a, 'a, K: Decode<'a>, V: Decode<'a>> Decode<'de> for MapRef<'a
     const NESTED_DECODERS: usize = 1 + deeper(K::NESTED_DECODERS, V::NESTED_DECODERS);
 }
 
-static ENC_RAW: EncKind = EncKind::Leaf {
+pub(crate) static ENC_RAW: EncKind = EncKind::Leaf {
     encode: enc_raw,
     absent: None,
 };

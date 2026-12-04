@@ -144,23 +144,56 @@ fn fixed_tags_that_share_a_head_byte_are_told_apart() {
 }
 
 /// RFC 8392 §7.1: the payload is the claims set's encoding, `bstr .cbor Claims-Set` without tag
-/// 24: a `Wrapped` claims set, which re-encodes byte for byte.
+/// 24: a `Wrapped` claims set, kept verbatim, as the signature covers it.
 #[test]
 fn a_claims_set_in_a_payload_is_wrapped() {
-    use cbor_static::Wrapped;
     use cbor_static_conformance::cwt::{Payload, Sign1};
 
     let written = b"\x84\x40\xa0\x43\xa1\x02\x60\x40";
-    assert!(matches!(
-        cbor_static::from_slice::<Sign1>(written),
-        Ok(Sign1 {
-            payload: Payload::Claims(Wrapped(Claims { sub: Some(""), .. })),
-            ..
-        })
-    ));
+    let Ok(Sign1 {
+        payload: Payload::Claims(claims),
+        ..
+    }) = cbor_static::from_slice::<Sign1>(written)
+    else {
+        panic!("a claims set")
+    };
+    assert_eq!(claims.0.value().sub, Some(""));
     assert_eq!(
         reencode::<Sign1>(written).as_deref(),
         Ok(written.as_slice())
+    );
+}
+
+/// A claims set written with a non-minimal key and out of this type's key order is signed as
+/// written, so it re-encodes as written.
+#[test]
+fn a_claims_set_re_encodes_as_its_issuer_wrote_it() {
+    use cbor_static_conformance::cwt::Sign1;
+
+    let written = b"\x84\x40\xa0\x46\xa2\x18\x02\x60\x01\x60\x40";
+    assert_eq!(
+        reencode::<Sign1>(written).as_deref(),
+        Ok(written.as_slice())
+    );
+}
+
+/// The signature covers the payload byte string's contents, so a long head around them is written
+/// shortest and the claims inside as written.
+#[test]
+fn a_long_payload_head_is_written_shortest_around_the_claims_as_written() {
+    use cbor_static_conformance::cwt::Sign1;
+
+    assert_eq!(
+        reencode::<Sign1>(b"\x84\x40\xa0\x58\x04\xa1\x18\x02\x60\x40").as_deref(),
+        Ok(b"\x84\x40\xa0\x44\xa1\x18\x02\x60\x40".as_slice())
+    );
+}
+
+#[test]
+fn a_payload_nests_two_decoders() {
+    assert_eq!(
+        <cbor_static_conformance::cwt::Payload as cbor_static::Decode>::NESTED_DECODERS,
+        2
     );
 }
 

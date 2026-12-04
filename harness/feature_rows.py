@@ -460,6 +460,12 @@ FEATURES: Final = (
 		),
 	),
 	Feature(
+		"`Verbatim<T>`",
+		"verbatim",
+		"struct",
+		(f"{DECODE}::raw::RAW", "cbor_static::engine::raw::verbatim::store::<u32>"),
+	),
+	Feature(
 		"`with = module`",
 		"with",
 		"struct",

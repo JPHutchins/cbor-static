@@ -309,6 +309,7 @@ mod token;
 mod too_deep;
 #[cfg(feature = "alloc")]
 mod vectors;
+mod verbatim;
 #[cfg(test)]
 mod well_formed;
 mod wire;
@@ -344,6 +345,7 @@ pub use token::{Token, TokenWriter, Tokens};
 pub use too_deep::TooDeep;
 #[cfg(feature = "alloc")]
 pub use vectors::{to_vec, to_vec_in};
+pub use verbatim::Verbatim;
 pub use wrapped::Wrapped;
 
 /// Encodes `value` into `out` in one call, returning the bytes written.

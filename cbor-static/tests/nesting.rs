@@ -4,7 +4,7 @@
 
 use cbor_static::{
     AnyTag, ArrayRef, Cbor, Chunks, Decode, Embedded, Int, MapRef, Nullable, RawCbor,
-    SelfDescribed, Skipped, Tagged, TooDeep, Wrapped,
+    SelfDescribed, Skipped, Tagged, TooDeep, Verbatim, Wrapped,
 };
 
 type View<'a> = ArrayRef<'a, u8>;
@@ -41,6 +41,8 @@ nests! {
     an_embedded_array_view: Embedded<View<'static>> => 2;
     a_wrapped_item: Wrapped<u8> => 1;
     a_wrapped_array_view: Wrapped<View<'static>> => 2;
+    a_verbatim_item: Verbatim<'static, u8> => 1;
+    a_verbatim_array_view: Verbatim<'static, View<'static>> => 2;
     a_wrapped_sequence: Wrapped<Group<'static>> => 2;
 
     an_option: Option<View<'static>> => 1;

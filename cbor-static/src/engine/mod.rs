@@ -134,7 +134,8 @@ pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,
 };
 pub(crate) use raw::{
-    EmbeddedDecoding, WrappedDecoding, WrappedOptionDecoding, WrappedSequenceDecoding,
+    ENC_RAW as ENCODE_RAW, EmbeddedDecoding, VerbatimDecoding, WrappedDecoding,
+    WrappedOptionDecoding, WrappedSequenceDecoding,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use raw::{distinct, distinct_from};

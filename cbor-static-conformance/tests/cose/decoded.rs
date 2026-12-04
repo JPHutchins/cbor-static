@@ -78,32 +78,32 @@ pub struct Layer {
 pub fn layers(message: &Message<'static>) -> Vec<Layer> {
     let (protected, unprotected, content) = match message {
         Message::Sign(m) => (
-            m.headers.protected,
+            m.headers.protected.clone(),
             &m.headers.unprotected,
             bytes(m.payload),
         ),
         Message::Sign1(m) => (
-            m.headers.protected,
+            m.headers.protected.clone(),
             &m.headers.unprotected,
             bytes(m.payload),
         ),
         Message::Encrypt(m) => (
-            m.headers.protected,
+            m.headers.protected.clone(),
             &m.headers.unprotected,
             bytes(m.ciphertext),
         ),
         Message::Encrypt0(m) => (
-            m.headers.protected,
+            m.headers.protected.clone(),
             &m.headers.unprotected,
             bytes(m.ciphertext),
         ),
         Message::Mac(m) => (
-            m.headers.protected,
+            m.headers.protected.clone(),
             &m.headers.unprotected,
             bytes(m.payload),
         ),
         Message::Mac0(m) => (
-            m.headers.protected,
+            m.headers.protected.clone(),
             &m.headers.unprotected,
             bytes(m.payload),
         ),
@@ -122,7 +122,7 @@ pub fn layers(message: &Message<'static>) -> Vec<Layer> {
             .enumerate()
             .map(|(index, signer)| Layer {
                 at: format!("signers.{index}"),
-                protected: signer.headers.protected,
+                protected: signer.headers.protected.clone(),
                 unprotected: signer.headers.unprotected.clone(),
                 content: signer.signature,
             })
@@ -169,7 +169,7 @@ fn recipient_layers(at: &str, recipients: &[Recipients<'static>]) -> Vec<Layer> 
 fn recipient_layer<Inner>(at: String, recipient: &Recipient<'static, Inner>) -> Layer {
     Layer {
         at,
-        protected: recipient.headers.protected,
+        protected: recipient.headers.protected.clone(),
         unprotected: recipient.headers.unprotected.clone(),
         content: bytes(recipient.ciphertext),
     }

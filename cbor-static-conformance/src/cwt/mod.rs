@@ -14,7 +14,7 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 
-use cbor_static::{Cbor, Int, RawEntry, Wrapped};
+use cbor_static::{Cbor, Int, RawEntry, Verbatim, Wrapped};
 use heapless::Vec;
 
 use crate::cose;
@@ -76,17 +76,21 @@ pub struct Claims<'a> {
 }
 
 /// RFC 8392 §7.1's payload: the claims set's encoding, `bstr .cbor Claims-Set` without tag 24, or
-/// nil when COSE carries it detached. It keeps the claims, not the bytes a signature covers: they
-/// re-encode as written only when the issuer wrote them in this type's order with shortest heads,
-/// which a Strict decode ensures for the heads.
+/// nil when COSE carries it detached. It keeps the claims typed beside their bytes inside the byte
+/// string, which a signature covers as the issuer wrote them, in any key order and with any heads.
 ///
 /// ```
-/// use cbor_static::Wrapped;
 /// use cbor_static_conformance::cwt::{Payload, Sign1};
 ///
-/// let sign1: Sign1 = cbor_static::from_slice(b"\x84\x40\xa0\x43\xa1\x02\x60\x40")?;
-/// let Payload::Claims(Wrapped(claims)) = sign1.payload else { panic!("a claims set") };
-/// assert_eq!(claims.sub, Some(""));
+/// let input = b"\x84\x40\xa0\x44\xa1\x18\x02\x60\x40";
+/// let sign1: Sign1 = cbor_static::from_slice(input)?;
+/// let Payload::Claims(claims) = &sign1.payload else { panic!("a claims set") };
+/// assert_eq!(claims.0.value().sub, Some(""));
+/// assert_eq!(claims.0.bytes(), b"\xa1\x18\x02\x60");
+///
+/// let mut out = [0u8; 16];
+/// let len = cbor_static::to_slice(&sign1, &mut out)?;
+/// assert_eq!(&out[..len], input);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
@@ -97,7 +101,7 @@ pub struct Claims<'a> {
 )]
 pub enum Payload<'a> {
     Nil(()),
-    Claims(#[serde(borrow)] Wrapped<Claims<'a>>),
+    Claims(#[serde(borrow)] Wrapped<Verbatim<'a, Claims<'a>>>),
 }
 
 /// A `COSE_Sign1` whose payload is a claims set.

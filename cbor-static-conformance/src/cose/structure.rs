@@ -6,19 +6,19 @@ use super::header::{Label, Protected};
 /// countersignatures, without it for `COSE_Sign1`. The element count says which.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{Protected, SigContext, SigStructure};
+/// use cbor_static_conformance::cose::{SigContext, SigStructure};
 ///
 /// let signature = SigStructure {
 ///     context: SigContext::Signature,
-///     body_protected: Protected(b""),
-///     sign_protected: Some(Protected(b"\xa1\x01\x26")),
+///     body_protected: cbor_static::from_slice(b"\x40")?,
+///     sign_protected: Some(cbor_static::from_slice(b"\x44\xa1\x18\x01\x26")?),
 ///     external_aad: b"",
 ///     payload: b"x",
 /// };
 /// let mut out = [0u8; 32];
 /// let len = cbor_static::to_slice(&signature, &mut out)?;
 /// assert_eq!(cbor_static::from_slice::<SigStructure>(&out[..len])?, signature);
-/// assert_eq!(&out[..12], b"\x85\x69Signature\x40");
+/// assert_eq!(&out[..17], b"\x85\x69Signature\x40\x44\xa1\x18\x01\x26");
 ///
 /// let signature1 = SigStructure { context: SigContext::Signature1, sign_protected: None, payload: b"", ..signature };
 /// let len = cbor_static::to_slice(&signature1, &mut out)?;
@@ -58,9 +58,9 @@ pub enum SigContext {
 /// RFC 9052 §5.3's `Enc_structure`.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{EncContext, EncStructure, Protected};
+/// use cbor_static_conformance::cose::{EncContext, EncStructure};
 ///
-/// let structure = EncStructure { context: EncContext::Encrypt0, protected: Protected(b""), external_aad: b"" };
+/// let structure = EncStructure { context: EncContext::Encrypt0, protected: cbor_static::from_slice(b"\x40")?, external_aad: b"" };
 /// let mut out = [0u8; 16];
 /// let len = cbor_static::to_slice(&structure, &mut out)?;
 /// assert_eq!(&out[..len], b"\x83\x68Encrypt0\x40\x40");
@@ -98,9 +98,9 @@ pub enum EncContext {
 /// RFC 9052 §6.3's `MAC_structure`.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{MacContext, MacStructure, Protected};
+/// use cbor_static_conformance::cose::{MacContext, MacStructure};
 ///
-/// let structure = MacStructure { context: MacContext::Mac0, protected: Protected(b""), external_aad: b"", payload: b"" };
+/// let structure = MacStructure { context: MacContext::Mac0, protected: cbor_static::from_slice(b"\x40")?, external_aad: b"", payload: b"" };
 /// let mut out = [0u8; 16];
 /// let len = cbor_static::to_slice(&structure, &mut out)?;
 /// assert_eq!(&out[..len], b"\x84\x64MAC0\x40\x40\x40");

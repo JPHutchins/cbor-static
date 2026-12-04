@@ -33,7 +33,7 @@ pub fn to_writer<T: Encode, W: Write>(
 }
 
 /// [`to_writer`] in the indefinite-length form of [`crate::to_slice_indefinite`], every map and
-/// array in the output re-formed, a raw view's included.
+/// array in the output re-formed, a raw view's or a [`crate::Verbatim`]'s included.
 ///
 /// ```
 /// let mut out = Vec::new();

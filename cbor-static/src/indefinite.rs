@@ -25,8 +25,9 @@ use crate::sizes::MaxEncodedLen;
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 ///
-/// Every map and array in the output is re-formed, a raw view's included, while the contents of a
-/// byte string, such as a [`crate::Wrapped`] value, stay as they are:
+/// Every map and array in the output is re-formed, a raw view's or a [`crate::Verbatim`]'s
+/// included, while the contents of a byte string, such as a [`crate::Wrapped`] value, stay as they
+/// are:
 ///
 /// ```
 /// use cbor_static::{RawCbor, Wrapped};
@@ -39,8 +40,9 @@ use crate::sizes::MaxEncodedLen;
 /// ```
 ///
 /// # Errors
-/// As [`crate::to_slice`], and [`ErrorKind::LimitExceeded`] for a raw view's contents nested
-/// deeper than the room the type leaves them. In one-shot builds (`--cfg cbor_static_oneshot`), whose
+/// As [`crate::to_slice`], and [`ErrorKind::LimitExceeded`] for a raw view's or a
+/// [`crate::Verbatim`]'s contents nested deeper than the room the type leaves them, which counts
+/// none of the levels they declare. In one-shot builds (`--cfg cbor_static_oneshot`), whose
 /// encoder moves an item whole, [`ErrorKind::BufferTooSmall`] also for an item longer than the 64
 /// bytes the definite encoding is re-formed through at a time, as for a `Wrapped` value's (#122).
 pub fn to_slice_indefinite<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
