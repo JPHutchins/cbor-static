@@ -3,7 +3,8 @@
 
 use cbor_static::{ArrayRef, ErrorKind, MapRef, RawCbor, Wrapped};
 
-/// `value`'s indefinite-length encoding, which decodes back to `value`.
+/// `value`'s indefinite-length encoding, which decodes back to `value`, and which a vector holds
+/// in exactly its length.
 fn indefinite<T>(value: &T) -> Vec<u8>
 where
     T: cbor_static::Encode + for<'de> cbor_static::Decode<'de> + PartialEq + core::fmt::Debug,
@@ -14,7 +15,24 @@ where
         cbor_static::from_slice::<T>(&out[..len]).as_ref(),
         Ok(value)
     );
+    #[cfg(feature = "alloc")]
+    assert_eq!(
+        cbor_static::to_vec_indefinite(value).map(|vec| (vec.capacity(), vec)),
+        Ok((len, out[..len].to_vec()))
+    );
     out[..len].to_vec()
+}
+
+#[cfg(feature = "alloc")]
+#[test]
+fn a_vector_holds_an_indefinite_encoding_longer_than_its_counting_scratch() {
+    let value = [[7u8; 40]; 3];
+    let encoded = cbor_static::to_vec_indefinite(&value).expect("encodes");
+    assert_eq!((encoded.len(), encoded.capacity()), (128, 128));
+    assert_eq!(
+        cbor_static::from_slice::<[[u8; 40]; 3]>(&encoded),
+        Ok(value)
+    );
 }
 
 #[derive(cbor_static::Cbor, Clone, Copy, Debug, PartialEq)]

@@ -347,7 +347,7 @@ pub use tags::{DateTime, Embedded, Epoch, SelfDescribed, Tagged};
 pub use token::{Token, TokenWriter, Tokens};
 pub use too_deep::TooDeep;
 #[cfg(feature = "alloc")]
-pub use vectors::{to_vec, to_vec_in};
+pub use vectors::{to_sequence_vec, to_vec, to_vec_in, to_vec_indefinite, to_vec_indefinite_in};
 pub use verbatim::Verbatim;
 pub use wrapped::Wrapped;
 

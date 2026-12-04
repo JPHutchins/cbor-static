@@ -91,18 +91,21 @@ pub fn encode_into<T: Encode + MaxEncodedLen, const N: usize>(
 /// # Errors
 /// As [`crate::to_slice`].
 pub fn encoded_len<T: Encode>(value: &T) -> Result<usize, Error> {
-    counted(Encoder::new(value))
+    let mut encoder = Encoder::new(value);
+    counted(|out| encoder.resume(out))
 }
 
 /// The bytes of an encoding counted, or re-formed as indefinite-length, per resume of its encoder.
 pub(crate) const SCRATCH: usize = 64;
 
-/// The length of the encoding `encoder` writes, which it counts in a small buffer on the stack.
-pub(crate) fn counted<T: Encode>(mut encoder: Encoder<'_, T>) -> Result<usize, Error> {
+/// The length of the encoding `resume` writes, which it counts in a small buffer on the stack.
+pub(crate) fn counted(
+    mut resume: impl FnMut(&mut [u8]) -> Result<Progress, Error>,
+) -> Result<usize, Error> {
     let mut scratch = [0u8; SCRATCH];
     let mut counted = 0;
     loop {
-        match encoder.resume(&mut scratch)? {
+        match resume(&mut scratch)? {
             Progress::NeedSpace(0) => {
                 return Err(Error::new(ErrorKind::BufferTooSmall, 0, counted));
             }

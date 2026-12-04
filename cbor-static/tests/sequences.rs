@@ -107,9 +107,15 @@ const INFO: Info = Info {
     length: 32,
 };
 
+/// `value`'s items, which a vector holds in exactly their length.
 fn written<T: cbor_static::SequenceEncode>(value: &T) -> Vec<u8> {
     let mut out = [0u8; 64];
     let len = to_sequence(value, &mut out).expect("encodes");
+    #[cfg(feature = "alloc")]
+    assert_eq!(
+        cbor_static::to_sequence_vec(value).map(|vec| (vec.capacity(), vec)),
+        Ok((len, out[..len].to_vec()))
+    );
     out[..len].to_vec()
 }
 
