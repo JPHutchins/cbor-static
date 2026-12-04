@@ -126,6 +126,7 @@ unsafe impl<'de, T: Decode<'de>, const N: usize, L: LenType> Decode<'de> for Vec
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::ARRAY;
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 /// A map of its entries in their order; under a deterministic root (D-11b), in their keys' order,
@@ -205,6 +206,7 @@ unsafe impl<'de, K: Decode<'de> + Encode + Eq, V: Decode<'de>, const N: usize> D
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::MAP;
     const CONTIGUOUS: bool = <K as Decode<'de>>::CONTIGUOUS || V::CONTIGUOUS;
+    const NESTED_DECODERS: usize = deeper(<K as Decode<'de>>::NESTED_DECODERS, V::NESTED_DECODERS);
 }
 
 #[allow(unsafe_code)]
@@ -246,6 +248,7 @@ unsafe impl<const N: usize, L: LenType> Decode<'_> for String<N, L> {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::TEXT;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 /// `#[cbor(bytes)]`: any byte string of at most `N` bytes; without it, an array.

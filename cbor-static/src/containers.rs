@@ -58,6 +58,7 @@ macro_rules! tuple {
             type OptionStack = Level<Self::Stack>;
             const LEAD: Lead = Lead::ARRAY;
             const CONTIGUOUS: bool = false $(|| $T::CONTIGUOUS)+;
+            const NESTED_DECODERS: usize = tuple!(@deepest $($T::NESTED_DECODERS),+);
         }
     };
     (@widest $first:ty $(, $rest:ty)*) => { Widest<$first, tuple!(@widest $($rest),*)> };
@@ -93,6 +94,7 @@ unsafe impl<'de, T: Decode<'de>, const N: usize> Decode<'de> for [T; N] {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::ARRAY;
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 impl<const N: usize> sealed::ByteString for [u8; N] {}

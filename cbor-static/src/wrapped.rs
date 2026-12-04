@@ -94,4 +94,5 @@ unsafe impl<'de, T: DecodeContents<'de>> Decode<'de> for Wrapped<T> {
     type OptionStack = Level<()>;
     const LEAD: Lead = Lead::BYTES;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 1 + <T::Root as Decode<'de>>::NESTED_DECODERS;
 }

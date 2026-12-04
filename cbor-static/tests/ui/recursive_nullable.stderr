@@ -1,0 +1,5 @@
+error: cbor-static: `Node` holds itself; a recursive type takes a type parameter at the recursive field, in an owned container such as `Option` or a `Vec`, nested to the depth it allows and ended by `cbor_static::TooDeep`
+ --> tests/ui/recursive_nullable.rs:6:15
+  |
+6 |     children: ArrayRef<'a, Nullable<Node<'a>>>,
+  |               ^^^^^^^^

@@ -272,7 +272,8 @@ impl Item {
 
 /// A type that holds itself has no bounded depth; a bounded one nests a type parameter. The
 /// derive names the field, where rustc would report E0072 or E0275, or, through a raw view such as
-/// `ArrayRef`, compile a decoder whose nested decoders recurse as deep as the input.
+/// `ArrayRef`, E0391 on its count of nested decoders. A `skip`ped field is never coded and a
+/// `with` field's module codes it, so either may hold the type behind a heap pointer.
 fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
     match shape {
         Shape::Struct { fields, .. } => fields.iter().collect(),
@@ -288,6 +289,7 @@ fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
             .collect::<Vec<&Field>>(),
     }
     .into_iter()
+    .filter(|field| !matches!(field.key, Key::Skipped) && field.with_module.is_none())
     .find(|field| holds(&field.ty, ident))
     .map_or(Ok(()), |field| {
         Err(syn::Error::new(

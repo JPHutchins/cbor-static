@@ -492,5 +492,5 @@ pub mod __private {
         chosen_fields, entries, flattened, holds_omissible, holds_written, map_form, regrouped,
     };
     pub use crate::sizes::{ByteCapacity, container_len, head_len, larger};
-    pub use crate::stack::{Level, Unlevel, Widest, deeper};
+    pub use crate::stack::{Level, Unlevel, Widest, deeper, nests_within};
 }

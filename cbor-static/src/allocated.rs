@@ -78,6 +78,7 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Vec<T> {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::ARRAY;
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 #[allow(unsafe_code)]
@@ -120,6 +121,7 @@ unsafe impl Decode<'_> for String {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::TEXT;
     const CONTIGUOUS: bool = Self::DECODE.takes_payload();
+    const NESTED_DECODERS: usize = 0;
 }
 
 impl sealed::ByteString for Vec<u8> {}
@@ -218,6 +220,7 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Box<T> {
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = T::LEAD;
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 /// The longest encoding of the value it holds.
@@ -293,6 +296,7 @@ unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for 
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = Lead::MAP;
     const CONTIGUOUS: bool = <K as Decode<'de>>::CONTIGUOUS || V::CONTIGUOUS;
+    const NESTED_DECODERS: usize = deeper(<K as Decode<'de>>::NESTED_DECODERS, V::NESTED_DECODERS);
 }
 
 /// How a `BTreeMap<K, V>`'s entries decode into its shadow, whose slots `at` gives.

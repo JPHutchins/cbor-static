@@ -101,6 +101,7 @@ where
     type OptionStack = Level<Self::Stack>;
     const LEAD: Lead = T::LEAD;
     const CONTIGUOUS: bool = T::CONTIGUOUS;
+    const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
 impl<T, const N: usize> MaxEncodedLen for Bounded<T, N>
