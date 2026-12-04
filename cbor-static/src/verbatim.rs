@@ -57,12 +57,33 @@ use crate::stack::Level;
 /// assert_eq!(&out[..len], b"\x9f\x9f\x18\x01\xff\x43\x81\x18\x01\xff");
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 #[repr(C)]
 pub struct Verbatim<'a, T> {
     pub(crate) raw: RawCbor<'a>,
     pub(crate) value: T,
 }
+
+/// Two are equal when their values are, and their bytes too, as they came: one value encoded two
+/// ways is two `Verbatim`s, as signed bytes are.
+///
+/// ```
+/// use cbor_static::Verbatim;
+///
+/// let short: Verbatim<u8> = cbor_static::from_slice(b"\x01")?;
+/// let wide: Verbatim<u8> = cbor_static::from_slice(b"\x18\x01")?;
+/// assert_eq!(short.value(), wide.value());
+/// assert_ne!(short, wide);
+/// assert_eq!(short, cbor_static::from_slice::<Verbatim<u8>>(b"\x01")?);
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+impl<T: PartialEq> PartialEq for Verbatim<'_, T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.bytes() == other.bytes() && self.value == other.value
+    }
+}
+
+impl<T: Eq> Eq for Verbatim<'_, T> {}
 
 impl<'a, T> Verbatim<'a, T> {
     /// The value its bytes decoded to.

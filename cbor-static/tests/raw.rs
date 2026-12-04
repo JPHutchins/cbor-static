@@ -211,3 +211,15 @@ fn strict_checks_every_element_strictly() {
         Ok(vec![Point { x: 1, y: 2 }])
     );
 }
+
+/// Raw keys are equal as values, so `[]` and `[_ ]` are one key.
+#[cfg(feature = "heapless")]
+#[test]
+fn a_linear_map_of_raw_keys_refuses_one_key_written_two_ways() {
+    assert_eq!(
+        cbor_static::from_slice::<heapless::LinearMap<RawCbor, u8, 2>>(b"\xa2\x80\x00\x9f\xff\x01")
+            .map(|_| ())
+            .map_err(|e| e.kind),
+        Err(ErrorKind::DuplicateKey)
+    );
+}

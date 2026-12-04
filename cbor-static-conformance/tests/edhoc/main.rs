@@ -23,6 +23,7 @@ mod constructs;
 mod differential;
 mod invalid;
 mod items;
+mod keys;
 #[cfg(not(miri))]
 mod oracle;
 mod traces;

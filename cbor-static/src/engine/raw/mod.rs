@@ -5,6 +5,7 @@
 
 mod codec;
 mod embedded;
+mod equal;
 mod other;
 mod other_within;
 mod verbatim;
@@ -55,7 +56,7 @@ pub use wrapped_sequence::WrappedSequenceDecoding;
 /// assert_eq!(&out[..len], b"\xbf\x01\x9f\xff\xff");
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct RawCbor<'de> {
     bytes: &'de [u8],
 }

@@ -6,8 +6,8 @@ use super::text::Utf8;
 use crate::error::ErrorKind;
 use crate::wire::{Header, Major, length};
 
-const MAX_INDEFINITE: u8 = 64;
-const MAX_SAVED: usize = 8;
+pub(crate) const MAX_INDEFINITE: u8 = 64;
+pub(crate) const MAX_SAVED: usize = 8;
 
 /// Iterative skip (D-14a, D-14b): one merged count for definite nesting, a bitset over open
 /// indefinite levels marking which saved an outer count, a LIFO of those counts, and a stack of
