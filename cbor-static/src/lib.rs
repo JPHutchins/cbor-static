@@ -305,6 +305,7 @@ mod stack;
 mod streams;
 mod tags;
 mod token;
+mod too_deep;
 #[cfg(feature = "alloc")]
 mod vectors;
 #[cfg(test)]
@@ -338,6 +339,7 @@ pub use slices::{from_slice, from_slice_partial, from_slice_partial_strict};
 pub use streams::IoError;
 pub use tags::{DateTime, Embedded, Epoch, SelfDescribed, Tagged};
 pub use token::{Token, TokenWriter, Tokens};
+pub use too_deep::TooDeep;
 #[cfg(feature = "alloc")]
 pub use vectors::{to_vec, to_vec_in};
 pub use wrapped::Wrapped;

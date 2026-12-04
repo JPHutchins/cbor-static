@@ -328,6 +328,13 @@ FEATURES: Final = (
 		),
 	),
 	Feature(
+		"`TooDeep` ending a recursive type's nesting",
+		"too_deep",
+		"too_deep_reference",
+		tuple(f"{LEAF}::{kind}_scalar::<cbor_static::too_deep::TooDeep>" for kind in ("enc", "dec")),
+		cargo_features=(HEAPLESS,),
+	),
+	Feature(
 		"`Int`, CDDL's `int`",
 		"cddl_int",
 		"struct",

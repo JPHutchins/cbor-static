@@ -1,4 +1,4 @@
-use cbor_static::{Cbor, Nullable, RawCbor};
+use cbor_static::{Cbor, Nullable, TooDeep};
 use heapless::Vec;
 
 use super::header::{HeaderMap, Protected};
@@ -103,25 +103,27 @@ pub struct Encrypt<'a> {
     pub headers: Headers<'a>,
     pub ciphertext: Nullable<&'a [u8]>,
     #[cbor(min_len = 1)]
-    pub recipients: Vec<Recipient<'a, Recipient<'a>>, LAYER>,
+    pub recipients: Vec<Recipients<'a>, LAYER>,
 }
 
-/// RFC 9052 §5.1's `COSE_recipient`, whose own recipients are `Inner`. The rule is recursive,
-/// which a derived type cannot be, so a recipient's recipients are typed to a fixed depth
-/// and kept raw below it.
+/// A recipient and its own recipients, typed throughout: cose-wg's deepest nesting.
+pub type Recipients<'a> = Recipient<'a, Recipient<'a, TooDeep>>;
+
+/// RFC 9052 §5.1's `COSE_recipient`, whose own recipients are `Inner`: the rule is recursive, so
+/// a recipient nests to the depth its type does.
 ///
 /// ```
 /// use cbor_static::Nullable;
-/// use cbor_static_conformance::cose::Recipient;
+/// use cbor_static_conformance::cose::Recipients;
 ///
-/// let recipient: Recipient = cbor_static::from_slice(b"\x84\x40\xa0\xf6\x81\x83\x40\xa0\x41\x00")?;
+/// let recipient: Recipients = cbor_static::from_slice(b"\x84\x40\xa0\xf6\x81\x83\x40\xa0\x41\x00")?;
 /// assert_eq!(recipient.ciphertext, Nullable(None));
-/// assert_eq!(recipient.recipients.map(|inner| inner[0].as_bytes()), Some(b"\x83\x40\xa0\x41\x00".as_slice()));
+/// assert_eq!(recipient.recipients.map(|inner| inner[0].ciphertext), Some(Nullable(Some(b"\x00".as_slice()))));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Debug, PartialEq)]
 #[cbor(array)]
-pub struct Recipient<'a, Inner = RawCbor<'a>> {
+pub struct Recipient<'a, Inner> {
     #[serde(flatten)]
     pub headers: Headers<'a>,
     pub ciphertext: Nullable<&'a [u8]>,
@@ -164,7 +166,7 @@ pub struct Mac<'a> {
     pub payload: Nullable<&'a [u8]>,
     pub tag: &'a [u8],
     #[cbor(min_len = 1)]
-    pub recipients: Vec<Recipient<'a, Recipient<'a>>, LAYER>,
+    pub recipients: Vec<Recipients<'a>, LAYER>,
 }
 
 /// RFC 9052 §6.2's `COSE_Mac0`.

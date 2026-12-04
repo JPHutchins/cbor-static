@@ -1,10 +1,11 @@
 //! Every CDDL construct RFC 9052 and RFC 9053 use, one test each: how the COSE types express it,
 //! or, where the derive cannot yet, the nearest form and the check it needs after decoding.
 
-use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry, Wrapped};
+use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry, TooDeep, Wrapped};
 use cbor_static_conformance::cose::{
     ContentType, EncContext, Encrypt, GenericHeaders, HeaderMap, Iv, Key, KeySet, Label, Mac,
-    Message, Nonce, Protected, Recipient, SigStructure, Sign, Sign1, Signature, SuppPubInfo,
+    Message, Nonce, Protected, Recipient, Recipients, SigStructure, Sign, Sign1, Signature,
+    SuppPubInfo,
 };
 
 use crate::common::{encode, reencode};
@@ -219,22 +220,65 @@ fn a_sig_structure_of_six_elements_is_a_type_mismatch() {
 }
 
 /// `COSE_recipient = [ Headers, ciphertext, ? recipients : [+ COSE_recipient] ]` refers to
-/// itself, which a derived type cannot: recipients are typed to a fixed depth, raw below it.
+/// itself: recipients nest to the depth of their type, each level typed.
 #[test]
 fn a_recursive_rule_is_typed_to_a_fixed_depth() {
-    let three_deep = b"\x84\x40\xa0\xf6\x81\x84\x40\xa0\xf6\x81\x83\x40\xa0\xf6";
-    let outer: Recipient<Recipient> = cbor_static::from_slice(three_deep).expect("decodes");
-    let deepest: Vec<RawCbor> = outer
-        .recipients
-        .iter()
-        .flatten()
-        .flat_map(|inner| inner.recipients.iter().flatten().copied())
-        .collect();
+    let two_deep = b"\x84\x40\xa0\xf6\x81\x83\x40\xa1\x01\x01\x41\x00";
+    let outer: Recipients = cbor_static::from_slice(two_deep).expect("decodes");
     assert_eq!(
-        deepest.iter().map(RawCbor::as_bytes).collect::<Vec<_>>(),
-        [b"\x83\x40\xa0\xf6".as_slice()]
+        outer
+            .recipients
+            .iter()
+            .flatten()
+            .map(|inner: &Recipient<TooDeep>| (
+                inner.headers.unprotected.len(),
+                inner.ciphertext,
+                inner.recipients.is_none()
+            ))
+            .collect::<Vec<_>>(),
+        [(1, Nullable(Some(b"\x00".as_slice())), true)]
     );
-    assert_eq!(encode(&outer).expect("encodes"), three_deep);
+    assert_eq!(encode(&outer).expect("encodes"), two_deep);
+}
+
+/// A recipient nested a level deeper than its type is refused where the `TooDeep` sits: the first
+/// element of the deepest recipients array.
+#[test]
+fn a_recipient_deeper_than_its_type_is_limit_exceeded() {
+    assert_eq!(
+        cbor_static::from_slice::<Recipients>(
+            b"\x84\x40\xa0\xf6\x81\x84\x40\xa0\xf6\x81\x83\x40\xa0\xf6"
+        )
+        .map_err(|e| (e.kind, e.field, e.offset)),
+        Err((ErrorKind::LimitExceeded, 0, 11))
+    );
+}
+
+/// At the deepest level, `[+ COSE_recipient]` of `TooDeep` can only be empty, which `min_len = 1`
+/// refuses to write.
+#[test]
+fn the_deepest_recipients_cannot_be_written() {
+    assert_eq!(
+        encode(&Recipient::<TooDeep> {
+            recipients: Some(heapless::Vec::new()),
+            ..cbor_static::from_slice(b"\x83\x40\xa0\xf6").expect("decodes")
+        })
+        .map_err(|e| (e.kind, e.field)),
+        Err((ErrorKind::OutOfRange, 3))
+    );
+}
+
+/// A message's recipients nest no deeper than `Recipients`: a third layer inside a tagged
+/// `COSE_Encrypt` is refused, where a raw tail once kept it.
+#[test]
+fn an_encrypt_with_a_third_recipient_layer_is_limit_exceeded() {
+    assert_eq!(
+        cbor_static::from_slice::<Message>(
+            b"\xd8\x60\x84\x40\xa0\xf6\x81\x84\x40\xa0\xf6\x81\x84\x40\xa0\xf6\x81\x83\x40\xa0\xf6"
+        )
+        .map_err(|e| e.kind),
+        Err(ErrorKind::LimitExceeded)
+    );
 }
 
 /// `[+ COSE_Signature]`: a bounded vector under `min_len = 1`, so an empty one is out of range.
@@ -268,7 +312,7 @@ fn an_empty_mac_recipient_array_is_out_of_range() {
 #[test]
 fn an_empty_nested_recipient_array_is_out_of_range() {
     assert_eq!(
-        cbor_static::from_slice::<Recipient>(b"\x84\x40\xa0\xf6\x80").map_err(|e| e.kind),
+        cbor_static::from_slice::<Recipients>(b"\x84\x40\xa0\xf6\x80").map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)
     );
 }

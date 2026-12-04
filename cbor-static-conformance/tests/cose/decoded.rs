@@ -1,8 +1,8 @@
 //! Examples decoded into the message types, and their layers walked.
 
-use cbor_static::{Error, Nullable, RawCbor};
+use cbor_static::{Error, Nullable};
 use cbor_static_conformance::cose::{
-    Encrypt, Encrypt0, HeaderMap, Mac, Mac0, Message, Protected, Recipient, Sign, Sign1,
+    Encrypt, Encrypt0, HeaderMap, Mac, Mac0, Message, Protected, Recipient, Recipients, Sign, Sign1,
 };
 
 use crate::common::encode;
@@ -143,7 +143,7 @@ pub fn layers(message: &Message<'static>) -> Vec<Layer> {
     .collect()
 }
 
-fn recipient_layers(at: &str, recipients: &[Recipient<'static, Recipient<'static>>]) -> Vec<Layer> {
+fn recipient_layers(at: &str, recipients: &[Recipients<'static>]) -> Vec<Layer> {
     recipients
         .iter()
         .enumerate()
@@ -156,11 +156,6 @@ fn recipient_layers(at: &str, recipients: &[Recipient<'static, Recipient<'static
                 .iter()
                 .enumerate()
                 .map(|(inner_index, inner)| {
-                    assert_eq!(
-                        inner.recipients.as_deref().map(<[RawCbor]>::len),
-                        None,
-                        "{path}: recipients nest deeper than the types"
-                    );
                     recipient_layer(format!("{path}.recipients.{inner_index}"), inner)
                 })
                 .collect::<Vec<_>>();
