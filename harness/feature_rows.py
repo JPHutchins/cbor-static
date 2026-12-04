@@ -19,6 +19,7 @@ HEAPLESS: Final = "heapless"
 ALLOC: Final = "alloc"
 EMBEDDED_IO: Final = "embedded-io"
 HEAP: Final = "cbor_static::engine::heap"
+GLOBAL: Final = "alloc::alloc::Global"
 DECODE_ONLY: Final = "decode_only"
 ROUNDTRIP_SEQUENCE: Final = "roundtrip_sequence"
 
@@ -523,21 +524,25 @@ FEATURES: Final = (
 		"alloc `Vec`",
 		"alloc_vec",
 		"struct",
-		(f"{DECODE}::heap::SEQ", f"{ENCODE}::seq::SEQ", f"{HEAP}::at::<u32>"),
+		(f"{DECODE}::heap::SEQ", f"{ENCODE}::seq::SEQ", f"{HEAP}::at::<u32, {GLOBAL}>"),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
 		"alloc `String`",
 		"alloc_string",
 		"struct",
-		(f"{DECODE}::heap::TEXT", f"{STRINGS}::enc_text::<alloc::string::String>", f"{HEAP}::append_text"),
+		(f"{DECODE}::heap::TEXT", f"{STRINGS}::enc_text::<alloc::string::String>"),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
 		"alloc `Vec<u8>` under `#[cbor(bytes)]`",
 		"alloc_bytes",
 		"struct",
-		(f"{DECODE}::heap::BYTES", f"{STRINGS}::enc_view::<alloc::vec::Vec<u8>>"),
+		(
+			f"{DECODE}::heap::BYTES",
+			f"{STRINGS}::enc_view::<alloc::vec::Vec<u8>>",
+			f"{HEAP}::append_bytes::<{GLOBAL}>",
+		),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
@@ -546,7 +551,7 @@ FEATURES: Final = (
 		"struct",
 		(
 			f"{DECODE}::heap::BOXED",
-			*(f"{HEAP}::{name}::<u32>" for name in ("allocate", "release", "unboxed")),
+			*(f"{HEAP}::{name}::<u32, {GLOBAL}>" for name in ("allocate", "release", "unboxed")),
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -568,8 +573,8 @@ FEATURES: Final = (
 		(
 			f"{DECODE}::heap::element_limited::<4>",
 			f"{DECODE}::heap::bytes_limited::<4>",
-			f"{HEAP}::at_limited::<u32, 4>",
-			f"{HEAP}::append_bytes_limited::<4>",
+			f"{HEAP}::at_limited::<u32, {GLOBAL}, 4>",
+			f"{HEAP}::append_bytes_limited::<{GLOBAL}, 4>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -582,7 +587,7 @@ FEATURES: Final = (
 			f"{ENCODE}::map::MAP_OTHER",
 			f"{ENCODE}::entries::ENTRIES",
 			f"{ENCODE}::entries::refused",
-			"cbor_static::engine::raw::other::allocated::capture",
+			f"cbor_static::engine::raw::other::allocated::capture::<{GLOBAL}>",
 			"cbor_static::engine::raw::other::distinct",
 			"cbor_static::engine::raw::other::identity",
 			"cbor_static::engine::raw::other::distinct_from",
@@ -595,7 +600,7 @@ FEATURES: Final = (
 		"alloc_other_entries",
 		(
 			f"{ENCODE}::entries_within::open_within::<2>",
-			f"{OTHER_WITHIN}::allocated::capture_within::<2>",
+			f"{OTHER_WITHIN}::allocated::capture_within::<{GLOBAL}, 2>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -622,7 +627,7 @@ FEATURES: Final = (
 		"`max_len` on alloc `BTreeMap`",
 		"btree_max_len",
 		"struct",
-		(f"{DECODE}::heap::map_entry_limited::<4>", f"{HEAP}::at_limited::<(u8, u32), 4>"),
+		(f"{DECODE}::heap::map_entry_limited::<4>", f"{HEAP}::at_limited::<(u8, u32), {GLOBAL}, 4>"),
 		cargo_features=(ALLOC,),
 	),
 	Feature(

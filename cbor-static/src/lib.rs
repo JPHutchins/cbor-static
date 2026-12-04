@@ -258,7 +258,8 @@
 //!
 //! The serde attributes beyond names and keys (`rename_all`, `default`, `skip`, `transparent`,
 //! `borrow`, `with = "serde_bytes"`, `flatten`) and the entries no field claims (`other`) are
-//! described in [`attributes`], and deterministic encoding in [`deterministic`].
+//! described in [`attributes`], deterministic encoding in [`deterministic`], and, with `alloc`,
+//! containers that use a chosen allocator in `allocators`.
 
 #[cfg(feature = "alloc")]
 extern crate alloc;
@@ -269,6 +270,8 @@ extern crate std;
 mod admits;
 #[cfg(feature = "alloc")]
 mod allocated;
+#[cfg(feature = "alloc")]
+pub mod allocators;
 mod any_tag;
 pub mod attributes;
 #[cfg(feature = "heapless")]

@@ -1,6 +1,7 @@
 #![deny(unsafe_code)]
 //! Containers that allocate, behind feature `alloc` (#5 Q8).
 
+use alloc::alloc::{Allocator, Global};
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -11,7 +12,7 @@ use crate::engine::{
     AtFn, BYTES_HEAP, DECODE_BOXED, DECODE_BTREE_MAP, ENCODE_BTREE_MAP, ENCODE_OPTION, ENCODE_SEQ,
     ENCODE_SPLICED, SEQ_HEAP, SPLICED_HEAP, TEXT_HEAP, after, allocate, any_length, append_bytes,
     append_text, assemble_btree, at_heap, deferred, drop_fn, empty, enc_text, enc_view,
-    entry_btree, len_btree, release, settle, shadow_fits_btree, unboxed, view_heap,
+    entry_btree, len_btree, new_in, release, settle, shadow_fits_btree, unboxed, view_heap,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -19,18 +20,18 @@ use crate::sizes::MaxEncodedLen;
 use crate::stack::{Level, Twice, Widest, deeper};
 
 #[allow(unsafe_code)]
-unsafe impl<T: Encode> Encode for Vec<T> {
+unsafe impl<T: Encode, A: Allocator> Encode for Vec<T, A> {
     const ENCODE: &'static EncKind = &EncKind::Seq {
         ops: &ENCODE_SEQ,
         elem: T::ENCODE,
         stride: size_of::<T>(),
-        view: view_heap::<T>,
+        view: view_heap::<T, A>,
     };
     const SPLICED_ENCODE: &'static EncKind = &EncKind::Seq {
         ops: &ENCODE_SPLICED,
         elem: T::GROUP_ENCODE,
         stride: size_of::<T>(),
-        view: view_heap::<T>,
+        view: view_heap::<T, A>,
     };
     type Stack = Level<T::Stack>;
     const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
@@ -58,20 +59,20 @@ unsafe impl<T: Encode> Encode for Vec<T> {
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[allow(unsafe_code)]
-unsafe impl<'de, T: Decode<'de>> Decode<'de> for Vec<T> {
+unsafe impl<'de, T: Decode<'de>, A: Allocator + Default> Decode<'de> for Vec<T, A> {
     const DECODE: &'static DecKind = &DecKind::Seq {
         ops: &SEQ_HEAP,
-        begin: empty::<Self>,
+        begin: new_in::<T, A>,
         drop: drop_fn::<Self>(),
         elem: T::DECODE,
-        at: at_heap::<T>,
+        at: at_heap::<T, A>,
     };
     const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
         ops: &SPLICED_HEAP,
-        begin: empty::<Self>,
+        begin: new_in::<T, A>,
         drop: drop_fn::<Self>(),
         elem: T::GROUP_DECODE,
-        at: at_heap::<T>,
+        at: at_heap::<T, A>,
     };
     type Stack = Level<T::Stack>;
     const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
@@ -124,7 +125,7 @@ unsafe impl Decode<'_> for String {
     const NESTED_DECODERS: usize = 0;
 }
 
-impl sealed::ByteString for Vec<u8> {}
+impl<A: Allocator> sealed::ByteString for Vec<u8, A> {}
 
 /// `#[cbor(bytes)]`: any byte string, definite or in chunks; without it, an array.
 ///
@@ -154,16 +155,16 @@ impl sealed::ByteString for Vec<u8> {}
 ///     payload: Vec<u8>,
 /// }
 /// ```
-impl ByteString for Vec<u8> {
+impl<A: Allocator + Default> ByteString for Vec<u8, A> {
     const ENCODE_BYTES: &'static EncKind = &EncKind::Leaf {
         encode: enc_view::<Self>,
         absent: None,
     };
     const DECODE_BYTES: &'static DecKind = &DecKind::Owned {
         ops: &BYTES_HEAP,
-        begin: empty::<Self>,
+        begin: new_in::<u8, A>,
         drop: drop_fn::<Self>(),
-        append: append_bytes,
+        append: append_bytes::<A>,
         finish: any_length,
     };
     type Stack = Level<()>;
@@ -171,12 +172,12 @@ impl ByteString for Vec<u8> {
 }
 
 #[allow(unsafe_code)]
-unsafe impl<T: Encode> Encode for Box<T> {
+unsafe impl<T: Encode, A: Allocator> Encode for Box<T, A> {
     const ENCODE: &'static EncKind = &EncKind::Option {
         ops: &ENCODE_OPTION,
         absent: None,
         some: T::ENCODE,
-        some_ptr: unboxed::<T>,
+        some_ptr: unboxed::<T, A>,
     };
     type Stack = T::Stack;
     const MAX_DEPTH: usize = T::MAX_DEPTH;
@@ -207,13 +208,13 @@ unsafe impl<T: Encode> Encode for Box<T> {
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[allow(unsafe_code)]
-unsafe impl<'de, T: Decode<'de>> Decode<'de> for Box<T> {
+unsafe impl<'de, T: Decode<'de>, A: Allocator + Default> Decode<'de> for Box<T, A> {
     const DECODE: &'static DecKind = &DecKind::Boxed {
         ops: &DECODE_BOXED,
         inner: T::DECODE,
         drop: drop_fn::<Self>(),
-        allocate: allocate::<T>,
-        release: release::<T>,
+        allocate: allocate::<T, A>,
+        release: release::<T, A>,
     };
     type Stack = Level<T::Stack>;
     const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
@@ -230,7 +231,7 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Box<T> {
 ///
 /// assert_eq!(<Box<u32> as MaxEncodedLen>::MAX_ENCODED_LEN, 5);
 /// ```
-impl<T: MaxEncodedLen> MaxEncodedLen for Box<T> {
+impl<T: MaxEncodedLen, A: Allocator> MaxEncodedLen for Box<T, A> {
     const MAX_ENCODED_LEN: usize = T::MAX_ENCODED_LEN;
 }
 
@@ -285,7 +286,7 @@ unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for 
         key: <K as Decode<'de>>::DECODE,
         drop: drop_fn::<Self>(),
         value: V::DECODE,
-        glue: &glue::<K, V>(at_heap::<(K, V)>),
+        glue: &glue::<K, V>(at_heap::<(K, V), Global>),
     };
     type Stack =
         Level<Widest<Widest<<K as Decode<'de>>::Stack, V::Stack>, Twice<<K as Encode>::Stack>>>;

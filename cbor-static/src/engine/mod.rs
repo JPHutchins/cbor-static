@@ -113,7 +113,8 @@ pub(crate) use heap::{
 #[cfg(feature = "alloc")]
 pub(crate) use heap::{
     allocate, append_bytes, append_bytes_limited, append_text, append_text_limited, at as at_heap,
-    at_limited as at_heap_limited, push as push_heap, release, unboxed, view as view_heap, zeroed,
+    at_limited as at_heap_limited, new_in, push as push_heap, release, unboxed, view as view_heap,
+    zeroed,
 };
 pub(crate) use indefinite::IndefiniteEncoder;
 pub(crate) use input::Input;

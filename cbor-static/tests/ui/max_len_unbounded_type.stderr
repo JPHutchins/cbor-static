@@ -32,7 +32,7 @@ error[E0277]: `max_len` does not bound this field's type
             cbor_static::__private::Limited<BTreeMap<K, V>, N>
             cbor_static::__private::Limited<Option<T>, N>
             cbor_static::__private::Limited<String, N>
-            cbor_static::__private::Limited<Vec<T>, N>
+            cbor_static::__private::Limited<Vec<T, A>, N>
             cbor_static::__private::Limited<heapless::linear_map::LinearMapInner<K, V, heapless::vec::storage::VecStorageInner<[MaybeUninit<(K, V)>; CAP]>>, N>
             cbor_static::__private::Limited<heapless::string::StringInner<L, heapless::vec::storage::VecStorageInner<[MaybeUninit<u8>; CAP]>>, N>
             cbor_static::__private::Limited<heapless::vec::VecInner<T, L, heapless::vec::storage::VecStorageInner<[MaybeUninit<T>; CAP]>>, N>
@@ -51,7 +51,7 @@ error[E0277]: `max_len` and `min_len` do not bound `u32`
              BTreeMap<K, V>
              Option<T>
              String
-             Vec<T>
+             Vec<T, A>
              heapless::linear_map::LinearMapInner<K, V, heapless::vec::storage::VecStorageInner<[MaybeUninit<(K, V)>; CAP]>>
              heapless::string::StringInner<L, heapless::vec::storage::VecStorageInner<[MaybeUninit<u8>; CAP]>>
              heapless::vec::VecInner<T, L, heapless::vec::storage::VecStorageInner<[MaybeUninit<T>; CAP]>>

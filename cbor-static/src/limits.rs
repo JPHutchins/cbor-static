@@ -250,6 +250,7 @@ mod bounded {
 
 #[cfg(feature = "alloc")]
 mod allocated {
+    use alloc::alloc::{Allocator, Global};
     use alloc::collections::BTreeMap;
     use alloc::string::String;
     use alloc::vec::Vec;
@@ -258,14 +259,14 @@ mod allocated {
     use crate::allocated::glue;
     use crate::engine::{
         HeapLimited, any_length, append_bytes_limited, append_text_limited, at_heap_limited,
-        drop_fn, empty,
+        drop_fn, empty, new_in,
     };
     use crate::schema::{DecKind, Decode, Encode};
     use crate::sizes::{MaxEncodedLen, container_len};
 
     limit!(
         [] String => usize::MAX,
-        [T] Vec<T> => usize::MAX,
+        [T, A: Allocator] Vec<T, A> => usize::MAX,
         [K, V] BTreeMap<K, V> => usize::MAX,
     );
 
@@ -279,22 +280,24 @@ mod allocated {
         };
     }
 
-    impl<'de, T: Decode<'de>, const N: usize> LimitedDecode<'de> for Limited<Vec<T>, N> {
+    impl<'de, T: Decode<'de>, A: Allocator + Default, const N: usize> LimitedDecode<'de>
+        for Limited<Vec<T, A>, N>
+    {
         const DECODE: &'static DecKind = &DecKind::Seq {
             ops: &HeapLimited::<N>::SEQ,
-            begin: empty::<Vec<T>>,
-            drop: drop_fn::<Vec<T>>(),
+            begin: new_in::<T, A>,
+            drop: drop_fn::<Vec<T, A>>(),
             elem: T::DECODE,
-            at: at_heap_limited::<T, N>,
+            at: at_heap_limited::<T, A, N>,
         };
     }
 
-    impl<const N: usize> LimitedBytes for Limited<Vec<u8>, N> {
+    impl<A: Allocator + Default, const N: usize> LimitedBytes for Limited<Vec<u8, A>, N> {
         const DECODE_BYTES: &'static DecKind = &DecKind::Owned {
             ops: &HeapLimited::<N>::BYTES,
-            begin: empty::<Vec<u8>>,
-            drop: drop_fn::<Vec<u8>>(),
-            append: append_bytes_limited::<N>,
+            begin: new_in::<u8, A>,
+            drop: drop_fn::<Vec<u8, A>>(),
+            append: append_bytes_limited::<A, N>,
             finish: any_length,
         };
     }
@@ -310,7 +313,7 @@ mod allocated {
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<BTreeMap<K, V>>(),
             value: V::DECODE,
-            glue: &glue::<K, V>(at_heap_limited::<(K, V), N>),
+            glue: &glue::<K, V>(at_heap_limited::<(K, V), Global, N>),
         };
     }
 
@@ -318,7 +321,7 @@ mod allocated {
         const MAX_ENCODED_LEN: usize = container_len(N, 1);
     }
 
-    impl<T: MaxEncodedLen, const N: usize> MaxEncodedLen for Limited<Vec<T>, N> {
+    impl<T: MaxEncodedLen, A: Allocator, const N: usize> MaxEncodedLen for Limited<Vec<T, A>, N> {
         const MAX_ENCODED_LEN: usize = container_len(N, T::MAX_ENCODED_LEN);
     }
 

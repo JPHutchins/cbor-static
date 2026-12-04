@@ -272,16 +272,17 @@ pub(super) mod captured {
 
 #[cfg(feature = "alloc")]
 pub(super) mod allocated {
+    use alloc::alloc::Allocator;
     use alloc::vec::Vec;
 
     use super::super::RawCbor;
     use super::{RawEntry, distinct, whole};
-    use crate::engine::{ENCODE_ENTRIES, Item, Next, drop_fn, push_heap, view_heap, write_default};
+    use crate::engine::{ENCODE_ENTRIES, Item, Next, drop_fn, new_in, push_heap, view_heap};
     use crate::error::ErrorKind;
     use crate::schema::{DecKind, EncKind, Encode, Order, Other, Payload, sealed};
     use crate::stack::Level;
 
-    impl sealed::Other for Vec<RawEntry<'_>> {}
+    impl<A: Allocator> sealed::Other for Vec<RawEntry<'_>, A> {}
 
     /// Every entry no field claims, each taken whole from the chunk that holds it: an entry split
     /// across chunks is [`ErrorKind::NeedContiguous`], and a key it already holds is
@@ -313,16 +314,16 @@ pub(super) mod allocated {
     /// );
     /// # Ok::<(), cbor_static::Error>(())
     /// ```
-    impl<'de> Other for Vec<RawEntry<'de>> {
+    impl<'de, A: Allocator + Default> Other for Vec<RawEntry<'de>, A> {
         const ENCODE_OTHER: &'static EncKind = &EncKind::Seq {
             ops: &ENCODE_ENTRIES,
             elem: <RawCbor<'de> as Encode>::ENCODE,
             stride: size_of::<RawEntry<'de>>(),
-            view: view_heap::<RawEntry<'de>>,
+            view: view_heap::<RawEntry<'de>, A>,
         };
         const DECODE_OTHER: &'static DecKind = &DecKind::Leaf {
-            decode: capture,
-            default: Some(write_default::<Self>),
+            decode: capture::<A>,
+            default: Some(new_in::<RawEntry<'de>, A>),
             drop: drop_fn::<Self>(),
             payload: Payload::Taken,
         };
@@ -332,12 +333,12 @@ pub(super) mod allocated {
         const CONTIGUOUS: bool = Self::DECODE_OTHER.takes_payload();
     }
 
-    pub(in crate::engine::raw) unsafe fn capture(
+    pub(in crate::engine::raw) unsafe fn capture<A: Allocator>(
         dst: *mut u8,
         item: &Item<'_>,
     ) -> Result<Next, ErrorKind> {
         let (entry, len) = unsafe { whole(item) }?;
-        let captured = unsafe { &mut *dst.cast::<Vec<RawEntry<'_>>>() };
+        let captured = unsafe { &mut *dst.cast::<Vec<RawEntry<'_>, A>>() };
         distinct(captured, entry.key)?;
         push_heap(captured, entry)?;
         Ok(Next::Took(len))
