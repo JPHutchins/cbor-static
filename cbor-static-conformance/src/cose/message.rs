@@ -191,10 +191,11 @@ pub struct Mac0<'a> {
 /// array, which each message flattens.
 ///
 /// ```
-/// use cbor_static_conformance::cose::{Protected, Sign1};
+/// use cbor_static_conformance::cose::Sign1;
 ///
 /// let sign1: Sign1 = cbor_static::from_slice(b"\x84\x41\xa0\xa1\x04\x41\x31\xf6\x40")?;
-/// assert_eq!((sign1.headers.protected, sign1.headers.unprotected.len()), (Protected(b"\xa0"), 1));
+/// let protected = sign1.headers.protected.0.expect("a map");
+/// assert_eq!((protected.bytes(), sign1.headers.unprotected.len()), (b"\xa0".as_slice(), 1));
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 #[derive(Cbor, Clone, Debug, PartialEq)]

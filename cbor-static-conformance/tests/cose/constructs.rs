@@ -88,7 +88,7 @@ fn a_type_choice_by_major_type_is_an_untagged_enum() {
 fn a_choice_of_text_values_is_an_enum_of_names() {
     let structure = SigStructure {
         context: cbor_static_conformance::cose::SigContext::Signature1,
-        body_protected: Protected(b""),
+        body_protected: cbor_static::from_slice(b"\x40").expect("decodes"),
         sign_protected: None,
         external_aad: b"",
         payload: b"",
@@ -109,8 +109,8 @@ fn a_choice_of_text_values_is_an_enum_of_names() {
 fn an_array_of_named_entries_is_an_array_struct() {
     let sign1: Sign1 = cbor_static::from_slice(b"\x84\x41\xa0\xa0\x40\x41\x00").expect("decodes");
     assert_eq!(
-        (sign1.headers.protected, sign1.signature),
-        (Protected(b"\xa0"), b"\x00".as_slice())
+        (encode(&sign1.headers.protected), sign1.signature),
+        (Ok(b"\x41\xa0".to_vec()), b"\x00".as_slice())
     );
 }
 
@@ -187,9 +187,9 @@ fn a_missing_nullable_last_element_is_a_missing_field() {
 #[test]
 fn an_optional_element_mid_array_is_present_in_five_elements() {
     assert_eq!(
-        cbor_static::from_slice::<SigStructure>(b"\x85\x69Signature\x40\x41\x01\x40\x40")
-            .map(|structure| structure.sign_protected),
-        Ok(Some(Protected(b"\x01")))
+        cbor_static::from_slice::<SigStructure>(b"\x85\x69Signature\x40\x41\xa0\x40\x40")
+            .map(|structure| structure.sign_protected.map(|protected| encode(&protected))),
+        Ok(Some(Ok(b"\x41\xa0".to_vec())))
     );
 }
 
@@ -442,7 +442,7 @@ fn a_group_choice_refuses_both_of_its_keys() {
 
 /// `empty_or_serialized_map = bstr .cbor header_map / bstr .size 0`: a `Wrapped` option, whose
 /// empty byte string is `None`. A signature covers the bytes as written, though, and a decoded map
-/// re-encodes minimally, so `Protected` keeps the bytes and decodes them a second time.
+/// re-encodes minimally, so `Protected` is `Verbatim`: the map typed beside the bytes as written.
 type SerializedMap<'a> = Wrapped<Option<HeaderMap<'a>>>;
 
 #[test]
@@ -479,11 +479,111 @@ fn a_protected_header_keeps_a_non_minimal_map_as_written() {
 }
 
 #[test]
-fn a_serialized_map_in_a_byte_string_is_decoded_a_second_time() {
+fn a_protected_header_is_typed_beside_its_bytes() {
     let protected: Protected = cbor_static::from_slice(b"\x43\xa1\x01\x26").expect("decodes");
-    assert_eq!(protected.headers().map(|map| map.len()), Ok(1));
-    assert_eq!(Protected(b"").headers().map(|map| map.len()), Ok(0));
-    assert!(Protected(b"\x01").headers().is_err());
+    let map = protected.0.expect("a map");
+    assert_eq!(
+        (map.value().len(), map.bytes()),
+        (1, b"\xa1\x01\x26".as_slice())
+    );
+}
+
+/// A Sign1 whose protected header is `protected` re-encodes with its protected header as `kept`.
+fn a_sign1_keeps_its_protected_header(protected: &[u8], kept: &[u8]) {
+    let written = [b"\x84".as_slice(), protected, b"\xa0\x41\x00\x40"].concat();
+    let sign1: Sign1 = cbor_static::from_slice(&written).expect("decodes");
+    assert_eq!(
+        encode(&sign1).as_deref(),
+        Ok([b"\x84".as_slice(), kept, b"\xa0\x41\x00\x40"]
+            .concat()
+            .as_slice())
+    );
+}
+
+#[test]
+fn an_empty_protected_header_re_encodes_as_itself() {
+    a_sign1_keeps_its_protected_header(b"\x40", b"\x40");
+}
+
+#[test]
+fn an_empty_protected_map_re_encodes_as_itself() {
+    a_sign1_keeps_its_protected_header(b"\x41\xa0", b"\x41\xa0");
+}
+
+#[test]
+fn a_non_minimal_protected_map_re_encodes_as_itself() {
+    a_sign1_keeps_its_protected_header(b"\x44\xa1\x18\x01\x26", b"\x44\xa1\x18\x01\x26");
+}
+
+/// The byte string's head is the shortest in the deterministic structures a signature is computed
+/// over, so only the map inside is kept as written.
+#[test]
+fn a_long_protected_head_is_written_shortest_around_the_map_as_written() {
+    a_sign1_keeps_its_protected_header(b"\x58\x04\xa1\x18\x01\x26", b"\x44\xa1\x18\x01\x26");
+}
+
+#[test]
+fn a_sig_structure_from_a_long_protected_head_carries_the_signed_bytes() {
+    let sign1: Sign1 =
+        cbor_static::from_slice(b"\x84\x58\x04\xa1\x18\x01\x26\xa0\x41\x00\x40").expect("decodes");
+    let structure = SigStructure {
+        context: cbor_static_conformance::cose::SigContext::Signature1,
+        body_protected: sign1.headers.protected,
+        sign_protected: None,
+        external_aad: b"",
+        payload: b"\x00",
+    };
+    assert_eq!(
+        encode(&structure).as_deref(),
+        Ok(b"\x84\x6aSignature1\x44\xa1\x18\x01\x26\x40\x41\x00".as_slice())
+    );
+}
+
+#[test]
+fn a_protected_header_nests_two_decoders() {
+    assert_eq!(<Protected as cbor_static::Decode>::NESTED_DECODERS, 2);
+}
+
+/// A `Sig_structure` built from a decoded message carries the protected bytes the signer signed,
+/// however they were written.
+#[test]
+fn a_sig_structure_built_from_a_message_carries_its_signed_bytes() {
+    let sign1: Sign1 =
+        cbor_static::from_slice(b"\x84\x44\xa1\x18\x01\x26\xa0\x41\x00\x40").expect("decodes");
+    let structure = SigStructure {
+        context: cbor_static_conformance::cose::SigContext::Signature1,
+        body_protected: sign1.headers.protected,
+        sign_protected: None,
+        external_aad: b"",
+        payload: b"\x00",
+    };
+    assert_eq!(
+        encode(&structure).as_deref(),
+        Ok(b"\x84\x6aSignature1\x44\xa1\x18\x01\x26\x40\x41\x00".as_slice())
+    );
+}
+
+/// The typed header map holds `ENTRIES` labels; a protected header with more fails the message
+/// out of range, as a full heapless map does anywhere.
+#[test]
+fn a_protected_header_with_more_labels_than_the_map_holds_fails_the_message() {
+    let labels = (0u8..9).flat_map(|label| [label, 0]);
+    let map = [0xa9].into_iter().chain(labels).collect::<Vec<u8>>();
+    let written = [b"\x84\x53".as_slice(), &map, b"\xa0\xf6\x40"].concat();
+    assert_eq!(
+        cbor_static::from_slice::<Sign1>(&written)
+            .map(|_| ())
+            .map_err(|e| e.kind),
+        Err(ErrorKind::OutOfRange)
+    );
+}
+
+#[test]
+fn a_protected_byte_string_that_holds_no_map_is_a_type_mismatch() {
+    assert_eq!(
+        cbor_static::from_slice::<Protected>(b"\x41\x01").map_err(|e| e.kind),
+        Err(ErrorKind::TypeMismatch)
+    );
 }
 
 /// `COSE_Key = { 1 => tstr / int, ? 2 => bstr, ..., * label => values }`: required and optional

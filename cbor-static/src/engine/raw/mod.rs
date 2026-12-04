@@ -7,6 +7,7 @@ mod codec;
 mod embedded;
 mod other;
 mod other_within;
+mod verbatim;
 mod with;
 mod wrapped_option;
 mod wrapped_sequence;
@@ -15,10 +16,12 @@ use core::marker::PhantomData;
 
 use crate::schema::Decode;
 
+pub(crate) use codec::ENC_RAW;
 pub use embedded::{EmbeddedDecoding, WrappedDecoding};
 pub use other::{RawEntry, Skipped};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use other::{distinct, distinct_from};
+pub(crate) use verbatim::VerbatimDecoding;
 pub use with::{WithDecode, WithDecoding};
 pub use wrapped_option::WrappedOptionDecoding;
 pub use wrapped_sequence::WrappedSequenceDecoding;
@@ -42,6 +45,16 @@ pub use wrapped_sequence::WrappedSequenceDecoding;
 /// assert_eq!(&out[..len], input);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
+///
+/// The indefinite-length encoders re-form the maps and arrays it holds, as they do every other:
+///
+/// ```
+/// let raw: cbor_static::RawCbor = cbor_static::from_slice(b"\xa1\x01\x80")?;
+/// let mut out = [0u8; 8];
+/// let len = cbor_static::to_slice_indefinite(&raw, &mut out)?;
+/// assert_eq!(&out[..len], b"\xbf\x01\x9f\xff\xff");
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RawCbor<'de> {
     bytes: &'de [u8],
@@ -59,6 +72,11 @@ impl<'de> RawCbor<'de> {
     #[must_use]
     pub const fn as_bytes(&self) -> &'de [u8] {
         self.bytes
+    }
+
+    /// The item `bytes` hold, which the caller has checked is one well-formed item.
+    pub(crate) const fn new(bytes: &'de [u8]) -> Self {
+        Self { bytes }
     }
 }
 

@@ -460,6 +460,12 @@ FEATURES: Final = (
 		),
 	),
 	Feature(
+		"`Verbatim<T>`",
+		"verbatim",
+		"struct",
+		(f"{DECODE}::raw::RAW", "cbor_static::engine::raw::verbatim::store::<u32>"),
+	),
+	Feature(
 		"`with = module`",
 		"with",
 		"struct",
@@ -645,6 +651,13 @@ FEATURES: Final = (
 		tuple(f"cbor_static::streams::{name}::<!>" for name in ("drained", "filled")),
 		"roundtrip_embedded_io",
 		(EMBEDDED_IO,),
+	),
+	Feature(
+		"`to_slice_indefinite`",
+		"indefinite",
+		"struct",
+		("<cbor_static::engine::indefinite::Transcoder>::resume",),
+		"roundtrip_indefinite",
 	),
 	Feature(
 		"heapless `LinearMap`, decode-only",

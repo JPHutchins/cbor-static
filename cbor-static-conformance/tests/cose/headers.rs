@@ -17,7 +17,12 @@ pub fn maps(vector: &Vector<Kind>) -> Vec<(String, Vec<u8>)> {
                 [
                     (
                         format!("{at} protected", at = layer.at),
-                        layer.protected.0.to_vec(),
+                        layer
+                            .protected
+                            .0
+                            .as_ref()
+                            .map_or(&[][..], cbor_static::Verbatim::bytes)
+                            .to_vec(),
                     ),
                     (
                         format!("{at} unprotected", at = layer.at),
@@ -132,14 +137,13 @@ macro_rules! cases {
 include!(concat!(env!("COSE_WG_VECTORS"), "/cases.rs"));
 
 #[test]
-fn an_empty_protected_header_is_an_empty_map_either_way() {
+fn an_empty_protected_header_is_no_map_and_an_empty_map_is_one() {
     assert_eq!(
-        [b"".as_slice(), b"\xa0"].map(|bytes| {
-            cbor_static_conformance::cose::Protected(bytes)
-                .headers()
-                .map(|map| map.len())
+        [b"\x40".as_slice(), b"\x41\xa0"].map(|bytes| {
+            cbor_static::from_slice::<cbor_static_conformance::cose::Protected>(bytes)
+                .map(|protected| protected.0.map(|map| map.value().len()))
         }),
-        [Ok(0), Ok(0)]
+        [Ok(None), Ok(Some(0))]
     );
 }
 

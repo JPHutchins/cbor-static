@@ -40,7 +40,7 @@ fn associated_data_is(structure: &[u8], th: &[u8]) {
             structure.protected.0,
             structure.external_aad
         )),
-        Ok((EncContext::Encrypt0, b"".as_slice(), content(th)))
+        Ok((EncContext::Encrypt0, None, content(th)))
     );
 }
 
@@ -51,11 +51,15 @@ fn signs(signed: &[u8], id_cred: &[u8], transcript: &[&[u8]], mac: &[u8]) {
 
     assert_eq!(
         cbor_static::from_slice::<SigStructure>(signed).map(|structure| (
-            structure.body_protected.0,
+            structure
+                .body_protected
+                .0
+                .as_ref()
+                .map(cbor_static::Verbatim::bytes),
             structure.external_aad.to_vec(),
             structure.payload
         )),
-        Ok((id_cred, transcript.concat(), content(mac)))
+        Ok((Some(id_cred), transcript.concat(), content(mac)))
     );
 }
 

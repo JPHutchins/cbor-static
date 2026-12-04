@@ -283,6 +283,7 @@ pub mod embedded_io;
 mod engine;
 mod error;
 mod half;
+mod indefinite;
 mod int;
 #[cfg(feature = "std")]
 pub mod io;
@@ -308,6 +309,7 @@ mod token;
 mod too_deep;
 #[cfg(feature = "alloc")]
 mod vectors;
+mod verbatim;
 #[cfg(test)]
 mod well_formed;
 mod wire;
@@ -325,6 +327,7 @@ pub use engine::{
 };
 pub use error::{Error, ErrorKind};
 pub use half::F16;
+pub use indefinite::{encode_into_indefinite, to_slice_indefinite};
 pub use int::Int;
 pub use nullable::Nullable;
 pub use schema::{ByteString, Decode, Encode, Other};
@@ -342,6 +345,7 @@ pub use token::{Token, TokenWriter, Tokens};
 pub use too_deep::TooDeep;
 #[cfg(feature = "alloc")]
 pub use vectors::{to_vec, to_vec_in};
+pub use verbatim::Verbatim;
 pub use wrapped::Wrapped;
 
 /// Encodes `value` into `out` in one call, returning the bytes written.

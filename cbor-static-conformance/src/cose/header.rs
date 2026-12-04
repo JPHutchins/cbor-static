@@ -1,4 +1,4 @@
-use cbor_static::{Cbor, Error, Int, RawCbor, RawEntry};
+use cbor_static::{Cbor, Error, Int, RawCbor, RawEntry, Verbatim, Wrapped};
 use heapless::{LinearMap, Vec};
 
 /// The capacity of the COSE types' maps and lists.
@@ -52,60 +52,48 @@ impl Label<'_> {
 /// ```
 pub type HeaderMap<'a> = LinearMap<Label<'a>, RawCbor<'a>, ENTRIES>;
 
-/// RFC 9052 `empty_or_serialized_map`: the byte string as written, whose content is decoded on
-/// demand, because the signed bytes are the written ones.
+/// RFC 9052 `empty_or_serialized_map`: the header map, typed, beside its bytes inside the byte
+/// string as written, which a signature covers. The deterministic structures a signature is
+/// computed over write the byte string itself with the shortest head (RFC 9052 §9).
 ///
 /// ```
 /// use cbor_static_conformance::cose::{Label, Protected};
 ///
-/// let protected: Protected = cbor_static::from_slice(b"\x43\xa1\x01\x26")?;
-/// assert_eq!(protected.0, b"\xa1\x01\x26");
-/// assert_eq!(protected.headers()?.keys().copied().collect::<Vec<_>>(), [Label::int(1)]);
-/// assert!(Protected(b"").headers()?.is_empty());
-/// assert!(Protected(b"\xa0").headers()?.is_empty());
+/// let protected: Protected = cbor_static::from_slice(b"\x58\x04\xa1\x18\x01\x26")?;
+/// let headers = protected.0.as_ref().expect("a map");
+/// assert_eq!(headers.value().keys().copied().collect::<Vec<_>>(), [Label::int(1)]);
+/// assert_eq!(headers.bytes(), b"\xa1\x18\x01\x26");
+///
+/// let mut out = [0u8; 8];
+/// let len = cbor_static::to_slice(&protected, &mut out)?;
+/// assert_eq!(&out[..len], b"\x44\xa1\x18\x01\x26");
+/// assert_eq!(cbor_static::from_slice::<Protected>(b"\x40")?.0, None);
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
-#[derive(Cbor, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Protected<'a>(pub &'a [u8]);
+pub type Protected<'a> = Wrapped<Option<Verbatim<'a, HeaderMap<'a>>>>;
 
-impl<'a> Protected<'a> {
-    /// The headers inside, none when the byte string is empty.
-    ///
-    /// ```
-    /// use cbor_static_conformance::cose::Protected;
-    ///
-    /// assert_eq!(Protected(b"\xa1\x04\x41\x31").headers()?.len(), 1);
-    /// assert!(Protected(b"\x80").headers().is_err());
-    /// # Ok::<(), cbor_static::Error>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// When the content is not one header map.
-    pub fn headers(&self) -> Result<HeaderMap<'a>, Error> {
-        if self.0.is_empty() {
-            Ok(HeaderMap::new())
-        } else {
-            cbor_static::from_slice(self.0)
-        }
-    }
-
-    /// The headers inside, typed.
-    ///
-    /// ```
-    /// use cbor_static_conformance::cose::{Label, Protected};
-    ///
-    /// assert_eq!(Protected(b"\xa1\x01\x26").typed()?.alg, Some(Label::int(-7)));
-    /// assert_eq!(Protected(b"").typed()?.alg, None);
-    /// # Ok::<(), cbor_static::Error>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// When the content is not one header map, or a known header has the wrong type.
-    pub fn typed(&self) -> Result<GenericHeaders<'a>, Error> {
-        cbor_static::from_slice(if self.0.is_empty() { b"\xa0" } else { self.0 })
-    }
+/// The protected headers typed as RFC 9052 §3.1's `Generic_Headers`, none when the byte string is
+/// empty.
+///
+/// ```
+/// use cbor_static_conformance::cose::{Label, Protected, generic_headers};
+///
+/// let protected: Protected = cbor_static::from_slice(b"\x43\xa1\x01\x26")?;
+/// assert_eq!(generic_headers(&protected)?.alg, Some(Label::int(-7)));
+/// assert_eq!(generic_headers(&cbor_static::from_slice(b"\x40")?)?.alg, None);
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+///
+/// # Errors
+///
+/// When a known header has the wrong type.
+pub fn generic_headers<'a>(protected: &Protected<'a>) -> Result<GenericHeaders<'a>, Error> {
+    cbor_static::from_slice(
+        protected
+            .0
+            .as_ref()
+            .map_or(b"\xa0".as_slice(), Verbatim::bytes),
+    )
 }
 
 /// RFC 9052 §3.1's `Generic_Headers`, and every other header as written.

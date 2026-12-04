@@ -25,6 +25,7 @@ libfuzzer_sys::fuzz_target!(|input: &[u8]| {
             GenericHeaders<'_>,
             Key<'_>,
             KeySet<'_>,
+            #[counted]
             SigStructure<'_>,
             EncStructure<'_>,
             MacStructure<'_>,

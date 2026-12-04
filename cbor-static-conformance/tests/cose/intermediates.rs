@@ -8,8 +8,8 @@
 
 use cbor_static::{ErrorKind, Nullable, RawCbor};
 use cbor_static_conformance::cose::{
-    EncContext, EncStructure, HeaderMap, KdfContext, Label, MacContext, MacStructure, Message,
-    Nonce, PartyInfo, Protected, SigContext, SigStructure, Signature,
+    EncContext, EncStructure, KdfContext, Label, MacContext, MacStructure, Message, Nonce,
+    PartyInfo, SigContext, SigStructure, Signature,
 };
 
 use crate::common::vectors::{
@@ -211,7 +211,7 @@ fn built(
     match (&step.role, step.at, decoded) {
         (Role::ToBeSign, "", Message::Sign1(sign1)) => bytes(&SigStructure {
             context: SigContext::Signature1,
-            body_protected: sign1.headers.protected,
+            body_protected: sign1.headers.protected.clone(),
             sign_protected: None,
             external_aad: vector.external_aad,
             payload: message_layer.content,
@@ -222,7 +222,7 @@ fn built(
             } else {
                 MacContext::Mac0
             },
-            protected: message_layer.protected,
+            protected: message_layer.protected.clone(),
             external_aad: vector.external_aad,
             payload: message_layer.content,
         }),
@@ -232,7 +232,7 @@ fn built(
             } else {
                 EncContext::Encrypt0
             },
-            protected: message_layer.protected,
+            protected: message_layer.protected.clone(),
             external_aad: vector.external_aad,
         }),
         (Role::ToBeSign, at, _) => match at.rsplit_once('.').and_then(|(rest, index)| {
@@ -275,8 +275,8 @@ fn signed(
 ) -> Result<Built, String> {
     bytes(&SigStructure {
         context: SigContext::Signature,
-        body_protected: message_layer.protected,
-        sign_protected: Some(layer(walked, at)?.protected),
+        body_protected: message_layer.protected.clone(),
+        sign_protected: Some(layer(walked, at)?.protected.clone()),
         external_aad: vector.external_aad,
         payload: message_layer.content,
     })
@@ -305,17 +305,20 @@ fn countersigned(
             SigContext::CounterSignature,
             countersignatures(header(signed, 7)?)?
                 .get(index)
-                .map(|signature| signature.headers.protected)
+                .map(|signature| signature.headers.protected.clone())
                 .ok_or("too few countersignatures")?,
         ),
         Countersignature::Bare => {
             header(signed, 9)?;
-            (SigContext::CounterSignature0, Protected(b""))
+            (
+                SigContext::CounterSignature0,
+                cbor_static::from_slice(b"\x40").map_err(|error| format!("{error:?}"))?,
+            )
         }
     };
     bytes(&SigStructure {
         context,
-        body_protected: signed.protected,
+        body_protected: signed.protected.clone(),
         sign_protected: Some(sign_protected),
         external_aad: vector.external_aad,
         payload: signed.content,
@@ -414,8 +417,9 @@ fn sent(recipient: &Layer, label: i64) -> Option<Vec<u8>> {
         .or_else(|| {
             recipient
                 .protected
-                .headers()
-                .ok()?
+                .0
+                .as_ref()?
+                .value()
                 .get(&Label::int(label))
                 .map(|raw| raw.as_bytes().to_vec())
         })
@@ -457,12 +461,11 @@ fn party(info: &PartyInfo) -> Result<Vec<Vec<u8>>, String> {
 }
 
 fn algorithm(layer: &Layer) -> Result<i64, String> {
-    let protected: HeaderMap = layer
+    layer
         .protected
-        .headers()
-        .map_err(|error| format!("{error:?}"))?;
-    protected
-        .get(&Label::int(1))
+        .0
+        .as_ref()
+        .and_then(|protected| protected.value().get(&Label::int(1)))
         .or_else(|| layer.unprotected.get(&Label::int(1)))
         .ok_or_else(|| format!("{at}: no alg", at = layer.at))
         .and_then(|raw| {

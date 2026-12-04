@@ -32,6 +32,30 @@ pub fn to_writer<T: Encode, W: Write>(
     })
 }
 
+/// [`to_writer`] in the indefinite-length form of [`crate::to_slice_indefinite`], every map and
+/// array in the output re-formed, a raw view's or a [`crate::Verbatim`]'s included.
+///
+/// ```
+/// let mut out = Vec::new();
+/// assert_eq!(cbor_static::io::to_writer_indefinite(&[[1u8]], &mut out, &mut [0u8; 2])?, 5);
+/// assert_eq!(out, b"\x9f\x9f\x01\xff\xff");
+/// # Ok::<(), cbor_static::IoError<std::io::Error>>(())
+/// ```
+///
+/// # Errors
+/// As [`to_writer`], and as [`crate::to_slice_indefinite`].
+pub fn to_writer_indefinite<T: Encode, W: Write>(
+    value: &T,
+    writer: &mut W,
+    buf: &mut [u8],
+) -> Result<usize, IoError<io::Error>> {
+    use crate::streams::encoded_indefinite;
+
+    encoded_indefinite(value, buf, &mut |part, _| {
+        writer.write_all(part).map_err(IoError::Io)
+    })
+}
+
 /// Decodes one item from `reader` through the scratch `buf`, returning it with the rest of the
 /// last read: the start of the next item of an RFC 8742 sequence. Nothing past that read is read.
 ///
