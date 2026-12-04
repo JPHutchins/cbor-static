@@ -166,17 +166,18 @@ mod captured {
 
 #[cfg(feature = "alloc")]
 mod allocated {
+    use alloc::alloc::Allocator;
     use alloc::vec::Vec;
 
     use super::super::RawCbor;
     use super::super::other::allocated::capture;
     use super::within;
-    use crate::engine::{EntriesWithin, Item, Next, RawEntry, drop_fn, view_heap, write_default};
+    use crate::engine::{EntriesWithin, Item, Next, RawEntry, drop_fn, new_in, view_heap};
     use crate::error::ErrorKind;
     use crate::limits::{Limited, LimitedOther};
     use crate::schema::{DecKind, EncKind, Encode, Payload, sealed};
 
-    impl<const N: usize> sealed::LimitedOther for Limited<Vec<RawEntry<'_>>, N> {}
+    impl<A: Allocator, const N: usize> sealed::LimitedOther for Limited<Vec<RawEntry<'_>, A>, N> {}
 
     /// Up to `N` captured entries; one more is [`ErrorKind::LimitExceeded`], refused before it is
     /// compared with the entries held, which bounds the duplicate check's work by `N`. Encoding more
@@ -200,27 +201,29 @@ mod allocated {
     /// assert_eq!(header.rest.len(), 1);
     /// # Ok::<(), cbor_static::Error>(())
     /// ```
-    impl<'de, const N: usize> LimitedOther for Limited<Vec<RawEntry<'de>>, N> {
+    impl<'de, A: Allocator + Default, const N: usize> LimitedOther
+        for Limited<Vec<RawEntry<'de>, A>, N>
+    {
         const ENCODE_OTHER: &'static EncKind = &EncKind::Seq {
             ops: &EntriesWithin::<N>::ENTRIES,
             elem: <RawCbor<'de> as Encode>::ENCODE,
             stride: size_of::<RawEntry<'de>>(),
-            view: view_heap::<RawEntry<'de>>,
+            view: view_heap::<RawEntry<'de>, A>,
         };
         const DECODE_OTHER: &'static DecKind = &DecKind::Leaf {
-            decode: capture_within::<N>,
-            default: Some(write_default::<Vec<RawEntry<'de>>>),
-            drop: drop_fn::<Vec<RawEntry<'de>>>(),
+            decode: capture_within::<A, N>,
+            default: Some(new_in::<RawEntry<'de>, A>),
+            drop: drop_fn::<Vec<RawEntry<'de>, A>>(),
             payload: Payload::Taken,
         };
     }
 
-    unsafe fn capture_within<const N: usize>(
+    unsafe fn capture_within<A: Allocator, const N: usize>(
         dst: *mut u8,
         item: &Item<'_>,
     ) -> Result<Next, ErrorKind> {
-        within::<N>(unsafe { &*dst.cast::<Vec<RawEntry<'_>>>() }.len())?;
-        unsafe { capture(dst, item) }
+        within::<N>(unsafe { &*dst.cast::<Vec<RawEntry<'_>, A>>() }.len())?;
+        unsafe { capture::<A>(dst, item) }
     }
 }
 

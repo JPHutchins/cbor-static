@@ -1,3 +1,4 @@
+use alloc::alloc::{Allocator, Global};
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -7,7 +8,7 @@ use crate::allocated::glue;
 use crate::engine::{
     AtLeastForms, BYTES_HEAP, BetweenForms, HeapLimited, TEXT_HEAP, append_bytes,
     append_bytes_limited, append_text, append_text_limited, at_heap, at_heap_limited, drop_fn,
-    empty, finish_at_least,
+    empty, finish_at_least, new_in,
 };
 use crate::limits::Limited;
 use crate::schema::{DecKind, Decode, Encode};
@@ -38,30 +39,32 @@ impl<const M: usize, const N: usize> AtLeastDecode<'_> for AtLeast<Limited<Strin
     };
 }
 
-impl<'de, T: Decode<'de>, const M: usize> AtLeastDecode<'de> for AtLeast<Vec<T>, M> {
+impl<'de, T: Decode<'de>, A: Allocator + Default, const M: usize> AtLeastDecode<'de>
+    for AtLeast<Vec<T, A>, M>
+{
     const DECODE: &'static DecKind = &{
-        reachable::<Vec<T>, M>();
+        reachable::<Vec<T, A>, M>();
         DecKind::Seq {
             ops: &AtLeastForms::<M>::SEQ_HEAP,
-            begin: empty::<Vec<T>>,
-            drop: drop_fn::<Vec<T>>(),
+            begin: new_in::<T, A>,
+            drop: drop_fn::<Vec<T, A>>(),
             elem: T::DECODE,
-            at: at_heap::<T>,
+            at: at_heap::<T, A>,
         }
     };
 }
 
-impl<'de, T: Decode<'de>, const M: usize, const N: usize> AtLeastDecode<'de>
-    for AtLeast<Limited<Vec<T>, N>, M>
+impl<'de, T: Decode<'de>, A: Allocator + Default, const M: usize, const N: usize> AtLeastDecode<'de>
+    for AtLeast<Limited<Vec<T, A>, N>, M>
 {
     const DECODE: &'static DecKind = &{
-        between::<Vec<T>, M, N>();
+        between::<Vec<T, A>, M, N>();
         DecKind::Seq {
             ops: &BetweenForms::<M, N>::SEQ_HEAP,
-            begin: empty::<Vec<T>>,
-            drop: drop_fn::<Vec<T>>(),
+            begin: new_in::<T, A>,
+            drop: drop_fn::<Vec<T, A>>(),
             elem: T::DECODE,
-            at: at_heap_limited::<T, N>,
+            at: at_heap_limited::<T, A, N>,
         }
     };
 }
@@ -79,7 +82,7 @@ where
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<BTreeMap<K, V>>(),
             value: V::DECODE,
-            glue: &glue::<K, V>(at_heap::<(K, V)>),
+            glue: &glue::<K, V>(at_heap::<(K, V), Global>),
         }
     };
 }
@@ -98,32 +101,34 @@ where
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<BTreeMap<K, V>>(),
             value: V::DECODE,
-            glue: &glue::<K, V>(at_heap_limited::<(K, V), N>),
+            glue: &glue::<K, V>(at_heap_limited::<(K, V), Global, N>),
         }
     };
 }
 
-impl<const M: usize> AtLeastBytes for AtLeast<Vec<u8>, M> {
+impl<A: Allocator + Default, const M: usize> AtLeastBytes for AtLeast<Vec<u8, A>, M> {
     const DECODE_BYTES: &'static DecKind = &{
-        reachable::<Vec<u8>, M>();
+        reachable::<Vec<u8, A>, M>();
         DecKind::Owned {
             ops: &BYTES_HEAP,
-            begin: empty::<Vec<u8>>,
-            drop: drop_fn::<Vec<u8>>(),
-            append: append_bytes,
+            begin: new_in::<u8, A>,
+            drop: drop_fn::<Vec<u8, A>>(),
+            append: append_bytes::<A>,
             finish: finish_at_least::<M>,
         }
     };
 }
 
-impl<const M: usize, const N: usize> AtLeastBytes for AtLeast<Limited<Vec<u8>, N>, M> {
+impl<A: Allocator + Default, const M: usize, const N: usize> AtLeastBytes
+    for AtLeast<Limited<Vec<u8, A>, N>, M>
+{
     const DECODE_BYTES: &'static DecKind = &{
-        between::<Vec<u8>, M, N>();
+        between::<Vec<u8, A>, M, N>();
         DecKind::Owned {
             ops: &HeapLimited::<N>::BYTES,
-            begin: empty::<Vec<u8>>,
-            drop: drop_fn::<Vec<u8>>(),
-            append: append_bytes_limited::<N>,
+            begin: new_in::<u8, A>,
+            drop: drop_fn::<Vec<u8, A>>(),
+            append: append_bytes_limited::<A, N>,
             finish: finish_at_least::<M>,
         }
     };

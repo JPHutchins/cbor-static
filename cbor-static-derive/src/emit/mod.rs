@@ -515,8 +515,8 @@ fn field_decode(field: &Field, index: usize, site: Site, path: &TokenStream) -> 
             let captured = captured(field);
             quote!(<#captured>::DECODE_OTHER)
         }
-        (Key::Repeated, Some(write)) => {
-            quote!(&const { __p::DecKind::defaulted(<#ty as #path>::SPLICED_DECODE, #write) })
+        (Key::Repeated, _) => {
+            quote!(&const { __p::DecKind::repeated(<#ty as #path>::SPLICED_DECODE) })
         }
         (_, None) => field_kind(ty, field.coding(), via.as_ref(), Trait::Decode, path),
         (_, Some(write)) => {

@@ -73,7 +73,6 @@ fn begin(state: &mut State, header: Header, major: Major) -> Result<Flow, ErrorK
         return Err(ErrorKind::TypeMismatch);
     }
     let chunked = header.indefinite();
-    unsafe { begin(state.target.dst) };
     state.scratch.write(Scratch {
         copy: Copying {
             left: if chunked { 0 } else { chunk(header)? },
@@ -83,6 +82,7 @@ fn begin(state: &mut State, header: Header, major: Major) -> Result<Flow, ErrorK
             utf8: Utf8::new(),
         },
     });
+    unsafe { begin(state.target.dst) };
     state.step = copy;
     Ok(Flow::Continue)
 }

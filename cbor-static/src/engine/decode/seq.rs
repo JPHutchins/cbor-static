@@ -33,10 +33,10 @@ pub(super) fn value(
         return Err(ErrorKind::Unsupported);
     };
     match header.major {
-        Major::Array => {
+        Major::Array => entries(header).and_then(|remaining| {
             unsafe { begin(state.target.dst) };
-            open(state, frames, Phase::Value, entries(header)?)
-        }
+            open(state, frames, Phase::Value, remaining)
+        }),
         _ => Err(ErrorKind::TypeMismatch),
     }
 }

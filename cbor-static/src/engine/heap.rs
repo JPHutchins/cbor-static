@@ -4,7 +4,8 @@
     reason = "every container pointer is a descriptor offset taken with offset_of!, so it is aligned"
 )]
 
-use alloc::alloc::Layout;
+use alloc::alloc::{Allocator, Layout};
+use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::ptr;
@@ -16,10 +17,10 @@ use crate::error::ErrorKind;
 /// the vector is full; null when it cannot be reserved.
 ///
 /// # Safety
-/// `vec` points to a valid `Vec<T>`, whose first `len` elements, up to its capacity, are
+/// `vec` points to a valid `Vec<T, A>`, whose first `len` elements, up to its capacity, are
 /// initialized.
-pub unsafe fn at<T>(vec: *mut u8, len: usize) -> *mut u8 {
-    let vec = unsafe { &mut *vec.cast::<Vec<T>>() };
+pub unsafe fn at<T, A: Allocator>(vec: *mut u8, len: usize) -> *mut u8 {
+    let vec = unsafe { &mut *vec.cast::<Vec<T, A>>() };
     unsafe { vec.set_len(len) };
     if vec.len() == vec.capacity() && vec.try_reserve(1).is_err() {
         return ptr::null_mut();
@@ -31,7 +32,7 @@ pub unsafe fn at<T>(vec: *mut u8, len: usize) -> *mut u8 {
 ///
 /// # Errors
 /// [`ErrorKind::OutOfMemory`] when the slot cannot be reserved.
-pub fn push<T>(vec: &mut Vec<T>, item: T) -> Result<(), ErrorKind> {
+pub fn push<T, A: Allocator>(vec: &mut Vec<T, A>, item: T) -> Result<(), ErrorKind> {
     vec.try_reserve(1).map_err(|_| ErrorKind::OutOfMemory)?;
     vec.spare_capacity_mut()
         .first_mut()
@@ -45,10 +46,7 @@ pub fn push<T>(vec: &mut Vec<T>, item: T) -> Result<(), ErrorKind> {
 ///
 /// # Errors
 /// [`ErrorKind::OutOfMemory`] when they cannot be reserved.
-pub fn zeroed<A: alloc::alloc::Allocator>(
-    vec: &mut Vec<u8, A>,
-    len: usize,
-) -> Result<&mut [u8], ErrorKind> {
+pub fn zeroed<A: Allocator>(vec: &mut Vec<u8, A>, len: usize) -> Result<&mut [u8], ErrorKind> {
     vec.try_reserve_exact(len)
         .map_err(|_| ErrorKind::OutOfMemory)?;
     vec.spare_capacity_mut()
@@ -66,28 +64,32 @@ pub fn zeroed<A: alloc::alloc::Allocator>(
 ///
 /// # Safety
 /// As [`at`].
-pub unsafe fn at_limited<T, const N: usize>(vec: *mut u8, len: usize) -> *mut u8 {
+pub unsafe fn at_limited<T, A: Allocator, const N: usize>(vec: *mut u8, len: usize) -> *mut u8 {
     if len < N {
-        unsafe { at::<T>(vec, len) }
+        unsafe { at::<T, A>(vec, len) }
     } else {
-        unsafe { (*vec.cast::<Vec<T>>()).set_len(len) };
+        unsafe { (*vec.cast::<Vec<T, A>>()).set_len(len) };
         ptr::null_mut()
     }
 }
 
 /// # Safety
-/// `vec` points to a valid `Vec<T>`.
-pub unsafe fn view<T>(vec: *const u8) -> (*const u8, usize) {
-    let vec = unsafe { &*vec.cast::<Vec<T>>() };
+/// `vec` points to a valid `Vec<T, A>`.
+pub unsafe fn view<T, A: Allocator>(vec: *const u8) -> (*const u8, usize) {
+    let vec = unsafe { &*vec.cast::<Vec<T, A>>() };
     (vec.as_ptr().cast(), vec.len())
 }
 
 /// Copies the next segment of a byte string into its vector.
 ///
 /// # Safety
-/// `dst` points to a valid `Vec<u8>`.
-pub unsafe fn append_bytes(dst: *mut u8, _: usize, segment: &[u8]) -> Result<(), ErrorKind> {
-    extend(unsafe { &mut *dst.cast::<Vec<u8>>() }, segment)
+/// `dst` points to a valid `Vec<u8, A>`.
+pub unsafe fn append_bytes<A: Allocator>(
+    dst: *mut u8,
+    _: usize,
+    segment: &[u8],
+) -> Result<(), ErrorKind> {
+    extend(unsafe { &mut *dst.cast::<Vec<u8, A>>() }, segment)
 }
 
 /// Copies the next segment of text.
@@ -105,13 +107,13 @@ pub unsafe fn append_text(dst: *mut u8, _: usize, segment: &[u8]) -> Result<(), 
 ///
 /// # Safety
 /// As [`append_bytes`].
-pub unsafe fn append_bytes_limited<const N: usize>(
+pub unsafe fn append_bytes_limited<A: Allocator, const N: usize>(
     dst: *mut u8,
     at: usize,
     segment: &[u8],
 ) -> Result<(), ErrorKind> {
     within::<N>(at, segment)?;
-    unsafe { append_bytes(dst, at, segment) }
+    unsafe { append_bytes::<A>(dst, at, segment) }
 }
 
 /// [`append_text`], which keeps the text within `N` bytes.
@@ -127,7 +129,7 @@ pub unsafe fn append_text_limited<const N: usize>(
     unsafe { append_text(dst, at, segment) }
 }
 
-fn extend(vec: &mut Vec<u8>, segment: &[u8]) -> Result<(), ErrorKind> {
+fn extend<A: Allocator>(vec: &mut Vec<u8, A>, segment: &[u8]) -> Result<(), ErrorKind> {
     vec.try_reserve(segment.len())
         .map_err(|_| ErrorKind::OutOfMemory)?;
     vec.spare_capacity_mut()
@@ -140,43 +142,51 @@ fn extend(vec: &mut Vec<u8>, segment: &[u8]) -> Result<(), ErrorKind> {
     Ok(())
 }
 
-/// Makes room for a `T`, which it writes into a `Box<T>`'s slot and returns; null when refused.
+/// Makes room for a `T`, whose `Box` it writes into the slot, and returns the room; null when
+/// refused.
 pub type AllocateFn = unsafe fn(*mut u8) -> *mut u8;
 
-/// An [`AllocateFn`] for `T`. A zero-sized `T` takes no allocation.
+/// # Safety
+/// `dst` is valid for writes of a `Vec<T, A>`.
+pub unsafe fn new_in<T, A: Allocator + Default>(dst: *mut u8) {
+    unsafe { dst.cast::<Vec<T, A>>().write(Vec::new_in(A::default())) };
+}
+
+/// An [`AllocateFn`] for a `Box<T, A>`. A zero-sized `T` takes no allocation.
 ///
 /// # Safety
-/// `slot` is valid for writes of a `Box<T>`.
-pub unsafe fn allocate<T>(slot: *mut u8) -> *mut u8 {
+/// `slot` is valid for writes of a `Box<T, A>`.
+pub unsafe fn allocate<T, A: Allocator + Default>(slot: *mut u8) -> *mut u8 {
     use core::ptr::NonNull;
 
-    let room = if size_of::<T>() == 0 {
-        NonNull::<T>::dangling().as_ptr().cast()
+    let alloc = A::default();
+    (if size_of::<T>() == 0 {
+        Ok(NonNull::<T>::dangling())
     } else {
-        unsafe { alloc::alloc::alloc(Layout::new::<T>()) }
-    };
-    if !room.is_null() {
-        unsafe { slot.cast::<*mut u8>().write(room) };
-    }
-    room
+        alloc.allocate(Layout::new::<T>()).map(NonNull::cast)
+    })
+    .map_or(ptr::null_mut(), |room| {
+        let boxed = slot.cast::<Box<T, A>>();
+        unsafe { boxed.write(Box::from_raw_in(room.as_ptr(), alloc)) };
+        Box::as_mut_ptr(unsafe { &mut *boxed }).cast()
+    })
 }
 
 /// Frees the room [`allocate`] wrote into `slot`, without dropping anything in it.
 ///
 /// # Safety
-/// `slot` holds what [`allocate`] for `T` wrote, and nothing there still needs dropping.
-pub unsafe fn release<T>(slot: *mut u8) {
-    if size_of::<T>() != 0 {
-        unsafe { alloc::alloc::dealloc(slot.cast::<*mut u8>().read(), Layout::new::<T>()) };
-    }
+/// `slot` holds what [`allocate`] for `T` and `A` wrote, and nothing there still needs dropping.
+pub unsafe fn release<T, A: Allocator>(slot: *mut u8) {
+    let (room, alloc) = Box::into_raw_with_allocator(unsafe { slot.cast::<Box<T, A>>().read() });
+    drop(unsafe { Box::from_raw_in(room.cast::<core::mem::MaybeUninit<T>>(), alloc) });
 }
 
-/// The value a `Box<T>` at `boxed` holds.
+/// The value a `Box<T, A>` at `boxed` holds.
 ///
 /// # Safety
-/// `boxed` points to a valid `Box<T>`.
-pub unsafe fn unboxed<T>(boxed: *const u8) -> *const u8 {
-    ptr::from_ref::<T>(unsafe { &*boxed.cast::<alloc::boxed::Box<T>>() }).cast()
+/// `boxed` points to a valid `Box<T, A>`.
+pub unsafe fn unboxed<T, A: Allocator>(boxed: *const u8) -> *const u8 {
+    ptr::from_ref::<T>(unsafe { &*boxed.cast::<Box<T, A>>() }).cast()
 }
 
 /// # Safety
@@ -254,6 +264,7 @@ pub const fn shadow_fits<K, V>() -> bool {
 #[cfg(test)]
 mod tests {
     use alloc::vec::Vec;
+    use core::cell::Cell;
 
     use super::zeroed;
 
@@ -262,5 +273,32 @@ mod tests {
         let mut vec = Vec::from([1u8, 2]);
         assert_eq!(zeroed(&mut vec, 3).map(|new| new.len()), Ok(3));
         assert_eq!(vec, [1, 2, 0, 0, 0]);
+    }
+
+    struct Counted<'a>(&'a Cell<usize>);
+
+    impl Drop for Counted<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() + 1);
+        }
+    }
+
+    #[test]
+    fn release_frees_the_room_without_dropping_its_value() {
+        use alloc::alloc::Global;
+        use alloc::boxed::Box;
+        use core::mem::MaybeUninit;
+        use core::ptr::NonNull;
+
+        use super::{allocate, release};
+
+        let drops = Cell::new(0);
+        let mut slot = MaybeUninit::<Box<Counted<'_>, Global>>::uninit();
+        let room =
+            NonNull::new(unsafe { allocate::<Counted<'_>, Global>(slot.as_mut_ptr().cast()) })
+                .expect("the global heap makes room");
+        unsafe { room.cast::<Counted<'_>>().write(Counted(&drops)) };
+        unsafe { release::<Counted<'_>, Global>(slot.as_mut_ptr().cast()) };
+        assert_eq!(drops.get(), 0);
     }
 }

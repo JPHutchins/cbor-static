@@ -477,6 +477,29 @@ impl DecKind {
         }
     }
 
+    /// A flattened sequence's kind: [`Self::defaulted`], whose default is the sequence's own empty
+    /// one, which its allocator makes.
+    ///
+    /// # Panics
+    /// At compile time, for a kind that is not a sequence.
+    #[must_use]
+    pub const fn repeated(inner: &'static Self) -> Self {
+        match inner {
+            Self::Seq { begin, .. } => Self::defaulted(inner, *begin),
+            Self::Leaf { .. }
+            | Self::Struct { .. }
+            | Self::Enum { .. }
+            | Self::Array { .. }
+            | Self::Option { .. }
+            | Self::Owned { .. }
+            | Self::Raw { .. }
+            | Self::Described { .. }
+            | Self::Map { .. } => panic!("cbor-static: a flattened field repeats a sequence"),
+            #[cfg(feature = "alloc")]
+            Self::Boxed { .. } => panic!("cbor-static: a flattened field repeats a sequence"),
+        }
+    }
+
     /// A `skip`ped field's kind: it decodes no item, and its container writes `default` in its
     /// place.
     #[must_use]
