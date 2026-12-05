@@ -12,6 +12,7 @@ import re
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import labels
 from harness.backends.cbor_static import FORMS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
@@ -159,6 +160,7 @@ def main(rule: Rule) -> int:
 		"token control": (tokens(),),
 		"alloc control": (allocating(),),
 		"R-009 feature cost fixtures (when built)": built(rule.excluded),
+		"named labels (when built)": labels.built(),
 		SERDE: (
 			*swept,
 			*(

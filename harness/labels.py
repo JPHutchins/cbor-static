@@ -1,0 +1,142 @@
+"""Informational: the flash a profile's named labels cost, against the conformance crate's generic
+types, which capture every other label with ``#[cbor(other)]``.
+"""
+
+import sys
+from pathlib import Path
+from typing import Final, NamedTuple
+
+from harness.backends.backend import ROOT, path_dependency
+from harness.backends.cbor_static import CBOR_STATIC, roundtrip
+from harness.elf import sizes
+from harness.gate import PROFILE_LABELS
+from harness.measure import CRATES, GATE_TARGET, HARNESS, PROFILES, build, elf_path, write_crate
+from harness.model import Message
+from harness.templates import render
+
+LABELS_DIR: Final = HARNESS / "labels"
+DENY: Final = "\n#[serde(deny_unknown_fields)]"
+
+
+class Comparison(NamedTuple):
+	title: str
+	named: str
+	generic: str
+
+
+class Fixture(NamedTuple):
+	name: str
+	items: str
+	conformance: bool = False
+
+
+COMPARISONS: Final = (
+	Comparison("ES256 `COSE_Key`: kty, crv, x, y", "es256_key", "cose::Key"),
+	Comparison("CWT: iss, exp, iat and two private claims", "cwt_claims", "cwt::Claims"),
+)
+
+
+def main() -> int:
+	text = "\n\n".join(
+		(
+			f"## Named labels against generic types with `other` (informational), N=1, {GATE_TARGET}",
+			table(),
+		)
+	)
+	(HARNESS / "labels.md").write_text(text + "\n")
+	print(text)
+	return 0
+
+
+def table() -> str:
+	return "\n".join(
+		(
+			"| type | opt | named | named, deny_unknown_fields | generic with `other` | naming saves |",
+			"|---|---|---:|---:|---:|---:|",
+			*(
+				f"| {comparison.title} | {PROFILE_LABELS[profile]} | {named:,} | {denied:,} | {generic:,} | {generic - named:,} |"
+				for comparison in COMPARISONS
+				for profile in PROFILES
+				for named, denied, generic in (
+					tuple(flash(fixture, profile) for fixture in fixtures(comparison)),
+				)
+			),
+		)
+	)
+
+
+def fixtures(comparison: Comparison) -> tuple[Fixture, Fixture, Fixture]:
+	"""
+	>>> [f.name for f in fixtures(COMPARISONS[0])]
+	['labels-es256_key', 'labels-es256_key-deny', 'labels-es256_key-generic']
+	>>> fixtures(COMPARISONS[0])[2].items.splitlines()[0]
+	"pub type T0<'a> = cbor_static_conformance::cose::Key<'a>;"
+	"""
+	return (
+		Fixture(f"labels-{comparison.named}", render(f"labels/{comparison.named}.rs", deny="")),
+		Fixture(f"labels-{comparison.named}-deny", render(f"labels/{comparison.named}.rs", deny=DENY)),
+		Fixture(
+			f"labels-{comparison.named}-generic",
+			render("labels/generic.rs", path=comparison.generic),
+			conformance=True,
+		),
+	)
+
+
+def built() -> tuple[Path, ...]:
+	"""The ELFs `flash` built, where a run built them."""
+	return tuple(
+		filter(
+			Path.is_file,
+			(
+				elf_path(LABELS_DIR, GATE_TARGET, profile, fixture.name)
+				for comparison in COMPARISONS
+				for fixture in fixtures(comparison)
+				for profile in PROFILES
+			),
+		)
+	)
+
+
+def flash(fixture: Fixture, profile: str) -> int:
+	build(
+		write_crate(
+			CRATES / "labels" / fixture.name,
+			{
+				"Cargo.toml": render(
+					"Cargo.toml",
+					name=fixture.name,
+					dependencies="\n".join(
+						(
+							path_dependency("cbor-static", ROOT / "cbor-static"),
+							*(
+								(
+									path_dependency(
+										"cbor-static-conformance", ROOT / "cbor-static-conformance"
+									),
+								)
+								if fixture.conformance
+								else ()
+							),
+						)
+					),
+				),
+				"src/main.rs": render(
+					"main.rs",
+					attributes="",
+					prelude=CBOR_STATIC.prelude,
+					items=fixture.items + "\n" + roundtrip(Message("T0", ())),
+					calls="    black_box(roundtrip_t0(input, out));",
+				),
+			},
+		),
+		GATE_TARGET,
+		profile,
+		(),
+		LABELS_DIR,
+	)
+	return sizes(elf_path(LABELS_DIR, GATE_TARGET, profile, fixture.name)).flash
+
+
+if __name__ == "__main__":
+	sys.exit(main())

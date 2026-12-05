@@ -31,6 +31,9 @@ sweep_v6m = Parallel(
 machinery = Task("uv run python -m harness.symbols machinery")
 gate = Task("uv run python -m harness.gate")
 forms = Task("uv run python -m harness.forms", help="informational: flash by key form against postcard")
+labels = Task(
+	"uv run python -m harness.labels", help="informational: named labels against generic types with other"
+)
 size_gate = sweep + machinery + gate
 pay_for_what_you_use = Task("uv run python -m harness.symbols fixtures")
 unused = Task("uv run python -m harness.unused")
@@ -46,7 +49,7 @@ banned = panics + soft_float + formatting
 crosscheck = Task("uv run python -m harness.crosscheck")
 ram = Task("uv run python -m harness.ram")
 phase0 = (
-	(sweep | sweep_v6m | crosscheck | pay_for_what_you_use | ram | encode_only)
+	(sweep | sweep_v6m | crosscheck | pay_for_what_you_use | ram | encode_only | labels)
 	+ machinery
 	+ gate
 	+ forms
@@ -63,6 +66,6 @@ daily_render = Task(
 	"uv run python -m harness.daily render",
 	help="Q18: the daily workflow's summaries and issue body, rendered from a sample",
 )
-ci = (check | crosscheck | pay_for_what_you_use | encode_only | size_gate + forms + unused) + banned
+ci = (check | crosscheck | pay_for_what_you_use | encode_only | labels | size_gate + forms + unused) + banned
 
 _ = Config(default_task=all, github_task=ci, agent=Claude(fix=fix, check=check))
