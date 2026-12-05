@@ -15,7 +15,13 @@ from harness.templates import render
 from harness.values import value
 
 OUT: Final = Path(__file__).parent / "out"
-FORMS: Final = {"array": (KeyForm.ARRAY, False), "intkeys": (KeyForm.INTEGER, False), "intkeys_deny": (KeyForm.INTEGER, True)}
+FORMS: Final = {
+	"array": (KeyForm.ARRAY, False, False),
+	"intkeys": (KeyForm.INTEGER, False, False),
+	"intkeys_deny": (KeyForm.INTEGER, True, False),
+	"intkeys_table": (KeyForm.INTEGER, False, True),
+	"intkeys_table_deny": (KeyForm.INTEGER, True, True),
+}
 DENY: Final = "\n#[serde(deny_unknown_fields)]"
 COUNTS: Final = (1, 2, 4, 8, 16, 32)
 VARIANTS: Final = 3
@@ -47,10 +53,10 @@ fn roundtrip<'a, T: Direct<'a>>(input: &'a [u8], out: &mut [u8]) -> usize {
 
 
 def main() -> None:
-	for suffix, (form, deny) in FORMS.items():
+	for suffix, (form, deny, table) in FORMS.items():
 		for count in COUNTS:
-			write(OUT / f"fw-{suffix}-n{count}", firmware(form, deny, suffix, count))
-		write(OUT / "equiv", {f"tests/{suffix}.rs": equivalence(form, deny, suffix)})
+			write(OUT / f"fw-{suffix}-n{count}", firmware(form, deny, table, suffix, count))
+		write(OUT / "equiv", {f"tests/{suffix}.rs": equivalence(form, deny, table, suffix)})
 	write(
 		OUT / "equiv",
 		{
@@ -71,7 +77,7 @@ def write(root: Path, files: dict[str, str]) -> None:
 		(root / relative).write_text(content)
 
 
-def firmware(form: KeyForm, deny: bool, suffix: str, count: int) -> dict[str, str]:
+def firmware(form: KeyForm, deny: bool, table: bool, suffix: str, count: int) -> dict[str, str]:
 	generated = messages(count, "flat")
 	return {
 		"Cargo.toml": render(
@@ -84,7 +90,7 @@ def firmware(form: KeyForm, deny: bool, suffix: str, count: int) -> dict[str, st
 			attributes="",
 			prelude=PRELUDE,
 			items="\n".join(
-				direct_type(m, form, deny)
+				direct_type(m, form, deny, table)
 				+ f"fn {m.fn_name}(input: &[u8], out: &mut [u8]) -> usize {{ roundtrip::<{m.name}>(input, out) }}\n"
 				for m in generated
 			),
@@ -93,13 +99,13 @@ def firmware(form: KeyForm, deny: bool, suffix: str, count: int) -> dict[str, st
 	}
 
 
-def direct_type(msg: Message, form: KeyForm, deny: bool, derives: str = "") -> str:
+def direct_type(msg: Message, form: KeyForm, deny: bool, table: bool, derives: str = "") -> str:
 	lifetime = "<'de>" if msg.borrows else ""
 	fields = "".join(f"    pub {f.ident}: {TYPES[f.kind]},\n" for f in msg.fields)
 	return (
 		f"{derives}pub struct {msg.name}{lifetime} {{\n{fields}}}\n\n"
 		f"impl<'de> Direct<'de> for {msg.name}{lifetime} {{\n"
-		f"    fn decode(reader: &mut Reader<'de>) -> Result<Self, ErrorKind> {{\n{decode(msg, form, deny)}    }}\n\n"
+		f"    fn decode(reader: &mut Reader<'de>) -> Result<Self, ErrorKind> {{\n{(table_decode(msg, deny) if table else decode(msg, form, deny))}    }}\n\n"
 		f"    fn encode(&self, writer: &mut Writer<'_>) -> Result<(), ErrorKind> {{\n{encode(msg, form)}"
 		"        Ok(())\n    }\n}\n"
 	)
@@ -133,6 +139,21 @@ def decode(msg: Message, form: KeyForm, deny: bool) -> str:
 			)
 		case KeyForm.TEXT:
 			raise ValueError("the spike covers the array and integer-keyed forms")
+
+
+def table_decode(msg: Message, deny: bool) -> str:
+	"""Integer keys looked up in a table per type, with one shared lookup, as the engine does."""
+	return (
+		f"        const KEYS: &[i64] = &[{', '.join(map(str, range(len(msg.fields))))}];\n"
+		+ "".join(f"        let mut {f.ident} = None;\n" for f in msg.fields)
+		+ "        let mut entries = reader.map()?;\n        let mut seen = 0;\n"
+		f"        while let Some(field) = reader.field(&mut entries, KEYS, &mut seen, Reader::{'refuse' if deny else 'skip_entry'})? {{\n"
+		"            match field {\n"
+		+ "".join(f"                {position} => {f.ident} = Some(reader.{READ[f.kind]}()?),\n" for position, f in enumerate(msg.fields))
+		+ "                _ => {}\n            }\n        }\n        Ok(Self {\n"
+		+ "".join(f"            {f.ident}: {finish(f)},\n" for f in msg.fields)
+		+ "        })\n"
+	)
 
 
 def finish(field: Field) -> str:
@@ -193,14 +214,14 @@ def trailing_options(msg: Message) -> int:
 	)
 
 
-def equivalence(form: KeyForm, deny: bool, suffix: str) -> str:
+def equivalence(form: KeyForm, deny: bool, table: bool, suffix: str) -> str:
 	generated = messages(COUNTS[-1], "flat")
-	backend = BACKENDS[f"cbor-static-{suffix.removesuffix('_deny')}"]
+	backend = BACKENDS[f"cbor-static-{suffix.split('_')[0]}"]
 	engine = "\n".join(
 		render_message(backend, m).replace(backend.struct_attrs, backend.struct_attrs + (DENY if deny else "") + "\n#[derive(Debug)]")
 		for m in generated
 	)
-	direct = "\n".join(direct_type(m, form, deny, "#[derive(Debug)]\n") for m in generated)
+	direct = "\n".join(direct_type(m, form, deny, table, "#[derive(Debug)]\n") for m in generated)
 	tests = "\n".join(
 		f"#[test]\nfn {m.name.lower()}() {{\n"
 		f"    let values = [{', '.join(value(m, variant, 'engine') for variant in range(VARIANTS))}];\n"

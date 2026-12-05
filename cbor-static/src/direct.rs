@@ -2,7 +2,7 @@
 //! Spike for #99, never merged: straight-line decoding and encoding of flat structs, as the derive
 //! would generate them, over the engine's own head parser, skip and head writer.
 
-use crate::engine::{Input, item_len, rest_len};
+use crate::engine::{Input, bit, item_len, rest_len};
 use crate::error::ErrorKind;
 use crate::wire::{FALSE, Head, Header, INDEFINITE, Major, NULL, TRUE, length};
 
@@ -173,6 +173,43 @@ impl<'de> Reader<'de> {
         Ok(())
     }
 
+    /// Refuses an entry no field claims, under `deny_unknown_fields`.
+    ///
+    /// # Errors
+    /// [`ErrorKind::UnknownField`].
+    pub fn refuse(&mut self, _: Key) -> Result<(), ErrorKind> {
+        Err(ErrorKind::UnknownField)
+    }
+
+    /// The index in `keys` of the map's next claimed entry, or `None` past its last. An entry no
+    /// key claims goes to `unknown`.
+    ///
+    /// # Errors
+    /// [`ErrorKind::DuplicateKey`] for a key read twice, or as `unknown`.
+    pub fn field(
+        &mut self,
+        entries: &mut Items,
+        keys: &[i64],
+        seen: &mut u64,
+        unknown: fn(&mut Self, Key) -> Result<(), ErrorKind>,
+    ) -> Result<Option<usize>, ErrorKind> {
+        while entries.next(self)? {
+            let key = self.key()?;
+            match keys.iter().position(|&known| key.is(known)) {
+                Some(index) => {
+                    let flag = bit(u8::try_from(index).map_err(|_| ErrorKind::Unsupported)?);
+                    if *seen & flag != 0 {
+                        return Err(ErrorKind::DuplicateKey);
+                    }
+                    *seen |= flag;
+                    return Ok(Some(index));
+                }
+                None => unknown(self, key)?,
+            }
+        }
+        Ok(None)
+    }
+
     /// Fills `slot` with `value` the first time its key is read.
     ///
     /// # Errors
@@ -181,6 +218,16 @@ impl<'de> Reader<'de> {
         match slot.replace(value) {
             None => Ok(()),
             Some(_) => Err(ErrorKind::DuplicateKey),
+        }
+    }
+}
+
+impl Key {
+    fn is(&self, key: i64) -> bool {
+        match *self {
+            Self::Uint(arg) => u64::try_from(key) == Ok(arg),
+            Self::Nint(arg) => key < 0 && key.unsigned_abs() - 1 == arg,
+            Self::Other(_) => false,
         }
     }
 }
