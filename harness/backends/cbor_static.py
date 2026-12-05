@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Final
 
 from harness.backends.backend import ROOT, Backend, no_impls, path_dependency
-from harness.model import EnumDef, Field, FieldKind, Message
+from harness.model import EnumDef, Field, FieldKind, KeyForm, Message
 from harness.templates import render
 
 if TYPE_CHECKING:
@@ -13,21 +13,69 @@ DERIVE: Final = "#[derive(cbor_static::Cbor)]"
 ROUNDTRIP: Final = "roundtrip"
 
 
-def backend(name: str, repr_attr: str = "", rustflags: tuple[str, ...] = ()) -> Backend:
+def backend(
+	name: str, repr_attr: str = "", rustflags: tuple[str, ...] = (), form: KeyForm = KeyForm.TEXT
+) -> Backend:
 	return Backend(
 		name=name,
 		dependencies=lambda: path_dependency("cbor-static", ROOT / "cbor-static"),
 		prelude=render("cbor_static_prelude.rs"),
-		struct_attrs=DERIVE,
-		field_attrs=field_attrs,
-		enum_def=enum_def(repr_attr),
+		struct_attrs=DERIVE + struct_form(form),
+		field_attrs=field_attrs(form),
+		enum_def=enum_def(repr_attr, form),
 		impls=no_impls,
 		roundtrip=roundtrip,
 		rustflags=rustflags,
+		form=form,
 	)
 
 
-def field_attrs(field: Field, _position: int) -> str:
+def struct_form(form: KeyForm) -> str:
+	r"""
+	>>> struct_form(KeyForm.TEXT), struct_form(KeyForm.INTEGER), struct_form(KeyForm.ARRAY)
+	('', '', '\n#[cbor(array)]')
+	"""
+	match form:
+		case KeyForm.TEXT | KeyForm.INTEGER:
+			return ""
+		case KeyForm.ARRAY:
+			return "\n#[cbor(array)]"
+
+
+def field_attrs(form: KeyForm) -> Callable[[Field, int], str]:
+	match form:
+		case KeyForm.TEXT:
+			return text_field_attrs
+		case KeyForm.INTEGER:
+			return integer_field_attrs
+		case KeyForm.ARRAY:
+			return lambda _field, _position: ""
+
+
+def integer_field_attrs(field: Field, position: int) -> str:
+	"""
+	>>> integer_field_attrs(Field("err", FieldKind.OPT_U32), 2)
+	'#[cbor(key = 2, default, skip_serializing_if = "Option::is_none")] '
+	>>> integer_field_attrs(Field("off", FieldKind.U32), 0)
+	'#[cbor(key = 0)] '
+	"""
+	match field.kind:
+		case FieldKind.OPT_U32:
+			return f'#[cbor(key = {position}, default, skip_serializing_if = "Option::is_none")] '
+		case (
+			FieldKind.U32
+			| FieldKind.U64
+			| FieldKind.I32
+			| FieldKind.BOOL
+			| FieldKind.STR
+			| FieldKind.BYTES
+			| FieldKind.NESTED
+			| FieldKind.ENUM
+		):
+			return f"#[cbor(key = {position})] "
+
+
+def text_field_attrs(field: Field, _position: int) -> str:
 	match field.kind:
 		case FieldKind.OPT_U32:
 			return f'#[serde(rename = "{field.key}", default, skip_serializing_if = "Option::is_none")] '
@@ -44,10 +92,36 @@ def field_attrs(field: Field, _position: int) -> str:
 			return f'#[serde(rename = "{field.key}")] '
 
 
-def enum_def(repr_attr: str) -> Callable[[EnumDef], str]:
+def enum_def(repr_attr: str, form: KeyForm) -> Callable[[EnumDef], str]:
+	"""cbor-static has no positional struct variant, so the array form keys ``C``'s fields too.
+
+	>>> print(enum_def("", KeyForm.TEXT)(EnumDef("K")), end="")
+	#[derive(cbor_static::Cbor)]
+	pub enum K { A, B(u32), C { x: u32, y: bool } }
+	>>> print(enum_def("", KeyForm.ARRAY)(EnumDef("K")), end="")
+	#[derive(cbor_static::Cbor)]
+	#[cbor(index)]
+	pub enum K { A, B(u32), C { #[cbor(key = 0)] x: u32, #[cbor(key = 1)] y: bool } }
+	"""
 	return lambda enum: (
-		f"{DERIVE}{repr_attr}\npub enum {enum.name} {{ A, B(u32), C {{ x: u32, y: bool }} }}\n"
+		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(form)} }}\n"
 	)
+
+
+def enum_form(form: KeyForm) -> str:
+	match form:
+		case KeyForm.TEXT:
+			return ""
+		case KeyForm.INTEGER | KeyForm.ARRAY:
+			return "\n#[cbor(index)]"
+
+
+def variant_c(form: KeyForm) -> str:
+	match form:
+		case KeyForm.TEXT:
+			return "C { x: u32, y: bool }"
+		case KeyForm.INTEGER | KeyForm.ARRAY:
+			return "C { #[cbor(key = 0)] x: u32, #[cbor(key = 1)] y: bool }"
 
 
 def roundtrip(msg: Message, decoding: str = ROUNDTRIP) -> str:
@@ -63,3 +137,7 @@ CBOR_STATIC: Final = backend("cbor-static")
 CBOR_STATIC_REPR: Final = backend("cbor-static-repr", repr_attr="\n#[repr(C, u8)]")
 CBOR_STATIC_ONESHOT: Final = backend("cbor-static-oneshot", rustflags=("--cfg", "cbor_static_oneshot"))
 VARIANTS: Final = (CBOR_STATIC, CBOR_STATIC_REPR, CBOR_STATIC_ONESHOT)
+FORMS: Final = (
+	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
+	backend("cbor-static-array", form=KeyForm.ARRAY),
+)

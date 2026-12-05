@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from harness.model import EnumDef, Field, FieldKind, Message
+from harness.model import EnumDef, Field, FieldKind, KeyForm, Message
 from harness.templates import render
 
 if TYPE_CHECKING:
@@ -44,6 +44,7 @@ class Backend(NamedTuple):
 	impls: Callable[[Message], str]
 	roundtrip: Callable[[Message], str]
 	rustflags: tuple[str, ...] = ()
+	form: KeyForm = KeyForm.TEXT
 
 
 def rust_type(field: Field) -> str:

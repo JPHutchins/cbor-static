@@ -13,7 +13,7 @@ from harness.backends.backend import (
 	serde_map_field_attrs,
 )
 from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
-from harness.model import EnumDef, Field, FieldKind
+from harness.model import EnumDef, Field, FieldKind, KeyForm
 
 DERIVE: Final = "#[derive(serde::Serialize, serde::Deserialize)]"
 
@@ -74,4 +74,5 @@ POSTCARD: Final = Backend(
 	roundtrip=roundtrip_fn(
 		"postcard::from_bytes::<{T}>(input)", "postcard::to_slice(&m, out).ok().map(|s| s.len())"
 	),
+	form=KeyForm.ARRAY,
 )
