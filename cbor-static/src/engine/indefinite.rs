@@ -18,7 +18,6 @@ pub(crate) struct IndefiniteEncoder<'v, T: Encode> {
 }
 
 impl<'v, T: Encode> IndefiniteEncoder<'v, T> {
-    #[inline(always)]
     pub(crate) fn new(value: &'v T) -> Self {
         const {
             assert!(
@@ -111,7 +110,6 @@ struct Transcoder {
 }
 
 impl Transcoder {
-    #[inline(always)]
     const fn new() -> Self {
         Self {
             scratch: [0; SCRATCH],
