@@ -144,7 +144,7 @@ pub(crate) use sequence::no_items;
 pub use sequence::{DecodeContents, EncodeContents, SequenceDecode, SequenceEncode, Sequenced};
 pub(crate) use sequence::{sequenced, sequenced_slot};
 pub(crate) use skip::Skip;
-pub(crate) use skip::{item_len, rest_len};
+pub(crate) use skip::{MAX_INDEFINITE, MAX_SAVED, item_len, rest_len};
 pub use storage::{as_slice, filled, gathered, get, set};
 use strict::STRICT;
 pub(crate) use strict::StrictOps;

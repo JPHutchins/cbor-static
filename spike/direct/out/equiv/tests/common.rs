@@ -103,6 +103,14 @@ where
 
 pub fn check(valid: &[Vec<u8>], form: Form, same: impl Fn(&[u8]) -> Result<(), String>) {
     let all = inputs(valid, form);
+    let skips: Vec<String> = all
+        .iter()
+        .flat_map(|input| (0..input.len()).map(move |at| &input[at..]))
+        .filter(|rest| direct::item_length(rest).is_ok() != direct::engine_item_len(rest).is_ok()
+            || direct::item_length(rest).ok() != direct::engine_item_len(rest).ok())
+        .map(|rest| format!("skip {rest:02x?}: direct {:?}, engine {:?}", direct::item_length(rest), direct::engine_item_len(rest)))
+        .collect();
+    assert!(skips.is_empty(), "{} skips differ:\n{}", skips.len(), skips.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
     let failures: Vec<String> = all.iter().filter_map(|input| same(input).err()).collect();
     assert!(
         failures.is_empty(),
