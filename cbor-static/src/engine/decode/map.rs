@@ -17,8 +17,8 @@ use crate::schema::{DecKind, Layout};
 use crate::stack::{Frame, Phase};
 use crate::wire::{Header, Major, parse};
 
-pub static MAP: DecOps = ops::<true, false, false, false>();
-pub static MAP_INT: DecOps = ops::<false, true, false, false>();
+pub static MAP: DecOps = ops::<true, true, false, false>();
+pub static MAP_INT: DecOps = ops::<true, true, false, false>();
 pub static MAP_MIXED: DecOps = ops::<true, true, false, false>();
 pub static MAP_DENY: DecOps = ops::<true, false, true, false>();
 pub static MAP_INT_DENY: DecOps = ops::<false, true, true, false>();
