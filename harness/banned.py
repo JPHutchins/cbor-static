@@ -12,6 +12,8 @@ import re
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import labels
+from harness.backends.cbor_static import FORMS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
 from harness.features import built, fixture_name
@@ -149,6 +151,7 @@ def main(rule: Rule) -> int:
 	swept = serde_sweep(rule.targets)
 	groups = {
 		"gate": gate(rule.targets),
+		"key forms (when swept)": swept_forms(rule.targets),
 		"R-006 fixtures": tuple(fixture(name, target) for name in FIXTURES for target in rule.targets),
 		"R-009 positive controls": (
 			control(nightly=False, excluded=rule.excluded),
@@ -157,6 +160,7 @@ def main(rule: Rule) -> int:
 		"token control": (tokens(),),
 		"alloc control": (allocating(),),
 		"R-009 feature cost fixtures (when built)": built(rule.excluded),
+		"named labels (when built)": labels.built(),
 		SERDE: (
 			*swept,
 			*(
@@ -238,6 +242,13 @@ def main(rule: Rule) -> int:
 	(HARNESS / f"{rule.report}.md").write_text(text + "\n")
 	print(text)
 	return 0 if passed else 1
+
+
+def swept_forms(targets: tuple[str, ...]) -> tuple[Path, ...]:
+	"""Every swept ELF of cbor-static's key-form backends for `targets`."""
+	return tuple(
+		measured_elf(m) for m in load() if m.backend in {form.name for form in FORMS} and m.target in targets
+	)
 
 
 def serde_sweep(targets: tuple[str, ...]) -> tuple[Path, ...]:
