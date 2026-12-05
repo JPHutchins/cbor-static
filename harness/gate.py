@@ -19,6 +19,8 @@ from harness.sweep import RESULTS
 if TYPE_CHECKING:
 	from collections.abc import Callable, Iterable
 
+	from harness.backends.backend import Backend
+
 MARGINAL_REDUCTION: Final = 0.30
 FIXED_ALLOWANCE: Final = 2048
 OVERHEAD_LIMIT: Final = 0.10
@@ -142,20 +144,20 @@ def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tu
 			f"### Fits, {INFORMATIONAL_TARGET} (informational)",
 			fit_table(found, INFORMATIONAL_TARGET),
 			f"### Fixed cost: largest symbols at N=1, flat, opt-level z, {GATE_TARGET}",
-			breakdown(),
+			breakdown((CBOR_STATIC, MINICBOR_HAND_TEXTKEYS)),
 		)
 	)
 	return text, d06 and r301
 
 
-def breakdown() -> str:
+def breakdown(backends: tuple[Backend, ...]) -> str:
 	return "\n".join(
 		(
 			"| backend | symbol | bytes |",
 			"|---|---|---:|",
 			*(
 				f"| {backend.name} | `{symbol.name[:90]}` | {symbol.size:,} |"
-				for backend in (CBOR_STATIC, MINICBOR_HAND_TEXTKEYS)
+				for backend in backends
 				for symbol in sorted(
 					symbols(
 						ROOT,

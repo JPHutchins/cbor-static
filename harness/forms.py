@@ -1,0 +1,100 @@
+"""Informational: flash by key form at small N, each form's ratio to postcard, and what the forms link."""
+
+import sys
+from typing import TYPE_CHECKING, Final
+
+from harness.backends import BACKENDS
+from harness.backends.cbor_static import FORMS
+from harness.backends.serde import POSTCARD
+from harness.gate import PROFILE_LABELS, breakdown, by_count, load
+from harness.measure import GATE_TARGET, HARNESS, PROFILES
+from harness.model import SHAPES
+
+if TYPE_CHECKING:
+	from harness.measure import Measurement
+
+SMALL_COUNTS: Final = (1, 2, 4)
+
+
+def main() -> int:
+	rows = load()
+	text = "\n\n".join(
+		(
+			f"## Key forms (informational), flash in bytes, {GATE_TARGET}",
+			(
+				"Array forms encode `Option<u32>` as null; keyed forms omit `None`. "
+				"cbor-static's array form keys the struct variants of its enums by integer."
+			),
+			f"### Small N: flash at N={', '.join(map(str, SMALL_COUNTS))}",
+			small_n(rows),
+			f"### Target: flat, each cbor-static form against {POSTCARD.name} (flash / postcard, and the excess over postcard)",
+			against_postcard(rows),
+			"### Fixed cost by form: largest symbols at N=1, flat, opt-level z",
+			breakdown(FORMS),
+		)
+	)
+	(HARNESS / "forms.md").write_text(text + "\n")
+	print(text)
+	return 0
+
+
+def small_n(rows: list[Measurement]) -> str:
+	return "\n".join(
+		(
+			f"| shape | opt | form | backend | {' | '.join(f'N={n}' for n in SMALL_COUNTS)} |",
+			f"|---|---|---|---|{'---:|' * len(SMALL_COUNTS)}",
+			*(
+				f"| {shape} | {PROFILE_LABELS[profile]} | {backend.form.name.lower()} | {backend.name} | "
+				+ " | ".join(cell(flashes.get(n)) for n in SMALL_COUNTS)
+				+ " |"
+				for shape in SHAPES
+				for profile in PROFILES
+				for backend in sorted(BACKENDS.values(), key=lambda b: b.form.value)
+				for flashes in (by_count(rows, lambda m: m.flash, backend.name, shape, profile),)
+			),
+		)
+	)
+
+
+def against_postcard(rows: list[Measurement]) -> str:
+	return "\n".join(
+		(
+			f"| opt | form | {' | '.join(f'N={n}' for n in SMALL_COUNTS)} |",
+			f"|---|---|{'---:|' * len(SMALL_COUNTS)}",
+			*(
+				f"| {PROFILE_LABELS[profile]} | {backend.form.name.lower()} | "
+				+ " | ".join(ratio(flashes.get(n), postcard.get(n)) for n in SMALL_COUNTS)
+				+ " |"
+				for profile in PROFILES
+				for postcard in (by_count(rows, lambda m: m.flash, POSTCARD.name, "flat", profile),)
+				for backend in FORMS
+				for flashes in (by_count(rows, lambda m: m.flash, backend.name, "flat", profile),)
+			),
+		)
+	)
+
+
+def cell(flash: int | None) -> str:
+	"""
+	>>> cell(4446), cell(None)
+	('4,446', 'missing')
+	"""
+	return "missing" if flash is None else f"{flash:,}"
+
+
+def ratio(flash: int | None, postcard: int | None) -> str:
+	"""
+	>>> ratio(1682, 1446)
+	'1,682 / 1,446 (+16%)'
+	>>> ratio(None, 1446), ratio(1682, None)
+	('missing', 'missing')
+	"""
+	return (
+		f"{flash:,} / {postcard:,} ({flash / postcard - 1:+.0%})"
+		if flash is not None and postcard is not None
+		else "missing"
+	)
+
+
+if __name__ == "__main__":
+	sys.exit(main())
