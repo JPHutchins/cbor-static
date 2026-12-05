@@ -38,6 +38,22 @@ pub fn to_slice<'de, T: Direct<'de>>(value: &T, out: &mut [u8]) -> Result<usize,
     Ok(writer.at)
 }
 
+/// [`from_slice`], as the hook returns it: the kind only, at offset 0 (spike).
+///
+/// # Errors
+/// As [`from_slice`].
+pub fn hooked_from_slice<'de, T: Direct<'de>>(bytes: &'de [u8]) -> Result<T, crate::Error> {
+    from_slice(bytes).map_err(|kind| crate::Error::new(kind, 0, 0))
+}
+
+/// [`to_slice`], as the hook returns it.
+///
+/// # Errors
+/// As [`to_slice`].
+pub fn hooked_to_slice<'de, T: Direct<'de>>(value: &T, out: &mut [u8]) -> Result<usize, crate::Error> {
+    to_slice(value, out).map_err(|kind| crate::Error::new(kind, 0, 0))
+}
+
 pub struct Reader<'de> {
     input: Input<'de>,
 }

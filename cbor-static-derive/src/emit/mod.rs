@@ -151,9 +151,15 @@ fn impls(
                     }
                 };
             }
+            let direct_encode = item.direct.then(|| quote! {
+                fn to_slice_direct(&self, out: &mut [u8]) -> ::core::option::Option<::core::result::Result<usize, ::cbor_static::Error>> {
+                    ::core::option::Option::Some(__p::direct::hooked_to_slice(self, out))
+                }
+            });
             quote! {
                 #[automatically_derived]
                 unsafe impl #generics ::cbor_static::Encode for #ty #bounds {
+                    #direct_encode
                     const ENCODE: &'static __p::EncKind = #kind;
                     type Stack = #stack;
                     const MAX_DEPTH: usize = #depth;
@@ -189,10 +195,16 @@ fn impls(
                 };
             }
             let contiguous = contiguous::contiguous(&item.shape);
+            let direct_decode = item.direct.then(|| quote! {
+                fn from_slice_direct(input: &'de [u8]) -> ::core::option::Option<::core::result::Result<Self, ::cbor_static::Error>> {
+                    ::core::option::Option::Some(__p::direct::hooked_from_slice(input))
+                }
+            });
             let denies = by_keys::denies(&item.shape);
             quote! {
                 #[automatically_derived]
                 unsafe impl #generics ::cbor_static::Decode<'de> for #ty #bounds {
+                    #direct_decode
                     const DECODE: &'static __p::DecKind = #kind;
                     type Stack = #stack;
                     const MAX_DEPTH: usize = #depth;
