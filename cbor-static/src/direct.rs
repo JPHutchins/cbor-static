@@ -2,7 +2,7 @@
 //! Spike for #99, never merged: straight-line decoding and encoding of flat structs, as the derive
 //! would generate them, over the engine's own head parser, skip and head writer.
 
-use crate::engine::{Input, MAX_INDEFINITE, MAX_SAVED, bit, item_len, utf8};
+use crate::engine::{Input, bit, item_len, rest_len};
 use crate::error::ErrorKind;
 use crate::wire::{FALSE, Head, Header, INDEFINITE, Major, NULL, TRUE, length};
 
@@ -165,10 +165,12 @@ impl<'de> Reader<'de> {
     /// As the engine's skip.
     pub fn skip_entry(&mut self, key: Key) -> Result<(), ErrorKind> {
         if let Key::Other(header) = key {
-            Walk::skip(&mut self.input, header)?;
+            let len = rest_len(header, self.input.rest())?;
+            self.input.take_exact(len).ok_or(ErrorKind::UnexpectedEnd)?;
         }
-        let header = self.header()?;
-        Walk::skip(&mut self.input, header)
+        let len = item_len(self.input.rest())?;
+        self.input.take_exact(len).ok_or(ErrorKind::UnexpectedEnd)?;
+        Ok(())
     }
 
     /// Refuses an entry no field claims, under `deny_unknown_fields`.
@@ -228,140 +230,6 @@ impl Key {
             Self::Other(_) => false,
         }
     }
-}
-
-/// The engine's skip without its resumability: one item over a contiguous slice, with the same
-/// counts, limits and refusals.
-struct Walk {
-    pending: u64,
-    levels: u8,
-    maps: u64,
-    indefinite: u64,
-    saved: [u64; MAX_SAVED],
-    saved_len: u8,
-}
-
-impl Walk {
-    fn skip(input: &mut Input, first: Header) -> Result<(), ErrorKind> {
-        let mut walk = Self {
-            pending: 1,
-            levels: 0,
-            maps: 0,
-            indefinite: 0,
-            saved: [0; MAX_SAVED],
-            saved_len: 0,
-        };
-        let mut header = first;
-        loop {
-            walk.header(input, header)?;
-            if walk.pending == 0 && walk.levels == 0 {
-                return Ok(());
-            }
-            header = input.take_head()?.ok_or(ErrorKind::NeedContiguous)?;
-        }
-    }
-
-    fn header(&mut self, input: &mut Input, header: Header) -> Result<(), ErrorKind> {
-        if header.is_break() {
-            return self.close();
-        }
-        self.pending = match self.pending {
-            0 if self.maps & 1 == 1 => 1,
-            pending => pending.saturating_sub(1),
-        };
-        match (header.major, header.indefinite()) {
-            (Major::Uint | Major::Nint | Major::Simple, _) => Ok(()),
-            (Major::Tag, _) => self.add(1),
-            (Major::Bytes | Major::Text, false) => string(input, header),
-            (Major::Bytes | Major::Text, true) => chunks(input, header.major),
-            (Major::Array, false) => self.add(header.arg),
-            (Major::Map, false) => self.add(header.arg.checked_mul(2).ok_or(ErrorKind::LimitExceeded)?),
-            (Major::Array | Major::Map, true) => self.open(header.major == Major::Map),
-        }
-    }
-
-    fn add(&mut self, items: u64) -> Result<(), ErrorKind> {
-        self.pending = self.pending.checked_add(items).ok_or(ErrorKind::LimitExceeded)?;
-        Ok(())
-    }
-
-    fn open(&mut self, map: bool) -> Result<(), ErrorKind> {
-        if self.levels == MAX_INDEFINITE {
-            return Err(ErrorKind::LimitExceeded);
-        }
-        let level = bit(self.levels);
-        if self.pending > 0 {
-            *self
-                .saved
-                .get_mut(usize::from(self.saved_len))
-                .ok_or(ErrorKind::LimitExceeded)? = self.pending;
-            self.saved_len += 1;
-            self.indefinite |= level;
-        } else {
-            self.indefinite &= !level;
-        }
-        self.maps = self.maps << 1 | u64::from(map);
-        self.levels += 1;
-        self.pending = 0;
-        Ok(())
-    }
-
-    fn close(&mut self) -> Result<(), ErrorKind> {
-        if self.levels == 0 || self.pending != 0 {
-            return Err(ErrorKind::NotWellFormed);
-        }
-        self.levels -= 1;
-        self.maps >>= 1;
-        self.pending = if self.indefinite & bit(self.levels) == 0 {
-            0
-        } else {
-            self.saved_len -= 1;
-            self.saved.get(usize::from(self.saved_len)).copied().unwrap_or(0)
-        };
-        Ok(())
-    }
-}
-
-/// A definite string's payload, whose text must be UTF-8.
-fn string(input: &mut Input, header: Header) -> Result<(), ErrorKind> {
-    let payload = input
-        .take_exact(length(header.arg)?)
-        .ok_or(ErrorKind::NeedContiguous)?;
-    if header.major == Major::Text {
-        utf8(payload)?;
-    }
-    Ok(())
-}
-
-/// An indefinite string's definite chunks of its own major type, up to its break.
-fn chunks(input: &mut Input, major: Major) -> Result<(), ErrorKind> {
-    loop {
-        let chunk = input.take_head()?.ok_or(ErrorKind::NeedContiguous)?;
-        match (chunk.is_break(), chunk.major == major && !chunk.indefinite()) {
-            (true, _) => return Ok(()),
-            (false, true) => string(input, chunk)?,
-            (false, false) => return Err(ErrorKind::NotWellFormed),
-        }
-    }
-}
-
-/// The engine's skip, for the tests that hold [`Walk`] to it.
-///
-/// # Errors
-/// As the engine's skip.
-pub fn engine_item_len(bytes: &[u8]) -> Result<usize, ErrorKind> {
-    item_len(bytes)
-}
-
-/// [`Walk`]'s length of the one item `bytes` starts with.
-///
-/// # Errors
-/// As the engine's skip.
-pub fn item_length(bytes: &[u8]) -> Result<usize, ErrorKind> {
-    let mut input = Input::new(bytes);
-    let header = input.take_head()?.ok_or(ErrorKind::NeedContiguous)?;
-    Walk::skip(&mut input, header)?;
-    Ok(input.at)
 }
 
 impl Items {
