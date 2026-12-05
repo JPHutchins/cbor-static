@@ -16,6 +16,14 @@ class FieldKind(Enum):
 	ENUM = auto()
 
 
+class KeyForm(Enum):
+	"""How a struct names its fields on the wire."""
+
+	TEXT = auto()
+	INTEGER = auto()
+	ARRAY = auto()
+
+
 FLAT_KINDS: Final = (
 	FieldKind.U32,
 	FieldKind.U64,
