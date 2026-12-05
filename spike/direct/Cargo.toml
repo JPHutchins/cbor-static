@@ -1,0 +1,20 @@
+[package]
+name = "direct-flat-n1"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.release-s]
+inherits = "release"
+opt-level = "s"
+
+[workspace]
