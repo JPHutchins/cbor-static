@@ -933,3 +933,48 @@ fn keyed_variant() {
         list: HoldsKeyed { flag: false, keyed: IntDeny { a: 5, b: b"q", c: None }, maybe: None },
     }]);
 }
+
+#[derive(Clone, Copy)]
+enum Label {
+    Alg = 1,
+    Crv = -1,
+    Big = 70000,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(keys = Label)]
+struct Labelled {
+    alg: i32,
+    crv: Option<u32>,
+    big: bool,
+}
+
+#[derive(Cbor, Debug)]
+struct GenericKeyed<'a, T> {
+    #[cbor(key = 3)]
+    first: T,
+    #[cbor(key = 4, default, skip_serializing_if = "Option::is_none")]
+    second: Option<T>,
+    #[cbor(key = -20)]
+    name: &'a str,
+}
+
+
+impl<'de> Borrowed<'de> for GenericKeyed<'_, u16> {
+    fn differs(bytes: &'de [u8]) -> Option<String> {
+        const { assert!(<GenericKeyed<'de, u16> as Decode<'de>>::DIRECT_DECODE) };
+        differs::<GenericKeyed<'de, u16>>(bytes)
+    }
+}
+
+#[test]
+fn int_labels_and_generics() {
+    agrees(&[
+        Labelled { alg: -7, crv: Some(1), big: true },
+        Labelled { alg: 0, crv: None, big: false },
+    ]);
+    agrees_borrowed(&[
+        GenericKeyed { first: 1u16, second: Some(2), name: "g" },
+        GenericKeyed { first: 0u16, second: None, name: "" },
+    ]);
+}

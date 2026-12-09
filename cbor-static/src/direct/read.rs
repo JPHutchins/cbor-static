@@ -430,6 +430,15 @@ impl Entries {
         }
     }
 
+    /// The value of the field [`Entries::field`] named, out of line for each type.
+    ///
+    /// # Errors
+    /// As `T`'s.
+    #[inline(never)]
+    pub fn value<'de, T: Decode<'de>>(&self, reader: &mut Reader<'de>) -> Result<T, ErrorKind> {
+        T::direct_read(reader)
+    }
+
     /// Ends the map.
     pub fn finish(self, reader: &mut Reader) {
         reader.field = self.outer;

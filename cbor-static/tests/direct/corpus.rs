@@ -213,9 +213,11 @@ fn entries(
     let duplicated = items
         .iter()
         .map(|entry| map_of(count + 1, &[&body[..], entry].concat()));
+    let deep = deep_values();
+    let values: Vec<&[u8]> = EXTRA_ELEMENTS.iter().copied().chain(deep.iter().map(Vec::as_slice)).collect();
     let unknown = UNKNOWN_KEYS.iter().flat_map(|key| {
         let body = &body;
-        EXTRA_ELEMENTS.iter().flat_map(move |value| {
+        values.iter().flat_map(move |value| {
             let entry = [*key, *value].concat();
             [
                 map_of(count + 1, &[&entry[..], body].concat()),
@@ -224,6 +226,21 @@ fn entries(
         })
     });
     duplicated.chain(unknown).collect()
+}
+
+/// Values whose skip reaches the engine skip's limits: definite and indefinite nesting at and past
+/// its depth, and two-element arrays nested past its saved counts.
+fn deep_values() -> Vec<Vec<u8>> {
+    let pairs = |depth: usize| [vec![0x82; depth], vec![0x00; depth + 1]].concat();
+    vec![
+        [&[0x81; 300][..], &[0x00]].concat(),
+        [&[0x9f; 64][..], &[0xff; 64]].concat(),
+        [&[0x9f; 65][..], &[0xff; 65]].concat(),
+        [&[0xbf; 64][..], &[0xff; 64]].concat(),
+        pairs(7),
+        pairs(8),
+        pairs(9),
+    ]
 }
 
 fn head(major: u8, n: usize) -> Vec<u8> {

@@ -434,7 +434,7 @@ impl Keyed<'_> {
         let slots = self.kept().map(|(index, _)| slot(index));
         let arms = self.kept().map(|(index, Field { ty, .. })| {
             let slot = slot(index);
-            quote!(#index => #slot = ::core::option::Option::Some(<#ty as ::cbor_static::Decode<'de>>::direct_read(__reader)?),)
+            quote!(#index => #slot = ::core::option::Option::Some(__entries.value::<#ty>(__reader)?),)
         });
         let values = self.fields.iter().map(|(index, Field { member, ty, key, fallback, .. })| {
             let value = match (key, fallback) {
