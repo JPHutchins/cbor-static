@@ -25,12 +25,16 @@ pub enum Variant {
     Payload(u8, Items),
 }
 
-/// An array's elements or a map's entries left, or [`INDEFINITE`] until its break, and the field
-/// of the container around it.
+/// An array's elements or a map's entries left, or [`UNTIL_BREAK`], and the field of the container
+/// around it.
 pub struct Items {
-    remaining: u64,
+    remaining: usize,
     outer: u8,
 }
+
+/// An indefinite container's count. A definite count no input can hold saturates below it: the
+/// input ends, or the container's end refuses another element, before the count runs out.
+const UNTIL_BREAK: usize = usize::MAX;
 
 impl<'de> Reader<'de> {
     pub(super) const fn new(input: Input<'de>) -> Self {
@@ -191,7 +195,11 @@ impl Items {
     /// own fields from the first.
     pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
         Ok(Self {
-            remaining: entries(header)?,
+            remaining: match entries(header)? {
+                INDEFINITE => UNTIL_BREAK,
+                count => usize::try_from(count)
+                    .map_or(UNTIL_BREAK - 1, |count| count.min(UNTIL_BREAK - 1)),
+            },
             outer: core::mem::replace(&mut reader.field, 0),
         })
     }
@@ -200,12 +208,12 @@ impl Items {
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),
-            (INDEFINITE, Some(&BREAK)) => reader.header().map(|_| {
+            (UNTIL_BREAK, Some(&BREAK)) => reader.header().map(|_| {
                 self.remaining = 0;
                 false
             }),
-            (INDEFINITE, None) => Err(ErrorKind::UnexpectedEnd),
-            (INDEFINITE, Some(_)) => Ok(true),
+            (UNTIL_BREAK, None) => Err(ErrorKind::UnexpectedEnd),
+            (UNTIL_BREAK, Some(_)) => Ok(true),
             (_, _) => {
                 self.remaining -= 1;
                 Ok(true)
