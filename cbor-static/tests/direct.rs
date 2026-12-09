@@ -119,7 +119,7 @@ macro_rules! borrowed {
     )+};
 }
 
-borrowed!(Texts, Optional, Nested, Pair);
+borrowed!(Texts, Optional, Nested, Pair, Commands);
 
 impl<'de> Borrowed<'de> for Generic<'_, u16> {
     fn differs(bytes: &'de [u8]) -> Option<String> {
@@ -549,4 +549,202 @@ fn an_item_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
         (Err((ErrorKind::BufferTooSmall, 0, 3)), b"\x82\x63a")
     };
     pinned_encode(&value, 3, expected);
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(index)]
+enum Command<'a> {
+    Ping,
+    Set(u32),
+    Move(i32, i32),
+    #[cbor(array)]
+    Rename {
+        name: &'a str,
+        note: Option<&'a str>,
+    },
+    Trailing(u8, Option<u16>),
+    Empty(),
+    Wrapped(Inner<'a>),
+    #[cbor(array)]
+    Gapped {
+        a: u8,
+        #[cbor(skip)]
+        b: u32,
+        c: bool,
+    },
+}
+
+/// Gaps, a negative discriminant, and implicit discriminants after explicit ones.
+#[derive(Cbor, Debug)]
+#[cbor(index)]
+enum Access {
+    Read = 0,
+    Write = 2,
+    Erase,
+    Reset = -3,
+    Halt,
+}
+
+#[derive(Cbor, Debug)]
+#[repr(u8)]
+#[cbor(index)]
+enum Coded {
+    Ping = 1,
+    Data(u32) = 5,
+    Pair(u8, bool) = 30,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(array)]
+struct Commands<'a> {
+    first: Command<'a>,
+    second: Option<Command<'a>>,
+    access: Access,
+    coded: Coded,
+}
+
+#[test]
+fn index_enums() {
+    let inner = || Inner { id: 9, name: "n" };
+    let commands = |first, second, access, coded| Commands {
+        first,
+        second,
+        access,
+        coded,
+    };
+    agrees_borrowed(&[
+        commands(
+            Command::Ping,
+            Some(Command::Set(70_000)),
+            Access::Read,
+            Coded::Ping,
+        ),
+        commands(Command::Move(-1, 1), None, Access::Reset, Coded::Data(1)),
+        commands(
+            Command::Rename {
+                name: "a",
+                note: Some("b"),
+            },
+            Some(Command::Rename {
+                name: "c",
+                note: None,
+            }),
+            Access::Halt,
+            Coded::Pair(7, true),
+        ),
+        commands(
+            Command::Trailing(1, None),
+            Some(Command::Empty()),
+            Access::Erase,
+            Coded::Ping,
+        ),
+        commands(
+            Command::Wrapped(inner()),
+            Some(Command::Gapped {
+                a: 1,
+                b: 0,
+                c: true,
+            }),
+            Access::Write,
+            Coded::Ping,
+        ),
+    ]);
+}
+
+#[test]
+fn a_unit_variant_in_array_form_is_refused_after_its_discriminant() {
+    pinned::<Command<'_>>(b"\x81\x00", (ErrorKind::TypeMismatch, 0, 2));
+}
+
+#[test]
+fn a_payload_variant_as_its_discriminant_alone_is_refused() {
+    pinned::<Command<'_>>(b"\x01", (ErrorKind::TypeMismatch, 0, 1));
+}
+
+#[test]
+fn an_unknown_discriminant_is_an_unknown_variant() {
+    pinned::<Command<'_>>(b"\x82\x18\x63\x00", (ErrorKind::UnknownVariant, 0, 3));
+}
+
+#[test]
+fn a_discriminant_matches_in_any_encoding() {
+    let mut slot = MaybeUninit::uninit();
+    assert!(matches!(
+        cbor_static::decode_into::<Command<'_>>(b"\x82\x19\x00\x01\x05", &mut slot),
+        Ok(Command::Set(5))
+    ));
+    assert!(matches!(
+        cbor_static::from_slice::<Command<'_>>(b"\x82\x19\x00\x01\x05"),
+        Ok(Command::Set(5))
+    ));
+}
+
+#[test]
+fn a_variants_payload_is_read_under_its_position() {
+    pinned::<Command<'_>>(b"\x82\x01\xf5", (ErrorKind::TypeMismatch, 1, 3));
+    pinned::<Command<'_>>(b"\x83\x02\x01\xf5", (ErrorKind::TypeMismatch, 1, 4));
+}
+
+#[test]
+fn an_element_past_a_newtype_variants_payload_is_refused_before_it_is_read() {
+    pinned::<Command<'_>>(b"\x83\x01\x05\x00", (ErrorKind::TypeMismatch, 1, 3));
+}
+
+const fn items() -> u32 {
+    3
+}
+
+const fn fields() -> u16 {
+    4
+}
+
+const fn reader() -> bool {
+    true
+}
+
+/// Defaults named as the generated code's own locals are once were, which shadowed them.
+#[derive(Cbor, Debug)]
+#[cbor(array)]
+struct NamedLikeLocals {
+    a: u8,
+    #[cbor(skip, default = "fields")]
+    skipped: u16,
+    #[cbor(default = "items")]
+    b: u32,
+    #[cbor(default = "reader")]
+    c: bool,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(index)]
+enum VariantNamedLikeLocals {
+    #[cbor(array)]
+    Gapped {
+        a: u8,
+        #[cbor(skip, default = "fields")]
+        skipped: u16,
+        #[cbor(default = "items")]
+        b: u32,
+    },
+}
+
+#[test]
+fn defaults_named_like_the_generated_locals_are_called() {
+    assert!(matches!(
+        cbor_static::from_slice::<NamedLikeLocals>(b"\x81\x01"),
+        Ok(NamedLikeLocals {
+            a: 1,
+            skipped: 4,
+            b: 3,
+            c: true
+        })
+    ));
+    assert!(matches!(
+        cbor_static::from_slice::<VariantNamedLikeLocals>(b"\x82\x00\x01"),
+        Ok(VariantNamedLikeLocals::Gapped {
+            a: 1,
+            skipped: 4,
+            b: 3
+        })
+    ));
 }

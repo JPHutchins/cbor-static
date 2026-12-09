@@ -1,24 +1,38 @@
 //! The direct path's hooks: straight-line reads and writes for the shapes it covers, in force
 //! only when every field's type is covered too, which each type's own const says.
 
-use proc_macro2::TokenStream;
-use quote::quote;
+use proc_macro2::{Ident, TokenStream};
+use quote::{format_ident, quote};
 
 use super::Trait;
-use crate::model::{Fallback, Field, Item, Key, Mode, Shape, StructForm};
+use crate::model::{
+    EnumForm, Fallback, Field, Item, Key, Mode, Payload, Shape, StructForm, Variant,
+};
 
-/// What the direct path writes for an item.
+/// What the direct path reads and writes for an item.
 enum Covered<'a> {
-    /// An `array` struct or tuple struct: its kept fields as the elements, its skipped ones
-    /// defaulted.
-    Array {
-        kept: Vec<&'a Field>,
-        skipped: Vec<&'a Field>,
-    },
+    /// An `array` struct or tuple struct.
+    Array(Positional<'a>),
     /// A newtype struct: its field.
     Newtype(&'a Field),
     /// A unit struct: null.
     Unit,
+    /// An `index` enum, each variant at its position.
+    Index(Vec<(usize, &'a Variant, Arm<'a>)>),
+}
+
+/// An index enum variant's payload.
+enum Arm<'a> {
+    Unit,
+    Newtype(&'a Field),
+    Positional(Positional<'a>),
+}
+
+/// Fields read and written as consecutive elements: the kept ones in order, the skipped ones
+/// defaulted.
+struct Positional<'a> {
+    kept: Vec<&'a Field>,
+    skipped: Vec<&'a Field>,
 }
 
 fn covered(item: &Item) -> Option<Covered<'_>> {
@@ -27,19 +41,43 @@ fn covered(item: &Item) -> Option<Covered<'_>> {
             fields,
             form: StructForm::Array,
             order: Mode::Declared,
-        } if fields.iter().all(plain) => {
-            let (kept, skipped) = fields
-                .iter()
-                .partition(|field| matches!(field.key, Key::Position));
-            Some(Covered::Array { kept, skipped })
-        }
+        } => positional(fields).map(Covered::Array),
         Shape::Newtype {
             field,
             order: Mode::Declared,
         } if plain(field) => Some(Covered::Newtype(field)),
         Shape::Unit => Some(Covered::Unit),
+        Shape::Enum {
+            variants,
+            form: EnumForm::Index,
+            order: Mode::Declared,
+            ..
+        } => variants
+            .iter()
+            .enumerate()
+            .map(|(index, variant)| Some((index, variant, arm(&variant.payload)?)))
+            .collect::<Option<_>>()
+            .map(Covered::Index),
         Shape::Struct { .. } | Shape::Newtype { .. } | Shape::Enum { .. } => None,
     }
+}
+
+fn arm(payload: &Payload) -> Option<Arm<'_>> {
+    match payload {
+        Payload::Unit => Some(Arm::Unit),
+        Payload::Newtype(field) if plain(field) => Some(Arm::Newtype(field)),
+        Payload::Positional(fields) => positional(fields).map(Arm::Positional),
+        Payload::Newtype(_) | Payload::Struct(_) => None,
+    }
+}
+
+fn positional(fields: &[Field]) -> Option<Positional<'_>> {
+    fields.iter().all(plain).then(|| {
+        let (kept, skipped) = fields
+            .iter()
+            .partition(|field| matches!(field.key, Key::Position));
+        Positional { kept, skipped }
+    })
 }
 
 /// A field coded by its type alone: no `bytes`, bound, `with` or `skip_serializing_if`.
@@ -53,55 +91,48 @@ fn plain(field: &Field) -> bool {
 
 /// The hooks `which` impl overrides for `item`, or none when the direct path does not cover it.
 pub fn hooks(item: &Item, which: Trait) -> TokenStream {
-    match which {
-        Trait::Encode => encode(item),
-        Trait::Decode => decode(item),
+    covered(item).map_or_else(TokenStream::new, |covered| match which {
+        Trait::Encode => encode(&covered),
+        Trait::Decode => decode(&covered),
+    })
+}
+
+impl Covered<'_> {
+    /// The type of every field read or written.
+    fn types(&self) -> Vec<&syn::Type> {
+        match self {
+            Self::Array(fields) => fields.kept.iter().map(|field| &field.ty).collect(),
+            Self::Newtype(field) => vec![&field.ty],
+            Self::Unit => Vec::new(),
+            Self::Index(variants) => variants
+                .iter()
+                .flat_map(|(_, _, arm)| match arm {
+                    Arm::Unit => Vec::new(),
+                    Arm::Newtype(field) => vec![&field.ty],
+                    Arm::Positional(fields) => fields.kept.iter().map(|field| &field.ty).collect(),
+                })
+                .collect(),
+        }
     }
 }
 
-fn decode(item: &Item) -> TokenStream {
-    let Some(covered) = covered(item) else {
-        return TokenStream::new();
-    };
-    let (tys, body, absent) = match covered {
-        Covered::Array { kept, skipped } => {
-            let reads = kept.iter().map(|Field { member, ty, fallback, .. }| {
-                let absent = absent(ty, fallback);
-                quote!(#member: items.field(reader, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?)
-            });
-            let defaults = skipped.iter().map(
-                |Field {
-                     member, fallback, ..
-                 }| {
-                    let value = match fallback {
-                        Fallback::Type | Fallback::Default => {
-                            quote!(::core::default::Default::default())
-                        }
-                        Fallback::Path(path) => quote!(#path()),
-                    };
-                    quote!(#member: #value)
-                },
-            );
-            let finish = if skipped.is_empty() {
-                quote!(items.finish(reader)?;)
-            } else {
-                quote!(items.finish_before_skipped(reader)?;)
-            };
+fn decode(covered: &Covered) -> TokenStream {
+    let tys = covered.types();
+    let (body, absent) = match covered {
+        Covered::Array(fields) => {
+            let read = fields.read(&quote!(Self), &format_ident!("__items"));
             (
-                kept.iter().map(|field| &field.ty).collect(),
                 quote! {
-                    let mut items = reader.array()?;
-                    let value = Self { #(#reads,)* #(#defaults,)* };
-                    #finish
+                    let mut __items = __reader.array()?;
+                    #read
                     ::core::result::Result::Ok(value)
                 },
                 TokenStream::new(),
             )
         }
         Covered::Newtype(Field { member, ty, .. }) => (
-            vec![ty],
             quote! {
-                <#ty as ::cbor_static::Decode<'de>>::direct_read(reader).map(|value| Self { #member: value })
+                <#ty as ::cbor_static::Decode<'de>>::direct_read(__reader).map(|value| Self { #member: value })
             },
             quote! {
                 fn direct_absent() -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
@@ -110,72 +141,74 @@ fn decode(item: &Item) -> TokenStream {
             },
         ),
         Covered::Unit => (
-            Vec::new(),
-            quote!(<() as ::cbor_static::Decode<'de>>::direct_read(reader).map(|()| Self)),
+            quote!(<() as ::cbor_static::Decode<'de>>::direct_read(__reader).map(|()| Self)),
             TokenStream::new(),
         ),
+        Covered::Index(variants) => {
+            let payloads = variants.iter().map(|(_, _, arm)| !matches!(arm, Arm::Unit));
+            let arms = variants.iter().map(|(index, Variant { ident, .. }, arm)| {
+                let index = u8::try_from(*index).unwrap_or(u8::MAX);
+                match arm {
+                    Arm::Unit => quote! {
+                        __p::direct::Variant::Unit(#index) => ::core::result::Result::Ok(Self::#ident),
+                    },
+                    Arm::Newtype(Field { member, ty, .. }) => quote! {
+                        __p::direct::Variant::Payload(#index, mut __items) => {
+                            let value = Self::#ident {
+                                #member: __items.payload(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read)?,
+                            };
+                            __items.finish(__reader)?;
+                            ::core::result::Result::Ok(value)
+                        }
+                    },
+                    Arm::Positional(fields) => {
+                        let read = fields.read(&quote!(Self::#ident), &format_ident!("__fields"));
+                        quote! {
+                            __p::direct::Variant::Payload(#index, mut __items) => {
+                                let mut __fields = __items.fields(__reader);
+                                #read
+                                __items.finish(__reader)?;
+                                ::core::result::Result::Ok(value)
+                            }
+                        }
+                    }
+                }
+            });
+            (
+                quote! {
+                    match __reader.variant(const { <Self as ::cbor_static::Decode<'de>>::DECODE.layout() }, &[#(#payloads),*])? {
+                        #(#arms)*
+                        _ => ::core::result::Result::Err(::cbor_static::ErrorKind::Unsupported),
+                    }
+                },
+                TokenStream::new(),
+            )
+        }
     };
     quote! {
         const DIRECT_DECODE: bool = true #(&& <#tys as ::cbor_static::Decode<'de>>::DIRECT_DECODE)*;
-        fn direct_read(reader: &mut __p::direct::Reader<'de>) -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
+        fn direct_read(__reader: &mut __p::direct::Reader<'de>) -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
             #body
         }
         #absent
     }
 }
 
-/// What a field holds past the array's last element, as a `fn() -> Result<T, ErrorKind>`.
-fn absent(ty: &syn::Type, fallback: &Fallback) -> TokenStream {
-    match fallback {
-        Fallback::Type => quote!(<#ty as ::cbor_static::Decode<'de>>::direct_absent),
-        Fallback::Default => {
-            quote!(|| ::core::result::Result::Ok(::core::default::Default::default()))
-        }
-        Fallback::Path(path) => quote!(|| ::core::result::Result::Ok(#path())),
-    }
-}
-
-fn encode(item: &Item) -> TokenStream {
-    let Some(covered) = covered(item) else {
-        return TokenStream::new();
-    };
-    let (tys, body, absent) = match covered {
-        Covered::Array { kept, .. } => {
-            let fixed = kept
-                .iter()
-                .rposition(|field| !field.omit_if_absent)
-                .map_or(0, |last| last + 1);
-            let lengths = kept.iter().enumerate().skip(fixed).rev().map(
-                |(index, Field { member, .. })| {
-                    let len = index + 1;
-                    quote!(if !::cbor_static::Encode::direct_absent(&self.#member) { #len } else)
-                },
-            );
-            let writes = kept
-                .iter()
-                .enumerate()
-                .map(|(index, Field { member, .. })| {
-                    let write =
-                        quote!(::cbor_static::Encode::direct_write(&self.#member, writer)?;);
-                    if index < fixed {
-                        write
-                    } else {
-                        quote!(if len > #index { #write })
-                    }
-                });
-            (
-                kept.iter().map(|field| &field.ty).collect(),
-                quote! {
-                    let len: usize = #(#lengths)* { #fixed };
-                    writer.array(len)?;
-                    #(#writes)*
-                    ::core::result::Result::Ok(())
-                },
-                TokenStream::new(),
-            )
-        }
-        Covered::Newtype(Field { member, ty, .. }) => (
-            vec![ty],
+fn encode(covered: &Covered) -> TokenStream {
+    let tys = covered.types();
+    let (body, absent) = match covered {
+        Covered::Array(fields) => (
+            fields.write(
+                &fields
+                    .kept
+                    .iter()
+                    .map(|Field { member, .. }| quote!(&self.#member))
+                    .collect::<Vec<_>>(),
+                &quote!(writer.array(len)?;),
+            ),
+            TokenStream::new(),
+        ),
+        Covered::Newtype(Field { member, .. }) => (
             quote!(::cbor_static::Encode::direct_write(&self.#member, writer)),
             quote! {
                 fn direct_absent(&self) -> bool {
@@ -184,10 +217,41 @@ fn encode(item: &Item) -> TokenStream {
             },
         ),
         Covered::Unit => (
-            Vec::new(),
             quote!(::cbor_static::Encode::direct_write(&(), writer)),
             TokenStream::new(),
         ),
+        Covered::Index(variants) => {
+            let arms = variants.iter().map(|(index, Variant { ident, .. }, arm)| {
+                let index = u8::try_from(*index).unwrap_or(u8::MAX);
+                let head = |len| quote!(writer.variant_array(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index, #len)?;);
+                let head_two = head(quote!(2));
+                match arm {
+                    Arm::Unit => quote! {
+                        Self::#ident => writer.variant(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index),
+                    },
+                    Arm::Newtype(Field { member, .. }) => quote! {
+                        Self::#ident { #member: value } => {
+                            #head_two
+                            ::cbor_static::Encode::direct_write(value, writer)
+                        }
+                    },
+                    Arm::Positional(fields) => {
+                        let members = fields.kept.iter().map(|field| &field.member);
+                        let bindings: Vec<TokenStream> = (0..fields.kept.len())
+                            .map(|at| {
+                                let binding = format_ident!("__f{at}");
+                                quote!(#binding)
+                            })
+                            .collect();
+                        let write = fields.write(&bindings, &head(quote!(1 + len)));
+                        quote! {
+                            Self::#ident { #(#members: #bindings,)* .. } => { #write }
+                        }
+                    }
+                }
+            });
+            (quote!(match self { #(#arms)* }), TokenStream::new())
+        }
     };
     quote! {
         const DIRECT_ENCODE: bool = true #(&& <#tys as ::cbor_static::Encode>::DIRECT_ENCODE)*;
@@ -195,5 +259,76 @@ fn encode(item: &Item) -> TokenStream {
             #body
         }
         #absent
+    }
+}
+
+impl Positional<'_> {
+    /// Reads the fields from `items` into `value`, built by `ctor`, and ends `items`.
+    fn read(&self, ctor: &TokenStream, items: &Ident) -> TokenStream {
+        let reads = self.kept.iter().map(|Field { member, ty, fallback, .. }| {
+            let absent = match fallback {
+                Fallback::Type => quote!(<#ty as ::cbor_static::Decode<'de>>::direct_absent),
+                Fallback::Default => {
+                    quote!(|| ::core::result::Result::Ok(::core::default::Default::default()))
+                }
+                Fallback::Path(path) => quote!(|| ::core::result::Result::Ok(#path())),
+            };
+            quote!(#member: #items.field(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?)
+        });
+        let defaults = self.skipped.iter().map(
+            |Field {
+                 member, fallback, ..
+             }| {
+                let value = match fallback {
+                    Fallback::Type | Fallback::Default => {
+                        quote!(::core::default::Default::default())
+                    }
+                    Fallback::Path(path) => quote!(#path()),
+                };
+                quote!(#member: #value)
+            },
+        );
+        let finish = if self.skipped.is_empty() {
+            quote!(finish)
+        } else {
+            quote!(finish_before_skipped)
+        };
+        quote! {
+            let value = #ctor { #(#reads,)* #(#defaults,)* };
+            #items.#finish(__reader)?;
+        }
+    }
+
+    /// Writes `head`, which names the count of fields as `len`, then the kept fields, each
+    /// reached by its expression in `values`, up to the last present trailing `Option`.
+    fn write(&self, values: &[TokenStream], head: &TokenStream) -> TokenStream {
+        let fixed = self
+            .kept
+            .iter()
+            .rposition(|field| !field.omit_if_absent)
+            .map_or(0, |last| last + 1);
+        let lengths = values
+            .iter()
+            .enumerate()
+            .skip(fixed)
+            .rev()
+            .map(|(index, value)| {
+                let len = index + 1;
+                quote!(if !::cbor_static::Encode::direct_absent(#value) { #len } else)
+            });
+        let writes = values.iter().enumerate().map(|(index, value)| {
+            let write = quote!(::cbor_static::Encode::direct_write(#value, writer)?;);
+            if index < fixed {
+                write
+            } else {
+                quote!(if len > #index { #write })
+            }
+        });
+        quote! {
+            let len: usize = #(#lengths)* { #fixed };
+            #head
+            #(#writes)*
+            ::core::result::Result::Ok(())
+        }
     }
 }

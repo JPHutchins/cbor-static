@@ -36,7 +36,6 @@ pub(crate) use capacity::{assemble as assemble_map, at, entry, fresh, len_of, sh
 pub use choice::{ChosenDecoding, ChosenEncoding};
 pub use chunks::{Chunk, ChunkIter, Chunks};
 pub(crate) use decode::AnyTagDecoding;
-pub(crate) use decode::entries;
 pub use decode::{
     ADJACENT as DECODE_ADJACENT, ARRAY as DECODE_ARRAY, AppendFn, BYTES_OWNED, BeginFn,
     CBOR_TAG as DECODE_CBOR_TAG, COUNTED as DECODE_COUNTED, DEFAULTED as DECODE_DEFAULTED, DecOps,
@@ -71,6 +70,7 @@ pub(crate) use decode::{
     SPLICED as DECODE_SPLICED,
 };
 pub use decode::{MapKeys, holds_choice};
+pub(crate) use decode::{entries, item_index};
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
 pub use encode::KeysEncoding;

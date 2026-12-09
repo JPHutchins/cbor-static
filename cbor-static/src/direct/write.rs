@@ -4,7 +4,7 @@
 use crate::engine::Pending;
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
-use crate::schema::Encode;
+use crate::schema::{Encode, Layout};
 use crate::wire::{Head, Major, NULL};
 
 pub struct Writer<'o> {
@@ -81,6 +81,32 @@ impl<'o> Writer<'o> {
             Some(value) => value.direct_write(self),
             None => self.item(&[(Major::Simple as u8) << 5 | NULL], &[]),
         }
+    }
+
+    /// The discriminant of the variant at `index` of an index enum, as its `layout` holds it
+    /// pre-encoded.
+    ///
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    pub fn variant(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {
+        self.item(layout.ok_or(ErrorKind::Unsupported)?.name_item(index), &[])
+    }
+
+    /// The head of a variant's `len`-element array with its discriminant, its first element: one
+    /// item, as the engine writes them.
+    ///
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    pub fn variant_array(
+        &mut self,
+        layout: Option<&Layout>,
+        index: u8,
+        len: usize,
+    ) -> Result<(), ErrorKind> {
+        self.item(
+            Head::new(Major::Array, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
+            layout.ok_or(ErrorKind::Unsupported)?.name_item(index),
+        )
     }
 
     /// # Errors

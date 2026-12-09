@@ -2,10 +2,10 @@
 //! input ending is [`ErrorKind::UnexpectedEnd`], and an item cut short where the engine would
 //! have needed it contiguous is [`ErrorKind::NeedContiguous`].
 
-use crate::engine::{Input, Item, entries, utf8};
+use crate::engine::{Input, Item, entries, item_index, utf8};
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
-use crate::schema::{DecKind, Decode};
+use crate::schema::{DecKind, Decode, Layout};
 use crate::stack::INDEFINITE;
 use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major, NULL, length};
 
@@ -16,6 +16,13 @@ const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
 pub struct Reader<'de> {
     input: Input<'de>,
     field: u8,
+}
+
+/// An index enum's variant, by its position: a unit variant is its discriminant alone; any other
+/// the rest of an array whose first element is its discriminant.
+pub enum Variant {
+    Unit(u8),
+    Payload(u8, Items),
 }
 
 /// An array's elements left, or [`INDEFINITE`] until its break, and the field of the container
@@ -135,6 +142,51 @@ impl<'de> Reader<'de> {
     }
 }
 
+impl Reader<'_> {
+    /// The variant of the index enum whose discriminants `layout` holds and whose variants with
+    /// a payload `payloads` marks, under whose position as the field its payload is read, as the
+    /// engine's enum frame names it once the variant is known.
+    ///
+    /// # Errors
+    /// As the engine's index enum.
+    pub fn variant(
+        &mut self,
+        layout: Option<&Layout>,
+        payloads: &[bool],
+    ) -> Result<Variant, ErrorKind> {
+        let layout = layout.ok_or(ErrorKind::Unsupported)?;
+        let header = self.item()?;
+        match header.major {
+            Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
+                (index, false) => Ok(Variant::Unit(index)),
+                (_, true) => Err(ErrorKind::TypeMismatch),
+            },
+            Major::Array => {
+                let mut items = Items {
+                    remaining: entries(header)?,
+                    outer: core::mem::replace(&mut self.field, 0),
+                };
+                match variant(layout, payloads, items.discriminant(self)?)? {
+                    (_, false) => Err(ErrorKind::TypeMismatch),
+                    (index, true) => {
+                        self.field = index;
+                        Ok(Variant::Payload(index, items))
+                    }
+                }
+            }
+            _ => Err(ErrorKind::TypeMismatch),
+        }
+    }
+}
+
+/// The position of the variant whose discriminant `header` is, in any encoding, and whether it
+/// has a payload.
+fn variant(layout: &Layout, payloads: &[bool], header: Header) -> Result<(u8, bool), ErrorKind> {
+    item_index(layout, header)
+        .and_then(|index| Some((index, *payloads.get(usize::from(index))?)))
+        .ok_or(ErrorKind::UnknownVariant)
+}
+
 /// Whether the engine decodes an `Option` of this kind through a frame of its own.
 const fn framed(kind: &DecKind) -> bool {
     matches!(kind, DecKind::Option { .. })
@@ -190,6 +242,51 @@ impl Items {
         } else {
             reader.field = self.outer;
             Ok(())
+        }
+    }
+
+    /// An index enum's discriminant, the first element, read as the engine reads an entry: its
+    /// head, a break included.
+    fn discriminant(&mut self, reader: &mut Reader) -> Result<Header, ErrorKind> {
+        if self.remaining == 0 {
+            return Err(ErrorKind::TypeMismatch);
+        }
+        let header = reader.header()?;
+        match (self.remaining, header.is_break()) {
+            (INDEFINITE, true) => return Err(ErrorKind::TypeMismatch),
+            (_, true) => return Err(ErrorKind::NotWellFormed),
+            (INDEFINITE, false) => {}
+            (_, false) => self.remaining -= 1,
+        }
+        match header.major {
+            Major::Uint | Major::Nint => Ok(header),
+            _ => Err(ErrorKind::TypeMismatch),
+        }
+    }
+
+    /// A newtype variant's payload, the element after its discriminant.
+    ///
+    /// # Errors
+    /// [`ErrorKind::TypeMismatch`] when there is none, or as `read`.
+    pub fn payload<'de, T>(
+        &mut self,
+        reader: &mut Reader<'de>,
+        read: fn(&mut Reader<'de>) -> Result<T, ErrorKind>,
+    ) -> Result<T, ErrorKind> {
+        if self.next(reader)? {
+            read(reader)
+        } else {
+            Err(ErrorKind::TypeMismatch)
+        }
+    }
+
+    /// A positional variant's fields, the rest of the array after its discriminant, which they
+    /// end.
+    #[must_use]
+    pub fn fields(&mut self, reader: &mut Reader) -> Self {
+        Self {
+            remaining: core::mem::replace(&mut self.remaining, 0),
+            outer: core::mem::replace(&mut reader.field, 0),
         }
     }
 
