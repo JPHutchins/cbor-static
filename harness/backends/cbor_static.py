@@ -31,7 +31,7 @@ def backend(
 ) -> Backend:
 	return Backend(
 		name=name,
-		dependencies=lambda: path_dependency("cbor-static", ROOT / "cbor-static", ("lean-errors",)),
+		dependencies=lambda: path_dependency("cbor-static", ROOT / "cbor-static"),
 		prelude=render("cbor_static_prelude.rs"),
 		struct_attrs=DERIVE + struct_form(form) + unknown_fields,
 		field_attrs=field_attrs(form),
