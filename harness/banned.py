@@ -14,7 +14,7 @@ import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness import labels
-from harness.backends.cbor_static import CBOR_STATIC_ARRAY_SLICE, FORMS
+from harness.backends.cbor_static import FORMS, SLICE_FORMS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
 from harness.features import built, fixture_name
@@ -57,7 +57,7 @@ SERDE_MACHINERY: Final = (
 	"<cbor_static::serde::ser::Serializer>::put",
 	"<cbor_static::serde::de::Deserializer>::open_map",
 )
-DIRECT: Final = "array form through the slice calls (when swept)"
+DIRECT: Final = "the slice calls (when swept)"
 DIRECT_MACHINERY: Final = ("<cbor_static::direct::",)
 SOFT_FLOAT: Final = re.compile(r"__aeabi_(?:[fdh]|c[fd]|u?[il]2[fd])\w*|__[a-z]+[sdh]f[a-z0-9]*")
 
@@ -157,9 +157,9 @@ def main(rule: Rule) -> int:
 	groups = {
 		"gate": gate(rule.targets),
 		"key forms (when swept)": swept_forms(
-			rule.targets, tuple(form for form in FORMS if form != CBOR_STATIC_ARRAY_SLICE)
+			rule.targets, tuple(form for form in FORMS if form not in SLICE_FORMS)
 		),
-		DIRECT: swept_forms(rule.targets, (CBOR_STATIC_ARRAY_SLICE,)),
+		DIRECT: swept_forms(rule.targets, SLICE_FORMS),
 		"R-006 fixtures": tuple(fixture(name, target) for name in FIXTURES for target in rule.targets),
 		"R-009 positive controls": (
 			control(nightly=False, excluded=rule.excluded),

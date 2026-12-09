@@ -14,8 +14,8 @@ const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
 
 /// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
-    input: Input<'de>,
-    field: u8,
+    pub(super) input: Input<'de>,
+    pub(super) field: u8,
 }
 
 /// An index enum's variant, by its position: a unit variant is its discriminant alone; any other
@@ -25,8 +25,8 @@ pub enum Variant {
     Payload(u8, Items),
 }
 
-/// An array's elements left, or [`INDEFINITE`] until its break, and the field of the container
-/// around it.
+/// An array's elements or a map's entries left, or [`INDEFINITE`] until its break, and the field
+/// of the container around it.
 pub struct Items {
     remaining: u64,
     outer: u8,
@@ -50,7 +50,7 @@ impl<'de> Reader<'de> {
     }
 
     /// The one-shot engine reports a head cut short where the head starts.
-    fn header(&mut self) -> Result<Header, ErrorKind> {
+    pub(super) fn header(&mut self) -> Result<Header, ErrorKind> {
         match self.input.take_head()? {
             Some(header) => Ok(header),
             None if cfg!(cbor_static_oneshot) && !self.input.rest().is_empty() => {
@@ -60,7 +60,7 @@ impl<'de> Reader<'de> {
         }
     }
 
-    fn item(&mut self) -> Result<Header, ErrorKind> {
+    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         match self.header()? {
             header if header.is_break() => Err(ErrorKind::NotWellFormed),
             header => Ok(header),
@@ -133,10 +133,7 @@ impl<'de> Reader<'de> {
     pub fn array(&mut self) -> Result<Items, ErrorKind> {
         let header = self.item()?;
         match header.major {
-            Major::Array => Ok(Items {
-                remaining: entries(header)?,
-                outer: core::mem::replace(&mut self.field, 0),
-            }),
+            Major::Array => Items::of(header, self),
             _ => Err(ErrorKind::TypeMismatch),
         }
     }
@@ -162,10 +159,7 @@ impl Reader<'_> {
                 (_, true) => Err(ErrorKind::TypeMismatch),
             },
             Major::Array => {
-                let mut items = Items {
-                    remaining: entries(header)?,
-                    outer: core::mem::replace(&mut self.field, 0),
-                };
+                let mut items = Items::of(header, self)?;
                 match variant(layout, payloads, items.discriminant(self)?)? {
                     (_, false) => Err(ErrorKind::TypeMismatch),
                     (index, true) => {
@@ -193,8 +187,17 @@ const fn framed(kind: &DecKind) -> bool {
 }
 
 impl Items {
-    /// Whether another element follows, taking the break that ends an indefinite array.
-    fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
+    /// The items `header` counts, an array's elements or a map's entries, under the container's
+    /// own fields from the first.
+    pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
+        Ok(Self {
+            remaining: entries(header)?,
+            outer: core::mem::replace(&mut reader.field, 0),
+        })
+    }
+
+    /// Whether another item follows, taking the break that ends an indefinite container.
+    pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),
             (INDEFINITE, Some(&BREAK)) => reader.header().map(|_| {
@@ -240,7 +243,7 @@ impl Items {
             reader.item()?;
             Err(ErrorKind::TypeMismatch)
         } else {
-            reader.field = self.outer;
+            self.end(reader);
             Ok(())
         }
     }
@@ -290,6 +293,11 @@ impl Items {
         }
     }
 
+    /// Returns to the container around it, its items all taken.
+    pub(super) fn end(self, reader: &mut Reader) {
+        reader.field = self.outer;
+    }
+
     /// Ends the array, which holds no elements beyond its fields.
     ///
     /// # Errors
@@ -298,7 +306,7 @@ impl Items {
         if self.next(reader)? {
             Err(ErrorKind::TypeMismatch)
         } else {
-            reader.field = self.outer;
+            self.end(reader);
             Ok(())
         }
     }

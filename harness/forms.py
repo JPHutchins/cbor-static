@@ -26,7 +26,8 @@ def main() -> int:
 				"Keyed forms omit a `None`. cbor-static's array form writes null for one and leaves "
 				"trailing ones off; postcard writes a tag byte. cbor-static's array form writes its enums' "
 				"struct variant as a positional variant. The `-slice` backends round-trip through "
-				"`from_slice`/`to_slice`, the others through the streaming `Decoder`/`Encoder`. The rich minicbor-derive rows use "
+				"`from_slice`/`to_slice`, the others through the streaming `Decoder`/`Encoder`; the `-deny-` backend's structs refuse "
+				"unknown fields. The rich minicbor-derive rows use "
 				"minicbor-derive's own enum encoding, which differs from cbor-static's `index`."
 			),
 			f"### Small N: flash at N={', '.join(map(str, SMALL_COUNTS))}",

@@ -197,3 +197,95 @@ fn a_field_counts_once_read_and_the_array_restores_its_containers() {
 fn none_is_null() {
     encoded(&None::<u32>, 1, (Ok(1), b"\xf6".as_slice()));
 }
+
+mod entries {
+    use super::super::Reader;
+    use crate::engine::Input;
+    use crate::error::ErrorKind;
+    use crate::keys::{Key, field, names, names_len};
+    use crate::schema::Layout;
+
+    const KEYS: &[Key] = &[Key::Int(5), Key::Skipped, Key::Int(-1)];
+    const NAMES: [u8; names_len(KEYS)] = names(KEYS);
+    const LAYOUT: Layout = Layout {
+        names: &NAMES,
+        fields: &[
+            field(KEYS, 0, 0, false),
+            field(KEYS, 1, 0, false),
+            field(KEYS, 2, 0, false),
+        ],
+    };
+
+    /// `input`'s map names each field of `expected`, with its value, in order, and then ends or
+    /// refuses an entry as `outcome`.
+    fn named<const DENY: bool>(
+        input: &[u8],
+        expected: &[(u8, u8)],
+        outcome: Result<(), ErrorKind>,
+    ) {
+        let mut reader = Reader::new(Input::new(input));
+        let (mut named, mut count) = ([(0, 0); 3], 0);
+        let ended = reader.map().and_then(|mut entries| {
+            while let Some(field) = entries.field::<DENY>(&mut reader, Some(&LAYOUT))? {
+                assert_eq!(reader.field(), field);
+                named[count] = (field, reader.value::<u8>()?);
+                count += 1;
+            }
+            entries.finish(&mut reader);
+            Ok(())
+        });
+        assert_eq!((&named[..count], ended), (expected, outcome));
+    }
+
+    #[test]
+    fn an_entry_names_the_field_whose_key_it_has_in_any_order_and_encoding() {
+        named::<false>(b"\xa2\x20\x01\x18\x05\x02", &[(2, 1), (0, 2)], Ok(()));
+    }
+
+    #[test]
+    fn a_skipped_field_has_no_key() {
+        named::<false>(b"\xa1\x01\x07", &[], Ok(()));
+    }
+
+    #[test]
+    fn a_field_named_twice_is_a_duplicate_key() {
+        named::<false>(
+            b"\xa2\x05\x01\x05\x02",
+            &[(0, 1)],
+            Err(ErrorKind::DuplicateKey),
+        );
+    }
+
+    #[test]
+    fn an_unknown_entry_is_skipped_whole_with_its_key_or_refused_under_deny() {
+        named::<false>(
+            b"\xa3\x18\x64\x82\x01\x02\x61a\x00\x05\x03",
+            &[(0, 3)],
+            Ok(()),
+        );
+        named::<true>(
+            b"\xa2\x05\x03\x18\x64\x00",
+            &[(0, 3)],
+            Err(ErrorKind::UnknownField),
+        );
+    }
+
+    #[test]
+    fn the_skip_checks_text_as_utf8() {
+        named::<false>(b"\xa1\x00\x62\xc3\x28", &[], Err(ErrorKind::InvalidUtf8));
+    }
+
+    #[test]
+    fn the_map_restores_the_field_of_its_container() {
+        let mut reader = Reader::new(Input::new(b"\xa1\x20\x00"));
+        let mut entries = reader.map().expect("a map");
+        assert_eq!(
+            entries.field::<false>(&mut reader, Some(&LAYOUT)),
+            Ok(Some(2))
+        );
+        assert_eq!(reader.value::<u8>(), Ok(0));
+        assert_eq!(entries.field::<false>(&mut reader, Some(&LAYOUT)), Ok(None));
+        entries.finish(&mut reader);
+        assert_eq!(reader.field(), 0);
+    }
+}
