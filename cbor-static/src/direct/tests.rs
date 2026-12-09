@@ -188,6 +188,23 @@ fn an_indefinite_array_cut_before_its_break_ends_the_input() {
         Ok(1)
     );
     assert_eq!(items.finish(&mut reader), Err(ErrorKind::UnexpectedEnd));
+    assert_eq!((reader.field(), reader.offset()), (0, 2));
+}
+
+#[test]
+fn the_input_ending_moves_the_reader_to_its_end_under_no_field() {
+    let mut reader = Reader::new(Input::new(b"\x82\x01"));
+    let mut items = reader.array().unwrap();
+    let mut field = || {
+        items.field(
+            &mut reader,
+            Reader::scalar::<u8>,
+            <u8 as Decode>::direct_absent,
+        )
+    };
+    assert_eq!(field(), Ok(1));
+    assert_eq!(field(), Err(ErrorKind::UnexpectedEnd));
+    assert_eq!((reader.field(), reader.offset()), (0, 2));
 }
 
 #[test]

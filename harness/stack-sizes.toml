@@ -348,9 +348,11 @@
 "<cbor_static::direct::read::Items>::next" = 24
 "<cbor_static::direct::read::Items>::payload::<u32>" = 16
 "<cbor_static::direct::read::Reader>::array" = 48
+"<cbor_static::direct::read::Reader>::ended" = 16
 "<cbor_static::direct::read::Reader>::item" = 72
 "<cbor_static::direct::read::Reader>::taken" = 40
 "<cbor_static::direct::read::Reader>::variant" = 88
+"<cbor_static::direct::read::Reader>::whole" = 8
 "<cbor_static::direct::write::Writer as cbor_static::scalar::Heads>::head" = 24
 "<cbor_static::direct::write::Writer>::array" = 16
 "<cbor_static::direct::write::Writer>::head" = 56
@@ -408,6 +410,7 @@
 "<cbor_static::direct::read::Items>::next" = 16
 "<cbor_static::direct::read::Items>::payload::<u32>" = 48
 "<cbor_static::direct::read::Reader>::array" = 32
+"<cbor_static::direct::read::Reader>::ended" = 8
 "<cbor_static::direct::read::Reader>::item" = 72
 "<cbor_static::direct::read::Reader>::taken" = 48
 "<cbor_static::direct::read::Reader>::variant" = 88
@@ -447,7 +450,7 @@
 "<cs_rich_cbor_static_array_slice_n32::Msg7 as cbor_static::schema::Encode>::direct_write" = 48
 "<cs_rich_cbor_static_array_slice_n32::Msg7DataKind as cbor_static::schema::Decode>::direct_read" = 72
 "<cs_rich_cbor_static_array_slice_n32::Msg7DataKind as cbor_static::schema::Encode>::direct_write" = 40
-"_start" = 656
+"_start" = 648
 "cbor_static::engine::decode::map::item_index" = 72
 "cbor_static::wire::parse" = 16
 
@@ -458,6 +461,7 @@
 "<cbor_static::direct::read::Items>::finish" = 32
 "<cbor_static::direct::read::Items>::next" = 24
 "<cbor_static::direct::read::Items>::payload::<u32>" = 16
+"<cbor_static::direct::read::Reader>::ended" = 16
 "<cbor_static::direct::read::Reader>::header" = 56
 "<cbor_static::direct::read::Reader>::item" = 40
 "<cbor_static::direct::read::Reader>::map" = 40
@@ -497,6 +501,7 @@
 "<cbor_static::direct::read::Reader>::value::<u32>" = 8
 "<cbor_static::direct::read::Reader>::value::<u64>" = 48
 "<cbor_static::direct::read::Reader>::variant" = 96
+"<cbor_static::direct::read::Reader>::whole" = 8
 "<cbor_static::direct::write::Writer as cbor_static::scalar::Heads>::head" = 24
 "<cbor_static::direct::write::Writer>::head" = 56
 "<cbor_static::direct::write::Writer>::item" = 16
@@ -548,6 +553,7 @@
 "<cbor_static::direct::map::Entries>::field::<false>" = 112
 "<cbor_static::direct::read::Items>::next" = 16
 "<cbor_static::direct::read::Items>::payload::<u32>" = 48
+"<cbor_static::direct::read::Reader>::ended" = 8
 "<cbor_static::direct::read::Reader>::header" = 48
 "<cbor_static::direct::read::Reader>::item" = 40
 "<cbor_static::direct::read::Reader>::map" = 32

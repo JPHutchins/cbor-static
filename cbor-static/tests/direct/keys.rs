@@ -446,6 +446,31 @@ fn an_error_inside_a_skipped_entry_is_reported_where_the_skip_reached_it() {
 }
 
 #[test]
+fn the_input_ending_inside_a_skipped_entry_is_reported_at_its_end_under_no_field() {
+    pinned::<IntDefaults>(
+        b"\xa2\x03\x05\x18\x64\x82\x01",
+        (ErrorKind::UnexpectedEnd, 0, 7),
+    );
+}
+
+#[test]
+fn a_skipped_string_cut_short_ends_the_input_or_under_one_shot_stops_after_the_last_field() {
+    let field = if cfg!(cbor_static_oneshot) { 2 } else { 0 };
+    pinned::<IntDefaults>(
+        b"\xa2\x03\x05\x18\x64\x62a",
+        (ErrorKind::UnexpectedEnd, field, 7),
+    );
+}
+
+#[test]
+fn trailing_input_after_a_map_is_refused_where_it_ends_under_no_field() {
+    pinned::<IntDeny<'_>>(
+        b"\xa2\x00\x01\x01\x40\x00",
+        (ErrorKind::TrailingInput, 0, 5),
+    );
+}
+
+#[test]
 fn under_deny_an_unknown_entry_is_refused_once_its_keys_head_is_read() {
     pinned::<IntDeny<'_>>(b"\xa2\x00\x01\x18\x64\x00", (ErrorKind::UnknownField, 0, 5));
     pinned::<IntDeny<'_>>(b"\xa1\x61a\x00", (ErrorKind::UnknownField, 0, 2));

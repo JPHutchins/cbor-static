@@ -517,6 +517,27 @@ fn an_indefinite_array_takes_its_break_as_one_byte() {
     pinned::<Simple>(b"\x9f\xf5\xf6\xff\x00", (ErrorKind::TrailingInput, 0, 4));
 }
 
+#[test]
+fn trailing_input_after_any_item_is_refused_where_it_ends_under_no_field() {
+    pinned::<Simple>(b"\x82\xf5\xf6\x00", (ErrorKind::TrailingInput, 0, 3));
+    pinned::<Command<'_>>(b"\x82\x01\x05\x00", (ErrorKind::TrailingInput, 0, 3));
+    pinned::<Option<Inner<'_>>>(b"\x82\x01\x61a\x00", (ErrorKind::TrailingInput, 0, 4));
+    pinned::<Id>(b"\x05\x00", (ErrorKind::TrailingInput, 0, 1));
+    pinned::<Ping>(b"\xf6\x00", (ErrorKind::TrailingInput, 0, 1));
+}
+
+#[test]
+fn the_input_ending_inside_any_item_is_reported_at_its_end_under_no_field() {
+    pinned::<Nested<'_>>(b"\x83\xf5\x82\x01", (ErrorKind::UnexpectedEnd, 0, 4));
+    pinned::<Optional<'_>>(b"\x84\xf6\x82\x01", (ErrorKind::UnexpectedEnd, 0, 4));
+    pinned::<Simple>(b"\x9f\xf5\xf6", (ErrorKind::UnexpectedEnd, 0, 3));
+}
+
+#[test]
+fn a_string_cut_short_is_reported_where_its_field_stands() {
+    pinned::<Texts<'_>>(b"\x82\x60\x43ab", (ErrorKind::UnexpectedEnd, 1, 3));
+}
+
 #[derive(Cbor, Debug)]
 #[cbor(index)]
 enum Command<'a> {
