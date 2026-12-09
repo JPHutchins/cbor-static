@@ -18,6 +18,13 @@ pub struct Reader<'de> {
     pub(super) field: u8,
 }
 
+/// An index enum's variant, by its position: a unit variant is its discriminant alone; any other
+/// the rest of an array whose first element is its discriminant.
+pub enum Variant {
+    Unit(u8),
+    Payload(u8, Items),
+}
+
 /// An array's elements or a map's entries left, or [`INDEFINITE`] until its break, and the field
 /// of the container around it.
 pub struct Items {
@@ -133,10 +140,9 @@ impl<'de> Reader<'de> {
 }
 
 impl Reader<'_> {
-    /// The position of the variant of the index enum whose discriminants `layout` holds and whose
-    /// variants with a payload `payloads` marks, and its payload: the rest of the array after its
-    /// discriminant, read under its position as the field, as the engine's enum frame names it
-    /// once the variant is known, or none for a unit variant, its discriminant alone.
+    /// The variant of the index enum whose discriminants `layout` holds and whose variants with
+    /// a payload `payloads` marks, under whose position as the field its payload is read, as the
+    /// engine's enum frame names it once the variant is known.
     ///
     /// # Errors
     /// As the engine's index enum.
@@ -144,18 +150,12 @@ impl Reader<'_> {
         &mut self,
         layout: Option<&Layout>,
         payloads: &[bool],
-    ) -> Result<(u8, Items), ErrorKind> {
+    ) -> Result<Variant, ErrorKind> {
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
         let header = self.item()?;
         match header.major {
             Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
-                (index, false) => Ok((
-                    index,
-                    Items {
-                        remaining: 0,
-                        outer: self.field,
-                    },
-                )),
+                (index, false) => Ok(Variant::Unit(index)),
                 (_, true) => Err(ErrorKind::TypeMismatch),
             },
             Major::Array => {
@@ -164,7 +164,7 @@ impl Reader<'_> {
                     (_, false) => Err(ErrorKind::TypeMismatch),
                     (index, true) => {
                         self.field = index;
-                        Ok((index, items))
+                        Ok(Variant::Payload(index, items))
                     }
                 }
             }

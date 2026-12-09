@@ -174,10 +174,10 @@ fn decode(covered: &Covered) -> TokenStream {
                 let index = u8::try_from(*index).unwrap_or(u8::MAX);
                 match arm {
                     Arm::Unit => quote! {
-                        #index => ::core::result::Result::Ok(Self::#ident),
+                        __p::direct::Variant::Unit(#index) => ::core::result::Result::Ok(Self::#ident),
                     },
                     Arm::Newtype(Field { member, ty, .. }) => quote! {
-                        #index => {
+                        __p::direct::Variant::Payload(#index, mut __items) => {
                             let value = Self::#ident {
                                 #member: __items.payload(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read)?,
                             };
@@ -191,7 +191,7 @@ fn decode(covered: &Covered) -> TokenStream {
                             &quote!(const { <Self as ::cbor_static::Decode<'de>>::DECODE.payload_layout(#index as usize) }),
                         );
                         quote! {
-                            #index => {
+                            __p::direct::Variant::Payload(#index, mut __items) => {
                                 let value = __items.payload(__reader, |__reader| { #read })?;
                                 __items.finish(__reader)?;
                                 ::core::result::Result::Ok(value)
@@ -201,7 +201,7 @@ fn decode(covered: &Covered) -> TokenStream {
                     Arm::Positional(fields) => {
                         let read = fields.read(&quote!(Self::#ident), &format_ident!("__fields"));
                         quote! {
-                            #index => {
+                            __p::direct::Variant::Payload(#index, mut __items) => {
                                 let mut __fields = __items.fields(__reader);
                                 #read
                                 __items.finish(__reader)?;
@@ -211,15 +211,9 @@ fn decode(covered: &Covered) -> TokenStream {
                     }
                 }
             });
-            let items = if variants.iter().any(|(_, _, arm)| !matches!(arm, Arm::Unit)) {
-                quote!(mut __items)
-            } else {
-                quote!(_)
-            };
             (
                 quote! {
-                    let (__index, #items) = __reader.variant(const { <Self as ::cbor_static::Decode<'de>>::DECODE.layout() }, &[#(#payloads),*])?;
-                    match __index {
+                    match __reader.variant(const { <Self as ::cbor_static::Decode<'de>>::DECODE.layout() }, &[#(#payloads),*])? {
                         #(#arms)*
                         _ => ::core::result::Result::Err(::cbor_static::ErrorKind::Unsupported),
                     }
