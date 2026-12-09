@@ -16,6 +16,7 @@ use core::mem::MaybeUninit;
 
 use cbor_static::{Cbor, Decode, Encode, ErrorKind, F16};
 use common::{Borrowed, Outcome, agrees, agrees_borrowed, differs, pinned, pinned_encode};
+use rstest::rstest;
 
 borrowed!(Texts, Optional, Nested, Pair, Commands);
 
@@ -94,6 +95,36 @@ struct Nested<'a> {
 
 #[derive(Cbor, Debug)]
 struct Pair<'a>(u16, Option<&'a str>, Inner<'a>);
+
+/// An array of 24 elements, whose head takes a byte past its initial byte.
+#[derive(Cbor, Debug)]
+#[cbor(array)]
+struct TwentyFour {
+    a: u8,
+    b: u8,
+    c: u8,
+    d: u8,
+    e: u8,
+    f: u8,
+    g: u8,
+    h: u8,
+    i: u8,
+    j: u8,
+    k: u8,
+    l: u8,
+    m: u8,
+    n: u8,
+    o: u8,
+    p: u8,
+    q: u8,
+    r: u8,
+    s: u8,
+    t: u8,
+    u: u8,
+    v: u8,
+    w: u8,
+    x: u8,
+}
 
 #[derive(Cbor, Debug)]
 #[cbor(array)]
@@ -414,6 +445,97 @@ fn an_item_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
         (Err((ErrorKind::BufferTooSmall, 0, 3)), b"\x82\x63a")
     };
     pinned_encode(&value, 3, expected);
+}
+
+/// A string of CBOR major type `major`: its head, whose additional information `argument` begins
+/// with, then `payload`.
+fn string_wire(major: u8, argument: &[u8], payload: &[u8]) -> Vec<u8> {
+    [&[major << 5 | argument[0]], &argument[1..], payload].concat()
+}
+
+#[rstest]
+#[case::empty(0, b"\x00".as_slice())]
+#[case::in_the_initial_byte(23, b"\x17".as_slice())]
+#[case::one_byte(24, b"\x18\x18".as_slice())]
+#[case::one_byte_max(0xff, b"\x18\xff".as_slice())]
+#[case::two_bytes(0x100, b"\x19\x01\x00".as_slice())]
+#[case::two_bytes_max(0xffff, b"\x19\xff\xff".as_slice())]
+#[case::four_bytes(0x1_0000, b"\x1a\x00\x01\x00\x00".as_slice())]
+#[cfg_attr(miri, ignore)]
+fn a_string_writes_its_head_at_every_argument_width(#[case] len: usize, #[case] argument: &[u8]) {
+    let bytes = vec![b'a'; len];
+    let wire = string_wire(2, argument, &bytes);
+    pinned_encode(&bytes.as_slice(), wire.len(), (Ok(wire.len()), &wire));
+    let wire = string_wire(3, argument, &bytes);
+    let text = core::str::from_utf8(&bytes).expect("ASCII");
+    pinned_encode(&text, wire.len(), (Ok(wire.len()), &wire));
+}
+
+#[cfg(not(miri))]
+#[test]
+fn an_array_of_24_elements() {
+    agrees(&[TwentyFour {
+        a: 0,
+        b: 11,
+        c: 22,
+        d: 33,
+        e: 44,
+        f: 55,
+        g: 66,
+        h: 77,
+        i: 88,
+        j: 99,
+        k: 110,
+        l: 121,
+        m: 132,
+        n: 143,
+        o: 154,
+        p: 165,
+        q: 176,
+        r: 187,
+        s: 198,
+        t: 209,
+        u: 220,
+        v: 231,
+        w: 242,
+        x: 253,
+    }]);
+}
+
+#[test]
+fn a_null_field_is_taken_as_its_one_byte_before_the_next_field() {
+    pinned::<Optional<'_>>(b"\x84\xf6\xf6\xf6\x41\x00", (ErrorKind::TypeMismatch, 3, 5));
+}
+
+#[test]
+fn a_null_option_is_taken_as_its_one_byte() {
+    pinned::<Option<u32>>(b"\xf6\x00", (ErrorKind::TrailingInput, 0, 1));
+}
+
+#[test]
+fn an_indefinite_array_takes_its_break_as_one_byte() {
+    pinned::<Simple>(b"\x9f\xf5\xf6\xff\x00", (ErrorKind::TrailingInput, 0, 4));
+}
+
+#[test]
+fn trailing_input_after_any_item_is_refused_where_it_ends_under_no_field() {
+    pinned::<Simple>(b"\x82\xf5\xf6\x00", (ErrorKind::TrailingInput, 0, 3));
+    pinned::<Command<'_>>(b"\x82\x01\x05\x00", (ErrorKind::TrailingInput, 0, 3));
+    pinned::<Option<Inner<'_>>>(b"\x82\x01\x61a\x00", (ErrorKind::TrailingInput, 0, 4));
+    pinned::<Id>(b"\x05\x00", (ErrorKind::TrailingInput, 0, 1));
+    pinned::<Ping>(b"\xf6\x00", (ErrorKind::TrailingInput, 0, 1));
+}
+
+#[test]
+fn the_input_ending_inside_any_item_is_reported_at_its_end_under_no_field() {
+    pinned::<Nested<'_>>(b"\x83\xf5\x82\x01", (ErrorKind::UnexpectedEnd, 0, 4));
+    pinned::<Optional<'_>>(b"\x84\xf6\x82\x01", (ErrorKind::UnexpectedEnd, 0, 4));
+    pinned::<Simple>(b"\x9f\xf5\xf6", (ErrorKind::UnexpectedEnd, 0, 3));
+}
+
+#[test]
+fn a_string_cut_short_is_reported_where_its_field_stands() {
+    pinned::<Texts<'_>>(b"\x82\x60\x43ab", (ErrorKind::UnexpectedEnd, 1, 3));
 }
 
 #[derive(Cbor, Debug)]

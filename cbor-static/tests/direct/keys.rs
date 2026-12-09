@@ -23,6 +23,59 @@ struct IntKeyed<'a> {
     f: Option<Inner<'a>>,
 }
 
+/// A map of 24 entries, whose head takes a byte past its initial byte.
+#[derive(Cbor, Debug)]
+struct TwentyFourKeyed {
+    #[cbor(key = 0)]
+    a: u8,
+    #[cbor(key = 1)]
+    b: u8,
+    #[cbor(key = 2)]
+    c: u8,
+    #[cbor(key = 3)]
+    d: u8,
+    #[cbor(key = 4)]
+    e: u8,
+    #[cbor(key = 5)]
+    f: u8,
+    #[cbor(key = 6)]
+    g: u8,
+    #[cbor(key = 7)]
+    h: u8,
+    #[cbor(key = 8)]
+    i: u8,
+    #[cbor(key = 9)]
+    j: u8,
+    #[cbor(key = 10)]
+    k: u8,
+    #[cbor(key = 11)]
+    l: u8,
+    #[cbor(key = 12)]
+    m: u8,
+    #[cbor(key = 13)]
+    n: u8,
+    #[cbor(key = 14)]
+    o: u8,
+    #[cbor(key = 15)]
+    p: u8,
+    #[cbor(key = 16)]
+    q: u8,
+    #[cbor(key = 17)]
+    r: u8,
+    #[cbor(key = 18)]
+    s: u8,
+    #[cbor(key = 19)]
+    t: u8,
+    #[cbor(key = 20)]
+    u: u8,
+    #[cbor(key = 21)]
+    v: u8,
+    #[cbor(key = 22)]
+    w: u8,
+    #[cbor(key = 23)]
+    x: u8,
+}
+
 #[derive(Cbor, Debug)]
 #[cbor(deny_unknown_fields)]
 struct IntDeny<'a> {
@@ -106,6 +159,37 @@ fn integer_keys() {
             f: None,
         },
     ]);
+}
+
+#[cfg(not(miri))]
+#[test]
+fn a_map_of_24_entries() {
+    agrees(&[TwentyFourKeyed {
+        a: 0,
+        b: 11,
+        c: 22,
+        d: 33,
+        e: 44,
+        f: 55,
+        g: 66,
+        h: 77,
+        i: 88,
+        j: 99,
+        k: 110,
+        l: 121,
+        m: 132,
+        n: 143,
+        o: 154,
+        p: 165,
+        q: 176,
+        r: 187,
+        s: 198,
+        t: 209,
+        u: 220,
+        v: 231,
+        w: 242,
+        x: 253,
+    }]);
 }
 
 #[test]
@@ -358,6 +442,31 @@ fn an_error_inside_a_skipped_entry_is_reported_where_the_skip_reached_it() {
     pinned::<IntDefaults>(
         b"\xa2\x00\x05\x18\x64\x82\x01",
         (ErrorKind::UnexpectedEnd, 0, 7),
+    );
+}
+
+#[test]
+fn the_input_ending_inside_a_skipped_entry_is_reported_at_its_end_under_no_field() {
+    pinned::<IntDefaults>(
+        b"\xa2\x03\x05\x18\x64\x82\x01",
+        (ErrorKind::UnexpectedEnd, 0, 7),
+    );
+}
+
+#[test]
+fn a_skipped_string_cut_short_ends_the_input_or_under_one_shot_stops_after_the_last_field() {
+    let field = if cfg!(cbor_static_oneshot) { 2 } else { 0 };
+    pinned::<IntDefaults>(
+        b"\xa2\x03\x05\x18\x64\x62a",
+        (ErrorKind::UnexpectedEnd, field, 7),
+    );
+}
+
+#[test]
+fn trailing_input_after_a_map_is_refused_where_it_ends_under_no_field() {
+    pinned::<IntDeny<'_>>(
+        b"\xa2\x00\x01\x01\x40\x00",
+        (ErrorKind::TrailingInput, 0, 5),
     );
 }
 

@@ -1,6 +1,7 @@
 """The shape every backend fills in, and helpers shared by them."""
 
 import os
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -102,9 +103,35 @@ def path_dependency(name: str, path: Path, features: tuple[str, ...] = ()) -> st
 	return f'{name} = {{ path = "{path}", default-features = false{f", features = {list(features)}" if features else ""} }}'
 
 
-def roundtrip_fn(decode: str, encode: str) -> Callable[[Message], str]:
+class Errors(Enum):
+	"""What a round trip does with its error: drops it, or keeps it, so reporting it shows in flash."""
+
+	DROPPED = "roundtrip.rs"
+	KEPT = "roundtrip_kept.rs"
+
+
+def roundtrip_fn(decode: str, encode: str, errors: Errors = Errors.DROPPED) -> Callable[[Message], str]:
+	"""
+	>>> print(roundtrip_fn("d::<{T}>(input)", "e(&m, out)")(Message("T0", ())), end="")
+	fn roundtrip_t0(input: &[u8], out: &mut [u8]) -> usize {
+	    d::<T0>(input)
+	        .ok()
+	        .and_then(|m| e(&m, out))
+	        .unwrap_or(0)
+	}
+	>>> print(roundtrip_fn("d::<{T}>(input)", "e(&m, out)", Errors.KEPT)(Message("T0", ())), end="")
+	fn roundtrip_t0(input: &[u8], out: &mut [u8]) -> usize {
+	    match d::<T0>(input).and_then(|m| e(&m, out)) {
+	        Ok(written) => written,
+	        Err(error) => {
+	            black_box(error);
+	            0
+	        }
+	    }
+	}
+	"""
 	return lambda msg: render(
-		"roundtrip.rs", fn_name=msg.fn_name, decode=decode.format(T=msg.name), encode=encode
+		errors.value, fn_name=msg.fn_name, decode=decode.format(T=msg.name), encode=encode
 	)
 
 
