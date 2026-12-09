@@ -37,7 +37,6 @@ pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
         core::convert::identity,
     )
     .map(|(value, ())| value)
-    .map_err(|error| Error::new(error.kind, 0, 0))
 }
 
 /// Decodes the one item `input` starts with, and returns it with the bytes after it: the rest of

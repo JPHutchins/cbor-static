@@ -376,12 +376,9 @@ pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     if T::DIRECT_ENCODE {
         return direct::to_slice(value, out);
     }
-    match Encoder::new(value)
-        .resume(out)
-        .map_err(|error| Error::new(error.kind, 0, 0))?
-    {
+    match Encoder::new(value).resume(out)? {
         Progress::Done(written) => Ok(written),
-        Progress::NeedSpace(_) => Err(Error::new(ErrorKind::BufferTooSmall, 0, 0)),
+        Progress::NeedSpace(written) => Err(Error::new(ErrorKind::BufferTooSmall, 0, written)),
     }
 }
 

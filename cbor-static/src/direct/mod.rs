@@ -19,10 +19,17 @@ use crate::schema::{Decode, Encode};
 pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
     let mut reader = Reader::new(Input::new(input));
     match T::direct_read(&mut reader) {
-        Ok(_) if !reader.rest().is_empty() => Err(Error::new(ErrorKind::TrailingInput, 0, 0)),
+        Ok(_) if !reader.rest().is_empty() => {
+            Err(Error::new(ErrorKind::TrailingInput, 0, reader.offset()))
+        }
         Ok(value) => Ok(value),
-        Err(ErrorKind::NeedContiguous) => Err(Error::new(ErrorKind::UnexpectedEnd, 0, 0)),
-        Err(kind) => Err(Error::new(kind, 0, 0)),
+        Err(ErrorKind::UnexpectedEnd) => Err(Error::new(ErrorKind::UnexpectedEnd, 0, input.len())),
+        Err(ErrorKind::NeedContiguous) => Err(Error::new(
+            ErrorKind::UnexpectedEnd,
+            reader.field(),
+            reader.offset(),
+        )),
+        Err(kind) => Err(Error::new(kind, reader.field(), reader.offset())),
     }
 }
 
@@ -32,7 +39,7 @@ pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     let mut writer = Writer::new(out);
     match value.direct_write(&mut writer) {
         Ok(()) => Ok(writer.written()),
-        Err(kind) => Err(Error::new(kind, 0, 0)),
+        Err(kind) => Err(Error::new(kind, 0, writer.written())),
     }
 }
 
