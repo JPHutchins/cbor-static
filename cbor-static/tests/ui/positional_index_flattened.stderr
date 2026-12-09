@@ -1,0 +1,35 @@
+error[E0277]: cbor-static: `Command` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
+ --> tests/ui/positional_index_flattened.rs:8:10
+  |
+8 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ flattened here
+  |
+help: the trait `cbor_static::__private::Flat<cbor_static::__private::Encoding>` is not implemented for `Command`
+ --> tests/ui/positional_index_flattened.rs:3:1
+  |
+3 | enum Command {
+  | ^^^^^^^^^^^^
+help: the trait `cbor_static::__private::Flat<cbor_static::__private::Encoding>` is implemented for `Envelope`
+ --> tests/ui/positional_index_flattened.rs:8:10
+  |
+8 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: cbor-static: `Command` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
+ --> tests/ui/positional_index_flattened.rs:8:10
+  |
+8 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ flattened here
+  |
+help: the trait `cbor_static::__private::Flat<cbor_static::__private::Decoding>` is not implemented for `Command`
+ --> tests/ui/positional_index_flattened.rs:3:1
+  |
+3 | enum Command {
+  | ^^^^^^^^^^^^
+help: the trait `cbor_static::__private::Flat<cbor_static::__private::Decoding>` is implemented for `Envelope`
+ --> tests/ui/positional_index_flattened.rs:8:10
+  |
+8 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

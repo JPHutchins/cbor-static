@@ -1,4 +1,4 @@
-error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant holds a payload, so a map-form struct cannot flatten it
+error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
   --> tests/ui/flatten_choice_internal.rs:12:10
    |
 12 | #[derive(cbor_static::Cbor)]
@@ -19,7 +19,7 @@ help: the following other types implement trait `cbor_static::__private::Flat<Di
    |          ^^^^^^^^^^^^^^^^^ `Slot`
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant holds a payload, so a map-form struct cannot flatten it
+error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
   --> tests/ui/flatten_choice_internal.rs:12:10
    |
 12 | #[derive(cbor_static::Cbor)]

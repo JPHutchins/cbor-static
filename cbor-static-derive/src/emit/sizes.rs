@@ -66,10 +66,15 @@ fn largest(lens: impl Iterator<Item = TokenStream>) -> TokenStream {
 
 /// A variant's longest encoding under `form`, whose encoded identifier is `name`.
 fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenStream {
-    let payload = match &variant.payload {
-        Payload::Unit => None,
-        Payload::Newtype(field) => Some(value(field)),
-        Payload::Struct(fields) => Some(map(fields, &[])),
+    let payload = match (form, &variant.payload) {
+        (EnumForm::Index, Payload::Positional(fields)) => {
+            let (counts, written) = elements(fields);
+            return quote!(__p::head_len((1 #(+ #counts)*) as u64) + #name #(+ #written)*);
+        }
+        (_, Payload::Unit) => None,
+        (_, Payload::Newtype(field)) => Some(value(field)),
+        (_, Payload::Struct(fields)) => Some(map(fields, &[])),
+        (_, Payload::Positional(fields)) => Some(array(fields)),
     };
     match (form, payload) {
         (EnumForm::External | EnumForm::Index | EnumForm::CborTag, None) => name.clone(),
@@ -93,6 +98,11 @@ fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenS
             match &variant.payload {
                 Payload::Unit => quote!(__p::head_len(1) + #tagged),
                 Payload::Struct(fields) => map(fields, &[tagged]),
+                Payload::Positional(_) => {
+                    quote!(::core::compile_error!(
+                        "cbor-static: internally tagged positional variant"
+                    ))
+                }
                 Payload::Newtype(field) => {
                     let ty = &field.ty;
                     let (count, entries) = flattened(&quote!(#ty), field);

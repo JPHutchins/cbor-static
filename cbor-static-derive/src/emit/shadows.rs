@@ -43,13 +43,14 @@ pub fn shadow(ident: &Ident, variant: &Variant, repr: Repr, params: &Params) -> 
             let ty = &field.ty;
             quote!(#attrs pub struct #name #declared #bounds { #tag pub f0: #ty, #marker })
         }
-        Payload::Struct(fields) => {
+        Payload::Struct(fields) | Payload::Positional(fields) => {
             use super::makers;
 
             let makers = makers(&owner(ident, variant), fields, params);
-            let fields = fields
-                .iter()
-                .map(|Field { member, ty, .. }| quote!(pub #member: #ty,));
+            let fields = fields.iter().map(|Field { member, ty, .. }| {
+                let member = shadowed(member);
+                quote!(pub #member: #ty,)
+            });
             quote! {
                 #attrs pub struct #name #declared #bounds { #tag #(#fields)* #marker }
                 #makers
@@ -122,21 +123,31 @@ impl Placement<'_> {
             repr,
             offsets,
         } = self;
-        let (shadowed, own) = member.map_or_else(
+        let (in_shadow, own) = member.map_or_else(
             || (quote!(f0), quote!(0)),
-            |member| (quote!(#member), quote!(#member)),
+            |member| (shadowed(member), quote!(#member)),
         );
         match (offsets, repr) {
             (Offsets::Enum, _) => quote!(::core::mem::offset_of!(#ident #statics, #variant.#own)),
             (Offsets::Shadows, Repr::CU8) => {
                 let mirror = mirror_ident(ident);
                 quote! {
-                    ::core::mem::offset_of!(#mirror #statics, payload) + ::core::mem::offset_of!(#shadow #statics, #shadowed)
+                    ::core::mem::offset_of!(#mirror #statics, payload) + ::core::mem::offset_of!(#shadow #statics, #in_shadow)
                 }
             }
             (Offsets::Shadows, Repr::Rust | Repr::U8) => {
-                quote!(::core::mem::offset_of!(#shadow #statics, #shadowed))
+                quote!(::core::mem::offset_of!(#shadow #statics, #in_shadow))
             }
+        }
+    }
+}
+
+/// A payload field's name in its shadow: its own, or for a tuple variant's, `f` and its place.
+pub fn shadowed(member: &Member) -> TokenStream {
+    match member {
+        Member::Named(name) => quote!(#name),
+        Member::Unnamed(index) => {
+            format_ident!("f{index}", index = index.index).into_token_stream()
         }
     }
 }

@@ -1,0 +1,11 @@
+error: cbor-static: `array` and `sequence` fields are positional and take no `key` or `rename`
+ --> tests/ui/positional_field_key.rs:6:9
+  |
+6 |         #[cbor(key = 1)]
+  |         ^
+
+error: cbor-static: a positional field takes only `#[cbor(bytes)]`, `min_len`, `max_len`, `range`, `literal`, `with` and `borrow`
+  --> tests/ui/positional_field_key.rs:15:10
+   |
+15 |     Move(#[serde(rename = "x")] i32, i32),
+   |          ^

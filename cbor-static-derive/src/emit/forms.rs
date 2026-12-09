@@ -14,10 +14,14 @@ pub struct Ops {
     pub decode: TokenStream,
 }
 
-pub fn ops(form: &EnumForm) -> Ops {
+pub fn ops(form: &EnumForm, spliced: bool) -> Ops {
     let (encode, decode) = match form {
         EnumForm::External => (quote!(__p::ENCODE_EXTERNAL), quote!(__p::DECODE_EXTERNAL)),
         EnumForm::Untagged { .. } => (quote!(__p::ENCODE_UNTAGGED), quote!(__p::DECODE_UNTAGGED)),
+        EnumForm::Index if spliced => (
+            quote!(__p::ENCODE_INDEX_POSITIONAL),
+            quote!(__p::DECODE_INDEX_POSITIONAL),
+        ),
         EnumForm::Index => (quote!(__p::ENCODE_INDEX), quote!(__p::DECODE_INDEX)),
         EnumForm::CborTag => (quote!(__p::ENCODE_CBOR_TAG), quote!(__p::DECODE_CBOR_TAG)),
         EnumForm::Internal { .. } => (quote!(__p::ENCODE_INTERNAL), quote!(__p::DECODE_INTERNAL)),
@@ -118,11 +122,15 @@ pub fn lead(form: &EnumForm, variants: &[Variant], path: &TokenStream) -> TokenS
     match form {
         EnumForm::External => union(variants.iter().map(|variant| match variant.payload {
             Payload::Unit => quote!(__p::Lead::TEXT),
-            Payload::Newtype(_) | Payload::Struct(_) => quote!(__p::Lead::MAP),
+            Payload::Newtype(_) | Payload::Struct(_) | Payload::Positional(_) => {
+                quote!(__p::Lead::MAP)
+            }
         })),
         EnumForm::Index => union(variants.iter().map(|variant| match variant.payload {
             Payload::Unit => quote!(__p::Lead::UINT.union(__p::Lead::NINT)),
-            Payload::Newtype(_) | Payload::Struct(_) => quote!(__p::Lead::ARRAY),
+            Payload::Newtype(_) | Payload::Struct(_) | Payload::Positional(_) => {
+                quote!(__p::Lead::ARRAY)
+            }
         })),
         EnumForm::CborTag => union(
             variants
@@ -222,7 +230,7 @@ pub fn wide_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
     quote!(&__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #fields })
 }
 
-/// A unit variant is null; a struct variant is a map.
+/// The classes of initial byte an untagged variant starts with.
 pub fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
     match &variant.payload {
         Payload::Unit => quote!(__p::Lead::NULL),
@@ -233,6 +241,7 @@ pub fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
             quote!(<#ty as #path>::LEAD)
         }
         Payload::Struct(_) => quote!(__p::Lead::MAP),
+        Payload::Positional(_) => quote!(__p::Lead::ARRAY),
     }
 }
 

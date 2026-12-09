@@ -211,6 +211,9 @@ pub enum Payload {
     /// A positional field, which takes `#[cbor(bytes)]` alone, as a tuple struct's fields do.
     Newtype(Box<Field>),
     Struct(Vec<Field>),
+    /// A tuple variant of other than one field, or an `array` struct variant: its fields as an
+    /// `array` struct's, the tuple variant's never omitted.
+    Positional(Vec<Field>),
 }
 
 impl Item {
@@ -284,7 +287,7 @@ fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
             .flat_map(|variant| match &variant.payload {
                 Payload::Unit => Vec::new(),
                 Payload::Newtype(field) => vec![field.as_ref()],
-                Payload::Struct(fields) => fields.iter().collect(),
+                Payload::Struct(fields) | Payload::Positional(fields) => fields.iter().collect(),
             })
             .collect::<Vec<&Field>>(),
     }

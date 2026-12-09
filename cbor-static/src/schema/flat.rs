@@ -30,7 +30,7 @@ impl<X, A: Storage<X>, B: Storage<X>> Storage<X> for Concat<A, B> {
 /// its own: the storage of one value per entry, its flattened children's included, and of its
 /// pre-encoded names. The derive implements it in each direction it derives.
 #[diagnostic::on_unimplemented(
-    message = "cbor-static: `{Self}` is not a map-form struct, nor an externally tagged or `index` enum whose every variant holds a payload, so a map-form struct cannot flatten it",
+    message = "cbor-static: `{Self}` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it",
     label = "flattened here"
 )]
 pub trait Flat<Direction> {

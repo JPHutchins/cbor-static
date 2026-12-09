@@ -10,6 +10,7 @@ pub mod defaults;
 pub mod max_encoded_len;
 pub mod names;
 pub mod other;
+pub mod positional;
 pub mod shapes;
 pub mod values;
 pub mod with;

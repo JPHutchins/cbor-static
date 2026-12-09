@@ -71,3 +71,42 @@ fn offsets_from_the_enum_give_the_shadows_goldens() {
         golden(&by_shadows, bytes);
     }
 }
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[repr(u8)]
+#[cbor(index, offset_of_enum)]
+enum PositionalByEnum {
+    Unit,
+    Pair(u16, u64),
+    #[cbor(array)]
+    Span {
+        lo: u8,
+        hi: Option<u32>,
+    },
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[repr(C, u8)]
+#[cbor(index, offset_of_enum)]
+enum PositionalUnionByEnum {
+    Unit,
+    Pair(u16, u64),
+    #[cbor(array)]
+    Span {
+        lo: u8,
+        hi: Option<u32>,
+    },
+}
+
+#[test]
+fn offsets_from_the_enum_place_positional_fields() {
+    golden(&PositionalByEnum::Unit, b"\x00");
+    golden(&PositionalByEnum::Pair(1, 2), b"\x83\x01\x01\x02");
+    golden(&PositionalByEnum::Span { lo: 1, hi: None }, b"\x82\x02\x01");
+    golden(&PositionalUnionByEnum::Unit, b"\x00");
+    golden(&PositionalUnionByEnum::Pair(1, 2), b"\x83\x01\x01\x02");
+    golden(
+        &PositionalUnionByEnum::Span { lo: 1, hi: Some(3) },
+        b"\x83\x02\x01\x03",
+    );
+}

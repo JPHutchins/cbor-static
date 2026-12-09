@@ -1,0 +1,5 @@
+error: cbor-static: an internally tagged enum writes its tag into the payload's map, so its variants are not positional
+ --> tests/ui/positional_internal.rs:5:5
+  |
+5 |     Move(i32, i32),
+  |     ^^^^

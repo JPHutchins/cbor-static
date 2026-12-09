@@ -6,10 +6,11 @@
 use core::mem::MaybeUninit;
 
 use super::{BEFORE_FIRST, Child, EncOps, Part, State, desc, field_addr, opened, present};
+use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
 use crate::engine::push;
 use crate::error::ErrorKind;
-use crate::schema::EncKind;
+use crate::schema::{EncKind, Layout};
 use crate::stack::{Frame, Phase};
 use crate::wire::Major;
 
@@ -31,11 +32,35 @@ fn open(
     else {
         return Err(ErrorKind::Unsupported);
     };
+    state
+        .pending
+        .head(Major::Array, written(layout, kinds, *field_ptr, at)?);
+    push(
+        frames,
+        &mut state.depth,
+        opened(kind, at, BEFORE_FIRST, Phase::Value),
+    )
+    .map(|()| None)
+}
+
+/// How many elements the struct at `at` writes: every field but its absent omissible ones, which
+/// must all follow its present ones.
+#[expect(
+    clippy::inline_always,
+    reason = "a caller besides open must not move open in .text"
+)]
+#[inline(always)]
+pub(super) fn written(
+    layout: &Layout,
+    kinds: &[&EncKind],
+    field_ptr: Option<FieldPtrFn>,
+    at: *const u8,
+) -> Result<u64, ErrorKind> {
     let fields = (0..kinds.len()).filter_map(|f| u8::try_from(f).ok());
     fields
         .clone()
         .filter(|&f| layout.omissible(f))
-        .map(|f| present(layout, kinds, *field_ptr, at, f))
+        .map(|f| present(layout, kinds, field_ptr, at, f))
         .try_fold(true, |earlier_present, present| {
             if present && !earlier_present {
                 Err(ErrorKind::OutOfRange)
@@ -43,18 +68,9 @@ fn open(
                 Ok(present)
             }
         })?;
-    state.pending.head(
-        Major::Array,
-        fields
-            .filter(|&f| present(layout, kinds, *field_ptr, at, f))
-            .fold(0, |len, _| len + 1),
-    );
-    push(
-        frames,
-        &mut state.depth,
-        opened(kind, at, BEFORE_FIRST, Phase::Value),
-    )
-    .map(|()| None)
+    Ok(fields
+        .filter(|&f| present(layout, kinds, field_ptr, at, f))
+        .fold(0, |len, _| len + 1))
 }
 
 pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {

@@ -496,6 +496,13 @@ impl Layout {
             .get(usize::from(index))
             .is_some_and(|field| field.omit_if_absent)
     }
+
+    /// Whether an `index` enum's variant `variant` is positional, its fields following its
+    /// discriminant in the enum's own array: an enum's layout marks it as a struct's marks an
+    /// omissible field.
+    pub(crate) fn positional(&self, variant: u8) -> bool {
+        self.omissible(variant)
+    }
 }
 
 /// The bytes of an identifier's item before its `name_at`, by its `name_len`: its initial byte, and

@@ -101,7 +101,7 @@ pub fn walk(
 }
 
 /// What a variant's map accepts: an inline struct's keys and any other, a newtype's as its payload
-/// type says, and a unit variant's none.
+/// type says, and a unit or positional variant's none.
 fn map_keys(
     variant: &Variant,
     payload: &TokenStream,
@@ -109,7 +109,7 @@ fn map_keys(
     path: &TokenStream,
 ) -> TokenStream {
     match &variant.payload {
-        Payload::Unit => quote!(__p::MapKeys::Unkeyed),
+        Payload::Unit | Payload::Positional(_) => quote!(__p::MapKeys::Unkeyed),
         Payload::Struct(_) => quote!(__p::MapKeys::Open),
         Payload::Newtype(field) if field.with_module.is_some() || field.bytes => {
             quote!(__p::MapKeys::Unkeyed)

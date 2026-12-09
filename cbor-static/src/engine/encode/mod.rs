@@ -60,7 +60,7 @@ pub use entries::ENTRIES;
 pub use entries_within::Within as EntriesWithin;
 pub use enums::EXTERNAL;
 pub(in crate::engine) use enums::payload_at;
-pub use index::INDEX;
+pub use index::{INDEX, INDEX_POSITIONAL, INDEXED, INDEXED_COUNTED};
 pub use limited::{ADMITTED, LIMITED};
 #[cfg(feature = "heapless")]
 pub use linear_map::LINEAR_MAP;

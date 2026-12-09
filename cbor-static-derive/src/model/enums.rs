@@ -32,6 +32,7 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
     cbor_tags(&form, &variants)?;
     tag_keys(&form, &variants)?;
     joined_payloads(&form, &variants)?;
+    mapped_payloads(&form, &variants)?;
     let repr = tables_or_glue(repr(item_attrs)?, &variants);
     Ok(Shape::Enum {
         offsets: offsets(attrs.offset_of_enum, repr)?,
@@ -201,7 +202,9 @@ fn joined_payloads(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
             Payload::Newtype(field) if matches!(form, EnumForm::Internal { .. }) => {
                 field.with_module.as_ref()
             }
-            Payload::Newtype(_) | Payload::Unit | Payload::Struct(_) => None,
+            Payload::Newtype(_) | Payload::Unit | Payload::Struct(_) | Payload::Positional(_) => {
+                None
+            }
         })
         .map_or(Ok(()), |module| {
             Err(syn::Error::new(
@@ -212,6 +215,24 @@ fn joined_payloads(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
         })
 }
 
+/// An internally tagged enum writes its tag as an entry of the payload's map, which a positional
+/// variant's array has no place for.
+fn mapped_payloads(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
+    match (
+        form,
+        variants
+            .iter()
+            .find(|variant| matches!(variant.payload, Payload::Positional(_))),
+    ) {
+        (EnumForm::Internal { .. }, Some(positional)) => Err(syn::Error::new(
+            positional.ident.span(),
+            "cbor-static: an internally tagged enum writes its tag into the payload's map, so its \
+             variants are not positional",
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// The tag key shares its map with an internally tagged struct variant's fields, and with an
 /// adjacently tagged enum's content key, so neither may reuse it.
 fn tag_keys(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
@@ -220,7 +241,7 @@ fn tag_keys(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
             .iter()
             .filter_map(|variant| match &variant.payload {
                 Payload::Struct(fields) => Some(fields),
-                Payload::Unit | Payload::Newtype(_) => None,
+                Payload::Unit | Payload::Newtype(_) | Payload::Positional(_) => None,
             })
             .flatten()
             .find(|field| matches!(&field.key, Key::Text(key) if key == tag))
