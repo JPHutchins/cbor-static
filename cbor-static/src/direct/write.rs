@@ -29,14 +29,20 @@ impl<'o> Writer<'o> {
     }
 
     fn put(&mut self, bytes: &[u8]) -> Result<(), ErrorKind> {
-        let out = self
+        let written = self
             .out
             .get_mut(self.at..)
-            .and_then(|rest| rest.get_mut(..bytes.len()))
-            .ok_or(ErrorKind::BufferTooSmall)?;
-        out.iter_mut().zip(bytes).for_each(|(d, s)| *d = *s);
-        self.at += bytes.len();
-        Ok(())
+            .unwrap_or_default()
+            .iter_mut()
+            .zip(bytes)
+            .map(|(d, s)| *d = *s)
+            .count();
+        self.at += written;
+        if written == bytes.len() {
+            Ok(())
+        } else {
+            Err(ErrorKind::BufferTooSmall)
+        }
     }
 
     fn string(&mut self, major: Major, payload: &[u8]) -> Result<(), ErrorKind> {
