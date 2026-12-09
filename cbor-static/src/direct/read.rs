@@ -4,15 +4,17 @@
 use crate::engine::{Input, Item, entries, item_index, utf8};
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
-use crate::schema::{Decode, Layout};
+use crate::schema::{DecKind, Decode, Layout};
 use crate::stack::INDEFINITE;
 use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major, NULL, length};
 
 const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE_INFO;
 const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
 
+/// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
     pub(super) input: Input<'de>,
+    pub(super) field: u8,
 }
 
 /// An index enum's variant, by its position: a unit variant is its discriminant alone; any other
@@ -26,11 +28,12 @@ pub enum Variant {
 /// of the container around it.
 pub struct Items {
     remaining: u64,
+    outer: u8,
 }
 
 impl<'de> Reader<'de> {
     pub(super) const fn new(input: Input<'de>) -> Self {
-        Self { input }
+        Self { input, field: 0 }
     }
 
     pub(super) fn rest(&self) -> &'de [u8] {
@@ -42,7 +45,7 @@ impl<'de> Reader<'de> {
     }
 
     pub(super) const fn field(&self) -> u8 {
-        0
+        self.field
     }
 
     /// Nothing left after the item, or else [`ErrorKind::TrailingInput`] where it ended.
@@ -59,6 +62,7 @@ impl<'de> Reader<'de> {
     #[inline(never)]
     pub(super) fn ended(&mut self) -> ErrorKind {
         self.input.take_rest();
+        self.field = 0;
         ErrorKind::UnexpectedEnd
     }
 
@@ -74,7 +78,10 @@ impl<'de> Reader<'de> {
     }
 
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        self.header()
+        match self.header()? {
+            header if header.is_break() => Err(ErrorKind::NotWellFormed),
+            header => Ok(header),
+        }
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
@@ -127,6 +134,11 @@ impl<'de> Reader<'de> {
         if self.input.rest().first() == Some(&NULL_INITIAL) {
             self.input.take_exact(1);
             Ok(None)
+        } else if const { framed(T::OPTION_DECODE) } {
+            let outer = core::mem::replace(&mut self.field, 1);
+            let value = T::direct_read(self)?;
+            self.field = outer;
+            Ok(Some(value))
         } else {
             T::direct_read(self).map(Some)
         }
@@ -168,7 +180,10 @@ impl Reader<'_> {
                 let mut items = Items::of(header, self)?;
                 match variant(layout, payloads, items.discriminant(self)?)? {
                     (_, false) => Err(ErrorKind::TypeMismatch),
-                    (index, true) => Ok(Variant::Payload(index, items)),
+                    (index, true) => {
+                        self.field = index;
+                        Ok(Variant::Payload(index, items))
+                    }
                 }
             }
             _ => Err(ErrorKind::TypeMismatch),
@@ -184,13 +199,18 @@ fn variant(layout: &Layout, payloads: &[bool], header: Header) -> Result<(u8, bo
         .ok_or(ErrorKind::UnknownVariant)
 }
 
+/// Whether the engine decodes an `Option` of this kind through a frame of its own.
+const fn framed(kind: &DecKind) -> bool {
+    matches!(kind, DecKind::Option { .. })
+}
+
 impl Items {
     /// The items `header` counts, an array's elements or a map's entries, under the container's
     /// own fields from the first.
     pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
-        let _ = reader;
         Ok(Self {
             remaining: entries(header)?,
+            outer: core::mem::replace(&mut reader.field, 0),
         })
     }
 
@@ -228,6 +248,7 @@ impl Items {
         } else {
             absent()?
         };
+        reader.field += 1;
         Ok(value)
     }
 
@@ -279,14 +300,16 @@ impl Items {
     /// end.
     #[must_use]
     pub fn fields(&mut self, reader: &mut Reader) -> Self {
-        let _ = reader;
         Self {
             remaining: core::mem::replace(&mut self.remaining, 0),
+            outer: core::mem::replace(&mut reader.field, 0),
         }
     }
 
     /// Returns to the container around it, its items all taken.
-    pub(super) fn end(self, _: &mut Reader) {}
+    pub(super) fn end(self, reader: &mut Reader) {
+        reader.field = self.outer;
+    }
 
     /// Ends the array, which holds no elements beyond its fields.
     ///

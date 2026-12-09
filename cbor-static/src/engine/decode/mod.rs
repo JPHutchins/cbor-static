@@ -87,7 +87,7 @@ pub(super) use untagged::{starts_narrow, starts_wide};
 use super::input::{Carry, Input};
 use super::skip::Skip;
 use super::text::KeyMatch;
-use super::{Fed, STRICT, StrictOps, frame_mut, push};
+use super::{Fed, STRICT, StrictOps, frame_mut, push, top_field};
 use crate::error::{Error, ErrorKind};
 use crate::schema::{DecKind, Layout};
 use crate::stack::{Depth, Frame, Phase};
@@ -234,7 +234,7 @@ pub fn feed(
     let outcome = run(state, frames, &mut input);
     state.offset += input.at;
     outcome.map_err(|kind| {
-        let error = Error::new(kind, 0, state.offset);
+        let error = Error::new(kind, top_field(frames, state.depth), state.offset);
         drop_initialized(state, frames);
         state.status = Status::Failed(error);
         error
@@ -305,6 +305,9 @@ fn value(
     let Some(header) = state.carry.header(input, state.strict)? else {
         return Ok(Flow::NeedInput);
     };
+    if header.is_break() {
+        return Err(ErrorKind::NotWellFormed);
+    }
     match state.target.kind {
         DecKind::Leaf {
             decode,
