@@ -469,7 +469,7 @@ fn not_whole(fed: Result<Fed, Error>, input: &[u8]) -> Error {
 #[doc(hidden)]
 pub mod __private {
     pub mod direct {
-        pub use crate::direct::{Items, Omittable, Reader, Slot, Value, Variant, Writer};
+        pub use crate::direct::{Items, Omittable, Reader, Value, Variant, Writer};
     }
 
     pub use crate::admits::{

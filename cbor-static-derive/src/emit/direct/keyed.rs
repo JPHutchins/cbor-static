@@ -45,13 +45,10 @@ impl Keyed<'_> {
     pub fn read(&self, ctor: &TokenStream, layout: &TokenStream) -> TokenStream {
         let deny = self.deny;
         let slot = |index: &u8| format_ident!("__v{index}");
-        let slots = self.kept().map(|(index, Field { ty, .. })| {
+        let slots = self.kept().map(|(index, _)| slot(index));
+        let arms = self.kept().map(|(index, Field { ty, .. })| {
             let slot = slot(index);
-            quote!(let mut #slot = ::core::option::Option::None::<#ty>;)
-        });
-        let table = self.kept().map(|(index, _)| {
-            let slot = slot(index);
-            quote!((#index, &mut #slot as &mut dyn __p::direct::Slot<'de>))
+            quote!(#index => #slot = ::core::option::Option::Some(__reader.value::<#ty>()?),)
         });
         let values = self.fields.iter().map(|(index, field)| {
             let value = if let Key::Skipped = field.key {
@@ -66,8 +63,13 @@ impl Keyed<'_> {
         });
         quote! {
             let mut __entries = __reader.map()?;
-            #(#slots)*
-            __entries.read::<#deny>(__reader, #layout, &mut [#(#table),*])?;
+            #(let mut #slots = ::core::option::Option::None;)*
+            while let ::core::option::Option::Some(__field) = __entries.field::<#deny>(__reader, #layout)? {
+                match __field {
+                    #(#arms)*
+                    _ => {}
+                }
+            }
             let value = #ctor { #(#values,)* };
             __entries.finish(__reader);
             ::core::result::Result::Ok(value)
