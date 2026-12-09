@@ -204,6 +204,16 @@ mod tests {
         [open.repeat(levels), vec![0x00]].concat()
     }
 
+    const INDEFINITE_LIMIT: usize = 64;
+
+    fn indefinite_inside_definite(levels: usize) -> Vec<u8> {
+        [
+            b"\x81".repeat(levels - INDEFINITE_LIMIT),
+            closed(b"\x9f", INDEFINITE_LIMIT, b"\xff"),
+        ]
+        .concat()
+    }
+
     fn closed(open: &[u8], levels: usize, close: &[u8]) -> Vec<u8> {
         [open.repeat(levels), vec![0x00], close.repeat(levels)].concat()
     }
@@ -226,6 +236,7 @@ mod tests {
             $(
                 #[test]
                 fn $name() {
+                    assert!(depth(&$input).is_some(), "agree would check nothing");
                     agree(&$input);
                 }
             )*
@@ -246,11 +257,12 @@ mod tests {
         nothing_has_no_depth: *b"", None;
         a_sequence_has_no_depth: *b"\x00\x00", None;
         an_item_cut_short_has_no_depth: *b"\x82\x00", None;
+        indefinite_arrays_nested_to_the_skip_limit_are_that_many_levels: closed(b"\x9f", INDEFINITE_LIMIT, b"\xff"), Some(INDEFINITE_LIMIT);
+        indefinite_arrays_nested_past_the_skip_limit_have_no_depth: closed(b"\x9f", INDEFINITE_LIMIT + 1, b"\xff"), None;
         a_lone_break_has_no_depth: *b"\xff", None;
         each_of_8000_arrays_is_a_level: nested(b"\x81", 8000), Some(8000);
         each_of_32000_arrays_is_a_level: nested(b"\x81", 32000), Some(32000);
         each_of_5000_maps_is_a_level: [b"\xa1\x00".repeat(5000), vec![0x00]].concat(), Some(5000);
-        each_of_64_indefinite_arrays_is_a_level: closed(b"\x9f", 64, b"\xff"), Some(64);
         each_of_5000_tag_array_pairs_is_two_levels: nested(b"\xc6\x81", 5000), Some(10000);
         a_mixed_nest_of_maps_tags_and_arrays_is_a_level_each: [b"\xa1\x00\xc6\x81".repeat(2000), vec![0x00]].concat(), Some(6000);
         an_indefinite_string_between_levels_is_no_level: [b"\x81".repeat(4000), b"\x5f\x41\x00\xff".to_vec()].concat(), Some(4000);
@@ -267,7 +279,8 @@ mod tests {
     agrees! {
         ciborium_reads_tags_nested_to_its_limit: nested(b"\xc6", CIBORIUM_DEPTH);
         ciborium_reads_arrays_nested_to_its_limit: nested(b"\x81", CIBORIUM_DEPTH);
-        ciborium_reads_indefinite_arrays_nested_to_its_limit: closed(b"\x9f", CIBORIUM_DEPTH, b"\xff");
+        ciborium_reads_indefinite_arrays_inside_definite_ones_to_its_limit: indefinite_inside_definite(CIBORIUM_DEPTH);
+        ciborium_refuses_indefinite_arrays_inside_definite_ones_one_past_its_limit: indefinite_inside_definite(CIBORIUM_DEPTH + 1);
         ciborium_refuses_tags_nested_one_past_its_limit: nested(b"\xc6", CIBORIUM_DEPTH + 1);
         ciborium_refuses_arrays_nested_one_past_its_limit: nested(b"\x81", CIBORIUM_DEPTH + 1);
         ciborium_refuses_tags_nested_far_past_its_limit: nested(b"\xc6", 4 * CIBORIUM_DEPTH);
