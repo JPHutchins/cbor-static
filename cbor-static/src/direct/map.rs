@@ -53,7 +53,7 @@ impl<'de> Reader<'de> {
         if let Some(value) = value {
             Ok(value)
         } else {
-            self.field = field;
+            let _ = field;
             absent()
         }
     }
@@ -108,7 +108,6 @@ impl Entries {
                     }
                     Some(field) => {
                         self.seen |= bit(field);
-                        reader.field = field;
                         return Ok(Some(field));
                     }
                     None => (1, None),
