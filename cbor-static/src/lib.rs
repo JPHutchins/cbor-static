@@ -378,15 +378,7 @@ pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     }
     match Encoder::new(value).resume(out)? {
         Progress::Done(written) => Ok(written),
-        Progress::NeedSpace(written) => Err(Error::new(
-            ErrorKind::BufferTooSmall,
-            0,
-            if cfg!(feature = "lean-errors") {
-                0
-            } else {
-                written
-            },
-        )),
+        Progress::NeedSpace(written) => Err(Error::new(ErrorKind::BufferTooSmall, 0, written)),
     }
 }
 

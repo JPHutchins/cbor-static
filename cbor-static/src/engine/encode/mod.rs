@@ -183,17 +183,9 @@ pub fn resume(
         if !state.pending.is_empty() {
             return Ok(Progress::NeedSpace(written));
         }
-        if !advance(state, frames).map_err(|kind| {
-            Error::new(
-                kind,
-                if cfg!(feature = "lean-errors") {
-                    0
-                } else {
-                    top_field(frames, state.depth)
-                },
-                state.offset,
-            )
-        })? {
+        if !advance(state, frames)
+            .map_err(|kind| Error::new(kind, top_field(frames, state.depth), state.offset))?
+        {
             return Ok(Progress::Done(written));
         }
     }

@@ -12,7 +12,6 @@ publish = false
 alloc = ["serde_core?/alloc"]
 embedded-io = ["dep:embedded-io"]
 heapless = ["dep:heapless"]
-lean-errors = []
 nightly = []
 serde = ["dep:serde_core"]
 std = ["alloc", "serde_core?/std"]
