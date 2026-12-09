@@ -387,10 +387,12 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
 impl Heads for Pending {
     type Written = ();
 
+    #[inline]
     fn head(&mut self, major: Major, arg: u64) {
         Self::head(self, major, arg);
     }
 
+    #[inline]
     fn float(&mut self, shortest: (u8, u64)) {
         Self::float(self, shortest);
     }
