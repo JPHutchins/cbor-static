@@ -452,13 +452,23 @@ impl Keyed<'_> {
             };
             quote!(#member: #value)
         });
+        let _ = (arms, layout);
+        let keyed = self.kept().map(|(index, Field { ty, key, .. })| {
+            let slot = slot(index);
+            let pattern = match key {
+                Key::Int(n) if *n >= 0 => { let n = n.unsigned_abs(); quote!(__p::direct::Key::Uint(#n)) }
+                Key::Int(n) => { let n = n.unsigned_abs() - 1; quote!(__p::direct::Key::Nint(#n)) }
+                _ => quote!(__p::direct::Key::Other(_)),
+            };
+            quote!(#pattern => __entries.once(__reader, #index, &mut #slot, <#ty as ::cbor_static::Decode<'de>>::direct_read)?,)
+        });
         quote! {
             let mut __entries = __reader.map()?;
             #(let mut #slots = ::core::option::Option::None;)*
-            while let ::core::option::Option::Some(__field) = __entries.field::<#deny>(__reader, #layout)? {
-                match __field {
-                    #(#arms)*
-                    _ => {}
+            while let ::core::option::Option::Some(__key) = __entries.key(__reader)? {
+                match __key {
+                    #(#keyed)*
+                    __key => __entries.unknown::<#deny>(__reader, __key)?,
                 }
             }
             let value = #ctor { #(#values,)* };

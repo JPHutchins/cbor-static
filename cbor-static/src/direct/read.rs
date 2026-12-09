@@ -435,3 +435,61 @@ impl Entries {
         reader.field = self.outer;
     }
 }
+
+/// A map key as a straight-line struct matches it: an integer, or any other item's head.
+pub enum Key {
+    Uint(u64),
+    Nint(u64),
+    Other(Header),
+}
+
+impl Entries {
+    /// The next entry's key, or `None` past the last.
+    ///
+    /// # Errors
+    /// As the engine's map struct.
+    pub fn key(&mut self, reader: &mut Reader) -> Result<Option<Key>, ErrorKind> {
+        if !self.next(reader)? {
+            return Ok(None);
+        }
+        let key = reader.item()?;
+        Ok(Some(match key.major {
+            Major::Uint => Key::Uint(key.arg),
+            Major::Nint => Key::Nint(key.arg),
+            _ => Key::Other(key),
+        }))
+    }
+
+    /// Reads field `field` into `slot`, the first time its key comes.
+    ///
+    /// # Errors
+    /// [`ErrorKind::DuplicateKey`], or as `read`.
+    pub fn once<'de, T>(
+        &self,
+        reader: &mut Reader<'de>,
+        field: u8,
+        slot: &mut Option<T>,
+        read: fn(&mut Reader<'de>) -> Result<T, ErrorKind>,
+    ) -> Result<(), ErrorKind> {
+        if slot.is_some() {
+            return Err(ErrorKind::DuplicateKey);
+        }
+        reader.field = field;
+        *slot = Some(read(reader)?);
+        Ok(())
+    }
+
+    /// An entry under `key`, which no field names: skipped, or under `DENY` refused.
+    ///
+    /// # Errors
+    /// [`ErrorKind::UnknownField`] under `DENY`, or as the engine's skip.
+    pub fn unknown<const DENY: bool>(&self, reader: &mut Reader, key: Key) -> Result<(), ErrorKind> {
+        if DENY {
+            return Err(ErrorKind::UnknownField);
+        }
+        match key {
+            Key::Uint(_) | Key::Nint(_) => reader.skip(1, None),
+            Key::Other(header) => reader.skip(2, Some(header)),
+        }
+    }
+}
