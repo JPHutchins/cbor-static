@@ -82,30 +82,22 @@ impl Header {
 impl Head {
     /// Preferred serialization (RFC 8949 §4.1) of `major` with argument `arg`.
     pub const fn new(major: Major, arg: u64) -> Self {
-        let initial = (major as u8) << 5;
-        let be = arg.to_be_bytes();
-        match arg {
-            0..24 => Self::from([initial | be[7], 0, 0, 0, 0, 0, 0, 0, 0], 1),
-            24..0x100 => Self::from([initial | 0x18, be[7], 0, 0, 0, 0, 0, 0, 0], 2),
-            0x100..0x1_0000 => Self::from([initial | 0x19, be[6], be[7], 0, 0, 0, 0, 0, 0], 3),
-            0x1_0000..0x1_0000_0000 => {
-                Self::from([initial | 0x1a, be[4], be[5], be[6], be[7], 0, 0, 0, 0], 5)
-            }
-            _ => Self::from(
-                [
-                    initial | 0x1b,
-                    be[0],
-                    be[1],
-                    be[2],
-                    be[3],
-                    be[4],
-                    be[5],
-                    be[6],
-                    be[7],
-                ],
-                9,
-            ),
+        let (info, len, shift) = match arg {
+            0..24 => (arg.to_be_bytes()[7], 1, 64),
+            24..0x100 => (0x18, 2, 56),
+            0x100..0x1_0000 => (0x19, 3, 48),
+            0x1_0000..0x1_0000_0000 => (0x1a, 5, 32),
+            _ => (0x1b, 9, 0),
+        };
+        let [b0, b1, b2, b3, b4, b5, b6, b7] = match arg.checked_shl(shift) {
+            Some(aligned) => aligned,
+            None => 0,
         }
+        .to_be_bytes();
+        Self::from(
+            [(major as u8) << 5 | info, b0, b1, b2, b3, b4, b5, b6, b7],
+            len,
+        )
     }
 
     pub const fn float((info, bits): (u8, u64)) -> Self {
