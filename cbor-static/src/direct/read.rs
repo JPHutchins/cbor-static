@@ -365,13 +365,12 @@ impl Entries {
     pub fn field<const DENY: bool>(
         &mut self,
         reader: &mut Reader,
-        layout: Option<&Layout>,
+        keys: &[Option<i64>],
     ) -> Result<Option<u8>, ErrorKind> {
-        let layout = layout.ok_or(ErrorKind::Unsupported)?;
         while self.next(reader)? {
             let key = reader.item()?;
             let (items, started) = match key.major {
-                Major::Uint | Major::Nint => match item_index(layout, key) {
+                Major::Uint | Major::Nint => match keys.iter().position(|known| known.is_some_and(|known| is(known, key))).and_then(|f| u8::try_from(f).ok()) {
                     Some(field) if self.seen & bit(field) != 0 => {
                         return Err(ErrorKind::DuplicateKey);
                     }
@@ -433,5 +432,13 @@ impl Entries {
     /// Ends the map.
     pub fn finish(self, reader: &mut Reader) {
         reader.field = self.outer;
+    }
+}
+
+fn is(known: i64, key: Header) -> bool {
+    match key.major {
+        Major::Uint => u64::try_from(known) == Ok(key.arg),
+        Major::Nint => known < 0 && known.unsigned_abs() - 1 == key.arg,
+        _ => false,
     }
 }

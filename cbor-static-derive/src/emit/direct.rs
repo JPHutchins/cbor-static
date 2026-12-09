@@ -452,10 +452,16 @@ impl Keyed<'_> {
             };
             quote!(#member: #value)
         });
+        let _ = layout;
+        let keys = self.fields.iter().map(|(_, field)| match &field.key {
+            Key::Int(n) => quote!(::core::option::Option::Some(#n)),
+            Key::Label { label, variant } => quote!(::core::option::Option::Some(#label::#variant as i64)),
+            _ => quote!(::core::option::Option::None),
+        });
         quote! {
             let mut __entries = __reader.map()?;
             #(let mut #slots = ::core::option::Option::None;)*
-            while let ::core::option::Option::Some(__field) = __entries.field::<#deny>(__reader, #layout)? {
+            while let ::core::option::Option::Some(__field) = __entries.field::<#deny>(__reader, const { &[#(#keys),*] })? {
                 match __field {
                     #(#arms)*
                     _ => {}
