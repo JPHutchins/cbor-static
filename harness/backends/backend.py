@@ -23,7 +23,7 @@ def pinned(crate: str, version: str, features: tuple[str, ...] = ()) -> str:
 
 
 def serde_dependency(*features: str) -> str:
-	return pinned("serde", "1.0.229", ("derive", *features))
+	return pinned("serde", "1.0.230", ("derive", *features))
 
 
 def serde_bytes_dependency(*features: str) -> str:
