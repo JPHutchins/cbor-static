@@ -5,7 +5,7 @@
 use crate::engine::{Input, Item, Pending, entries, utf8};
 use crate::error::{Error, ErrorKind};
 use crate::scalar::Scalar;
-use crate::schema::{Decode, Encode};
+use crate::schema::{DecKind, Decode, Encode};
 use crate::wire::{Head, Header, Major, NULL, length};
 
 const INDEFINITE: u64 = u64::MAX;
@@ -44,6 +44,12 @@ fn failed(kind: ErrorKind, field: u8, offset: usize) -> Error {
     } else {
         Error::new(kind, field, offset)
     }
+}
+
+/// Whether the engine decodes an `Option` of this kind through a frame of its own, whose field is
+/// 1 while a value follows.
+const fn framed(kind: &DecKind) -> bool {
+    matches!(kind, DecKind::Option { .. })
 }
 
 const FIELDS: bool = !cfg!(cbor_static_direct_kind) && !cfg!(cbor_static_direct_offset);
@@ -127,6 +133,11 @@ impl<'de> Reader<'de> {
     pub fn option<T: Decode<'de>>(&mut self) -> Result<Option<T>, ErrorKind> {
         if self.input.rest().first() == Some(&((Major::Simple as u8) << 5 | NULL)) {
             self.header().map(|_| None)
+        } else if FIELDS && framed(T::OPTION_DECODE) {
+            let outer = core::mem::replace(&mut self.field, 1);
+            let value = T::direct_read(self)?;
+            self.field = outer;
+            Ok(Some(value))
         } else {
             T::direct_read(self).map(Some)
         }
