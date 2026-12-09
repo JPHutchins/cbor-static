@@ -45,7 +45,8 @@ RESUME: Final = """    let chunk = black_box(64usize).max(1);
         .unwrap_or_else(|written| written)
 """
 TO_SLICE: Final = "    cbor_static::to_slice(value, out).unwrap_or(0)\n"
-DECODERS: Final = {"feed": FEED, "into": INTO, "slice": SLICE}
+MOVE: Final = INTO + "    let value = unsafe { core::ptr::read(value) };\n    let value = &value;\n"
+DECODERS: Final = {"feed": FEED, "into": INTO, "slice": SLICE, "move": MOVE}
 ENCODERS: Final = {"resume": RESUME, "slice": TO_SLICE}
 OFF: Final = ("--cfg", "cbor_static_direct_off")
 KIND: Final = ("--cfg", "cbor_static_direct_kind")
