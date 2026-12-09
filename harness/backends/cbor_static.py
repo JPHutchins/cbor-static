@@ -2,6 +2,8 @@
 forms, streamed and through the slice calls (informational).
 """
 
+import os
+import random
 import zlib
 from typing import TYPE_CHECKING, Final
 
@@ -114,8 +116,26 @@ def enum_def(repr_attr: str, form: KeyForm) -> Callable[[EnumDef], str]:
 	pub enum K { A, B(u32), C(u32, bool) }
 	"""
 	return lambda enum: (
-		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(form, enum.name)} }}\n"
+		probe_enum(enum.name)
+		if form is KeyForm.INTEGER and os.environ.get("CBOR_STATIC_ENUM_SHAPE", "keyed") != "keyed"
+		else f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(form, enum.name)} }}\n"
 	)
+
+
+def probe_enum(name: str) -> str:
+	d0, d1, d2 = random.Random(name).sample(range(24), 3)
+	x, y = divmod(zlib.crc32(name.encode()) % 552, 23)
+	y += y >= x
+	match os.environ["CBOR_STATIC_ENUM_SHAPE"]:
+		case "none":
+			return f"{DERIVE}\npub struct {name}(pub u32);\n"
+		case "unit":
+			c = "C(bool)"
+		case "positional":
+			c = "C(u32, bool)"
+		case "keyed_repr":
+			c = f"C {{ #[cbor(key = {x})] x: u32, #[cbor(key = {y})] y: bool }}"
+	return f"{DERIVE}\n#[repr(u8)]\n#[cbor(index)]\npub enum {name} {{ A = {d0}, B(u32) = {d1}, {c} = {d2} }}\n"
 
 
 def enum_form(form: KeyForm) -> str:
