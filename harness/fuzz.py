@@ -244,6 +244,7 @@ def fixture_files() -> dict[str, str]:
 		"src/lib.rs": "#![allow(dead_code)]\n\nuse serde::{Deserialize, Serialize};\n\n"
 		+ "".join(f"pub mod {shape} {{\npub mod both {{\n{both(shape)}\n}}\n}}\n\n" for shape in SHAPES)
 		+ f"pub mod forms {{\nuse super::{{Deserialize, Serialize}};\n\n{render('serde_forms.rs')}}}\n\n"
+		+ f"pub mod positional {{\n{render('fuzz_positional.rs')}}}\n\n"
 		+ "".join(each(shape) for shape in SHAPES),
 		"src/bin/seeds.rs": seeds_bin(),
 	}
