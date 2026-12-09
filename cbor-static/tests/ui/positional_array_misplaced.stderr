@@ -1,0 +1,11 @@
+error: cbor-static: `array` goes on a struct variant; a tuple variant's fields are already positional
+ --> tests/ui/positional_array_misplaced.rs:3:5
+  |
+3 |     #[cbor(array)]
+  |     ^
+
+error: cbor-static: `array` goes on a struct variant; a unit variant has no fields
+ --> tests/ui/positional_array_misplaced.rs:9:5
+  |
+9 |     #[cbor(array)]
+  |     ^

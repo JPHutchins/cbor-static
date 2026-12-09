@@ -494,3 +494,53 @@ fn encode_and_decode_derived_apart_round_trip() {
     );
     golden_contiguous(&ApartEvent::Idle, b"\xa1\x64kind\x64Idle");
 }
+
+/// A primitive-`repr` enum lays a struct variant's fields out as declared, a skipped one between
+/// them included, though the variant writes its skipped fields last.
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[repr(u8)]
+#[cbor(index)]
+enum Skipping {
+    Unit,
+    Gapped {
+        a: u8,
+        #[serde(skip)]
+        b: u32,
+        c: u16,
+    },
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+#[repr(C, u8)]
+#[cbor(index)]
+enum SkippingMirrored {
+    Unit,
+    Gapped {
+        a: u8,
+        #[serde(skip)]
+        b: u32,
+        c: u16,
+    },
+}
+
+#[test]
+fn a_skipped_field_between_others_keeps_the_in_place_offsets() {
+    golden(&Skipping::Unit, b"\x00");
+    golden(
+        &Skipping::Gapped {
+            a: 1,
+            b: 0,
+            c: 0x1234,
+        },
+        b"\x82\x01\xa2\x61a\x01\x61c\x19\x12\x34",
+    );
+    golden(&SkippingMirrored::Unit, b"\x00");
+    golden(
+        &SkippingMirrored::Gapped {
+            a: 1,
+            b: 0,
+            c: 0x1234,
+        },
+        b"\x82\x01\xa2\x61a\x01\x61c\x19\x12\x34",
+    );
+}

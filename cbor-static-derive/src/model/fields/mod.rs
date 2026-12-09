@@ -1,72 +1,18 @@
 mod flatten;
+mod variant;
 
 use proc_macro2::{Span, TokenStream};
 use quote::format_ident;
 use syn::ext::IdentExt;
 use syn::spanned::Spanned as _;
-use syn::{Attribute, Fields, FieldsUnnamed, Ident, Index, Member, Path, Type};
+use syn::{Attribute, FieldsUnnamed, Ident, Index, Member, Path, Type};
 
-use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role, VariantAttrs};
+use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role};
 use super::case::Case;
 use super::distinct;
-use super::{Bound, Fallback, Field, Key, Len, MAX_FIELDS, Payload, StructForm, Unknown, Variant};
+use super::{Bound, Fallback, Field, Key, Len, MAX_FIELDS, StructForm};
 use flatten::{REPEATED_LAST, flattened};
-
-/// A variant, named by its `rename`, else by its identifier under the enum's `rename_all`, which
-/// by default keeps it as written.
-pub fn variant(variant: &syn::Variant, rename_all: Option<Case>) -> syn::Result<Variant> {
-    let attrs = attrs::parse(&variant.attrs)?
-        .into_iter()
-        .try_fold(VariantAttrs::default(), VariantAttrs::with)?;
-    let renamed = attrs.rename.is_some();
-    let name = attrs.rename.unwrap_or_else(|| {
-        rename_all
-            .unwrap_or(Case::Pascal)
-            .variant(&variant.ident.unraw().to_string())
-    });
-    check_name(&name, variant.span())?;
-    let payload = match &variant.fields {
-        Fields::Unit => Payload::Unit,
-        Fields::Unnamed(unnamed) => match <[Field; 1]>::try_from(positional(unnamed)?) {
-            Ok([field]) => Payload::Newtype(Box::new(field)),
-            Err(_) => {
-                return Err(syn::Error::new(
-                    unnamed.span(),
-                    "cbor-static: tuple variants need exactly one field",
-                ));
-            }
-        },
-        Fields::Named(named) => Payload::Struct(fields_of(
-            named.named.iter(),
-            StructForm::Map {
-                unknown: Unknown::Skip,
-            },
-            None,
-            None,
-        )?),
-    };
-    if let Payload::Struct(fields) = &payload
-        && let Some(field) = fields
-            .iter()
-            .find(|field| matches!(field.key, Key::Flattened | Key::Other))
-    {
-        return Err(syn::Error::new(
-            field.ty.span(),
-            "cbor-static: `flatten` and `other` go on a struct's fields, not a variant's",
-        ));
-    }
-    Ok(Variant {
-        ident: variant.ident.clone(),
-        name,
-        renamed,
-        cbor_tag: attrs.cbor_tag,
-        discriminant: variant
-            .discriminant
-            .as_ref()
-            .map(|(_, discriminant)| discriminant.clone()),
-        payload,
-    })
-}
+pub use variant::variant;
 
 /// A named struct's or struct variant's fields, in their wire order: as declared, with the `skip`ped
 /// ones last, which an `array` struct needs and a map does not mind.

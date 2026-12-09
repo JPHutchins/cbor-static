@@ -4,10 +4,11 @@
 use core::mem::MaybeUninit;
 
 use super::{BEFORE_FIRST, Child, EncOps, Part, State, desc, field_addr, opened, present};
+use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
 use crate::engine::push;
 use crate::error::ErrorKind;
-use crate::schema::EncKind;
+use crate::schema::{EncKind, Layout};
 use crate::stack::{Frame, Phase};
 use crate::wire::Major;
 
@@ -28,11 +29,7 @@ fn open(
     else {
         return Err(ErrorKind::Unsupported);
     };
-    let len = (0..kinds.len())
-        .filter_map(|f| u8::try_from(f).ok())
-        .rev()
-        .find(|&f| present(layout, kinds, *field_ptr, at, f))
-        .map_or(0, |last| u64::from(last) + 1);
+    let len = written(layout, kinds, *field_ptr, at);
     state.pending.head(Major::Array, len);
     push(
         frames,
@@ -43,6 +40,25 @@ fn open(
         },
     )
     .map(|()| None)
+}
+
+/// How many elements the struct at `at` writes: every field up to the last present one.
+#[expect(
+    clippy::inline_always,
+    reason = "a caller besides open must not move open in .text"
+)]
+#[inline(always)]
+pub(super) fn written(
+    layout: &Layout,
+    kinds: &[&EncKind],
+    field_ptr: Option<FieldPtrFn>,
+    at: *const u8,
+) -> u64 {
+    (0..kinds.len())
+        .filter_map(|f| u8::try_from(f).ok())
+        .rev()
+        .find(|&f| present(layout, kinds, field_ptr, at, f))
+        .map_or(0, |last| u64::from(last) + 1)
 }
 
 pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {

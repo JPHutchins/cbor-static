@@ -115,7 +115,7 @@ pub fn untagged(
                     .skip(1)
                     .filter_map(|variant| match &variant.payload {
                         Payload::Newtype(field) => Some(&**field),
-                        Payload::Unit | Payload::Struct(_) => None,
+                        Payload::Unit | Payload::Struct(_) | Payload::Positional(_) => None,
                     }),
                 UNTAGGED_UNCHECKED,
             ),

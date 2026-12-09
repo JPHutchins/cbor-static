@@ -18,7 +18,7 @@ pub fn contiguous(shape: &Shape) -> TokenStream {
             any(variants.iter().flat_map(|variant| match &variant.payload {
                 Payload::Unit => &[],
                 Payload::Newtype(field) => core::slice::from_ref(field.as_ref()),
-                Payload::Struct(fields) => fields.as_slice(),
+                Payload::Struct(fields) | Payload::Positional(fields) => fields.as_slice(),
             }))
         }
         Shape::Struct { fields, .. } => any(fields.iter()),

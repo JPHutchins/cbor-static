@@ -9,11 +9,19 @@ use super::{Params, Placed, Trait, derives, params};
 use crate::Directions;
 use crate::model::{EnumForm, Item, Payload, Variant};
 
+/// Each variant an entry, its key and its payload: an `index` enum's positional variant has no
+/// payload apart from its key, so it makes the enum not keyed.
 fn keyed(form: &EnumForm, variants: &[Variant]) -> bool {
     matches!(form, EnumForm::External | EnumForm::Index)
-        && variants
-            .iter()
-            .all(|variant| !matches!(variant.payload, Payload::Unit))
+        && variants.iter().all(|variant| {
+            matches!(
+                (form, &variant.payload),
+                (
+                    EnumForm::External,
+                    Payload::Newtype(_) | Payload::Struct(_) | Payload::Positional(_)
+                ) | (EnumForm::Index, Payload::Newtype(_) | Payload::Struct(_))
+            )
+        })
 }
 
 /// A keyed enum's `Flat` and `Keyed` impls in each direction it derives: one entry per variant.

@@ -146,6 +146,17 @@ FEATURES: Final = (
 	Feature("`Nullable<nested>`", "nullable", "option_nested", (f"{DECODE}::nullable::NULLABLE",)),
 	Feature("integer index", "index", "enum", (f"{DECODE}::index::INDEX", f"{ENCODE}::index::INDEX")),
 	Feature(
+		"positional index variants",
+		"index_positional",
+		"index_positional_reference",
+		(
+			f"{DECODE}::index::INDEX_POSITIONAL",
+			f"{ENCODE}::index::INDEX_POSITIONAL",
+			f"{ENCODE}::index::INDEXED",
+			f"{ENCODE}::index::INDEXED_COUNTED",
+		),
+	),
+	Feature(
 		"CBOR tag",
 		"cbor_tag",
 		"enum_payloads",

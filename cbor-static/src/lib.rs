@@ -176,7 +176,8 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! Integer-indexed and CBOR-tag-discriminated enums (D-10):
+//! Integer-indexed and CBOR-tag-discriminated enums (D-10), whose positional variants'
+//! fields follow the discriminant ([`attributes::positional`]):
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -184,6 +185,7 @@
 //! enum Command {
 //!     Ping,
 //!     Set(u32),
+//!     Move(i32, i32),
 //! }
 //!
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -194,9 +196,11 @@
 //!     Maced(u32),
 //! }
 //!
-//! let mut out = [0u8; 8];
+//! let mut out = [0u8; 16];
 //! let len = cbor_static::to_slice(&(Command::Set(5), Envelope::Maced(1)), &mut out)?;
 //! assert_eq!(&out[..len], b"\x82\x82\x01\x05\xd1\x01");
+//! let len = cbor_static::to_slice(&Command::Move(1, -1), &mut out)?;
+//! assert_eq!(&out[..len], b"\x83\x02\x01\x20");
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
@@ -467,13 +471,14 @@ pub mod __private {
     pub use crate::by_keys::{holds_chosen, keyed_names, map_keys, map_variants, shadows};
     pub use crate::engine::{
         BYTEWISE, ChosenDecoding, ChosenEncoding, DECODE_ADJACENT, DECODE_ARRAY, DECODE_CBOR_TAG,
-        DECODE_COUNTED, DECODE_EXTERNAL, DECODE_INDEX, DECODE_INTERNAL, DECODE_MAP,
-        DECODE_MAP_DENY, DECODE_MAP_INT, DECODE_MAP_INT_DENY, DECODE_MAP_MIXED,
+        DECODE_COUNTED, DECODE_EXTERNAL, DECODE_INDEX, DECODE_INDEX_POSITIONAL, DECODE_INTERNAL,
+        DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT, DECODE_MAP_INT_DENY, DECODE_MAP_MIXED,
         DECODE_MAP_MIXED_DENY, DECODE_SEQUENCE, DECODE_SEQUENCE_HEADED,
         DECODE_SEQUENCE_HEADED_NARROW, DECODE_UNTAGGED, DECODE_UNTAGGED_KEYS,
         DECODE_UNTAGGED_KEYS_TAGS, DECODE_UNTAGGED_TAGS, DecodeContents, DeterministicOps,
         ENCODE_ADJACENT, ENCODE_ARRAY, ENCODE_CBOR_TAG, ENCODE_COUNTED, ENCODE_EXTERNAL,
-        ENCODE_INDEX, ENCODE_INTERNAL, ENCODE_MAP, ENCODE_SEQUENCE, ENCODE_SEQUENCE_HEADED,
+        ENCODE_INDEX, ENCODE_INDEX_POSITIONAL, ENCODE_INDEXED, ENCODE_INDEXED_COUNTED,
+        ENCODE_INTERNAL, ENCODE_MAP, ENCODE_SEQUENCE, ENCODE_SEQUENCE_HEADED,
         ENCODE_SEQUENCE_HEADED_CLAIMED, ENCODE_SEQUENCE_HEADED_CLAIMED_NARROW, ENCODE_SKIPPED,
         ENCODE_UNTAGGED, ENCODE_UNTAGGED_CLAIMED, ENCODE_UNTAGGED_CLAIMED_NARROW, EncodeContents,
         KeysEncoding, LENGTH_FIRST, MapKeys, Pending, Sequenced, WithDecode, WithDecoding,

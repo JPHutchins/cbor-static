@@ -59,7 +59,7 @@ pub use heap::{
     BOXED, BTREE_MAP, BYTES as BYTES_HEAP, Limited as HeapLimited, SEQ as SEQ_HEAP,
     SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP,
 };
-pub use index::INDEX;
+pub use index::{INDEX, INDEX_POSITIONAL};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use least::{AtLeast, Between};
 #[cfg(feature = "heapless")]

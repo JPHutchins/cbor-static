@@ -127,6 +127,8 @@ pub enum Role {
 pub struct VariantAttrs {
     pub rename: Option<String>,
     pub cbor_tag: Option<u64>,
+    /// `#[cbor(array)]`: a struct variant's fields as an `array` struct's.
+    pub array: bool,
 }
 
 impl StructAttrs {
@@ -299,6 +301,10 @@ impl VariantAttrs {
             }),
             Attr::CborTag(tag) => Ok(Self {
                 cbor_tag: Some(tag),
+                ..self
+            }),
+            Attr::Array => Ok(Self {
+                array: true,
                 ..self
             }),
             _ => Err(misplaced(attr.span, "a variant")),

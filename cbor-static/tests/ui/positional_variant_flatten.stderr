@@ -1,0 +1,5 @@
+error: cbor-static: a positional variant's fields are not flattened; a newtype variant can wrap an `array` struct that flattens them
+  --> tests/ui/positional_variant_flatten.rs:13:17
+   |
+13 |         header: Header,
+   |                 ^^^^^^
