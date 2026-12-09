@@ -228,7 +228,7 @@ mod entries {
         let ended = reader.map().and_then(|mut entries| {
             while let Some(field) = entries.field::<DENY>(&mut reader, Some(&LAYOUT))? {
                 assert_eq!(reader.field(), field);
-                named[count] = (field, reader.value::<u8>()?);
+                named[count] = (field, reader.scalar::<u8>()?);
                 count += 1;
             }
             entries.finish(&mut reader);
@@ -283,7 +283,7 @@ mod entries {
             entries.field::<false>(&mut reader, Some(&LAYOUT)),
             Ok(Some(2))
         );
-        assert_eq!(reader.value::<u8>(), Ok(0));
+        assert_eq!(reader.scalar::<u8>(), Ok(0));
         assert_eq!(entries.field::<false>(&mut reader, Some(&LAYOUT)), Ok(None));
         entries.finish(&mut reader);
         assert_eq!(reader.field(), 0);

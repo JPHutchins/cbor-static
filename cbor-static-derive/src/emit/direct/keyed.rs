@@ -45,10 +45,13 @@ impl Keyed<'_> {
     pub fn read(&self, ctor: &TokenStream, layout: &TokenStream) -> TokenStream {
         let deny = self.deny;
         let slot = |index: &u8| format_ident!("__v{index}");
-        let slots = self.kept().map(|(index, _)| slot(index));
-        let arms = self.kept().map(|(index, Field { ty, .. })| {
+        let slots = self.kept().map(|(index, Field { ty, .. })| {
             let slot = slot(index);
-            quote!(#index => #slot = ::core::option::Option::Some(__reader.value::<#ty>()?),)
+            quote!(let mut #slot = ::core::option::Option::None::<#ty>;)
+        });
+        let table = self.kept().map(|(index, _)| {
+            let slot = slot(index);
+            quote!((#index, &mut #slot as &mut dyn __p::direct::Slot<'de>))
         });
         let values = self.fields.iter().map(|(index, field)| {
             let value = if let Key::Skipped = field.key {
@@ -63,13 +66,8 @@ impl Keyed<'_> {
         });
         quote! {
             let mut __entries = __reader.map()?;
-            #(let mut #slots = ::core::option::Option::None;)*
-            while let ::core::option::Option::Some(__field) = __entries.field::<#deny>(__reader, #layout)? {
-                match __field {
-                    #(#arms)*
-                    _ => {}
-                }
-            }
+            #(#slots)*
+            __entries.read::<#deny>(__reader, #layout, &mut [#(#table),*])?;
             let value = #ctor { #(#values,)* };
             __entries.finish(__reader);
             ::core::result::Result::Ok(value)
@@ -79,31 +77,13 @@ impl Keyed<'_> {
     /// Writes the map, whose keys `layout` holds, with an entry per kept field, each reached by its
     /// expression in `values`, except an absent one that `skip_serializing_if` omits.
     pub fn write(&self, values: &[TokenStream], layout: &TokenStream) -> TokenStream {
-        let kept: Vec<_> = self.kept().collect();
-        let fixed = kept
-            .iter()
-            .filter(|(_, field)| !field.omit_if_absent)
-            .count();
-        let omitted = kept
-            .iter()
-            .zip(values)
-            .filter(|((_, field), _)| field.omit_if_absent)
-            .map(|(_, value)| quote!(+ usize::from(!::cbor_static::Encode::direct_absent(#value))));
-        let writes = kept.iter().zip(values).map(|((index, field), value)| {
-            let write = quote! {
-                writer.key(#layout, #index)?;
-                ::cbor_static::Encode::direct_write(#value, writer)?;
-            };
+        let entries = self.kept().zip(values).map(|((index, field), value)| {
             if field.omit_if_absent {
-                quote!(if !::cbor_static::Encode::direct_absent(#value) { #write })
+                quote!((#index, &__p::direct::Omittable(#value) as &dyn __p::direct::Value))
             } else {
-                write
+                quote!((#index, #value as &dyn __p::direct::Value))
             }
         });
-        quote! {
-            writer.map(#fixed #(#omitted)*)?;
-            #(#writes)*
-            ::core::result::Result::Ok(())
-        }
+        quote!(writer.entries(#layout, &[#(#entries),*]))
     }
 }
