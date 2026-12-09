@@ -30,7 +30,7 @@ where
 }
 
 fn roundtrip_slice<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: &'a [u8], out: &mut [u8]) -> usize {
-    match cbor_static::from_slice::<T>(input).map(|value| cbor_static::to_slice(&value, out).unwrap_or(0)) {
+    match cbor_static::from_slice::<T>(input).and_then(|value| cbor_static::to_slice(&value, out)) {
         Ok(written) => written,
         Err(error) => {
             black_box(error);
