@@ -11,7 +11,7 @@ pub use read::{Items, Reader, Variant};
 pub use write::Writer;
 
 use crate::engine::Input;
-use crate::error::Error;
+use crate::error::{Error, ErrorKind};
 use crate::schema::{Decode, Encode};
 
 /// # Errors
@@ -19,8 +19,17 @@ use crate::schema::{Decode, Encode};
 pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
     let mut reader = Reader::new(Input::new(input));
     match T::direct_read(&mut reader) {
-        Ok(value) => reader.whole().map(|()| value),
-        Err(kind) => Err(reader.failed(kind)),
+        Ok(_) if !reader.rest().is_empty() => {
+            Err(Error::new(ErrorKind::TrailingInput, 0, reader.offset()))
+        }
+        Ok(value) => Ok(value),
+        Err(ErrorKind::UnexpectedEnd) => Err(Error::new(ErrorKind::UnexpectedEnd, 0, input.len())),
+        Err(ErrorKind::NeedContiguous) => Err(Error::new(
+            ErrorKind::UnexpectedEnd,
+            reader.field(),
+            reader.offset(),
+        )),
+        Err(kind) => Err(Error::new(kind, reader.field(), reader.offset())),
     }
 }
 
