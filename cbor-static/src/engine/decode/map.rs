@@ -15,7 +15,7 @@ use crate::engine::text::KeyMatch;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Layout};
 use crate::stack::{Frame, Phase};
-use crate::wire::{Header, Major, parse};
+use crate::wire::{Head, Header, Major, parse};
 
 pub static MAP: DecOps = ops::<true, false, false, false>();
 pub static MAP_INT: DecOps = ops::<false, true, false, false>();
@@ -172,11 +172,11 @@ pub(super) fn heads(layout: &Layout) -> u64 {
 
 /// The entry whose pre-encoded head has `header`'s major type and argument, in any encoding.
 pub(crate) fn item_index(layout: &Layout, header: Header) -> Option<u8> {
+    let preferred = Head::new(header.major, header.arg);
     (0..layout.fields.len())
         .filter_map(|index| u8::try_from(index).ok())
         .find(|&index| {
-            head(layout, index)
-                .is_some_and(|item| (item.major, item.arg) == (header.major, header.arg))
+            header.major != Major::Text && layout.name_item(index) == preferred.as_bytes()
         })
 }
 
