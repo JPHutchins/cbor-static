@@ -172,6 +172,10 @@ macro_rules! scalar {
 				encode: enc_option::<$ty>,
 				absent: Some(absent_option::<$ty>),
 			};
+			const DIRECT_ENCODE: bool = true;
+			fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
+				writer.scalar(*self)
+			}
 		}
 
 		#[allow(unsafe_code)]
@@ -189,6 +193,10 @@ macro_rules! scalar {
 			const LEAD: Lead = <$ty as Scalar>::LEAD;
 			const CONTIGUOUS: bool = Self::DECODE.takes_payload();
 			const NESTED_DECODERS: usize = 0;
+			const DIRECT_DECODE: bool = true;
+			fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
+				reader.scalar()
+			}
 		}
 	)+};
 }
@@ -256,10 +264,18 @@ unsafe impl Encode for &str {
     const ENCODE: &'static EncKind = &ENC_STR;
     type Stack = ();
     const MAX_DEPTH: usize = 0;
+    const DIRECT_ENCODE: bool = true;
+    fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
+        writer.str(self)
+    }
 }
 
 #[allow(unsafe_code)]
 unsafe impl<'de: 'a, 'a> Decode<'de> for &'a str {
+    const DIRECT_DECODE: bool = true;
+    fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
+        reader.str()
+    }
     const DECODE: &'static DecKind = &DEC_STR;
     type Stack = ();
     const MAX_DEPTH: usize = 0;
@@ -293,10 +309,18 @@ unsafe impl Encode for &[u8] {
     const ENCODE: &'static EncKind = &ENC_BYTES;
     type Stack = ();
     const MAX_DEPTH: usize = 0;
+    const DIRECT_ENCODE: bool = true;
+    fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
+        writer.bytes(self)
+    }
 }
 
 #[allow(unsafe_code)]
 unsafe impl<'de: 'a, 'a> Decode<'de> for &'a [u8] {
+    const DIRECT_DECODE: bool = true;
+    fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
+        reader.bytes()
+    }
     const DECODE: &'static DecKind = &DEC_BYTES;
     type Stack = ();
     const MAX_DEPTH: usize = 0;
@@ -314,6 +338,13 @@ unsafe impl<T: Encode> Encode for Option<T> {
     const WRAPPED_ENCODE: &'static EncKind = WrappedOptionEncoding::<T>::ENCODE;
     const ORDER: Order = T::ORDER;
     const CHOICE: Option<Choice<EncKind>> = Choice::optional(T::CHOICE);
+    const DIRECT_ENCODE: bool = T::DIRECT_ENCODE;
+    fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
+        writer.option(self.as_ref())
+    }
+    fn direct_absent(&self) -> bool {
+        self.is_none()
+    }
 }
 
 #[allow(unsafe_code)]
@@ -327,4 +358,11 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
     const CONTIGUOUS: bool = T::CONTIGUOUS;
     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
     const CHOICE: Option<Choice<DecKind>> = Choice::optional(T::CHOICE);
+    const DIRECT_DECODE: bool = T::DIRECT_DECODE;
+    fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
+        reader.option()
+    }
+    fn direct_absent() -> Result<Self, ErrorKind> {
+        Ok(None)
+    }
 }

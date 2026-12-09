@@ -29,8 +29,8 @@ use crate::schema::Decode;
 /// # Errors
 /// As [`crate::decode_into`].
 pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
-    if let Some(value) = T::from_slice_direct(input) {
-        return value;
+    if T::DIRECT_DECODE {
+        return crate::direct::from_slice(input);
     }
     by_value(
         |slot| crate::decode_into(input, slot).map(|value| (value, ())),

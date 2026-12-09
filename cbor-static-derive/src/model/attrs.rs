@@ -44,8 +44,6 @@ pub enum Attr {
     Bound(Box<Bound>),
     /// `max_encoded_len`: the item implements `MaxEncodedLen` (#5 Q2).
     MaxEncodedLen,
-    /// `direct`: the derive overrides the slice hooks (spike for #99).
-    Direct,
     /// `with = module`: the module's `encode` and `decode` write and read the field (#5 Q19).
     With(Path),
 }
@@ -168,7 +166,7 @@ impl StructAttrs {
                 order: Some(ordered(self.order, mode, attr.span)?),
                 ..self
             }),
-            Attr::MaxEncodedLen | Attr::Direct => Ok(self),
+            Attr::MaxEncodedLen => Ok(self),
             _ => Err(misplaced(attr.span, "a struct")),
         }
     }
@@ -224,7 +222,7 @@ impl EnumAttrs {
                 order: Some(ordered(self.order, mode, attr.span)?),
                 ..self
             }),
-            Attr::MaxEncodedLen | Attr::Direct => Ok(self),
+            Attr::MaxEncodedLen => Ok(self),
             _ => Err(misplaced(attr.span, "an enum")),
         }
     }
@@ -394,7 +392,6 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                     ("range", true) => bound(Bound::Range(range(&meta)?)),
                     ("literal", true) => bound(Bound::Literal(meta.value()?.parse()?)),
                     ("max_encoded_len", true) => Attr::MaxEncodedLen,
-                    ("direct", true) => Attr::Direct,
                     ("with", true) => Attr::With(meta.value()?.parse::<Path>()?),
                     ("with", false) => {
                         if meta.value()?.parse::<LitStr>()?.value() != "serde_bytes" {

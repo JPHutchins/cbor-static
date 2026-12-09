@@ -375,8 +375,8 @@ pub use wrapped::Wrapped;
 /// [`ErrorKind::OutOfRange`] when one is shorter than its `#[cbor(min_len = M)]` or outside its
 /// `range` or `literal`.
 pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
-    if let Some(written) = value.to_slice_direct(out) {
-        return written;
+    if T::DIRECT_ENCODE {
+        return direct::to_slice(value, out);
     }
     match Encoder::new(value).resume(out)? {
         Progress::Done(written) => Ok(written),

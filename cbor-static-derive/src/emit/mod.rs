@@ -3,6 +3,7 @@ mod by_keys;
 mod choice;
 mod claims;
 mod contiguous;
+mod direct;
 mod enums;
 mod flatten;
 mod forms;
@@ -151,11 +152,7 @@ fn impls(
                     }
                 };
             }
-            let direct_encode = item.direct.then(|| quote! {
-                fn to_slice_direct(&self, out: &mut [u8]) -> ::core::option::Option<::core::result::Result<usize, ::cbor_static::Error>> {
-                    ::core::option::Option::Some(__p::direct::hooked_to_slice(self, out))
-                }
-            });
+            let direct_encode = direct::encode(item);
             quote! {
                 #[automatically_derived]
                 unsafe impl #generics ::cbor_static::Encode for #ty #bounds {
@@ -195,11 +192,7 @@ fn impls(
                 };
             }
             let contiguous = contiguous::contiguous(&item.shape);
-            let direct_decode = item.direct.then(|| quote! {
-                fn from_slice_direct(input: &'de [u8]) -> ::core::option::Option<::core::result::Result<Self, ::cbor_static::Error>> {
-                    ::core::option::Option::Some(__p::direct::hooked_from_slice(input))
-                }
-            });
+            let direct_decode = direct::decode(item);
             let denies = by_keys::denies(&item.shape);
             quote! {
                 #[automatically_derived]

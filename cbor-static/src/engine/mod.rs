@@ -120,6 +120,7 @@ pub(crate) use heap::{
     zeroed,
 };
 pub(crate) use indefinite::IndefiniteEncoder;
+pub(crate) use decode::array_entries as entries;
 pub(crate) use input::Input;
 pub use leaf::ENC_SKIPPED as ENCODE_SKIPPED;
 pub(crate) use leaf::{
@@ -147,7 +148,8 @@ pub(crate) use sequence::no_items;
 pub use sequence::{DecodeContents, EncodeContents, SequenceDecode, SequenceEncode, Sequenced};
 pub(crate) use sequence::{sequenced, sequenced_slot};
 pub(crate) use skip::Skip;
-pub(crate) use skip::{item_len, rest_len};
+#[cfg(any(test, feature = "serde"))]
+pub(crate) use skip::item_len;
 pub use storage::{as_slice, filled, gathered, get, set};
 use strict::STRICT;
 pub(crate) use strict::StrictOps;
