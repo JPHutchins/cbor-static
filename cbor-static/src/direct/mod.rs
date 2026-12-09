@@ -6,7 +6,7 @@
 mod read;
 mod write;
 
-pub use read::{Entries, Items, Key, Reader, Variant};
+pub use read::{Entries, Items, Reader, Variant};
 pub use write::Writer;
 
 use crate::engine::Input;
