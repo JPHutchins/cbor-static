@@ -115,7 +115,8 @@ impl<'de> Reader<'de> {
     /// As `T`'s.
     pub fn option<T: Decode<'de>>(&mut self) -> Result<Option<T>, ErrorKind> {
         if self.input.rest().first() == Some(&NULL_INITIAL) {
-            self.header().map(|_| None)
+            self.input.take_exact(1);
+            Ok(None)
         } else if const { framed(T::OPTION_DECODE) } {
             let outer = core::mem::replace(&mut self.field, 1);
             let value = T::direct_read(self)?;
@@ -200,10 +201,11 @@ impl Items {
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),
-            (INDEFINITE, Some(&BREAK)) => reader.header().map(|_| {
+            (INDEFINITE, Some(&BREAK)) => {
+                reader.input.take_exact(1);
                 self.remaining = 0;
-                false
-            }),
+                Ok(false)
+            }
             (INDEFINITE, None) => Err(ErrorKind::UnexpectedEnd),
             (INDEFINITE, Some(_)) => Ok(true),
             (_, _) => {
