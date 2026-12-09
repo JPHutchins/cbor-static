@@ -5,10 +5,12 @@ use core::mem::MaybeUninit;
 
 use rstest::rstest;
 
-use super::{Reader, from_slice, to_slice};
+use super::{Reader, Writer, from_slice, to_slice};
 use crate::engine::Input;
 use crate::error::{Error, ErrorKind};
+use crate::scalar::Heads;
 use crate::schema::{Decode, Encode};
+use crate::wire::{Head, Major};
 use crate::{Encoder, Progress};
 
 fn decoded<'de, T: Decode<'de> + Debug + PartialEq>(input: &'de [u8], expected: &Result<T, Error>) {
@@ -58,6 +60,63 @@ fn error<T>(kind: ErrorKind, field: u8, offset: usize) -> Result<T, Error> {
 #[case::single_as_half(1.5_f32, b"\xf9\x3e\x00".as_slice())]
 fn a_scalar_writes_the_head_the_engine_writes<T: Encode>(#[case] value: T, #[case] wire: &[u8]) {
     encoded(&value, wire.len(), (Ok(wire.len()), wire));
+}
+
+/// A head of `major` with argument `arg`, written as an array's or a map's own call writes it, or
+/// else as a scalar's: the engine's preferred head, whose additional information `argument` begins
+/// with.
+#[rstest]
+#[case::zero(0, b"\x00".as_slice())]
+#[case::in_the_initial_byte(23, b"\x17".as_slice())]
+#[case::one_byte(24, b"\x18\x18".as_slice())]
+#[case::one_byte_max(0xff, b"\x18\xff".as_slice())]
+#[case::two_bytes(0x100, b"\x19\x01\x00".as_slice())]
+#[case::two_bytes_max(0xffff, b"\x19\xff\xff".as_slice())]
+#[case::four_bytes(0x1_0000, b"\x1a\x00\x01\x00\x00".as_slice())]
+#[case::four_bytes_max(0xffff_ffff, b"\x1a\xff\xff\xff\xff".as_slice())]
+#[case::eight_bytes(0x1_0000_0000, b"\x1b\x00\x00\x00\x01\x00\x00\x00\x00".as_slice())]
+fn a_head_is_the_engines_for_every_major_at_every_argument_width(
+    #[values(
+        Major::Uint,
+        Major::Nint,
+        Major::Bytes,
+        Major::Text,
+        Major::Array,
+        Major::Map
+    )]
+    major: Major,
+    #[case] arg: u64,
+    #[case] argument: &[u8],
+) {
+    let mut out = [0xaa; 9];
+    let mut writer = Writer::new(&mut out);
+    let len = usize::try_from(arg).expect("a 64-bit host");
+    let written = match major {
+        Major::Array => writer.array(len),
+        Major::Map => writer.map(len),
+        _ => Heads::head(&mut writer, major, arg),
+    };
+    let end = writer.written();
+    assert_eq!(written, Ok(()));
+    assert_eq!(&out[..end], Head::new(major, arg).as_bytes());
+    assert_eq!(
+        (out[0], &out[1..end]),
+        ((major as u8) << 5 | argument[0], &argument[1..])
+    );
+}
+
+#[test]
+fn a_head_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
+    let mut out = [0xaa; 2];
+    let mut writer = Writer::new(&mut out);
+    assert_eq!(writer.array(0x100), Err(ErrorKind::BufferTooSmall));
+    let end = writer.written();
+    let expected: (usize, [u8; 2]) = if cfg!(cbor_static_oneshot) {
+        (0, [0xaa, 0xaa])
+    } else {
+        (2, [0x99, 0x01])
+    };
+    assert_eq!((end, out), expected);
 }
 
 #[test]
