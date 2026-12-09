@@ -22,7 +22,7 @@ pub static DEC_STR: DecKind = DecKind::Leaf {
     decode: dec_str,
     default: None,
     drop: None,
-    payload: Payload::Text,
+    payload: Payload::Taken,
 };
 pub static ENC_BYTES: EncKind = EncKind::Leaf {
     encode: enc_bytes,
@@ -32,7 +32,7 @@ pub static DEC_BYTES: DecKind = DecKind::Leaf {
     decode: dec_bytes,
     default: None,
     drop: None,
-    payload: Payload::Bytes,
+    payload: Payload::Taken,
 };
 /// A `skip`ped field (#13 Q31), which is never written: its encoding is always absent.
 pub static ENC_SKIPPED: EncKind = EncKind::Leaf {
