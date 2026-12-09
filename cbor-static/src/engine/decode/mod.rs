@@ -234,7 +234,12 @@ pub fn feed(
     let outcome = run(state, frames, &mut input);
     state.offset += input.at;
     outcome.map_err(|kind| {
-        let error = Error::new(kind, top_field(frames, state.depth), state.offset);
+        let field = if cfg!(feature = "lean-errors") {
+            0
+        } else {
+            top_field(frames, state.depth)
+        };
+        let error = Error::new(kind, field, state.offset);
         drop_initialized(state, frames);
         state.status = Status::Failed(error);
         error
@@ -305,6 +310,7 @@ fn value(
     let Some(header) = state.carry.header(input, state.strict)? else {
         return Ok(Flow::NeedInput);
     };
+    #[cfg(not(feature = "lean-errors"))]
     if header.is_break() {
         return Err(ErrorKind::NotWellFormed);
     }

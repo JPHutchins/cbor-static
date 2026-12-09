@@ -60,6 +60,12 @@ impl<'de> Reader<'de> {
         }
     }
 
+    #[cfg(feature = "lean-errors")]
+    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
+        self.header()
+    }
+
+    #[cfg(not(feature = "lean-errors"))]
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         match self.header()? {
             header if header.is_break() => Err(ErrorKind::NotWellFormed),
@@ -229,7 +235,9 @@ impl Items {
         } else {
             absent()?
         };
-        reader.field += 1;
+        if !cfg!(feature = "lean-errors") {
+            reader.field += 1;
+        }
         Ok(value)
     }
 
