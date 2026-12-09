@@ -85,7 +85,7 @@ impl F16 {
 impl Scalar for F16 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         Encoded::Float((float::HALF, self.0.into()))
     }
 
@@ -101,8 +101,8 @@ impl Scalar for F16 {
 impl Scalar for f16 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self) -> Encoded {
-        F16(self.to_bits()).encode()
+    fn encoded(self) -> Encoded {
+        F16(self.to_bits()).encoded()
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {

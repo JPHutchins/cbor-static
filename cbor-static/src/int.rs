@@ -145,7 +145,7 @@ impl TryFrom<i128> for Int {
 impl Scalar for Int {
     const LEAD: Lead = Lead::UINT.union(Lead::NINT);
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         match self {
             Self::Unsigned(n) => Encoded::Head(Major::Uint, n),
             Self::Negative(n) => Encoded::Head(Major::Nint, n),

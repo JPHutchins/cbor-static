@@ -105,7 +105,7 @@ pub enum TooDeep {}
 impl Scalar for TooDeep {
     const LEAD: Lead = Lead::ANY;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         match self {}
     }
 

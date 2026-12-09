@@ -38,6 +38,11 @@ impl Pending {
         self.bytes(Head::new(major, arg).as_bytes());
     }
 
+    #[expect(
+        clippy::inline_always,
+        reason = "each scalar's arm folds at compile time, or every firmware links the float arm"
+    )]
+    #[inline(always)]
     pub fn scalar(&mut self, value: Encoded) {
         match value {
             Encoded::Head(major, arg) => self.head(major, arg),

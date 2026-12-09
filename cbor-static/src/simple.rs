@@ -105,7 +105,7 @@ const fn is_simple(value: u8) -> bool {
 impl Scalar for Undefined {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         Encoded::Head(Major::Simple, UNDEFINED.into())
     }
 
@@ -121,7 +121,7 @@ impl Scalar for Undefined {
 impl Scalar for Simple {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         Encoded::Head(Major::Simple, self.0.into())
     }
 

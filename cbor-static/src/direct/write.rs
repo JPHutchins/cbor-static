@@ -56,7 +56,7 @@ impl<'o> Writer<'o> {
     /// [`ErrorKind::BufferTooSmall`].
     #[inline(never)]
     pub fn scalar<T: Scalar>(&mut self, value: T) -> Result<(), ErrorKind> {
-        self.item(value.encode().head().as_bytes(), &[])
+        self.item(value.encoded().head().as_bytes(), &[])
     }
 
     /// # Errors

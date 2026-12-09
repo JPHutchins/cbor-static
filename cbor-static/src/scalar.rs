@@ -3,9 +3,9 @@
 
 use crate::direct::{Reader, Writer};
 use crate::engine::{
-    DEC_BYTES, DEC_CHAR, DEC_STR, ENC_BYTES, ENC_CHAR, ENC_STR, Item, WrappedOptionDecoding,
-    WrappedOptionEncoding, absent_option, dec_i128, dec_option, dec_scalar, dec_u128, enc_i128,
-    enc_option, enc_scalar, enc_u128, none,
+    DEC_BYTES, DEC_CHAR, DEC_STR, ENC_BYTES, ENC_CHAR, ENC_STR, Item, Pending,
+    WrappedOptionDecoding, WrappedOptionEncoding, absent_option, dec_i128, dec_option, dec_scalar,
+    dec_u128, enc_i128, enc_option, enc_scalar, enc_u128, none,
 };
 use crate::error::ErrorKind;
 use crate::half::F16;
@@ -29,7 +29,11 @@ pub trait Scalar: Copy + 'static {
 
     const LEAD: Lead;
 
-    fn encode(self) -> Encoded;
+    fn encoded(self) -> Encoded;
+
+    fn encode(self, out: &mut Pending) {
+        out.scalar(self.encoded());
+    }
 
     /// # Errors
     /// A type or range mismatch.
@@ -47,6 +51,11 @@ pub enum Encoded {
 impl Encoded {
     /// Its preferred serialization (RFC 8949 §4.1).
     #[must_use]
+    #[expect(
+        clippy::inline_always,
+        reason = "each scalar's arm folds at compile time, or every firmware links the float arm"
+    )]
+    #[inline(always)]
     pub const fn head(self) -> Head {
         match self {
             Self::Head(major, arg) => Head::new(major, arg),
@@ -62,7 +71,7 @@ macro_rules! unsigned {
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT;
 
-			fn encode(self) -> Encoded {
+			fn encoded(self) -> Encoded {
 				Encoded::Head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX))
 			}
 
@@ -79,7 +88,7 @@ macro_rules! signed {
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT.union(Lead::NINT);
 
-			fn encode(self) -> Encoded {
+			fn encoded(self) -> Encoded {
 				match i64::try_from(self).unwrap_or(i64::MIN) {
 					value @ 0.. => Encoded::Head(Major::Uint, value.cast_unsigned()),
 					value => Encoded::Head(Major::Nint, (!value).cast_unsigned()),
@@ -100,7 +109,7 @@ signed!(i8, i16, i32, i64, isize);
 impl Scalar for () {
     const LEAD: Lead = Lead::NULL;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         Encoded::Head(Major::Simple, NULL.into())
     }
 
@@ -115,7 +124,7 @@ impl Scalar for () {
 impl Scalar for bool {
     const LEAD: Lead = Lead::BOOL;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         Encoded::Head(Major::Simple, if self { TRUE } else { FALSE }.into())
     }
 
@@ -131,7 +140,7 @@ impl Scalar for bool {
 impl Scalar for f64 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         Encoded::Float(float::shortest(self.to_bits()))
     }
 
@@ -143,7 +152,7 @@ impl Scalar for f64 {
 impl Scalar for f32 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self) -> Encoded {
+    fn encoded(self) -> Encoded {
         Encoded::Float(float::shortest(float::from_single(self.to_bits())))
     }
 
