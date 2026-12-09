@@ -1,0 +1,22 @@
+[package]
+name = "cs-conformance-key-n1"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+cbor-static = { path = "/home/jp/repos/cbor-static-44a-spike/cbor-static", default-features = false }
+cbor-static-conformance = { path = "/home/jp/repos/cbor-static-44a-spike/cbor-static-conformance" }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.release-s]
+inherits = "release"
+opt-level = "s"
+
+[workspace]

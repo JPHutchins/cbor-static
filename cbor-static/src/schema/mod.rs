@@ -117,6 +117,11 @@ let _ = cbor_static::to_slice(&LinearMap::<K6, u8, 1>::new(), &mut [0u8; 8]);
 )]
 #[allow(unsafe_code)]
 pub unsafe trait Encode: Sized {
+    /// The direct path's encoding, for a type the derive gives one (spike for #99).
+    #[doc(hidden)]
+    fn to_slice_direct(&self, _out: &mut [u8]) -> Option<Result<usize, crate::Error>> {
+        None
+    }
     #[doc(hidden)]
     const ENCODE: &'static EncKind;
     #[doc(hidden)]
@@ -264,6 +269,11 @@ pub unsafe trait Encode: Sized {
 /// ```
 #[allow(unsafe_code)]
 pub unsafe trait Decode<'de>: Sized {
+    /// The direct path's decoding, for a type the derive gives one (spike for #99).
+    #[doc(hidden)]
+    fn from_slice_direct(_input: &'de [u8]) -> Option<Result<Self, crate::Error>> {
+        None
+    }
     #[doc(hidden)]
     const DECODE: &'static DecKind;
     #[doc(hidden)]

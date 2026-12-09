@@ -284,6 +284,8 @@ mod bounded;
 mod bounded_len;
 mod by_keys;
 mod containers;
+#[doc(hidden)]
+pub mod direct;
 pub mod deterministic;
 #[cfg(feature = "embedded-io")]
 pub mod embedded_io;
@@ -373,6 +375,9 @@ pub use wrapped::Wrapped;
 /// [`ErrorKind::OutOfRange`] when one is shorter than its `#[cbor(min_len = M)]` or outside its
 /// `range` or `literal`.
 pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
+    if let Some(written) = value.to_slice_direct(out) {
+        return written;
+    }
     match Encoder::new(value).resume(out)? {
         Progress::Done(written) => Ok(written),
         Progress::NeedSpace(written) => Err(Error::new(ErrorKind::BufferTooSmall, 0, written)),
@@ -498,6 +503,7 @@ pub mod __private {
         AtLeast, AtLeastBytes, AtLeastDecode, encode_at_least, encode_between,
     };
     pub use crate::resumable::resumable;
+    pub use crate::direct;
     pub use crate::schema::{
         ArrayForm, Assemble, Choice, Concat, DecKind, DecVariant, Decoding, EncKind, Encoding,
         EnumGlue, FieldLayout, Flat, Keyed, Layout, MakeDefault, MapForm, Order, Other, Run,

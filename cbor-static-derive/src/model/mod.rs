@@ -26,6 +26,8 @@ pub struct Item {
     pub shape: Shape,
     /// `#[cbor(max_encoded_len)]`: whether the item implements `MaxEncodedLen` (#5 Q2).
     pub max_encoded_len: bool,
+    /// `#[cbor(direct)]` (spike for #99).
+    pub direct: bool,
 }
 
 /// The wire shape of a struct follows serde (D-08): a unit struct is `null`, a newtype struct its
@@ -272,6 +274,9 @@ impl Item {
             max_encoded_len: attrs::parse(&ast.attrs)?
                 .iter()
                 .any(|attr| matches!(attr.value, attrs::Attr::MaxEncodedLen)),
+            direct: attrs::parse(&ast.attrs)?
+                .iter()
+                .any(|attr| matches!(attr.value, attrs::Attr::Direct)),
         })
     }
 }

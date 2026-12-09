@@ -1,0 +1,87 @@
+#![no_std]
+#![no_main]
+#![allow(dead_code)]
+
+use core::hint::black_box;
+
+fn roundtrip<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: &'a [u8], out: &mut [u8]) -> usize {
+    exchange::<T, _>(input, out, |slot| cbor_static::Decoder::new(slot))
+}
+
+fn roundtrip_strict<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: &'a [u8], out: &mut [u8]) -> usize {
+    exchange::<T, _>(input, out, |slot| cbor_static::Decoder::new_strict(slot))
+}
+
+fn exchange<'a, T, F>(input: &'a [u8], out: &mut [u8], decoder: F) -> usize
+where
+    T: cbor_static::Decode<'a> + cbor_static::Encode,
+    F: for<'s> FnOnce(&'s mut core::mem::MaybeUninit<T>) -> cbor_static::Decoder<'a, 's, T>,
+{
+    let chunk = black_box(64usize).max(1);
+    let mut slot = core::mem::MaybeUninit::<T>::uninit();
+    let mut decoder = decoder(&mut slot);
+    let _ = input.chunks(chunk).try_for_each(|piece| match decoder.feed(piece) {
+        Ok(cbor_static::Fed::NeedInput) => Ok(()),
+        _ => Err(()),
+    });
+    let Ok(value) = decoder.finish() else { return 0 };
+    let mut encoder = cbor_static::Encoder::new(&*value);
+    out.chunks_mut(chunk)
+        .try_fold(0, |written, piece| match encoder.resume(piece) {
+            Ok(cbor_static::Progress::NeedSpace(n)) => Ok(written + n),
+            Ok(cbor_static::Progress::Done(n)) => Err(written + n),
+            Err(_) => Err(0),
+        })
+        .unwrap_or_else(|written| written)
+}
+
+fn decode_only<'a, T: cbor_static::Decode<'a>>(input: &'a [u8], _: &mut [u8]) -> usize {
+    let chunk = black_box(64usize).max(1);
+    let mut slot = core::mem::MaybeUninit::<T>::uninit();
+    let mut decoder = cbor_static::Decoder::new(&mut slot);
+    let _ = input.chunks(chunk).try_for_each(|piece| match decoder.feed(piece) {
+        Ok(cbor_static::Fed::NeedInput) => Ok(()),
+        _ => Err(()),
+    });
+    decoder.finish().map_or(0, |value| {
+        black_box(value);
+        1
+    })
+}
+
+fn roundtrip_indefinite<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: &'a [u8], out: &mut [u8]) -> usize {
+    let mut slot = core::mem::MaybeUninit::<T>::uninit();
+    let mut decoder = cbor_static::Decoder::new(&mut slot);
+    let _ = input.chunks(black_box(64usize).max(1)).try_for_each(|piece| match decoder.feed(piece) {
+        Ok(cbor_static::Fed::NeedInput) => Ok(()),
+        _ => Err(()),
+    });
+    decoder
+        .finish()
+        .ok()
+        .and_then(|value| cbor_static::to_slice_indefinite(&*value, out).ok())
+        .unwrap_or(0)
+}
+
+fn roundtrip_sequence<'a, T: cbor_static::SequenceDecode<'a> + cbor_static::SequenceEncode>(input: &'a [u8], out: &mut [u8]) -> usize {
+    let mut slot = core::mem::MaybeUninit::<T>::uninit();
+    cbor_static::decode_sequence_into(input, &mut slot)
+        .ok()
+        .and_then(|value| cbor_static::to_sequence(&*value, out).ok())
+        .unwrap_or(0)
+}
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    loop {}
+}
+
+fn roundtrip_msg0(input: &[u8], out: &mut [u8]) -> usize { roundtrip::<cbor_static_conformance::cose::Key>(input, out) }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn _start() -> ! {
+    let input: &[u8] = unsafe { core::slice::from_raw_parts(black_box(0x2000_0000usize) as *const u8, black_box(256)) };
+    let out: &mut [u8] = unsafe { core::slice::from_raw_parts_mut(black_box(0x2000_1000usize) as *mut u8, black_box(256)) };
+    black_box(roundtrip_msg0(input, out));
+    loop {}
+}

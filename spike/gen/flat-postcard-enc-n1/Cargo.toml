@@ -1,0 +1,23 @@
+[package]
+name = "cs-flat-postcard-enc-n1"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+postcard = { path = "/nix/store/glpl9hh0l4g2mjkr37vpyilir45kw697-source/source/postcard", default-features = false }
+serde = { version = "=1.0.229", default-features = false, features = ["derive"] }
+serde_bytes = { version = "=0.11.19", default-features = false, features = [] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.release-s]
+inherits = "release"
+opt-level = "s"
+
+[workspace]

@@ -1,0 +1,21 @@
+[package]
+name = "cs-flat-minicbor-derive-array-n1"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+minicbor = { path = "/nix/store/y88f77lakx3kplj7xz5vzn3jbmp3pypb-source/minicbor", default-features = false, features = ["derive"] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.release-s]
+inherits = "release"
+opt-level = "s"
+
+[workspace]
