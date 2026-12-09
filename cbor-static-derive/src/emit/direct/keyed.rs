@@ -79,13 +79,31 @@ impl Keyed<'_> {
     /// Writes the map, whose keys `layout` holds, with an entry per kept field, each reached by its
     /// expression in `values`, except an absent one that `skip_serializing_if` omits.
     pub fn write(&self, values: &[TokenStream], layout: &TokenStream) -> TokenStream {
-        let entries = self.kept().zip(values).map(|((index, field), value)| {
+        let kept: Vec<_> = self.kept().collect();
+        let fixed = kept
+            .iter()
+            .filter(|(_, field)| !field.omit_if_absent)
+            .count();
+        let omitted = kept
+            .iter()
+            .zip(values)
+            .filter(|((_, field), _)| field.omit_if_absent)
+            .map(|(_, value)| quote!(+ usize::from(!::cbor_static::Encode::direct_absent(#value))));
+        let writes = kept.iter().zip(values).map(|((index, field), value)| {
+            let write = quote! {
+                writer.key(#layout, #index)?;
+                ::cbor_static::Encode::direct_write(#value, writer)?;
+            };
             if field.omit_if_absent {
-                quote!((#index, &__p::direct::Omittable(#value) as &dyn __p::direct::Value))
+                quote!(if !::cbor_static::Encode::direct_absent(#value) { #write })
             } else {
-                quote!((#index, #value as &dyn __p::direct::Value))
+                write
             }
         });
-        quote!(writer.entries(#layout, &[#(#entries),*]))
+        quote! {
+            writer.map(#fixed #(#omitted)*)?;
+            #(#writes)*
+            ::core::result::Result::Ok(())
+        }
     }
 }

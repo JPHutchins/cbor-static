@@ -8,7 +8,7 @@ mod read;
 mod write;
 
 pub use read::{Items, Reader, Variant};
-pub use write::{Omittable, Value, Writer};
+pub use write::Writer;
 
 use crate::engine::Input;
 use crate::error::{Error, ErrorKind};
