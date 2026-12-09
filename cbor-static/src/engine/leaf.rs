@@ -76,7 +76,7 @@ const fn digits(finish: FinishFn) -> DecKind {
 }
 
 pub unsafe fn enc_scalar<T: Scalar>(src: *const u8, out: &mut Pending) {
-    unsafe { src.cast::<T>().read() }.encode(out);
+    out.scalar(unsafe { src.cast::<T>().read() }.encode());
 }
 
 pub unsafe fn dec_scalar<T: Scalar>(dst: *mut u8, item: &Item<'_>) -> Result<Next, ErrorKind> {
@@ -85,7 +85,7 @@ pub unsafe fn dec_scalar<T: Scalar>(dst: *mut u8, item: &Item<'_>) -> Result<Nex
 
 pub unsafe fn enc_option<T: Scalar>(src: *const u8, out: &mut Pending) {
     match unsafe { src.cast::<Option<T>>().read() } {
-        Some(value) => value.encode(out),
+        Some(value) => out.scalar(value.encode()),
         None => out.head(Major::Simple, NULL.into()),
     }
 }

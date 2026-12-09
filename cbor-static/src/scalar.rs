@@ -3,16 +3,16 @@
 
 use crate::direct::{Reader, Writer};
 use crate::engine::{
-    DEC_BYTES, DEC_CHAR, DEC_STR, ENC_BYTES, ENC_CHAR, ENC_STR, Item, Pending,
-    WrappedOptionDecoding, WrappedOptionEncoding, absent_option, dec_i128, dec_option, dec_scalar,
-    dec_u128, enc_i128, enc_option, enc_scalar, enc_u128, none,
+    DEC_BYTES, DEC_CHAR, DEC_STR, ENC_BYTES, ENC_CHAR, ENC_STR, Item, WrappedOptionDecoding,
+    WrappedOptionEncoding, absent_option, dec_i128, dec_option, dec_scalar, dec_u128, enc_i128,
+    enc_option, enc_scalar, enc_u128, none,
 };
 use crate::error::ErrorKind;
 use crate::half::F16;
 use crate::lead::Lead;
 use crate::schema::{Choice, DecKind, Decode, EncKind, Encode, Order, Payload};
 use crate::stack::{Level, depth_of};
-use crate::wire::{FALSE, Major, NULL, TRUE, float};
+use crate::wire::{FALSE, Head, Major, NULL, TRUE, float};
 
 /// A single-item value with no nesting and no borrowed payload.
 pub trait Scalar: Copy + 'static {
@@ -29,11 +29,30 @@ pub trait Scalar: Copy + 'static {
 
     const LEAD: Lead;
 
-    fn encode(self, out: &mut Pending);
+    fn encode(self) -> Encoded;
 
     /// # Errors
     /// A type or range mismatch.
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind>;
+}
+
+/// What a scalar encodes as: one head, by its major type and argument, or a float's, by its
+/// shortest width and bits.
+#[derive(Clone, Copy)]
+pub enum Encoded {
+    Head(Major, u64),
+    Float((u8, u64)),
+}
+
+impl Encoded {
+    /// Its preferred serialization (RFC 8949 §4.1).
+    #[must_use]
+    pub const fn head(self) -> Head {
+        match self {
+            Self::Head(major, arg) => Head::new(major, arg),
+            Self::Float(shortest) => Head::float(shortest),
+        }
+    }
 }
 
 /// Unsigned integers, `usize` included: no target's `usize` is wider than the wire's `u64`, and
@@ -43,8 +62,8 @@ macro_rules! unsigned {
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT;
 
-			fn encode(self, out: &mut Pending) {
-				out.head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX));
+			fn encode(self) -> Encoded {
+				Encoded::Head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX))
 			}
 
 			fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -60,10 +79,10 @@ macro_rules! signed {
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT.union(Lead::NINT);
 
-			fn encode(self, out: &mut Pending) {
+			fn encode(self) -> Encoded {
 				match i64::try_from(self).unwrap_or(i64::MIN) {
-					value @ 0.. => out.head(Major::Uint, value.cast_unsigned()),
-					value => out.head(Major::Nint, (!value).cast_unsigned()),
+					value @ 0.. => Encoded::Head(Major::Uint, value.cast_unsigned()),
+					value => Encoded::Head(Major::Nint, (!value).cast_unsigned()),
 				}
 			}
 
@@ -81,8 +100,8 @@ signed!(i8, i16, i32, i64, isize);
 impl Scalar for () {
     const LEAD: Lead = Lead::NULL;
 
-    fn encode(self, out: &mut Pending) {
-        out.head(Major::Simple, NULL.into());
+    fn encode(self) -> Encoded {
+        Encoded::Head(Major::Simple, NULL.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -96,8 +115,8 @@ impl Scalar for () {
 impl Scalar for bool {
     const LEAD: Lead = Lead::BOOL;
 
-    fn encode(self, out: &mut Pending) {
-        out.head(Major::Simple, if self { TRUE } else { FALSE }.into());
+    fn encode(self) -> Encoded {
+        Encoded::Head(Major::Simple, if self { TRUE } else { FALSE }.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -112,8 +131,8 @@ impl Scalar for bool {
 impl Scalar for f64 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self, out: &mut Pending) {
-        out.float(float::shortest(self.to_bits()));
+    fn encode(self) -> Encoded {
+        Encoded::Float(float::shortest(self.to_bits()))
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -124,8 +143,8 @@ impl Scalar for f64 {
 impl Scalar for f32 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self, out: &mut Pending) {
-        out.float(float::shortest(float::from_single(self.to_bits())));
+    fn encode(self) -> Encoded {
+        Encoded::Float(float::shortest(float::from_single(self.to_bits())))
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {

@@ -1,6 +1,7 @@
 use core::mem::MaybeUninit;
 
 use super::encode::DeterministicOps;
+use crate::scalar::Encoded;
 use crate::wire::{Head, Major};
 
 /// The bytes of heads `Pending` holds.
@@ -35,6 +36,13 @@ impl Pending {
 
     pub fn head(&mut self, major: Major, arg: u64) {
         self.bytes(Head::new(major, arg).as_bytes());
+    }
+
+    pub fn scalar(&mut self, value: Encoded) {
+        match value {
+            Encoded::Head(major, arg) => self.head(major, arg),
+            Encoded::Float(shortest) => self.float(shortest),
+        }
     }
 
     pub fn float(&mut self, shortest: (u8, u64)) {
