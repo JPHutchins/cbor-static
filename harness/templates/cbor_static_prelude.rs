@@ -33,7 +33,7 @@ fn roundtrip_slice<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: 
     match cbor_static::from_slice::<T>(input).and_then(|value| cbor_static::to_slice(&value, out)) {
         Ok(written) => written,
         Err(error) => {
-            black_box(error.kind);
+            black_box(error);
             0
         }
     }
