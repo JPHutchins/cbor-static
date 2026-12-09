@@ -20,7 +20,7 @@ std = ["alloc", "serde_core?/std"]
 cbor-static-derive = { path = "../cbor-static-derive", version = "=0.0.0" }
 embedded-io = { version = "0.7.1", optional = true, default-features = false }
 heapless = { version = "0.9.3", optional = true, default-features = false }
-serde_core = { version = "1.0.229", optional = true, default-features = false }
+serde_core = { version = "1.0.230", optional = true, default-features = false }
 
 [dev-dependencies]
 heapless = { version = "0.9.3", default-features = false, features = ["serde"] }
@@ -28,7 +28,7 @@ proc-macro2 = "1"
 proptest = { version = "1", default-features = false, features = ["std"] }
 quote = "1"
 rstest = { version = "0.29.1", default-features = false }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_bytes = "0.11.19"
 syn = { version = "2", features = ["full"] }
 trybuild = "1"
