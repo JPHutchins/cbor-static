@@ -30,15 +30,22 @@ pub(super) trait Track: Copy {
     fn next(&mut self);
 }
 
+#[expect(
+    clippy::inline_always,
+    reason = "inlined before any other pass, the default build's field stores are as they were written"
+)]
 impl Track for u8 {
+    #[inline(always)]
     fn at(index: u8) -> Self {
         index
     }
 
+    #[inline(always)]
     fn index(self) -> u8 {
         self
     }
 
+    #[inline(always)]
     fn next(&mut self) {
         *self += 1;
     }
