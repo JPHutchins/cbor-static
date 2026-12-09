@@ -119,6 +119,9 @@ let _ = cbor_static::to_slice(&LinearMap::<K6, u8, 1>::new(), &mut [0u8; 8]);
 pub unsafe trait Encode: Sized {
     #[doc(hidden)]
     const ENCODE: &'static EncKind;
+    /// Whether [`crate::to_slice`] writes this type on the direct path.
+    #[doc(hidden)]
+    const DIRECT_ENCODE: bool = false;
     #[doc(hidden)]
     type Stack;
     #[doc(hidden)]
@@ -152,6 +155,17 @@ pub unsafe trait Encode: Sized {
     /// A keyed enum's variants as the entries of a map that flattens it.
     #[doc(hidden)]
     const CHOICE: Option<Choice<EncKind>> = None;
+    /// # Errors
+    /// [`crate::ErrorKind::BufferTooSmall`].
+    #[doc(hidden)]
+    fn direct_write(&self, _: &mut crate::direct::Writer<'_>) -> Result<(), crate::ErrorKind> {
+        Err(crate::ErrorKind::Unsupported)
+    }
+    /// Whether an `array` struct leaves this field off when it and every field after it are.
+    #[doc(hidden)]
+    fn direct_absent(&self) -> bool {
+        false
+    }
 }
 
 /// Decodes through the engine via a constant descriptor; implemented by `#[derive(Decode)]`.
@@ -266,6 +280,9 @@ pub unsafe trait Encode: Sized {
 pub unsafe trait Decode<'de>: Sized {
     #[doc(hidden)]
     const DECODE: &'static DecKind;
+    /// Whether [`crate::from_slice`] reads this type on the direct path.
+    #[doc(hidden)]
+    const DIRECT_DECODE: bool = false;
     #[doc(hidden)]
     type Stack;
     #[doc(hidden)]
@@ -315,6 +332,20 @@ pub unsafe trait Decode<'de>: Sized {
     /// Whether `Self` is a map-form struct that rejects the keys it does not name.
     #[doc(hidden)]
     const DENIES_UNKNOWN: bool = false;
+    /// # Errors
+    /// As [`crate::from_slice`].
+    #[doc(hidden)]
+    fn direct_read(_: &mut crate::direct::Reader<'de>) -> Result<Self, crate::ErrorKind> {
+        Err(crate::ErrorKind::Unsupported)
+    }
+    /// What an `array` struct's field of this type holds past the array's last element.
+    ///
+    /// # Errors
+    /// [`crate::ErrorKind::MissingField`], unless the type has a value for absent.
+    #[doc(hidden)]
+    fn direct_absent() -> Result<Self, crate::ErrorKind> {
+        Err(crate::ErrorKind::MissingField)
+    }
 }
 
 /// A byte array or vector's byte-string encoding, which a field selects with `#[cbor(bytes)]`;

@@ -1,0 +1,94 @@
+//! Writing one item at a time into the whole output, as the engine drains each item into the
+//! last output buffer: as many of its bytes as fit, or under one-shot, all of them or none.
+
+use crate::engine::Pending;
+use crate::error::ErrorKind;
+use crate::scalar::Scalar;
+use crate::schema::Encode;
+use crate::wire::{Head, Major, NULL};
+
+pub struct Writer<'o> {
+    out: &'o mut [u8],
+    at: usize,
+}
+
+impl<'o> Writer<'o> {
+    pub(super) const fn new(out: &'o mut [u8]) -> Self {
+        Self { out, at: 0 }
+    }
+
+    pub(super) const fn written(&self) -> usize {
+        self.at
+    }
+
+    fn item(&mut self, head: &[u8], payload: &[u8]) -> Result<(), ErrorKind> {
+        if cfg!(cbor_static_oneshot) && self.out.len() - self.at < head.len() + payload.len() {
+            return Err(ErrorKind::BufferTooSmall);
+        }
+        self.put(head)?;
+        self.put(payload)
+    }
+
+    fn put(&mut self, bytes: &[u8]) -> Result<(), ErrorKind> {
+        let written = self
+            .out
+            .get_mut(self.at..)
+            .unwrap_or_default()
+            .iter_mut()
+            .zip(bytes)
+            .map(|(d, s)| *d = *s)
+            .count();
+        self.at += written;
+        if written == bytes.len() {
+            Ok(())
+        } else {
+            Err(ErrorKind::BufferTooSmall)
+        }
+    }
+
+    fn string(&mut self, major: Major, payload: &[u8]) -> Result<(), ErrorKind> {
+        self.item(
+            Head::new(major, u64::try_from(payload.len()).unwrap_or(u64::MAX)).as_bytes(),
+            payload,
+        )
+    }
+
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    #[inline(never)]
+    pub fn scalar<T: Scalar>(&mut self, value: T) -> Result<(), ErrorKind> {
+        let mut pending = Pending::new(None);
+        value.encode(&mut pending);
+        self.item(pending.since(0), &[])
+    }
+
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    pub fn str(&mut self, value: &str) -> Result<(), ErrorKind> {
+        self.string(Major::Text, value.as_bytes())
+    }
+
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    pub fn bytes(&mut self, value: &[u8]) -> Result<(), ErrorKind> {
+        self.string(Major::Bytes, value)
+    }
+
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    pub fn option<T: Encode>(&mut self, value: Option<&T>) -> Result<(), ErrorKind> {
+        match value {
+            Some(value) => value.direct_write(self),
+            None => self.item(&[(Major::Simple as u8) << 5 | NULL], &[]),
+        }
+    }
+
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    pub fn array(&mut self, len: usize) -> Result<(), ErrorKind> {
+        self.item(
+            Head::new(Major::Array, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
+            &[],
+        )
+    }
+}

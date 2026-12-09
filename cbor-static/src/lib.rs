@@ -285,6 +285,7 @@ mod bounded_len;
 mod by_keys;
 mod containers;
 pub mod deterministic;
+mod direct;
 #[cfg(feature = "embedded-io")]
 pub mod embedded_io;
 mod engine;
@@ -373,6 +374,9 @@ pub use wrapped::Wrapped;
 /// [`ErrorKind::OutOfRange`] when one is shorter than its `#[cbor(min_len = M)]` or outside its
 /// `range` or `literal`.
 pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
+    if T::DIRECT_ENCODE {
+        return direct::to_slice(value, out);
+    }
     match Encoder::new(value).resume(out)? {
         Progress::Done(written) => Ok(written),
         Progress::NeedSpace(written) => Err(Error::new(ErrorKind::BufferTooSmall, 0, written)),
@@ -465,6 +469,10 @@ fn not_whole(fed: Result<Fed, Error>, input: &[u8]) -> Error {
 
 #[doc(hidden)]
 pub mod __private {
+    pub mod direct {
+        pub use crate::direct::{Items, Reader, Writer};
+    }
+
     pub use crate::admits::{
         Admissible, Admits, Admitted, AdmittedDecode, Ranged, encode_admitted, literal, ranged,
     };

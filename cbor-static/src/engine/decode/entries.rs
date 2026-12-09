@@ -48,7 +48,7 @@ pub(super) fn unnamed(
     Err(ErrorKind::Unsupported)
 }
 
-pub(super) fn entries(header: Header) -> Result<u64, ErrorKind> {
+pub(crate) fn entries(header: Header) -> Result<u64, ErrorKind> {
     match (header.indefinite(), header.arg) {
         (true, _) => Ok(INDEFINITE),
         (false, INDEFINITE) => Err(ErrorKind::LimitExceeded),
