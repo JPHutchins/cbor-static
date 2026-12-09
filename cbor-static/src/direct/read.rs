@@ -248,19 +248,13 @@ impl Items {
         }
     }
 
-    /// An index enum's discriminant, the first element, read as the engine reads an entry: its
-    /// head, a break included.
+    /// An index enum's discriminant, the first element: an array without one, an indefinite one
+    /// ending at once included, is a mismatch.
     fn discriminant(&mut self, reader: &mut Reader) -> Result<Header, ErrorKind> {
-        if self.remaining == 0 {
+        if !self.next(reader)? {
             return Err(ErrorKind::TypeMismatch);
         }
-        let header = reader.header()?;
-        match (self.remaining, header.is_break()) {
-            (INDEFINITE, true) => return Err(ErrorKind::TypeMismatch),
-            (_, true) => return Err(ErrorKind::NotWellFormed),
-            (INDEFINITE, false) => {}
-            (_, false) => self.remaining -= 1,
-        }
+        let header = reader.item()?;
         match header.major {
             Major::Uint | Major::Nint => Ok(header),
             _ => Err(ErrorKind::TypeMismatch),

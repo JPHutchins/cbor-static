@@ -351,7 +351,7 @@
 "<cbor_static::direct::read::Reader>::header" = 56
 "<cbor_static::direct::read::Reader>::item" = 40
 "<cbor_static::direct::read::Reader>::taken" = 40
-"<cbor_static::direct::read::Reader>::variant" = 72
+"<cbor_static::direct::read::Reader>::variant" = 88
 "<cbor_static::direct::write::Writer as cbor_static::scalar::Heads>::head" = 32
 "<cbor_static::direct::write::Writer>::array" = 40
 "<cbor_static::direct::write::Writer>::item" = 16
@@ -412,7 +412,7 @@
 "<cbor_static::direct::read::Reader>::header" = 48
 "<cbor_static::direct::read::Reader>::item" = 40
 "<cbor_static::direct::read::Reader>::taken" = 48
-"<cbor_static::direct::read::Reader>::variant" = 72
+"<cbor_static::direct::read::Reader>::variant" = 88
 "<cbor_static::direct::write::Writer as cbor_static::scalar::Heads>::head" = 32
 "<cbor_static::direct::write::Writer>::array" = 40
 "<cbor_static::direct::write::Writer>::item" = 40
@@ -500,7 +500,7 @@
 "<cbor_static::direct::read::Reader>::value::<i32>" = 48
 "<cbor_static::direct::read::Reader>::value::<u32>" = 8
 "<cbor_static::direct::read::Reader>::value::<u64>" = 48
-"<cbor_static::direct::read::Reader>::variant" = 80
+"<cbor_static::direct::read::Reader>::variant" = 96
 "<cbor_static::direct::write::Writer as cbor_static::scalar::Heads>::head" = 32
 "<cbor_static::direct::write::Writer>::item" = 16
 "<cbor_static::direct::write::Writer>::key" = 24
@@ -590,7 +590,7 @@
 "<cbor_static::direct::read::Reader>::value::<i32>" = 48
 "<cbor_static::direct::read::Reader>::value::<u32>" = 48
 "<cbor_static::direct::read::Reader>::value::<u64>" = 48
-"<cbor_static::direct::read::Reader>::variant" = 80
+"<cbor_static::direct::read::Reader>::variant" = 96
 "<cbor_static::direct::write::Writer as cbor_static::scalar::Heads>::head" = 32
 "<cbor_static::direct::write::Writer>::item" = 40
 "<cbor_static::direct::write::Writer>::key" = 24
