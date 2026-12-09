@@ -96,7 +96,10 @@ fn positional(fields: &[Field]) -> Option<Positional<'_>> {
     })
 }
 
+/// Integer keys alone, at least one: a map with none takes the text-keyed engine's ops.
 fn keyed(fields: &[Field], deny: bool) -> Option<Keyed<'_>> {
+    let integer = |field: &Field| matches!(field.key, Key::Int(_) | Key::Label { .. });
+    fields.iter().any(integer).then_some(())?;
     fields
         .iter()
         .enumerate()

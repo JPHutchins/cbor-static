@@ -978,3 +978,20 @@ fn int_labels_and_generics() {
         GenericKeyed { first: 0u16, second: None, name: "" },
     ]);
 }
+
+#[derive(Cbor, Debug)]
+struct NoKeys {
+    #[cbor(skip)]
+    skipped: u8,
+}
+
+#[derive(Cbor, Debug)]
+struct EmptyMap {}
+
+#[test]
+fn a_map_without_an_integer_key_stays_on_the_engine() {
+    const {
+        assert!(!<NoKeys as Decode<'_>>::DIRECT_DECODE && !<NoKeys as Encode>::DIRECT_ENCODE);
+        assert!(!<EmptyMap as Decode<'_>>::DIRECT_DECODE && !<EmptyMap as Encode>::DIRECT_ENCODE);
+    }
+}

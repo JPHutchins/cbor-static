@@ -48,7 +48,10 @@ const REPLACEMENTS: [&[u8]; 6] = [
 
 /// Keys a map struct does not name, each the start of an unknown entry: integers past the fields'
 /// keys in several widths, and every other major type.
-const UNKNOWN_KEYS: [&[u8]; 10] = [
+const UNKNOWN_KEYS: [&[u8]; 13] = [
+    b"\x7f\x61\x61\xff",
+    b"\x62\xc3\x28",
+    b"\x5f\x41\x00\xff",
     b"\x17",
     b"\x18\x64",
     b"\x39\x03\xe7",
