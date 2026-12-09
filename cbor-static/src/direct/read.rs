@@ -11,10 +11,49 @@ use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major, NULL, length};
 const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE_INFO;
 const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
 
+/// The field the engine's top frame would name, which an error reports.
+#[cfg(not(feature = "lean-errors"))]
+#[derive(Clone, Copy)]
+pub(super) struct Field(u8);
+
+#[cfg(not(feature = "lean-errors"))]
+impl Field {
+    pub(super) const fn at(index: u8) -> Self {
+        Self(index)
+    }
+
+    pub(super) const fn index(self) -> u8 {
+        self.0
+    }
+
+    pub(super) const fn next(&mut self) {
+        self.0 += 1;
+    }
+}
+
+/// No field: every error reports field 0.
+#[cfg(feature = "lean-errors")]
+#[derive(Clone, Copy)]
+pub(super) struct Field;
+
+#[cfg(feature = "lean-errors")]
+#[expect(clippy::unused_self, reason = "no field is tracked")]
+impl Field {
+    pub(super) const fn at(_: u8) -> Self {
+        Self
+    }
+
+    pub(super) const fn index(self) -> u8 {
+        0
+    }
+
+    pub(super) const fn next(&mut self) {}
+}
+
 /// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
     pub(super) input: Input<'de>,
-    pub(super) field: u8,
+    pub(super) field: Field,
 }
 
 /// An index enum's variant, by its position: a unit variant is its discriminant alone; any other
@@ -28,12 +67,15 @@ pub enum Variant {
 /// of the container around it.
 pub struct Items {
     remaining: u64,
-    outer: u8,
+    outer: Field,
 }
 
 impl<'de> Reader<'de> {
     pub(super) const fn new(input: Input<'de>) -> Self {
-        Self { input, field: 0 }
+        Self {
+            input,
+            field: Field::at(0),
+        }
     }
 
     pub(super) fn rest(&self) -> &'de [u8] {
@@ -44,14 +86,8 @@ impl<'de> Reader<'de> {
         self.input.at
     }
 
-    #[cfg(not(feature = "lean-errors"))]
     pub(super) const fn field(&self) -> u8 {
-        self.field
-    }
-
-    #[cfg(feature = "lean-errors")]
-    pub(super) const fn field(&self) -> u8 {
-        0
+        self.field.index()
     }
 
     /// Nothing left after the item, or else [`ErrorKind::TrailingInput`] where it ended.
@@ -68,7 +104,7 @@ impl<'de> Reader<'de> {
     #[inline(never)]
     pub(super) fn ended(&mut self) -> ErrorKind {
         self.input.take_rest();
-        self.field = 0;
+        self.field = Field::at(0);
         ErrorKind::UnexpectedEnd
     }
 
@@ -147,7 +183,7 @@ impl<'de> Reader<'de> {
             self.input.take_exact(1);
             Ok(None)
         } else if const { framed(T::OPTION_DECODE) } {
-            let outer = core::mem::replace(&mut self.field, 1);
+            let outer = core::mem::replace(&mut self.field, Field::at(1));
             let value = T::direct_read(self)?;
             self.field = outer;
             Ok(Some(value))
@@ -193,7 +229,7 @@ impl Reader<'_> {
                 match variant(layout, payloads, items.discriminant(self)?)? {
                     (_, false) => Err(ErrorKind::TypeMismatch),
                     (index, true) => {
-                        self.field = index;
+                        self.field = Field::at(index);
                         Ok(Variant::Payload(index, items))
                     }
                 }
@@ -222,7 +258,7 @@ impl Items {
     pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
         Ok(Self {
             remaining: entries(header)?,
-            outer: core::mem::replace(&mut reader.field, 0),
+            outer: core::mem::replace(&mut reader.field, Field::at(0)),
         })
     }
 
@@ -260,7 +296,7 @@ impl Items {
         } else {
             absent()?
         };
-        reader.field += 1;
+        reader.field.next();
         Ok(value)
     }
 
@@ -314,7 +350,7 @@ impl Items {
     pub fn fields(&mut self, reader: &mut Reader) -> Self {
         Self {
             remaining: core::mem::replace(&mut self.remaining, 0),
-            outer: core::mem::replace(&mut reader.field, 0),
+            outer: core::mem::replace(&mut reader.field, Field::at(0)),
         }
     }
 

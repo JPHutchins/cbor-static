@@ -2,7 +2,7 @@
 //! struct reads and writes them: entries in any order, each field once, and an entry no key names
 //! skipped by the engine's own skip, or refused under `deny_unknown_fields`.
 
-use super::read::{Items, Reader};
+use super::read::{Field, Items, Reader};
 use crate::engine::{Skip, bit, item_index};
 use crate::error::ErrorKind;
 use crate::schema::{Decode, Layout};
@@ -53,7 +53,7 @@ impl<'de> Reader<'de> {
         if let Some(value) = value {
             Ok(value)
         } else {
-            self.field = field;
+            self.field = Field::at(field);
             absent()
         }
     }
@@ -108,7 +108,7 @@ impl Entries {
                     }
                     Some(field) => {
                         self.seen |= bit(field);
-                        reader.field = field;
+                        reader.field = Field::at(field);
                         return Ok(Some(field));
                     }
                     None => (1, None),
