@@ -18,14 +18,17 @@ pub(super) struct Field(u8);
 
 #[cfg(not(feature = "lean-errors"))]
 impl Field {
+    #[inline]
     pub(super) const fn at(index: u8) -> Self {
         Self(index)
     }
 
+    #[inline]
     pub(super) const fn index(self) -> u8 {
         self.0
     }
 
+    #[inline]
     pub(super) const fn next(&mut self) {
         self.0 += 1;
     }
