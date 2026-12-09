@@ -116,11 +116,6 @@ impl<'de> Reader<'de> {
     pub fn option<T: Decode<'de>>(&mut self) -> Result<Option<T>, ErrorKind> {
         if self.input.rest().first() == Some(&NULL_INITIAL) {
             self.header().map(|_| None)
-        } else if const { framed(T::OPTION_DECODE) } {
-            let outer = core::mem::replace(&mut self.field, 1);
-            let value = T::direct_read(self)?;
-            self.field = outer;
-            Ok(Some(value))
         } else {
             T::direct_read(self).map(Some)
         }
@@ -162,10 +157,7 @@ impl Reader<'_> {
                 let mut items = Items::of(header, self)?;
                 match variant(layout, payloads, items.discriminant(self)?)? {
                     (_, false) => Err(ErrorKind::TypeMismatch),
-                    (index, true) => {
-                        self.field = index;
-                        Ok(Variant::Payload(index, items))
-                    }
+                    (index, true) => Ok(Variant::Payload(index, items)),
                 }
             }
             _ => Err(ErrorKind::TypeMismatch),
@@ -192,7 +184,7 @@ impl Items {
     pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
         Ok(Self {
             remaining: entries(header)?,
-            outer: core::mem::replace(&mut reader.field, 0),
+            outer: reader.field,
         })
     }
 
@@ -229,7 +221,6 @@ impl Items {
         } else {
             absent()?
         };
-        reader.field += 1;
         Ok(value)
     }
 
@@ -283,14 +274,12 @@ impl Items {
     pub fn fields(&mut self, reader: &mut Reader) -> Self {
         Self {
             remaining: core::mem::replace(&mut self.remaining, 0),
-            outer: core::mem::replace(&mut reader.field, 0),
+            outer: reader.field,
         }
     }
 
     /// Returns to the container around it, its items all taken.
-    pub(super) fn end(self, reader: &mut Reader) {
-        reader.field = self.outer;
-    }
+    pub(super) fn end(self, _: &mut Reader) {}
 
     /// Ends the array, which holds no elements beyond its fields.
     ///
