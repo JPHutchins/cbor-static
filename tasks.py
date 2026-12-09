@@ -93,7 +93,7 @@ serde_bare = seeded(
 )
 oneshot = seeded(
 	Task(
-		f"cargo test -p cbor-static --features '{TOOLCHAIN['stable']['FEATURES']}' --test oneshot --test sizes",
+		f"cargo test -p cbor-static --features '{TOOLCHAIN['stable']['FEATURES']}' --test oneshot --test sizes --test direct",
 		env={
 			"CARGO_TARGET_DIR": f"{TARGET_DIR}/oneshot-host",
 			"RUSTFLAGS": "--cfg cbor_static_oneshot -D warnings",

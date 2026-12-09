@@ -3,6 +3,7 @@ mod by_keys;
 mod choice;
 mod claims;
 mod contiguous;
+mod direct;
 mod enums;
 mod flatten;
 mod forms;
@@ -114,6 +115,7 @@ fn impls(
     let ty = quote!(#ident #named);
     let codec = codec_generics(item, which);
     let (generics, _, bounds) = codec.split_for_impl();
+    let direct = direct::hooks(item, which);
     let sequence = matches!(
         item.shape,
         Shape::Struct {
@@ -159,7 +161,7 @@ fn impls(
                     const MAX_DEPTH: usize = #depth;
                     #order
                     #selects
-                    #group
+                    #group #direct
                 }
             }
         }
@@ -201,7 +203,7 @@ fn impls(
                     const CONTIGUOUS: bool = #contiguous;
                     const NESTED_DECODERS: usize = #nested;
                     #group
-                    #denies
+                    #denies #direct
                 }
             }
         }
