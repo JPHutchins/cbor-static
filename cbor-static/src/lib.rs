@@ -43,10 +43,9 @@
 //! assert_eq!(&out[..len], b"\xa2\x01\x26\x20\x01");
 //!
 //! let mut slot = core::mem::MaybeUninit::uninit();
-//! assert_eq!(
-//!     cbor_static::decode_into::<Key>(b"\xa2\x01\x26\x02\x01", &mut slot).map_err(|e| e.kind),
-//!     Err(cbor_static::ErrorKind::UnknownField)
-//! );
+//! let refused = cbor_static::decode_into::<Key>(b"\xa2\x01\x26\x02\x01", &mut slot).map(|_| ());
+//! assert_eq!(refused.map_err(|e| e.kind), Err(cbor_static::ErrorKind::UnknownField));
+//! assert_eq!(cbor_static::from_slice::<Key>(b"\xa2\x01\x26\x02\x01").map(|_| ()), refused);
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!

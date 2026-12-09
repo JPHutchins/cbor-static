@@ -111,6 +111,23 @@ impl<'o> Writer<'o> {
 
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
+    pub fn map(&mut self, len: usize) -> Result<(), ErrorKind> {
+        self.item(
+            Head::new(Major::Map, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
+            &[],
+        )
+    }
+
+    /// The key of field `index`, as `layout` holds it pre-encoded.
+    ///
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    pub fn key(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {
+        self.item(layout.ok_or(ErrorKind::Unsupported)?.name_item(index), &[])
+    }
+
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
     pub fn array(&mut self, len: usize) -> Result<(), ErrorKind> {
         self.item(
             Head::new(Major::Array, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),

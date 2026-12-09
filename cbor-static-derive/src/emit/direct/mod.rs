@@ -1,18 +1,23 @@
 //! The direct path's hooks: straight-line reads and writes for the shapes it covers, in force
 //! only when every field's type is covered too, which each type's own const says.
 
+mod keyed;
+
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
 use super::Trait;
 use crate::model::{
-    EnumForm, Fallback, Field, Item, Key, Mode, Payload, Shape, StructForm, Variant,
+    EnumForm, Fallback, Field, Item, Key, Mode, Payload, Shape, StructForm, Unknown, Variant,
 };
+use keyed::{Keyed, keyed};
 
 /// What the direct path reads and writes for an item.
 enum Covered<'a> {
     /// An `array` struct or tuple struct.
     Array(Positional<'a>),
+    /// A map struct keyed by integers.
+    Map(Keyed<'a>),
     /// A newtype struct: its field.
     Newtype(&'a Field),
     /// A unit struct: null.
@@ -42,6 +47,11 @@ fn covered(item: &Item) -> Option<Covered<'_>> {
             form: StructForm::Array,
             order: Mode::Declared,
         } => positional(fields).map(Covered::Array),
+        Shape::Struct {
+            fields,
+            form: StructForm::Map { unknown },
+            order: Mode::Declared,
+        } => keyed(fields, *unknown == Unknown::Deny).map(Covered::Map),
         Shape::Newtype {
             field,
             order: Mode::Declared,
@@ -82,11 +92,11 @@ fn positional(fields: &[Field]) -> Option<Positional<'_>> {
 
 /// A field coded by its type alone: no `bytes`, bound, `with` or `skip_serializing_if`.
 fn plain(field: &Field) -> bool {
-    matches!(field.key, Key::Position | Key::Skipped)
-        && !field.bytes
-        && !field.counted
-        && field.bound.is_none()
-        && field.with_module.is_none()
+    matches!(field.key, Key::Position | Key::Skipped) && !field.counted && coded_alone(field)
+}
+
+fn coded_alone(field: &Field) -> bool {
+    !field.bytes && field.bound.is_none() && field.with_module.is_none()
 }
 
 /// The hooks `which` impl overrides for `item`, or none when the direct path does not cover it
@@ -105,6 +115,7 @@ impl Covered<'_> {
     fn types(&self) -> Vec<&syn::Type> {
         match self {
             Self::Array(fields) => fields.kept.iter().map(|field| &field.ty).collect(),
+            Self::Map(fields) => fields.types(),
             Self::Newtype(field) => vec![&field.ty],
             Self::Unit => Vec::new(),
             Self::Index(variants) => variants
@@ -133,6 +144,13 @@ fn decode(covered: &Covered) -> TokenStream {
                 TokenStream::new(),
             )
         }
+        Covered::Map(fields) => (
+            fields.read(
+                &quote!(Self),
+                &quote!(const { <Self as ::cbor_static::Decode<'de>>::DECODE.layout() }),
+            ),
+            TokenStream::new(),
+        ),
         Covered::Newtype(Field { member, ty, .. }) => (
             quote! {
                 <#ty as ::cbor_static::Decode<'de>>::direct_read(__reader).map(|value| Self { #member: value })
@@ -211,6 +229,16 @@ fn encode(covered: &Covered) -> TokenStream {
             ),
             TokenStream::new(),
         ),
+        Covered::Map(fields) => (
+            fields.write(
+                &fields
+                    .kept()
+                    .map(|(_, Field { member, .. })| quote!(&self.#member))
+                    .collect::<Vec<_>>(),
+                &quote!(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }),
+            ),
+            TokenStream::new(),
+        ),
         Covered::Newtype(Field { member, .. }) => (
             quote!(::cbor_static::Encode::direct_write(&self.#member, writer)),
             quote! {
@@ -268,29 +296,16 @@ fn encode(covered: &Covered) -> TokenStream {
 impl Positional<'_> {
     /// Reads the fields from `items` into `value`, built by `ctor`, and ends `items`.
     fn read(&self, ctor: &TokenStream, items: &Ident) -> TokenStream {
-        let reads = self.kept.iter().map(|Field { member, ty, fallback, .. }| {
-            let absent = match fallback {
-                Fallback::Type => quote!(<#ty as ::cbor_static::Decode<'de>>::direct_absent),
-                Fallback::Default => {
-                    quote!(|| ::core::result::Result::Ok(::core::default::Default::default()))
-                }
-                Fallback::Path(path) => quote!(|| ::core::result::Result::Ok(#path())),
-            };
+        let reads = self.kept.iter().map(|field| {
+            let Field { member, ty, .. } = field;
+            let absent = absent(field);
             quote!(#member: #items.field(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?)
         });
-        let defaults = self.skipped.iter().map(
-            |Field {
-                 member, fallback, ..
-             }| {
-                let value = match fallback {
-                    Fallback::Type | Fallback::Default => {
-                        quote!(::core::default::Default::default())
-                    }
-                    Fallback::Path(path) => quote!(#path()),
-                };
-                quote!(#member: #value)
-            },
-        );
+        let defaults = self.skipped.iter().map(|field| {
+            let member = &field.member;
+            let value = skipped(field);
+            quote!(#member: #value)
+        });
         let finish = if self.skipped.is_empty() {
             quote!(finish)
         } else {
@@ -333,5 +348,24 @@ impl Positional<'_> {
             #(#writes)*
             ::core::result::Result::Ok(())
         }
+    }
+}
+
+/// What a field missing from its container holds: its type's value for absent, or its default.
+fn absent(Field { ty, fallback, .. }: &Field) -> TokenStream {
+    match fallback {
+        Fallback::Type => quote!(<#ty as ::cbor_static::Decode<'de>>::direct_absent),
+        Fallback::Default => {
+            quote!(|| ::core::result::Result::Ok(::core::default::Default::default()))
+        }
+        Fallback::Path(path) => quote!(|| ::core::result::Result::Ok(#path())),
+    }
+}
+
+/// A `skip`ped field's value: its default.
+fn skipped(Field { fallback, .. }: &Field) -> TokenStream {
+    match fallback {
+        Fallback::Type | Fallback::Default => quote!(::core::default::Default::default()),
+        Fallback::Path(path) => quote!(#path()),
     }
 }

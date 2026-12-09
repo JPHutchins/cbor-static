@@ -3,6 +3,7 @@
 //! type, which the codec traits' hooks name, over the engine's own head parser, UTF-8 check and
 //! scalars. It accepts, refuses and writes exactly what the engine does, with the same [`Error`].
 
+mod map;
 mod read;
 mod write;
 

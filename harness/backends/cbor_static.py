@@ -145,10 +145,11 @@ CBOR_STATIC: Final = backend("cbor-static")
 CBOR_STATIC_REPR: Final = backend("cbor-static-repr", repr_attr="\n#[repr(C, u8)]")
 CBOR_STATIC_ONESHOT: Final = backend("cbor-static-oneshot", rustflags=("--cfg", "cbor_static_oneshot"))
 VARIANTS: Final = (CBOR_STATIC, CBOR_STATIC_REPR, CBOR_STATIC_ONESHOT)
+CBOR_STATIC_INTKEYS_SLICE: Final = backend("cbor-static-intkeys-slice", form=KeyForm.INTEGER, decoding=SLICES)
 CBOR_STATIC_ARRAY_SLICE: Final = backend("cbor-static-array-slice", form=KeyForm.ARRAY, decoding=SLICES)
+SLICE_FORMS: Final = (CBOR_STATIC_INTKEYS_SLICE, CBOR_STATIC_ARRAY_SLICE)
 FORMS: Final = (
 	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
 	backend("cbor-static-array", form=KeyForm.ARRAY),
-	backend("cbor-static-intkeys-slice", form=KeyForm.INTEGER, decoding=SLICES),
-	CBOR_STATIC_ARRAY_SLICE,
+	*SLICE_FORMS,
 )

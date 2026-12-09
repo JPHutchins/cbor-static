@@ -347,11 +347,11 @@
 "<cbor_static::direct::read::Items>::finish" = 32
 "<cbor_static::direct::read::Items>::next" = 40
 "<cbor_static::direct::read::Items>::payload::<u32>" = 16
-"<cbor_static::direct::read::Reader>::array" = 40
+"<cbor_static::direct::read::Reader>::array" = 48
 "<cbor_static::direct::read::Reader>::header" = 56
 "<cbor_static::direct::read::Reader>::item" = 40
 "<cbor_static::direct::read::Reader>::taken" = 40
-"<cbor_static::direct::read::Reader>::variant" = 80
+"<cbor_static::direct::read::Reader>::variant" = 72
 "<cbor_static::direct::write::Writer>::array" = 40
 "<cbor_static::direct::write::Writer>::item" = 16
 "<cbor_static::direct::write::Writer>::put" = 24
@@ -413,7 +413,7 @@
 "<cbor_static::direct::read::Reader>::header" = 48
 "<cbor_static::direct::read::Reader>::item" = 40
 "<cbor_static::direct::read::Reader>::taken" = 48
-"<cbor_static::direct::read::Reader>::variant" = 80
+"<cbor_static::direct::read::Reader>::variant" = 72
 "<cbor_static::direct::write::Writer>::array" = 40
 "<cbor_static::direct::write::Writer>::item" = 40
 "<cbor_static::direct::write::Writer>::scalar::<bool>" = 64
