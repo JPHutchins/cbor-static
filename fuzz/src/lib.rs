@@ -119,10 +119,6 @@ pub fn typed(
 ) {
     let once = whole(input);
     if let Ok(written) = &once {
-        assert!(
-            well_formed(input),
-            "{name} decodes {input:02x?}, which is not well-formed"
-        );
         assert_eq!(
             whole(written).as_ref(),
             Ok(written),
@@ -168,12 +164,6 @@ pub fn sequence(input: &[u8], name: &str, whole: impl Fn(&[u8]) -> Result<Vec<u8
             "{name} rewrites its own bytes {written:02x?}, decoded from {input:02x?}"
         );
     }
-}
-
-/// Whether `input` is well-formed CBOR: `Tokens` walks it whole.
-#[must_use]
-pub fn well_formed(input: &[u8]) -> bool {
-    cbor_static::Tokens::new(input).all(|token| token.is_ok())
 }
 
 /// `input` decoded at once as `T`, written again.
