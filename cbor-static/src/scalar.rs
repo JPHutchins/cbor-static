@@ -29,11 +29,21 @@ pub trait Scalar: Copy + 'static {
 
     const LEAD: Lead;
 
-    fn encode(self, out: &mut Pending);
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written;
 
     /// # Errors
     /// A type or range mismatch.
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind>;
+}
+
+/// Where a scalar writes its one head: the engine's pending bytes, or the direct path's.
+pub trait Heads {
+    /// What writing a head returns.
+    type Written;
+
+    fn head(&mut self, major: Major, arg: u64) -> Self::Written;
+
+    fn float(&mut self, shortest: (u8, u64)) -> Self::Written;
 }
 
 /// Unsigned integers, `usize` included: no target's `usize` is wider than the wire's `u64`, and
@@ -43,8 +53,8 @@ macro_rules! unsigned {
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT;
 
-			fn encode(self, out: &mut Pending) {
-				out.head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX));
+			fn encode<H: Heads>(self, out: &mut H) -> H::Written {
+				out.head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX))
 			}
 
 			fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -60,7 +70,7 @@ macro_rules! signed {
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT.union(Lead::NINT);
 
-			fn encode(self, out: &mut Pending) {
+			fn encode<H: Heads>(self, out: &mut H) -> H::Written {
 				match i64::try_from(self).unwrap_or(i64::MIN) {
 					value @ 0.. => out.head(Major::Uint, value.cast_unsigned()),
 					value => out.head(Major::Nint, (!value).cast_unsigned()),
@@ -81,8 +91,8 @@ signed!(i8, i16, i32, i64, isize);
 impl Scalar for () {
     const LEAD: Lead = Lead::NULL;
 
-    fn encode(self, out: &mut Pending) {
-        out.head(Major::Simple, NULL.into());
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written {
+        out.head(Major::Simple, NULL.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -96,8 +106,8 @@ impl Scalar for () {
 impl Scalar for bool {
     const LEAD: Lead = Lead::BOOL;
 
-    fn encode(self, out: &mut Pending) {
-        out.head(Major::Simple, if self { TRUE } else { FALSE }.into());
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written {
+        out.head(Major::Simple, if self { TRUE } else { FALSE }.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -112,8 +122,8 @@ impl Scalar for bool {
 impl Scalar for f64 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self, out: &mut Pending) {
-        out.float(float::shortest(self.to_bits()));
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written {
+        out.float(float::shortest(self.to_bits()))
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -124,8 +134,8 @@ impl Scalar for f64 {
 impl Scalar for f32 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self, out: &mut Pending) {
-        out.float(float::shortest(float::from_single(self.to_bits())));
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written {
+        out.float(float::shortest(float::from_single(self.to_bits())))
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -371,5 +381,19 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
     }
     fn direct_absent() -> Result<Self, ErrorKind> {
         Ok(None)
+    }
+}
+
+impl Heads for Pending {
+    type Written = ();
+
+    #[inline]
+    fn head(&mut self, major: Major, arg: u64) {
+        Self::head(self, major, arg);
+    }
+
+    #[inline]
+    fn float(&mut self, shortest: (u8, u64)) {
+        Self::float(self, shortest);
     }
 }

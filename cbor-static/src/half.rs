@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 //! IEEE 754 binary16 on stable Rust, by its bits (D-22a, D-26).
 
-use crate::engine::{Item, Pending};
+use crate::engine::Item;
 use crate::error::ErrorKind;
 use crate::lead::Lead;
-use crate::scalar::{Scalar, floating};
+use crate::scalar::{Heads, Scalar, floating};
 use crate::wire::float;
 
 /// An IEEE 754 binary16 value, held as its bits. It encodes as one `f9` item, and decodes from any
@@ -85,8 +85,8 @@ impl F16 {
 impl Scalar for F16 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self, out: &mut Pending) {
-        out.float((float::HALF, self.0.into()));
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written {
+        out.float((float::HALF, self.0.into()))
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -101,8 +101,8 @@ impl Scalar for F16 {
 impl Scalar for f16 {
     const LEAD: Lead = Lead::FLOAT;
 
-    fn encode(self, out: &mut Pending) {
-        F16(self.to_bits()).encode(out);
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written {
+        F16(self.to_bits()).encode(out)
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {

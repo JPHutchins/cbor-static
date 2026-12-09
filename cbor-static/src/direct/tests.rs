@@ -3,6 +3,8 @@
 use core::fmt::Debug;
 use core::mem::MaybeUninit;
 
+use rstest::rstest;
+
 use super::{Reader, from_slice, to_slice};
 use crate::engine::Input;
 use crate::error::{Error, ErrorKind};
@@ -30,6 +32,32 @@ fn encoded<T: Encode>(value: &T, len: usize, expected: (Result<usize, Error>, &[
 
 fn error<T>(kind: ErrorKind, field: u8, offset: usize) -> Result<T, Error> {
     Err(Error::new(kind, field, offset))
+}
+
+#[rstest]
+#[case::uint_in_the_initial_byte(23_u64, b"\x17".as_slice())]
+#[case::uint_zero(0_u64, b"\x00".as_slice())]
+#[case::uint_one_byte(24_u64, b"\x18\x18".as_slice())]
+#[case::uint_one_byte_max(0xff_u64, b"\x18\xff".as_slice())]
+#[case::uint_two_bytes(0x100_u64, b"\x19\x01\x00".as_slice())]
+#[case::uint_two_bytes_max(0xffff_u64, b"\x19\xff\xff".as_slice())]
+#[case::uint_four_bytes(0x1_0000_u64, b"\x1a\x00\x01\x00\x00".as_slice())]
+#[case::uint_four_bytes_max(0xffff_ffff_u64, b"\x1a\xff\xff\xff\xff".as_slice())]
+#[case::uint_eight_bytes(0x1_0000_0000_u64, b"\x1b\x00\x00\x00\x01\x00\x00\x00\x00".as_slice())]
+#[case::uint_eight_bytes_max(u64::MAX, b"\x1b\xff\xff\xff\xff\xff\xff\xff\xff".as_slice())]
+#[case::nint_in_the_initial_byte(-1_i64, b"\x20".as_slice())]
+#[case::nint_one_byte(-25_i64, b"\x38\x18".as_slice())]
+#[case::nint_eight_bytes(i64::MIN, b"\x3b\x7f\xff\xff\xff\xff\xff\xff\xff".as_slice())]
+#[case::false_(false, b"\xf4".as_slice())]
+#[case::true_(true, b"\xf5".as_slice())]
+#[case::null((), b"\xf6".as_slice())]
+#[case::double_as_half(1.5_f64, b"\xf9\x3e\x00".as_slice())]
+#[case::double_as_single(100_000.0_f64, b"\xfa\x47\xc3\x50\x00".as_slice())]
+#[case::double(0.1_f64, b"\xfb\x3f\xb9\x99\x99\x99\x99\x99\x9a".as_slice())]
+#[case::infinity_as_half(f64::INFINITY, b"\xf9\x7c\x00".as_slice())]
+#[case::single_as_half(1.5_f32, b"\xf9\x3e\x00".as_slice())]
+fn a_scalar_writes_the_head_the_engine_writes<T: Encode>(#[case] value: T, #[case] wire: &[u8]) {
+    encoded(&value, wire.len(), (Ok(wire.len()), wire));
 }
 
 #[test]
