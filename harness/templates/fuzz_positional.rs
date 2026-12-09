@@ -56,3 +56,60 @@ pub enum Untagged {
     Int(u32),
     Pair(u32, bool),
 }
+
+#[derive(cbor_static::Cbor)]
+#[cbor(array)]
+pub struct Reading<'a> {
+    id: u32,
+    name: &'a str,
+    point: Point,
+    command: Command<'a>,
+    tabled: Tabled,
+    #[cbor(skip)]
+    cached: u8,
+    note: Option<&'a [u8]>,
+}
+
+#[derive(cbor_static::Cbor)]
+#[cbor(index)]
+pub enum Command<'a> {
+    Unit,
+    Newtype(u32),
+    Pair(i64, Option<u32>),
+    Nested(Point),
+    Empty(),
+    #[cbor(array)]
+    Span { lo: u32, hi: Option<u32> },
+    Text(u8, &'a str),
+    Maybe(Option<Point>),
+}
+
+/// Each array-form fixture's encodings, by name: seeds for the targets that read them.
+pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
+    let point = || Point { x: 7, y: true };
+    let reading = |command, note| Reading {
+        id: 70_000,
+        name: "probe",
+        point: point(),
+        command,
+        tabled: Tabled::Pair(1, u64::MAX),
+        cached: 0,
+        note,
+    };
+    vec![
+        ("point", encoded(&point())),
+        ("tabled_unit", encoded(&Tabled::Unit)),
+        ("tabled_span", encoded(&Tabled::Span { lo: 1, hi: None })),
+        ("command_unit", encoded(&Command::Unit)),
+        ("command_pair", encoded(&Command::Pair(-1, None))),
+        ("command_span", encoded(&Command::Span { lo: 1, hi: Some(2) })),
+        ("command_maybe", encoded(&Command::Maybe(Some(point())))),
+        ("reading_text", encoded(&reading(Command::Text(3, "t"), Some(&b"ab"[..])))),
+        ("reading_empty", encoded(&reading(Command::Empty(), None))),
+        ("reading_nested", encoded(&reading(Command::Nested(point()), None))),
+    ]
+}
+
+fn encoded<T: cbor_static::Encode>(value: &T) -> Vec<u8> {
+    cbor_static::to_vec(value).expect("a fixture encodes")
+}

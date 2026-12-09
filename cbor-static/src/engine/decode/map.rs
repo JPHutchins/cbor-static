@@ -171,7 +171,7 @@ pub(super) fn heads(layout: &Layout) -> u64 {
 }
 
 /// The entry whose pre-encoded head has `header`'s major type and argument, in any encoding.
-pub(super) fn item_index(layout: &Layout, header: Header) -> Option<u8> {
+pub(crate) fn item_index(layout: &Layout, header: Header) -> Option<u8> {
     (0..layout.fields.len())
         .filter_map(|index| u8::try_from(index).ok())
         .find(|&index| {

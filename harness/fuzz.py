@@ -262,7 +262,9 @@ def each(shape: str) -> str:
 
 
 def seeds_bin() -> str:
-	"""A binary that writes every variant of every message, one file each, under a directory per shape."""
+	"""A binary that writes every variant of every message, one file each, under a directory per shape,
+	and the array-form fixtures' own seeds under ``positional``.
+	"""
 	writers = "".join(
 		f"fn {shape}_{m.name.lower()}(out: &Path) {{\n"
 		+ "".join(
@@ -280,11 +282,17 @@ def seeds_bin() -> str:
 		"use std::path::Path;\n\n"
 		"fn main() {\n"
 		'    let out = std::path::PathBuf::from(std::env::args_os().nth(1).expect("a directory to write the seeds in"));\n'
-		f"{calls}}}\n\n"
+		f"{calls}"
+		"    for (name, bytes) in fuzz_fixtures::positional::seeds() {\n"
+		'        written(&out, "positional", name, &bytes);\n'
+		"    }\n"
+		"}\n\n"
 		"fn write<T: cbor_static::Encode>(out: &Path, shape: &str, name: &str, value: &T) {\n"
+		'    written(out, shape, name, &cbor_static::to_vec(value).expect("a message encodes"));\n'
+		"}\n\n"
+		"fn written(out: &Path, shape: &str, name: &str, bytes: &[u8]) {\n"
 		'    std::fs::create_dir_all(out.join(shape)).expect("the seed directory is created");\n'
-		'    std::fs::write(out.join(shape).join(format!("{name}.cbor")), cbor_static::to_vec(value).expect("a message encodes"))\n'
-		'        .expect("the seed is written");\n'
+		'    std::fs::write(out.join(shape).join(format!("{name}.cbor")), bytes).expect("the seed is written");\n'
 		"}\n\n" + writers
 	)
 

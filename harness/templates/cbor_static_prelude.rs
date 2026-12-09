@@ -29,6 +29,13 @@ where
         .unwrap_or_else(|written| written)
 }
 
+fn roundtrip_slice<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: &'a [u8], out: &mut [u8]) -> usize {
+    cbor_static::from_slice::<T>(input)
+        .ok()
+        .and_then(|value| cbor_static::to_slice(&value, out).ok())
+        .unwrap_or(0)
+}
+
 fn decode_only<'a, T: cbor_static::Decode<'a>>(input: &'a [u8], _: &mut [u8]) -> usize {
     let chunk = black_box(64usize).max(1);
     let mut slot = core::mem::MaybeUninit::<T>::uninit();

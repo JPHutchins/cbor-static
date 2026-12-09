@@ -70,6 +70,7 @@ pub(crate) use decode::{
     SPLICED as DECODE_SPLICED,
 };
 pub use decode::{MapKeys, holds_choice};
+pub(crate) use decode::{entries, item_index};
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
 pub use encode::KeysEncoding;

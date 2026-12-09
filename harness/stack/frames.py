@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final
 from cyclopts import App
 
 from harness.backends.backend import ROOT
-from harness.backends.cbor_static import CBOR_STATIC
+from harness.backends.cbor_static import CBOR_STATIC, CBOR_STATIC_ARRAY_SLICE
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.features import nightly_pin
 from harness.generate import crate_name, render_crate
@@ -56,12 +56,17 @@ def check() -> int:
 
 
 def measured() -> Frames:
-	"""The native fixture's frames under each profile's name, and the serde layer's (D-15a) under
-	the profile's name prefixed with `serde-`.
+	"""The native fixture's frames under each profile's name, the serde layer's (D-15a) under the
+	profile's name prefixed with `serde-`, and the array form's through the slice calls under it
+	prefixed with `slice-`.
 	"""
 	return {
 		f"{prefix}{profile}": frames(crate, built(crate, profile))
-		for prefix, crate in (("", stack_crate(CBOR_STATIC)), ("serde-", stack_crate(CBOR_STATIC_SERDE)))
+		for prefix, crate in (
+			("", stack_crate(CBOR_STATIC)),
+			("serde-", stack_crate(CBOR_STATIC_SERDE)),
+			("slice-", stack_crate(CBOR_STATIC_ARRAY_SLICE)),
+		)
 		for profile in PROFILES
 	}
 

@@ -25,7 +25,8 @@ def main() -> int:
 			(
 				"Keyed forms omit a `None`. cbor-static's array form writes null for one and leaves "
 				"trailing ones off; postcard writes a tag byte. cbor-static's array form writes its enums' "
-				"struct variant as a newtype over a positional struct. The rich minicbor-derive rows use "
+				"struct variant as a positional variant. The `-slice` backends round-trip through "
+				"`from_slice`/`to_slice`, the others through the streaming `Decoder`/`Encoder`. The rich minicbor-derive rows use "
 				"minicbor-derive's own enum encoding, which differs from cbor-static's `index`."
 			),
 			f"### Small N: flash at N={', '.join(map(str, SMALL_COUNTS))}",
@@ -62,10 +63,10 @@ def small_n(rows: list[Measurement]) -> str:
 def against_postcard(rows: list[Measurement]) -> str:
 	return "\n".join(
 		(
-			f"| opt | form | {' | '.join(f'N={n}' for n in SMALL_COUNTS)} |",
+			f"| opt | backend | {' | '.join(f'N={n}' for n in SMALL_COUNTS)} |",
 			f"|---|---|{'---:|' * len(SMALL_COUNTS)}",
 			*(
-				f"| {PROFILE_LABELS[profile]} | {backend.form.name.lower()} | "
+				f"| {PROFILE_LABELS[profile]} | {backend.name} | "
 				+ " | ".join(ratio(flashes.get(n), postcard.get(n)) for n in SMALL_COUNTS)
 				+ " |"
 				for profile in PROFILES

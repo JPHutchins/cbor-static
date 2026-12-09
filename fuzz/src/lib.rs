@@ -1,6 +1,7 @@
 //! What every fuzz target asserts of the bytes libFuzzer hands it: each target names its types,
 //! and these checks hold for any input.
 
+pub mod direct;
 pub mod oracle;
 pub mod serde_layer;
 pub mod tokens;

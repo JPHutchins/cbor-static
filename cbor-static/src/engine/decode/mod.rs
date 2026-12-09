@@ -92,7 +92,9 @@ use crate::error::{Error, ErrorKind};
 use crate::schema::{DecKind, Layout};
 use crate::stack::{Depth, Frame, Phase};
 use crate::wire::{Header, Major, length};
-use entries::{Entry, entries, next_entry, unnamed};
+pub(crate) use entries::entries;
+use entries::{Entry, next_entry, unnamed};
+pub(crate) use map::item_index;
 use steps::{name, skip_unknown, start_name, start_skip};
 
 /// A header plus its payload, and the profile decoding it. A definite string's payload is its own;
