@@ -173,6 +173,7 @@ macro_rules! scalar {
 				absent: Some(absent_option::<$ty>),
 			};
 			const DIRECT_ENCODE: bool = true;
+			#[inline]
 			fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
 				writer.scalar(*self)
 			}
@@ -194,6 +195,7 @@ macro_rules! scalar {
 			const CONTIGUOUS: bool = Self::DECODE.takes_payload();
 			const NESTED_DECODERS: usize = 0;
 			const DIRECT_DECODE: bool = true;
+			#[inline]
 			fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
 				reader.scalar()
 			}
@@ -265,6 +267,7 @@ unsafe impl Encode for &str {
     type Stack = ();
     const MAX_DEPTH: usize = 0;
     const DIRECT_ENCODE: bool = true;
+    #[inline]
     fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
         writer.str(self)
     }
@@ -273,6 +276,7 @@ unsafe impl Encode for &str {
 #[allow(unsafe_code)]
 unsafe impl<'de: 'a, 'a> Decode<'de> for &'a str {
     const DIRECT_DECODE: bool = true;
+    #[inline]
     fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
         reader.str()
     }
@@ -310,6 +314,7 @@ unsafe impl Encode for &[u8] {
     type Stack = ();
     const MAX_DEPTH: usize = 0;
     const DIRECT_ENCODE: bool = true;
+    #[inline]
     fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
         writer.bytes(self)
     }
@@ -318,6 +323,7 @@ unsafe impl Encode for &[u8] {
 #[allow(unsafe_code)]
 unsafe impl<'de: 'a, 'a> Decode<'de> for &'a [u8] {
     const DIRECT_DECODE: bool = true;
+    #[inline]
     fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
         reader.bytes()
     }
@@ -339,9 +345,11 @@ unsafe impl<T: Encode> Encode for Option<T> {
     const ORDER: Order = T::ORDER;
     const CHOICE: Option<Choice<EncKind>> = Choice::optional(T::CHOICE);
     const DIRECT_ENCODE: bool = T::DIRECT_ENCODE;
+    #[inline]
     fn direct_write(&self, writer: &mut crate::direct::Writer<'_>) -> Result<(), ErrorKind> {
         writer.option(self.as_ref())
     }
+    #[inline]
     fn direct_absent(&self) -> bool {
         self.is_none()
     }
@@ -359,9 +367,11 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
     const CHOICE: Option<Choice<DecKind>> = Choice::optional(T::CHOICE);
     const DIRECT_DECODE: bool = T::DIRECT_DECODE;
+    #[inline]
     fn direct_read(reader: &mut crate::direct::Reader<'de>) -> Result<Self, ErrorKind> {
         reader.option()
     }
+    #[inline]
     fn direct_absent() -> Result<Self, ErrorKind> {
         Ok(None)
     }
