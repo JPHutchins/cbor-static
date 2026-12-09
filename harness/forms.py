@@ -28,7 +28,8 @@ def main() -> int:
 				"struct variant as a positional variant. The integer-key enums each have their own discriminants and "
 				"keys, so none folds into another; the array form's are alike. The `-slice` backends round-trip through "
 				"`from_slice`/`to_slice`, the others through the streaming `Decoder`/`Encoder`; the `-deny-` backend's structs refuse "
-				"unknown fields. The rich minicbor-derive rows use "
+				"unknown fields; the `-engine-slice` backend's are `streaming`, so it is the engine through the "
+				"same slice calls, the direct path's baseline. The rich minicbor-derive rows use "
 				"minicbor-derive's own enum encoding, which differs from cbor-static's `index`."
 			),
 			f"### Small N: flash at N={', '.join(map(str, SMALL_COUNTS))}",

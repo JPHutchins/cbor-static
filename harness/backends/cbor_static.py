@@ -16,6 +16,7 @@ DERIVE: Final = "#[derive(cbor_static::Cbor)]"
 ROUNDTRIP: Final = "roundtrip"
 SLICES: Final = "roundtrip_slice"
 DENY: Final = "\n#[cbor(deny_unknown_fields)]"
+STREAMING: Final = "\n#[cbor(streaming)]"
 ONE_BYTE_HEADS: Final = range(24)
 
 
@@ -188,4 +189,7 @@ FORMS: Final = (
 	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
 	backend("cbor-static-array", form=KeyForm.ARRAY),
 	*SLICE_FORMS,
+	backend(
+		"cbor-static-intkeys-engine-slice", form=KeyForm.INTEGER, decoding=SLICES, unknown_fields=STREAMING
+	),
 )
