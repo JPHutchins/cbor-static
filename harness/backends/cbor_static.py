@@ -14,20 +14,23 @@ if TYPE_CHECKING:
 DERIVE: Final = "#[derive(cbor_static::Cbor)]"
 ROUNDTRIP: Final = "roundtrip"
 SLICES: Final = "roundtrip_slice"
+DENY: Final = "\n#[cbor(deny_unknown_fields)]"
 
 
 def backend(
 	name: str,
+	*,
 	repr_attr: str = "",
 	rustflags: tuple[str, ...] = (),
 	form: KeyForm = KeyForm.TEXT,
 	decoding: str = ROUNDTRIP,
+	unknown_fields: str = "",
 ) -> Backend:
 	return Backend(
 		name=name,
 		dependencies=lambda: path_dependency("cbor-static", ROOT / "cbor-static"),
 		prelude=render("cbor_static_prelude.rs"),
-		struct_attrs=DERIVE + struct_form(form),
+		struct_attrs=DERIVE + struct_form(form) + unknown_fields,
 		field_attrs=field_attrs(form),
 		enum_def=enum_def(repr_attr, form),
 		impls=no_impls,
@@ -147,7 +150,11 @@ CBOR_STATIC_ONESHOT: Final = backend("cbor-static-oneshot", rustflags=("--cfg", 
 VARIANTS: Final = (CBOR_STATIC, CBOR_STATIC_REPR, CBOR_STATIC_ONESHOT)
 CBOR_STATIC_INTKEYS_SLICE: Final = backend("cbor-static-intkeys-slice", form=KeyForm.INTEGER, decoding=SLICES)
 CBOR_STATIC_ARRAY_SLICE: Final = backend("cbor-static-array-slice", form=KeyForm.ARRAY, decoding=SLICES)
-SLICE_FORMS: Final = (CBOR_STATIC_INTKEYS_SLICE, CBOR_STATIC_ARRAY_SLICE)
+SLICE_FORMS: Final = (
+	CBOR_STATIC_INTKEYS_SLICE,
+	backend("cbor-static-intkeys-deny-slice", form=KeyForm.INTEGER, decoding=SLICES, unknown_fields=DENY),
+	CBOR_STATIC_ARRAY_SLICE,
+)
 FORMS: Final = (
 	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
 	backend("cbor-static-array", form=KeyForm.ARRAY),
