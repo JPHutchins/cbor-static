@@ -234,7 +234,7 @@ pub fn feed(
     let outcome = run(state, frames, &mut input);
     state.offset += input.at;
     outcome.map_err(|kind| {
-        let error = Error::new(kind, top_field(frames, state.depth), state.offset);
+        let error = Error::new(kind, 0, state.offset);
         drop_initialized(state, frames);
         state.status = Status::Failed(error);
         error
