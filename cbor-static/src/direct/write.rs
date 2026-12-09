@@ -29,14 +29,11 @@ impl<'o> Writer<'o> {
     }
 
     fn put(&mut self, bytes: &[u8]) -> Result<(), ErrorKind> {
-        let written = self
-            .out
-            .get_mut(self.at..)
+        let rest = self.out.get_mut(self.at..).unwrap_or_default();
+        let written = rest.len().min(bytes.len());
+        rest.get_mut(..written)
             .unwrap_or_default()
-            .iter_mut()
-            .zip(bytes)
-            .map(|(d, s)| *d = *s)
-            .count();
+            .copy_from_slice(bytes.get(..written).unwrap_or_default());
         self.at += written;
         if written == bytes.len() {
             Ok(())
