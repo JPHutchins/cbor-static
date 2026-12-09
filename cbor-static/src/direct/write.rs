@@ -45,13 +45,11 @@ impl<'o> Writer<'o> {
         }
     }
 
-    /// The head of `major` with argument `arg`, then `payload`: one item.
-    fn head(&mut self, major: Major, arg: u64, payload: &[u8]) -> Result<(), ErrorKind> {
-        self.item(Head::new(major, arg).as_bytes(), payload)
-    }
-
     fn string(&mut self, major: Major, payload: &[u8]) -> Result<(), ErrorKind> {
-        self.head(major, count(payload.len()), payload)
+        self.item(
+            Head::new(major, u64::try_from(payload.len()).unwrap_or(u64::MAX)).as_bytes(),
+            payload,
+        )
     }
 
     /// # Errors
@@ -102,18 +100,19 @@ impl<'o> Writer<'o> {
         index: u8,
         len: usize,
     ) -> Result<(), ErrorKind> {
-        self.head(
-            Major::Array,
-            count(len),
+        self.item(
+            Head::new(Major::Array, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
             layout.ok_or(ErrorKind::Unsupported)?.name_item(index),
         )
     }
 
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
-    #[inline(never)]
     pub fn map(&mut self, len: usize) -> Result<(), ErrorKind> {
-        self.head(Major::Map, count(len), &[])
+        self.item(
+            Head::new(Major::Map, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
+            &[],
+        )
     }
 
     /// The key of field `index`, as `layout` holds it pre-encoded.
@@ -126,14 +125,12 @@ impl<'o> Writer<'o> {
 
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
-    #[inline(never)]
     pub fn array(&mut self, len: usize) -> Result<(), ErrorKind> {
-        self.head(Major::Array, count(len), &[])
+        self.item(
+            Head::new(Major::Array, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
+            &[],
+        )
     }
-}
-
-fn count(len: usize) -> u64 {
-    u64::try_from(len).unwrap_or(u64::MAX)
 }
 
 /// A scalar's head, written as one item.
@@ -141,7 +138,7 @@ impl Heads for Writer<'_> {
     type Written = Result<(), ErrorKind>;
 
     fn head(&mut self, major: Major, arg: u64) -> Self::Written {
-        Writer::head(self, major, arg, &[])
+        self.item(Head::new(major, arg).as_bytes(), &[])
     }
 
     fn float(&mut self, shortest: (u8, u64)) -> Self::Written {
