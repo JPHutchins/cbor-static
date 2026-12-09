@@ -71,8 +71,16 @@ POSTCARD: Final = Backend(
 	field_attrs=positional_field_attrs,
 	enum_def=enum_def,
 	impls=no_impls,
-	roundtrip=roundtrip_fn(
-		"postcard::from_bytes::<{T}>(input)", "postcard::to_slice(&m, out).ok().map(|s| s.len())"
+	roundtrip=lambda msg: (
+		f"fn {msg.fn_name}(input: &[u8], out: &mut [u8]) -> usize {{\n"
+		f"    match postcard::from_bytes::<{msg.name}>(input).and_then(|m| postcard::to_slice(&m, out).map(|s| s.len())) {{\n"
+		"        Ok(written) => written,\n"
+		"        Err(error) => {\n"
+		"            black_box(error);\n"
+		"            0\n"
+		"        }\n"
+		"    }\n"
+		"}\n"
 	),
 	form=KeyForm.ARRAY,
 )

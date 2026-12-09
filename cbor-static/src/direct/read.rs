@@ -1,6 +1,5 @@
-//! Reading one item at a time from the whole input, as the engine reads it from one chunk: the
-//! input ending is [`ErrorKind::UnexpectedEnd`], and an item cut short where the engine would
-//! have needed it contiguous is [`ErrorKind::NeedContiguous`].
+//! Reading one item at a time from the whole input, as the engine reads it from one chunk: an
+//! error is where the reader stands, which for the input ending is its end, under no field.
 
 use crate::engine::{Input, Item, entries, item_index, utf8};
 use crate::error::ErrorKind;
@@ -49,14 +48,32 @@ impl<'de> Reader<'de> {
         self.field
     }
 
+    /// Nothing left after the item, or else [`ErrorKind::TrailingInput`] where it ended.
+    pub(super) fn whole(&self) -> Result<(), ErrorKind> {
+        if self.rest().is_empty() {
+            Ok(())
+        } else {
+            Err(ErrorKind::TrailingInput)
+        }
+    }
+
+    /// The input ended where the engine needed more, which it reports at the input's end, under
+    /// no field.
+    #[inline(never)]
+    pub(super) fn ended(&mut self) -> ErrorKind {
+        self.input.take_rest();
+        self.field = 0;
+        ErrorKind::UnexpectedEnd
+    }
+
     /// The one-shot engine reports a head cut short where the head starts.
     pub(super) fn header(&mut self) -> Result<Header, ErrorKind> {
         match self.input.take_head()? {
             Some(header) => Ok(header),
             None if cfg!(cbor_static_oneshot) && !self.input.rest().is_empty() => {
-                Err(ErrorKind::NeedContiguous)
+                Err(ErrorKind::UnexpectedEnd)
             }
-            None => Err(ErrorKind::UnexpectedEnd),
+            None => Err(self.ended()),
         }
     }
 
@@ -75,7 +92,7 @@ impl<'de> Reader<'de> {
             (Major::Bytes | Major::Text, false) => self
                 .input
                 .take_exact(length(header.arg)?)
-                .ok_or(ErrorKind::NeedContiguous)?,
+                .ok_or(ErrorKind::UnexpectedEnd)?,
             _ => &[],
         };
         match (header.major == major, header.indefinite()) {
@@ -204,7 +221,7 @@ impl Items {
                 self.remaining = 0;
                 false
             }),
-            (INDEFINITE, None) => Err(ErrorKind::UnexpectedEnd),
+            (INDEFINITE, None) => Err(reader.ended()),
             (INDEFINITE, Some(_)) => Ok(true),
             (_, _) => {
                 self.remaining -= 1;
