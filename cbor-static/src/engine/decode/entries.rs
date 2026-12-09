@@ -31,8 +31,7 @@ pub(super) fn next_entry(
     match (frame.remaining, header.is_break()) {
         (INDEFINITE, true) => Ok(Entry::End),
         (INDEFINITE, false) => Ok(Entry::Item(header)),
-        (_, true) => Err(ErrorKind::NotWellFormed),
-        (_, false) => {
+        (_, _) => {
             frame.remaining -= 1;
             Ok(Entry::Item(header))
         }
