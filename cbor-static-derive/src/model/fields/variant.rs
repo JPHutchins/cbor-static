@@ -69,6 +69,7 @@ pub fn variant(variant: &syn::Variant, rename_all: Option<Case>) -> syn::Result<
             .as_ref()
             .map(|(_, discriminant)| discriminant.clone()),
         payload,
+        declared: variant.fields.members().collect(),
     })
 }
 

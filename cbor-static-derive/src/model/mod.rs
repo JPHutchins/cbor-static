@@ -204,6 +204,9 @@ pub struct Variant {
     /// The discriminant written as `= expr`; others follow the one before, as in Rust.
     pub discriminant: Option<Expr>,
     pub payload: Payload,
+    /// The payload's fields as declared, which a primitive-`repr` enum lays out in that order
+    /// whatever order `payload` writes them in.
+    pub declared: Vec<Member>,
 }
 
 pub enum Payload {

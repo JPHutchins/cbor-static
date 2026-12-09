@@ -224,6 +224,13 @@ enum Tabled {
         lo: u8,
         hi: Option<u16>,
     },
+    #[cbor(array)]
+    Gapped {
+        a: u8,
+        #[serde(skip)]
+        b: u32,
+        c: u16,
+    },
 }
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -237,12 +244,20 @@ enum Mirrored {
         lo: u8,
         hi: Option<u16>,
     },
+    #[cbor(array)]
+    Gapped {
+        a: u8,
+        #[serde(skip)]
+        b: u32,
+        c: u16,
+    },
 }
 
 #[rstest]
 #[case::unit(Tabled::Ping, b"\x00")]
 #[case::positional(Tabled::Move(1, 2), b"\x83\x01\x01\x02")]
 #[case::array(Tabled::Span { lo: 1, hi: Some(2) }, b"\x83\x02\x01\x02")]
+#[case::skipped_between(Tabled::Gapped { a: 1, b: 0, c: 0x1234 }, b"\x83\x03\x01\x19\x12\x34")]
 fn a_repr_u8_enum_decodes_positional_variants_in_place(
     #[case] value: Tabled,
     #[case] bytes: &[u8],
@@ -254,6 +269,7 @@ fn a_repr_u8_enum_decodes_positional_variants_in_place(
 #[case::unit(Mirrored::Ping, b"\x00")]
 #[case::positional(Mirrored::Move(1, 2), b"\x83\x01\x01\x02")]
 #[case::array(Mirrored::Span { lo: 1, hi: None }, b"\x82\x02\x01")]
+#[case::skipped_between(Mirrored::Gapped { a: 1, b: 0, c: 0x1234 }, b"\x83\x03\x01\x19\x12\x34")]
 fn a_repr_c_u8_enum_decodes_positional_variants_in_place(
     #[case] value: Mirrored,
     #[case] bytes: &[u8],
