@@ -7,7 +7,7 @@ mod map;
 mod read;
 mod write;
 
-pub use read::{Items, Reader, Variant};
+pub use read::{Items, Reader};
 pub use write::Writer;
 
 use crate::engine::Input;
