@@ -71,11 +71,11 @@ impl<'de> Reader<'de> {
             if cfg!(cbor_static_oneshot)
                 && u64::try_from(segment.len()).unwrap_or(u64::MAX) < wanted
             {
-                return Err(ErrorKind::UnexpectedEnd);
+                return Err(ErrorKind::NeedContiguous);
             }
             skip.payload(segment)?;
             if skip.payload_left() > 0 {
-                return Err(self.ended());
+                return Err(ErrorKind::UnexpectedEnd);
             }
             if skip.done() {
                 return Ok(());
