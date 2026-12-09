@@ -19,6 +19,8 @@ impl<'de> Reader<'de> {
     ///
     /// # Errors
     /// As the engine's map struct.
+    #[expect(clippy::inline_always, reason = "probe")]
+    #[inline(always)]
     pub fn map(&mut self) -> Result<Entries, ErrorKind> {
         let header = self.item()?;
         match header.major {
