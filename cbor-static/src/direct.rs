@@ -258,6 +258,7 @@ impl Writer<'_> {
 
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
+    #[inline(never)]
     pub fn scalar<T: Scalar>(&mut self, value: T) -> Result<(), ErrorKind> {
         let mut pending = Pending::new(None);
         value.encode(&mut pending);
