@@ -75,6 +75,8 @@ def messages(count: int, shape: str) -> tuple[Message, ...]:
 	['Msg0', 'Msg1', 'Msg2']
 	>>> [(f.key, f.kind.name) for f in messages(1, "flat")[0].fields]
 	[('value', 'BOOL'), ('buf', 'BOOL'), ('confirmed', 'BYTES'), ('len', 'BYTES'), ('rsn', 'I32'), ('name', 'BOOL')]
+	>>> [e.position for m in messages(32, "rich") for e in m.enums] == list(range(15))
+	True
 	"""
 	kinds = SHAPES[shape]
 	return reduce(lambda acc, index: (*acc, message(index, acc, kinds)), range(count), ())
@@ -85,21 +87,32 @@ def message(index: int, previous: tuple[Message, ...], kinds: tuple[FieldKind, .
 	name = f"Msg{index}"
 	return Message(
 		name=name,
-		fields=tuple(
-			field(key, rng.choice(kinds), name, previous, rng)
-			for key in rng.sample(KEY_POOL, rng.randint(3, 6))
+		fields=reduce(
+			lambda fields, key: (
+				*fields,
+				field(key, rng.choice(kinds), previous, Message(name, fields), rng),
+			),
+			rng.sample(KEY_POOL, rng.randint(3, 6)),
+			(),
 		),
 	)
 
 
-def field(key: str, kind: FieldKind, owner: str, previous: tuple[Message, ...], rng: random.Random) -> Field:
+def field(
+	key: str, kind: FieldKind, previous: tuple[Message, ...], drawn: Message, rng: random.Random
+) -> Field:
+	"""``key``'s field of the message ``drawn`` so far, after the messages ``previous``."""
 	match kind:
 		case FieldKind.NESTED if previous:
 			return Field(key, kind, rng.choice(previous))
 		case FieldKind.NESTED:
 			return Field(key, FieldKind.U32)
 		case FieldKind.ENUM:
-			return Field(key, kind, EnumDef(f"{owner}{key.capitalize()}Kind"))
+			return Field(
+				key,
+				kind,
+				EnumDef(f"{drawn.name}{key.capitalize()}Kind", sum(len(m.enums) for m in (*previous, drawn))),
+			)
 		case _:
 			return Field(key, kind)
 

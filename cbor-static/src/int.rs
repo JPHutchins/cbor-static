@@ -4,10 +4,10 @@
 use core::cmp::Ordering;
 use core::num::TryFromIntError;
 
-use crate::engine::{Item, Pending, absent_option, dec_option, enc_option, none};
+use crate::engine::{Item, absent_option, dec_option, enc_option, none};
 use crate::error::ErrorKind;
 use crate::lead::Lead;
-use crate::scalar::{Scalar, scalar};
+use crate::scalar::{Heads, Scalar, scalar};
 use crate::schema::{DecKind, Decode, EncKind, Encode, Payload};
 use crate::sizes::MaxEncodedLen;
 use crate::wire::Major;
@@ -145,7 +145,7 @@ impl TryFrom<i128> for Int {
 impl Scalar for Int {
     const LEAD: Lead = Lead::UINT.union(Lead::NINT);
 
-    fn encode(self, out: &mut Pending) {
+    fn encode<H: Heads>(self, out: &mut H) -> H::Written {
         match self {
             Self::Unsigned(n) => out.head(Major::Uint, n),
             Self::Negative(n) => out.head(Major::Nint, n),

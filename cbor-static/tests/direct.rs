@@ -545,6 +545,29 @@ fn a_discriminant_matches_in_any_encoding() {
 }
 
 #[test]
+fn an_array_without_a_discriminant_is_a_mismatch() {
+    pinned::<Command<'_>>(b"\x80", (ErrorKind::TypeMismatch, 0, 1));
+    pinned::<Command<'_>>(b"\x9f\xff", (ErrorKind::TypeMismatch, 0, 2));
+}
+
+#[test]
+fn a_break_as_a_definite_arrays_discriminant_is_not_well_formed() {
+    pinned::<Command<'_>>(b"\x82\xff\x00", (ErrorKind::NotWellFormed, 0, 2));
+}
+
+#[test]
+fn an_input_ending_before_the_discriminant_ends_where_it_would_start() {
+    pinned::<Command<'_>>(b"\x82", (ErrorKind::UnexpectedEnd, 0, 1));
+    pinned::<Command<'_>>(b"\x9f", (ErrorKind::UnexpectedEnd, 0, 1));
+}
+
+#[test]
+fn a_discriminant_that_is_no_integer_is_a_mismatch() {
+    pinned::<Command<'_>>(b"\x82\x60\x00", (ErrorKind::TypeMismatch, 0, 2));
+    pinned::<Command<'_>>(b"\x82\xf5\x00", (ErrorKind::TypeMismatch, 0, 2));
+}
+
+#[test]
 fn a_variants_payload_is_read_under_its_position() {
     pinned::<Command<'_>>(b"\x82\x01\xf5", (ErrorKind::TypeMismatch, 1, 3));
     pinned::<Command<'_>>(b"\x83\x02\x01\xf5", (ErrorKind::TypeMismatch, 1, 4));

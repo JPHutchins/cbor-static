@@ -3,7 +3,7 @@
 from camas import Claude, Config, Parallel, Task
 
 from harness.backends import BACKENDS
-from harness.backends.cbor_static import CBOR_STATIC
+from harness.backends.cbor_static import CBOR_STATIC, SLICE_FORMS
 from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
 from harness.feature_rows import BY_TEMPLATE
 from harness.model import SHAPES
@@ -34,7 +34,15 @@ forms = Task("uv run python -m harness.forms", help="informational: flash by key
 labels = Task(
 	"uv run python -m harness.labels", help="informational: named labels against generic types with other"
 )
-size_gate = sweep + machinery + gate
+direct_sizes = Task(
+	"uv run python -m harness.direct_sizes check",
+	help="the direct path's flash at every count, held exactly to harness/direct-sizes.toml",
+)
+direct_sizes_fix = Parallel(
+	Task("uv run python -m harness.sweep --backend {BACKEND} --shape {SHAPE}"),
+	matrix={"BACKEND": tuple(form.name for form in SLICE_FORMS), "SHAPE": tuple(SHAPES)},
+) + Task("uv run python -m harness.direct_sizes fix", mutates=True)
+size_gate = sweep + machinery + gate + direct_sizes
 pay_for_what_you_use = Task("uv run python -m harness.symbols fixtures")
 unused = Task("uv run python -m harness.unused")
 encode_only = Task(

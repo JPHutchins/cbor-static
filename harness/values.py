@@ -16,7 +16,7 @@ BYTES_LENGTHS: Final = (0, 1, 24, 40)
 def value(msg: Message, variant: int, module: str) -> str:
 	"""Variant ``variant`` of ``msg`` as a Rust struct expression under ``module``.
 
-	>>> kinds = Message("M", (Field("e", FieldKind.ENUM, EnumDef("K")), Field("o", FieldKind.OPT_U32)))
+	>>> kinds = Message("M", (Field("e", FieldKind.ENUM, EnumDef("K", 0)), Field("o", FieldKind.OPT_U32)))
 	>>> value(kinds, 0, "m")
 	'm::M { f_e: m::K::A, f_o: None }'
 	>>> value(kinds, 1, "m")

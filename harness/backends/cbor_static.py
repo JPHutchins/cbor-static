@@ -2,6 +2,7 @@
 forms, streamed and through the slice calls (informational).
 """
 
+from itertools import combinations, islice, permutations
 from typing import TYPE_CHECKING, Final
 
 from harness.backends.backend import ROOT, Backend, no_impls, path_dependency
@@ -9,12 +10,14 @@ from harness.model import EnumDef, Field, FieldKind, KeyForm, Message
 from harness.templates import render
 
 if TYPE_CHECKING:
-	from collections.abc import Callable
+	from collections.abc import Callable, Iterable
 
 DERIVE: Final = "#[derive(cbor_static::Cbor)]"
 ROUNDTRIP: Final = "roundtrip"
 SLICES: Final = "roundtrip_slice"
 DENY: Final = "\n#[cbor(deny_unknown_fields)]"
+STREAMING: Final = "\n#[cbor(streaming)]"
+ONE_BYTE_HEADS: Final = range(24)
 
 
 def backend(
@@ -104,16 +107,21 @@ def text_field_attrs(field: Field, _position: int) -> str:
 
 def enum_def(repr_attr: str, form: KeyForm) -> Callable[[EnumDef], str]:
 	"""
-	>>> print(enum_def("", KeyForm.TEXT)(EnumDef("K")), end="")
+	>>> print(enum_def("", KeyForm.TEXT)(EnumDef("K", 1)), end="")
 	#[derive(cbor_static::Cbor)]
 	pub enum K { A, B(u32), C { x: u32, y: bool } }
-	>>> print(enum_def("", KeyForm.ARRAY)(EnumDef("K")), end="")
+	>>> print(enum_def("", KeyForm.ARRAY)(EnumDef("K", 1)), end="")
 	#[derive(cbor_static::Cbor)]
 	#[cbor(index)]
 	pub enum K { A, B(u32), C(u32, bool) }
+	>>> print(enum_def("", KeyForm.INTEGER)(EnumDef("K", 1)), end="")
+	#[derive(cbor_static::Cbor)]
+	#[repr(u8)]
+	#[cbor(index)]
+	pub enum K { A = 0, B(u32) = 1, C { #[cbor(key = 0)] x: u32, #[cbor(key = 2)] y: bool } = 3 }
 	"""
 	return lambda enum: (
-		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(form)} }}\n"
+		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ {variants(form, enum.position)} }}\n"
 	)
 
 
@@ -121,18 +129,40 @@ def enum_form(form: KeyForm) -> str:
 	match form:
 		case KeyForm.TEXT:
 			return ""
-		case KeyForm.INTEGER | KeyForm.ARRAY:
+		case KeyForm.INTEGER:
+			return "\n#[repr(u8)]\n#[cbor(index)]"
+		case KeyForm.ARRAY:
 			return "\n#[cbor(index)]"
 
 
-def variant_c(form: KeyForm) -> str:
+def variants(form: KeyForm, position: int) -> str:
+	"""An integer-key enum takes the ``position``-th discriminants and keys, so no two of the
+	fixture's enums are alike, for LLVM to fold into one copy, on the direct path or the engine.
+
+	>>> from harness.generate import messages
+	>>> rich = [variants(KeyForm.INTEGER, e.position) for m in messages(32, "rich") for e in m.enums]
+	>>> len(rich), len(set(rich))
+	(15, 15)
+	"""
 	match form:
 		case KeyForm.TEXT:
-			return "C { x: u32, y: bool }"
+			return "A, B(u32), C { x: u32, y: bool }"
 		case KeyForm.INTEGER:
-			return "C { #[cbor(key = 0)] x: u32, #[cbor(key = 1)] y: bool }"
+			a, b, c = nth(combinations(ONE_BYTE_HEADS, 3), position)
+			x, y = nth(permutations(ONE_BYTE_HEADS, 2), position)
+			return (
+				f"A = {a}, B(u32) = {b}, C {{ #[cbor(key = {x})] x: u32, #[cbor(key = {y})] y: bool }} = {c}"
+			)
 		case KeyForm.ARRAY:
-			return "C(u32, bool)"
+			return "A, B(u32), C(u32, bool)"
+
+
+def nth[T](items: Iterable[T], index: int) -> T:
+	"""
+	>>> nth("abc", 2)
+	'c'
+	"""
+	return next(islice(items, index, None))
 
 
 def roundtrip(msg: Message, decoding: str = ROUNDTRIP) -> str:
@@ -159,4 +189,7 @@ FORMS: Final = (
 	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
 	backend("cbor-static-array", form=KeyForm.ARRAY),
 	*SLICE_FORMS,
+	backend(
+		"cbor-static-intkeys-engine-slice", form=KeyForm.INTEGER, decoding=SLICES, unknown_fields=STREAMING
+	),
 )
