@@ -290,8 +290,6 @@ pub struct MapGlue {
 pub enum Payload {
     Refused,
     Taken,
-    Text,
-    Bytes,
 }
 
 pub struct DecVariant {
@@ -584,7 +582,7 @@ impl DecKind {
     pub const fn takes_payload(&self) -> bool {
         match self {
             Self::Leaf {
-                payload: Payload::Taken | Payload::Text | Payload::Bytes,
+                payload: Payload::Taken,
                 ..
             }
             | Self::Raw { .. } => true,
