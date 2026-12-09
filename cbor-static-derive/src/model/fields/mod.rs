@@ -454,11 +454,12 @@ fn within_limit(fields: usize) -> syn::Result<()> {
     Ok(())
 }
 
-/// Rejects every `#[cbor]` and `#[serde]` attribute in `attrs` but `max_encoded_len`.
+/// Rejects every `#[cbor]` and `#[serde]` attribute in `attrs` but `max_encoded_len` and
+/// `streaming`.
 pub fn bare(attrs: &[Attribute], position: &str) -> syn::Result<()> {
     attrs::parse(attrs)?
         .into_iter()
-        .find(|attr| !matches!(attr.value, Attr::MaxEncodedLen))
+        .find(|attr| !matches!(attr.value, Attr::MaxEncodedLen | Attr::Streaming))
         .map_or(Ok(()), |attr| {
             Err(syn::Error::new(
                 attr.span,

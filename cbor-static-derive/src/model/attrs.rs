@@ -44,6 +44,8 @@ pub enum Attr {
     Bound(Box<Bound>),
     /// `max_encoded_len`: the item implements `MaxEncodedLen` (#5 Q2).
     MaxEncodedLen,
+    /// `streaming`: the item's slice calls use the streaming engine.
+    Streaming,
     /// `with = module`: the module's `encode` and `decode` write and read the field (#5 Q19).
     With(Path),
 }
@@ -166,7 +168,7 @@ impl StructAttrs {
                 order: Some(ordered(self.order, mode, attr.span)?),
                 ..self
             }),
-            Attr::MaxEncodedLen => Ok(self),
+            Attr::MaxEncodedLen | Attr::Streaming => Ok(self),
             _ => Err(misplaced(attr.span, "a struct")),
         }
     }
@@ -222,7 +224,7 @@ impl EnumAttrs {
                 order: Some(ordered(self.order, mode, attr.span)?),
                 ..self
             }),
-            Attr::MaxEncodedLen => Ok(self),
+            Attr::MaxEncodedLen | Attr::Streaming => Ok(self),
             _ => Err(misplaced(attr.span, "an enum")),
         }
     }
@@ -330,18 +332,7 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                     .map_or_else(String::new, ToString::to_string);
                 let value = match (name.as_str(), cbor) {
                     ("rename", _) => Attr::Rename(meta.value()?.parse::<LitStr>()?.value()),
-                    ("rename_all", _) => {
-                        let rule = meta.value()?.parse::<LitStr>()?;
-                        Attr::RenameAll(Case::named(&rule.value()).ok_or_else(|| {
-                            syn::Error::new(
-                                rule.span(),
-                                format!(
-                                    "cbor-static: `rename_all` is one of {rules}",
-                                    rules = RULES.map(|(name, _)| format!("\"{name}\"")).join(", ")
-                                ),
-                            )
-                        })?)
-                    }
+                    ("rename_all", _) => Attr::RenameAll(rename_all(&meta)?),
                     ("default", _) if meta.input.peek(syn::Token![=]) => {
                         Attr::Default(Some(meta.value()?.parse::<LitStr>()?.parse::<Path>()?))
                     }
@@ -392,6 +383,7 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                     ("range", true) => bound(Bound::Range(range(&meta)?)),
                     ("literal", true) => bound(Bound::Literal(meta.value()?.parse()?)),
                     ("max_encoded_len", true) => Attr::MaxEncodedLen,
+                    ("streaming", true) => Attr::Streaming,
                     ("with", true) => Attr::With(meta.value()?.parse::<Path>()?),
                     ("with", false) => {
                         if meta.value()?.parse::<LitStr>()?.value() != "serde_bytes" {
@@ -414,6 +406,20 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
             })?;
             Ok(parsed)
         })
+}
+
+/// The case a `rename_all` names.
+fn rename_all(meta: &syn::meta::ParseNestedMeta) -> syn::Result<Case> {
+    let rule = meta.value()?.parse::<LitStr>()?;
+    Case::named(&rule.value()).ok_or_else(|| {
+        syn::Error::new(
+            rule.span(),
+            format!(
+                "cbor-static: `rename_all` is one of {rules}",
+                rules = RULES.map(|(name, _)| format!("\"{name}\"")).join(", ")
+            ),
+        )
+    })
 }
 
 fn bound(bound: Bound) -> Attr {

@@ -690,6 +690,65 @@ fn an_element_past_a_newtype_variants_payload_is_refused_before_it_is_read() {
     pinned::<Command<'_>>(b"\x83\x01\x05\x00", (ErrorKind::TypeMismatch, 1, 3));
 }
 
+#[derive(Cbor, Debug)]
+#[cbor(array, streaming)]
+struct Streamed {
+    id: u16,
+    ok: bool,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(array)]
+struct HoldsStreamed {
+    streamed: Streamed,
+    count: u8,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(index, streaming)]
+enum StreamedCommand {
+    Ping,
+    Set(u32),
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(streaming)]
+struct StreamedPair(u8, bool);
+
+#[derive(Cbor, Debug)]
+#[cbor(streaming)]
+struct StreamedId(u16);
+
+#[derive(Cbor, Debug)]
+#[cbor(streaming)]
+struct StreamedPing;
+
+#[test]
+fn a_streaming_type_and_every_type_holding_it_use_the_engine() {
+    const {
+        assert!(
+            !<StreamedPair as Decode<'_>>::DIRECT_DECODE
+                && !<StreamedPair as Encode>::DIRECT_ENCODE
+        );
+        assert!(
+            !<StreamedId as Decode<'_>>::DIRECT_DECODE && !<StreamedId as Encode>::DIRECT_ENCODE
+        );
+        assert!(
+            !<StreamedPing as Decode<'_>>::DIRECT_DECODE
+                && !<StreamedPing as Encode>::DIRECT_ENCODE
+        );
+        assert!(!<Streamed as Decode<'_>>::DIRECT_DECODE && !<Streamed as Encode>::DIRECT_ENCODE);
+        assert!(
+            !<HoldsStreamed as Decode<'_>>::DIRECT_DECODE
+                && !<HoldsStreamed as Encode>::DIRECT_ENCODE
+        );
+        assert!(
+            !<StreamedCommand as Decode<'_>>::DIRECT_DECODE
+                && !<StreamedCommand as Encode>::DIRECT_ENCODE
+        );
+    }
+}
+
 const fn items() -> u32 {
     3
 }

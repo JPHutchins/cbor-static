@@ -26,6 +26,8 @@ pub struct Item {
     pub shape: Shape,
     /// `#[cbor(max_encoded_len)]`: whether the item implements `MaxEncodedLen` (#5 Q2).
     pub max_encoded_len: bool,
+    /// `#[cbor(streaming)]`: whether the item's slice calls use the streaming engine.
+    pub streaming: bool,
 }
 
 /// The wire shape of a struct follows serde (D-08): a unit struct is `null`, a newtype struct its
@@ -272,6 +274,9 @@ impl Item {
             max_encoded_len: attrs::parse(&ast.attrs)?
                 .iter()
                 .any(|attr| matches!(attr.value, attrs::Attr::MaxEncodedLen)),
+            streaming: attrs::parse(&ast.attrs)?
+                .iter()
+                .any(|attr| matches!(attr.value, attrs::Attr::Streaming)),
         })
     }
 }
@@ -436,7 +441,7 @@ fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Option<Mode>)> {
         _ => Err(syn::Error::new(
             Span::call_site(),
             "cbor-static: a tuple struct takes only `transparent`, `deterministic`, \
-             `length_first` or `max_encoded_len`",
+             `length_first`, `max_encoded_len` or `streaming`",
         )),
     }
 }

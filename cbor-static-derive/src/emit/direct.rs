@@ -89,12 +89,15 @@ fn plain(field: &Field) -> bool {
         && field.with_module.is_none()
 }
 
-/// The hooks `which` impl overrides for `item`, or none when the direct path does not cover it.
+/// The hooks `which` impl overrides for `item`, or none when the direct path does not cover it
+/// or the item is `streaming`.
 pub fn hooks(item: &Item, which: Trait) -> TokenStream {
-    covered(item).map_or_else(TokenStream::new, |covered| match which {
-        Trait::Encode => encode(&covered),
-        Trait::Decode => decode(&covered),
-    })
+    covered(item)
+        .filter(|_| !item.streaming)
+        .map_or_else(TokenStream::new, |covered| match which {
+            Trait::Encode => encode(&covered),
+            Trait::Decode => decode(&covered),
+        })
 }
 
 impl Covered<'_> {

@@ -1,0 +1,11 @@
+error: cbor-static: this attribute does not apply to a field
+ --> tests/ui/streaming_misplaced.rs:4:12
+  |
+4 |     #[cbor(streaming)]
+  |            ^^^^^^^^^
+
+error: cbor-static: this attribute does not apply to a variant
+  --> tests/ui/streaming_misplaced.rs:11:12
+   |
+11 |     #[cbor(streaming)]
+   |            ^^^^^^^^^

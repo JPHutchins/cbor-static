@@ -12,5 +12,6 @@ pub mod names;
 pub mod other;
 pub mod positional;
 pub mod shapes;
+pub mod streaming;
 pub mod values;
 pub mod with;
