@@ -2,6 +2,7 @@
 forms, streamed and through the slice calls (informational).
 """
 
+import zlib
 from typing import TYPE_CHECKING, Final
 
 from harness.backends.backend import ROOT, Backend, no_impls, path_dependency
@@ -113,7 +114,7 @@ def enum_def(repr_attr: str, form: KeyForm) -> Callable[[EnumDef], str]:
 	pub enum K { A, B(u32), C(u32, bool) }
 	"""
 	return lambda enum: (
-		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(form)} }}\n"
+		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(form, enum.name)} }}\n"
 	)
 
 
@@ -125,12 +126,14 @@ def enum_form(form: KeyForm) -> str:
 			return "\n#[cbor(index)]"
 
 
-def variant_c(form: KeyForm) -> str:
+def variant_c(form: KeyForm, name: str = "") -> str:
+	x, y = divmod(zlib.crc32(name.encode()) % 552, 23)
+	y += y >= x
 	match form:
 		case KeyForm.TEXT:
 			return "C { x: u32, y: bool }"
 		case KeyForm.INTEGER:
-			return "C { #[cbor(key = 0)] x: u32, #[cbor(key = 1)] y: bool }"
+			return f"C {{ #[cbor(key = {x})] x: u32, #[cbor(key = {y})] y: bool }}"
 		case KeyForm.ARRAY:
 			return "C(u32, bool)"
 
