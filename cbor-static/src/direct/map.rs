@@ -8,27 +8,13 @@ use crate::error::ErrorKind;
 use crate::schema::{Decode, Layout};
 use crate::wire::{Header, Major};
 
-/// A field's value once its entry is read, which [`Entries::read`] fills.
-pub trait Slot<'de> {
-    /// # Errors
-    /// As the field type's.
-    fn read(&mut self, reader: &mut Reader<'de>) -> Result<(), ErrorKind>;
-}
-
-impl<'de, T: Decode<'de>> Slot<'de> for Option<T> {
-    fn read(&mut self, reader: &mut Reader<'de>) -> Result<(), ErrorKind> {
-        *self = Some(T::direct_read(reader)?);
-        Ok(())
-    }
-}
-
 /// A map's entries left, and the fields they have named.
 pub struct Entries {
     items: Items,
     seen: u64,
 }
 
-impl Reader<'_> {
+impl<'de> Reader<'de> {
     /// The entries of a map whose fields the caller reads by key.
     ///
     /// # Errors
@@ -42,6 +28,15 @@ impl Reader<'_> {
             }),
             _ => Err(ErrorKind::TypeMismatch),
         }
+    }
+
+    /// The value of the field [`Entries::field`] named, out of line for each type.
+    ///
+    /// # Errors
+    /// As `T`'s.
+    #[inline(never)]
+    pub fn value<T: Decode<'de>>(&mut self) -> Result<T, ErrorKind> {
+        T::direct_read(self)
     }
 
     /// The value read for `field`, or past the map's end, `absent`: a field missing there is
@@ -98,7 +93,7 @@ impl Entries {
     /// # Errors
     /// [`ErrorKind::DuplicateKey`] for a field named twice, [`ErrorKind::UnknownField`] under
     /// `DENY`, or as the engine's map struct.
-    pub(super) fn field<const DENY: bool>(
+    pub fn field<const DENY: bool>(
         &mut self,
         reader: &mut Reader,
         layout: Option<&Layout>,
@@ -128,27 +123,8 @@ impl Entries {
         Ok(None)
     }
 
-    /// Ends the map, whose entries [`Entries::read`] has taken.
+    /// Ends the map, whose entries [`Entries::field`] has taken.
     pub fn finish(self, reader: &mut Reader) {
         self.items.end(reader);
-    }
-
-    /// Reads every entry into the slot of the field its key names, by its index in `layout`,
-    /// which holds the keys pre-encoded.
-    ///
-    /// # Errors
-    /// As [`Entries::field`], or as a slot's.
-    pub fn read<'de, const DENY: bool>(
-        &mut self,
-        reader: &mut Reader<'de>,
-        layout: Option<&Layout>,
-        slots: &mut [(u8, &mut dyn Slot<'de>)],
-    ) -> Result<(), ErrorKind> {
-        while let Some(field) = self.field::<DENY>(reader, layout)? {
-            if let Some((_, slot)) = slots.iter_mut().find(|(index, _)| *index == field) {
-                slot.read(reader)?;
-            }
-        }
-        Ok(())
     }
 }
