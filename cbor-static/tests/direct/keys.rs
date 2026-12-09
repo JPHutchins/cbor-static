@@ -56,7 +56,34 @@ struct HoldsKeyed<'a> {
     maybe: Option<IntDefaults>,
 }
 
-borrowed!(IntKeyed, IntDeny, HoldsKeyed);
+#[derive(Cbor, Debug)]
+#[cbor(index)]
+enum KeyedVariant<'a> {
+    A,
+    B(u32),
+    C {
+        #[cbor(key = 0)]
+        x: u32,
+        #[cbor(key = 1)]
+        y: bool,
+    },
+    D {
+        #[cbor(key = 7, default, skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+        #[cbor(key = 8)]
+        inner: Inner<'a>,
+    },
+}
+
+#[derive(Cbor, Debug)]
+struct HoldsVariant<'a> {
+    #[cbor(key = 1)]
+    v: KeyedVariant<'a>,
+    #[cbor(key = 2)]
+    list: HoldsKeyed<'a>,
+}
+
+borrowed!(IntKeyed, IntDeny, HoldsKeyed, KeyedVariant, HoldsVariant);
 
 #[cfg(not(miri))]
 #[test]
@@ -134,6 +161,36 @@ fn held_in_an_array_struct() {
             c: 3,
             d: None,
         }),
+    }]);
+}
+
+#[cfg(not(miri))]
+#[test]
+fn index_enum_struct_variants() {
+    agrees_borrowed(&[
+        KeyedVariant::A,
+        KeyedVariant::B(4),
+        KeyedVariant::C { x: 3, y: true },
+        KeyedVariant::D {
+            name: Some("z"),
+            inner: Inner { id: 1, name: "i" },
+        },
+        KeyedVariant::D {
+            name: None,
+            inner: Inner { id: 1, name: "" },
+        },
+    ]);
+    agrees_borrowed(&[HoldsVariant {
+        v: KeyedVariant::C { x: 1, y: false },
+        list: HoldsKeyed {
+            flag: false,
+            keyed: IntDeny {
+                a: 5,
+                b: b"q",
+                c: None,
+            },
+            maybe: None,
+        },
     }]);
 }
 
@@ -354,4 +411,14 @@ fn a_key_or_value_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing()
         (Err((ErrorKind::BufferTooSmall, 0, 3)), b"\xa2\x00\x19")
     };
     pinned_encode(&value, 3, expected);
+}
+
+#[test]
+fn a_struct_variants_map_is_read_under_its_own_fields_then_the_variants_position() {
+    pinned::<KeyedVariant<'_>>(b"\x82\x02\xa1\x00\xf5", (ErrorKind::TypeMismatch, 0, 5));
+    pinned::<KeyedVariant<'_>>(b"\x82\x02\xa1\x00\x01", (ErrorKind::MissingField, 1, 5));
+    pinned::<KeyedVariant<'_>>(
+        b"\x83\x02\xa2\x00\x01\x01\xf5\x00",
+        (ErrorKind::TypeMismatch, 2, 7),
+    );
 }

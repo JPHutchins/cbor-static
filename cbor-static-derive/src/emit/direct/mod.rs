@@ -31,6 +31,7 @@ enum Arm<'a> {
     Unit,
     Newtype(&'a Field),
     Positional(Positional<'a>),
+    Keyed(Keyed<'a>),
 }
 
 /// Fields read and written as consecutive elements: the kept ones in order, the skipped ones
@@ -77,7 +78,8 @@ fn arm(payload: &Payload) -> Option<Arm<'_>> {
         Payload::Unit => Some(Arm::Unit),
         Payload::Newtype(field) if plain(field) => Some(Arm::Newtype(field)),
         Payload::Positional(fields) => positional(fields).map(Arm::Positional),
-        Payload::Newtype(_) | Payload::Struct(_) => None,
+        Payload::Struct(fields) => keyed(fields, false).map(Arm::Keyed),
+        Payload::Newtype(_) => None,
     }
 }
 
@@ -124,6 +126,7 @@ impl Covered<'_> {
                     Arm::Unit => Vec::new(),
                     Arm::Newtype(field) => vec![&field.ty],
                     Arm::Positional(fields) => fields.kept.iter().map(|field| &field.ty).collect(),
+                    Arm::Keyed(fields) => fields.types(),
                 })
                 .collect(),
         }
@@ -182,6 +185,19 @@ fn decode(covered: &Covered) -> TokenStream {
                             ::core::result::Result::Ok(value)
                         }
                     },
+                    Arm::Keyed(fields) => {
+                        let read = fields.read(
+                            &quote!(Self::#ident),
+                            &quote!(const { <Self as ::cbor_static::Decode<'de>>::DECODE.payload_layout(#index as usize) }),
+                        );
+                        quote! {
+                            __p::direct::Variant::Payload(#index, mut __items) => {
+                                let value = __items.payload(__reader, |__reader| { #read })?;
+                                __items.finish(__reader)?;
+                                ::core::result::Result::Ok(value)
+                            }
+                        }
+                    }
                     Arm::Positional(fields) => {
                         let read = fields.read(&quote!(Self::#ident), &format_ident!("__fields"));
                         quote! {
@@ -266,14 +282,23 @@ fn encode(covered: &Covered) -> TokenStream {
                             ::cbor_static::Encode::direct_write(value, writer)
                         }
                     },
+                    Arm::Keyed(fields) => {
+                        let members: Vec<_> = fields.kept().map(|(_, field)| &field.member).collect();
+                        let bindings = bindings(members.len());
+                        let write = fields.write(
+                            &bindings,
+                            &quote!(const { <Self as ::cbor_static::Encode>::ENCODE.payload_layout(#index as usize) }),
+                        );
+                        quote! {
+                            Self::#ident { #(#members: #bindings,)* .. } => {
+                                #head_two
+                                #write
+                            }
+                        }
+                    }
                     Arm::Positional(fields) => {
                         let members = fields.kept.iter().map(|field| &field.member);
-                        let bindings: Vec<TokenStream> = (0..fields.kept.len())
-                            .map(|at| {
-                                let binding = format_ident!("__f{at}");
-                                quote!(#binding)
-                            })
-                            .collect();
+                        let bindings = bindings(fields.kept.len());
                         let write = fields.write(&bindings, &head(quote!(1 + len)));
                         quote! {
                             Self::#ident { #(#members: #bindings,)* .. } => { #write }
@@ -349,6 +374,16 @@ impl Positional<'_> {
             ::core::result::Result::Ok(())
         }
     }
+}
+
+/// A variant's `count` payload fields, bound by position in its match arm.
+fn bindings(count: usize) -> Vec<TokenStream> {
+    (0..count)
+        .map(|at| {
+            let binding = format_ident!("__f{at}");
+            quote!(#binding)
+        })
+        .collect()
 }
 
 /// What a field missing from its container holds: its type's value for absent, or its default.
