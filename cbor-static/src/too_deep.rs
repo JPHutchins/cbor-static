@@ -2,10 +2,10 @@
 //! The end of a recursive type's nesting: the depth a type parameter nests to is the depth a value
 //! decodes to, and every level is typed when the outer value decodes.
 
-use crate::engine::{Item, absent_option, dec_option, enc_option, none};
+use crate::engine::{Item, Pending, absent_option, dec_option, enc_option, none};
 use crate::error::ErrorKind;
 use crate::lead::Lead;
-use crate::scalar::{Encoded, Scalar, scalar};
+use crate::scalar::{Scalar, scalar};
 use crate::schema::{DecKind, Decode, EncKind, Encode, Payload};
 use crate::sizes::MaxEncodedLen;
 
@@ -105,7 +105,7 @@ pub enum TooDeep {}
 impl Scalar for TooDeep {
     const LEAD: Lead = Lead::ANY;
 
-    fn encoded(self) -> Encoded {
+    fn encode(self, _: &mut Pending) {
         match self {}
     }
 

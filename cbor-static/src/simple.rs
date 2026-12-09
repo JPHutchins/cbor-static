@@ -1,10 +1,10 @@
 #![deny(unsafe_code)]
 //! Typed simple values (RFC 8949 §3.3): `undefined`, and every value that has no type of its own.
 
-use crate::engine::{Item, absent_option, dec_option, enc_option, none};
+use crate::engine::{Item, Pending, absent_option, dec_option, enc_option, none};
 use crate::error::ErrorKind;
 use crate::lead::Lead;
-use crate::scalar::{Encoded, Scalar, scalar};
+use crate::scalar::{Scalar, scalar};
 use crate::schema::{DecKind, Decode, EncKind, Encode, Payload};
 use crate::sizes::MaxEncodedLen;
 use crate::wire::{FALSE, Major, UNDEFINED};
@@ -105,8 +105,8 @@ const fn is_simple(value: u8) -> bool {
 impl Scalar for Undefined {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
 
-    fn encoded(self) -> Encoded {
-        Encoded::Head(Major::Simple, UNDEFINED.into())
+    fn encode(self, out: &mut Pending) {
+        out.head(Major::Simple, UNDEFINED.into());
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -121,8 +121,8 @@ impl Scalar for Undefined {
 impl Scalar for Simple {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
 
-    fn encoded(self) -> Encoded {
-        Encoded::Head(Major::Simple, self.0.into())
+    fn encode(self, out: &mut Pending) {
+        out.head(Major::Simple, self.0.into());
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {

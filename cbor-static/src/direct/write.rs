@@ -1,6 +1,7 @@
 //! Writing one item at a time into the whole output, as the engine drains each item into the
 //! last output buffer: as many of its bytes as fit, or under one-shot, all of them or none.
 
+use crate::engine::Pending;
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
 use crate::schema::{Encode, Layout};
@@ -56,7 +57,9 @@ impl<'o> Writer<'o> {
     /// [`ErrorKind::BufferTooSmall`].
     #[inline(never)]
     pub fn scalar<T: Scalar>(&mut self, value: T) -> Result<(), ErrorKind> {
-        self.item(value.encoded().head().as_bytes(), &[])
+        let mut pending = Pending::new(None);
+        value.encode(&mut pending);
+        self.item(pending.since(0), &[])
     }
 
     /// # Errors
