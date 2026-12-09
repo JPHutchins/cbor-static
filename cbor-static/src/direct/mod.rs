@@ -20,7 +20,7 @@ pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
     let mut reader = Reader::new(Input::new(input));
     T::direct_read(&mut reader)
         .and_then(|value| reader.whole().map(|()| value))
-        .map_err(|kind| Error::new(kind, reader.field(), reader.offset()))
+        .map_err(|kind| Error::new(kind, 0, reader.offset()))
 }
 
 /// # Errors
