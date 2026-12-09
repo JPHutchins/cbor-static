@@ -29,7 +29,7 @@ use crate::schema::Decode;
 /// # Errors
 /// As [`crate::decode_into`].
 pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
-    if T::DIRECT_DECODE {
+    if T::DIRECT_DECODE && !cfg!(cbor_static_direct_off) {
         return crate::direct::from_slice(input);
     }
     by_value(

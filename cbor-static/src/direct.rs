@@ -19,21 +19,34 @@ pub fn from_slice<'de, T: Decode<'de>>(bytes: &'de [u8]) -> Result<T, Error> {
         field: 0,
     };
     match T::direct_read(&mut reader) {
-        Ok(_) if !reader.input.rest().is_empty() => Err(Error::new(
+        Ok(_) if !reader.input.rest().is_empty() => Err(failed(
             ErrorKind::TrailingInput,
             0,
             reader.input.at,
         )),
         Ok(value) => Ok(value),
-        Err(ErrorKind::UnexpectedEnd) => Err(Error::new(ErrorKind::UnexpectedEnd, 0, bytes.len())),
-        Err(ErrorKind::NeedContiguous) => Err(Error::new(
+        Err(ErrorKind::UnexpectedEnd) => Err(failed(ErrorKind::UnexpectedEnd, 0, bytes.len())),
+        Err(ErrorKind::NeedContiguous) => Err(failed(
             ErrorKind::UnexpectedEnd,
             reader.field,
             reader.input.at,
         )),
-        Err(kind) => Err(Error::new(kind, reader.field, reader.input.at)),
+        Err(kind) => Err(failed(kind, reader.field, reader.input.at)),
     }
 }
+
+/// Probe switches: the full `Error`, kind and offset only, or the kind alone.
+fn failed(kind: ErrorKind, field: u8, offset: usize) -> Error {
+    if cfg!(cbor_static_direct_kind) {
+        Error::new(kind, 0, 0)
+    } else if cfg!(cbor_static_direct_offset) {
+        Error::new(kind, 0, offset)
+    } else {
+        Error::new(kind, field, offset)
+    }
+}
+
+const FIELDS: bool = !cfg!(cbor_static_direct_kind) && !cfg!(cbor_static_direct_offset);
 
 /// # Errors
 /// As the engine's `to_slice`.
@@ -42,7 +55,7 @@ pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     value
         .direct_write(&mut writer)
         .map(|()| writer.at)
-        .map_err(|kind| Error::new(kind, 0, writer.at))
+        .map_err(|kind| failed(kind, 0, writer.at))
 }
 
 pub struct Reader<'de> {
@@ -62,12 +75,25 @@ impl<'de> Reader<'de> {
         self.input.take_head()?.ok_or(ErrorKind::UnexpectedEnd)
     }
 
-    fn payload(&mut self, header: Header, major: Major) -> Result<&'de [u8], ErrorKind> {
-        match (header.major == major, header.indefinite()) {
-            (true, false) => self
+    fn item(&mut self) -> Result<Header, ErrorKind> {
+        match self.header()? {
+            header if header.is_break() => Err(ErrorKind::NotWellFormed),
+            header => Ok(header),
+        }
+    }
+
+    /// An item whose definite string payload, of either string major, is taken with its head.
+    fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
+        let header = self.item()?;
+        let payload = match (header.major, header.indefinite()) {
+            (Major::Bytes | Major::Text, false) => self
                 .input
                 .take_exact(length(header.arg)?)
-                .ok_or(ErrorKind::NeedContiguous),
+                .ok_or(ErrorKind::NeedContiguous)?,
+            _ => &[],
+        };
+        match (header.major == major, header.indefinite()) {
+            (true, false) => Ok(payload),
             (true, true) => Err(ErrorKind::IndefiniteString),
             (false, _) => Err(ErrorKind::TypeMismatch),
         }
@@ -76,7 +102,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf.
     pub fn scalar<T: Scalar>(&mut self) -> Result<T, ErrorKind> {
-        let header = self.header()?;
+        let header = self.item()?;
         T::decode(&Item {
             header,
             payload: &[],
@@ -87,15 +113,13 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf.
     pub fn str(&mut self) -> Result<&'de str, ErrorKind> {
-        let header = self.header()?;
-        utf8(self.payload(header, Major::Text)?)
+        utf8(self.taken(Major::Text)?)
     }
 
     /// # Errors
     /// As the engine's leaf.
     pub fn bytes(&mut self) -> Result<&'de [u8], ErrorKind> {
-        let header = self.header()?;
-        self.payload(header, Major::Bytes)
+        self.taken(Major::Bytes)
     }
 
     /// # Errors
@@ -111,11 +135,11 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// A head the engine refuses for an array struct.
     pub fn array(&mut self) -> Result<Items, ErrorKind> {
-        let header = self.header()?;
+        let header = self.item()?;
         match header.major {
             Major::Array => Ok(Items {
                 remaining: entries(header)?,
-                outer: core::mem::replace(&mut self.field, 0),
+                outer: if FIELDS { core::mem::replace(&mut self.field, 0) } else { 0 },
             }),
             _ => Err(ErrorKind::TypeMismatch),
         }
@@ -130,7 +154,8 @@ impl Items {
                 self.remaining = 0;
                 false
             }),
-            (INDEFINITE, _) => Ok(true),
+            (INDEFINITE, None) => Err(ErrorKind::UnexpectedEnd),
+            (INDEFINITE, Some(_)) => Ok(true),
             (_, _) => {
                 self.remaining -= 1;
                 Ok(true)
@@ -153,7 +178,9 @@ impl Items {
         } else {
             absent()?
         };
-        reader.field += 1;
+        if FIELDS {
+            reader.field += 1;
+        }
         Ok(value)
     }
 
@@ -165,7 +192,9 @@ impl Items {
         if self.next(reader)? {
             Err(ErrorKind::TypeMismatch)
         } else {
-            reader.field = self.outer;
+            if FIELDS {
+                reader.field = self.outer;
+            }
             Ok(())
         }
     }
