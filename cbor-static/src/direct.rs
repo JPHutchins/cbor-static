@@ -77,8 +77,15 @@ pub struct Items {
 }
 
 impl<'de> Reader<'de> {
+    /// A head cut short ends the input, which the one-shot engine reports where the head starts.
     fn header(&mut self) -> Result<Header, ErrorKind> {
-        self.input.take_head()?.ok_or(ErrorKind::UnexpectedEnd)
+        match self.input.take_head()? {
+            Some(header) => Ok(header),
+            None if cfg!(cbor_static_oneshot) && !self.input.rest().is_empty() => {
+                Err(ErrorKind::NeedContiguous)
+            }
+            None => Err(ErrorKind::UnexpectedEnd),
+        }
     }
 
     fn item(&mut self) -> Result<Header, ErrorKind> {
@@ -223,6 +230,15 @@ pub struct Writer<'o> {
 }
 
 impl Writer<'_> {
+    /// One item's bytes: as many as fit, or under one-shot, all of them or none.
+    fn item(&mut self, head: &[u8], payload: &[u8]) -> Result<(), ErrorKind> {
+        if cfg!(cbor_static_oneshot) && self.out.len() - self.at < head.len() + payload.len() {
+            return Err(ErrorKind::BufferTooSmall);
+        }
+        self.put(head)?;
+        self.put(payload)
+    }
+
     fn put(&mut self, bytes: &[u8]) -> Result<(), ErrorKind> {
         let written = self
             .out
@@ -245,7 +261,7 @@ impl Writer<'_> {
     pub fn scalar<T: Scalar>(&mut self, value: T) -> Result<(), ErrorKind> {
         let mut pending = Pending::new(None);
         value.encode(&mut pending);
-        self.put(pending.since(0))
+        self.item(pending.since(0), &[])
     }
 
     /// # Errors
@@ -261,8 +277,10 @@ impl Writer<'_> {
     }
 
     fn bytes_as(&mut self, major: Major, value: &[u8]) -> Result<(), ErrorKind> {
-        self.put(Head::new(major, u64::try_from(value.len()).unwrap_or(u64::MAX)).as_bytes())?;
-        self.put(value)
+        self.item(
+            Head::new(major, u64::try_from(value.len()).unwrap_or(u64::MAX)).as_bytes(),
+            value,
+        )
     }
 
     /// # Errors
@@ -270,13 +288,16 @@ impl Writer<'_> {
     pub fn option<T: Encode>(&mut self, value: Option<&T>) -> Result<(), ErrorKind> {
         match value {
             Some(value) => value.direct_write(self),
-            None => self.put(&[(Major::Simple as u8) << 5 | NULL]),
+            None => self.item(&[(Major::Simple as u8) << 5 | NULL], &[]),
         }
     }
 
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
     pub fn array(&mut self, len: usize) -> Result<(), ErrorKind> {
-        self.put(Head::new(Major::Array, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes())
+        self.item(
+            Head::new(Major::Array, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
+            &[],
+        )
     }
 }
