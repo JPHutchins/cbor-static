@@ -315,15 +315,11 @@ fn value(
             ..
         } => {
             let payload = match (strings, header.major, header.indefinite()) {
-                (Payload::Taken, Major::Bytes | Major::Text, true)
-                | (Payload::Text, Major::Text, true)
-                | (Payload::Bytes, Major::Bytes, true) => input.rest(),
-                (Payload::Taken, Major::Bytes | Major::Text, false)
-                | (Payload::Text, Major::Text, false)
-                | (Payload::Bytes, Major::Bytes, false) => input
+                (Payload::Taken, Major::Bytes | Major::Text, true) => input.rest(),
+                (Payload::Taken, Major::Bytes | Major::Text, false) => input
                     .take_exact(length(header.arg)?)
                     .ok_or(ErrorKind::NeedContiguous)?,
-                (Payload::Refused | Payload::Taken | Payload::Text | Payload::Bytes, ..) => &[],
+                (Payload::Refused | Payload::Taken, ..) => &[],
             };
             match (
                 unsafe {
