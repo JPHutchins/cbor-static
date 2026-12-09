@@ -159,4 +159,10 @@ FORMS: Final = (
 	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
 	backend("cbor-static-array", form=KeyForm.ARRAY),
 	*SLICE_FORMS,
+	backend(
+		"cbor-static-intkeys-engine-slice",
+		form=KeyForm.INTEGER,
+		decoding=SLICES,
+		unknown_fields="\n#[cbor(streaming)]",
+	),
 )
