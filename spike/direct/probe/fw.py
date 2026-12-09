@@ -53,6 +53,7 @@ VARIANTS: Final = {
 	"stream": (("feed_resume",), ()),
 	"slice": (("slice_slice",), ()),
 	"slice_kind": (("slice_slice",), KIND),
+	"slice_offset": (("slice_slice",), ("--cfg", "cbor_static_direct_offset")),
 	"engine_slice": (("slice_slice",), OFF),
 	"mixed": (("feed_resume", "slice_slice"), ()),
 	"engine_mixed": (("feed_resume", "slice_slice"), OFF),
