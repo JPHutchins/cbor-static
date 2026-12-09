@@ -38,9 +38,12 @@ SHAPES: Final = {"flat": FLAT_KINDS, "rich": RICH_KINDS}
 
 
 class EnumDef(NamedTuple):
-	"""Always ``{ A, B(u32), C { x: u32, y: bool } }``: one unit, one newtype and one struct variant."""
+	"""Always ``{ A, B(u32), C { x: u32, y: bool } }``: one unit, one newtype and one struct variant.
+	``position`` is its place among the fixture's enums.
+	"""
 
 	name: str
+	position: int
 
 
 class Field(NamedTuple):
