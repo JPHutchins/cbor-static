@@ -305,9 +305,6 @@ fn value(
     let Some(header) = state.carry.header(input, state.strict)? else {
         return Ok(Flow::NeedInput);
     };
-    if header.is_break() {
-        return Err(ErrorKind::NotWellFormed);
-    }
     match state.target.kind {
         DecKind::Leaf {
             decode,
