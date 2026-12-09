@@ -71,15 +71,11 @@ impl<'de> Reader<'de> {
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
         let header = self.item()?;
-        let payload = match (header.major, header.indefinite()) {
-            (Major::Bytes | Major::Text, false) => self
+        match (header.major == major, header.indefinite()) {
+            (true, false) => self
                 .input
                 .take_exact(length(header.arg)?)
-                .ok_or(ErrorKind::NeedContiguous)?,
-            _ => &[],
-        };
-        match (header.major == major, header.indefinite()) {
-            (true, false) => Ok(payload),
+                .ok_or(ErrorKind::NeedContiguous),
             (true, true) => Err(ErrorKind::IndefiniteString),
             (false, _) => Err(ErrorKind::TypeMismatch),
         }
