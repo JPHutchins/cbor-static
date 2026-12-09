@@ -807,3 +807,129 @@ fn defaults_named_like_the_generated_locals_are_called() {
         })
     ));
 }
+
+#[derive(Cbor, Debug)]
+struct IntKeyed<'a> {
+    #[cbor(key = 0)]
+    a: u32,
+    #[cbor(key = 1)]
+    b: &'a str,
+    #[cbor(key = 5, default, skip_serializing_if = "Option::is_none")]
+    c: Option<u32>,
+    #[cbor(key = -3)]
+    d: bool,
+    #[cbor(key = 30)]
+    e: Inner<'a>,
+    #[cbor(key = 1000, default, skip_serializing_if = "Option::is_none")]
+    f: Option<Inner<'a>>,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(deny_unknown_fields)]
+struct IntDeny<'a> {
+    #[cbor(key = 0)]
+    a: u32,
+    #[cbor(key = 1)]
+    b: &'a [u8],
+    #[cbor(key = 2, default, skip_serializing_if = "Option::is_none")]
+    c: Option<i64>,
+}
+
+#[derive(Cbor, Debug)]
+struct IntDefaults {
+    #[cbor(key = 0)]
+    a: u8,
+    #[cbor(skip)]
+    skipped: u32,
+    #[cbor(key = 2, default)]
+    b: u16,
+    #[cbor(key = 3, default = "seven")]
+    c: u32,
+    #[cbor(key = 4)]
+    d: Option<u8>,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(array)]
+struct HoldsKeyed<'a> {
+    flag: bool,
+    keyed: IntDeny<'a>,
+    maybe: Option<IntDefaults>,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(index)]
+enum KeyedVariant<'a> {
+    A,
+    B(u32),
+    C {
+        #[cbor(key = 0)]
+        x: u32,
+        #[cbor(key = 1)]
+        y: bool,
+    },
+    D {
+        #[cbor(key = 7, default, skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+        #[cbor(key = 8)]
+        inner: Inner<'a>,
+    },
+}
+
+#[derive(Cbor, Debug)]
+struct HoldsVariant<'a> {
+    #[cbor(key = 1)]
+    v: KeyedVariant<'a>,
+    #[cbor(key = 2)]
+    list: HoldsKeyed<'a>,
+}
+
+borrowed!(IntKeyed, IntDeny, HoldsKeyed, KeyedVariant, HoldsVariant);
+
+#[test]
+fn int_keyed() {
+    agrees_borrowed(&[
+        IntKeyed { a: 1, b: "x", c: Some(3), d: true, e: Inner { id: 9, name: "n" }, f: Some(Inner { id: 2, name: "" }) },
+        IntKeyed { a: 70000, b: "", c: None, d: false, e: Inner { id: 0, name: "abc" }, f: None },
+    ]);
+}
+
+#[test]
+fn int_deny() {
+    agrees_borrowed(&[
+        IntDeny { a: 1, b: b"xy", c: Some(-3) },
+        IntDeny { a: 0, b: b"", c: None },
+    ]);
+}
+
+#[test]
+fn int_defaults() {
+    agrees(&[
+        IntDefaults { a: 1, skipped: 0, b: 2, c: 3, d: Some(4) },
+        IntDefaults { a: 1, skipped: 0, b: 0, c: 7, d: None },
+    ]);
+}
+
+#[test]
+fn holds_keyed() {
+    agrees_borrowed(&[HoldsKeyed {
+        flag: true,
+        keyed: IntDeny { a: 5, b: b"q", c: None },
+        maybe: Some(IntDefaults { a: 1, skipped: 0, b: 2, c: 3, d: None }),
+    }]);
+}
+
+#[test]
+fn keyed_variant() {
+    agrees_borrowed(&[
+        KeyedVariant::A,
+        KeyedVariant::B(4),
+        KeyedVariant::C { x: 3, y: true },
+        KeyedVariant::D { name: Some("z"), inner: Inner { id: 1, name: "i" } },
+        KeyedVariant::D { name: None, inner: Inner { id: 1, name: "" } },
+    ]);
+    agrees_borrowed(&[HoldsVariant {
+        v: KeyedVariant::C { x: 1, y: false },
+        list: HoldsKeyed { flag: false, keyed: IntDeny { a: 5, b: b"q", c: None }, maybe: None },
+    }]);
+}

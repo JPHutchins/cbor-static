@@ -6,13 +6,15 @@ use quote::{format_ident, quote};
 
 use super::Trait;
 use crate::model::{
-    EnumForm, Fallback, Field, Item, Key, Mode, Payload, Shape, StructForm, Variant,
+    EnumForm, Fallback, Field, Item, Key, Mode, Payload, Shape, StructForm, Unknown, Variant,
 };
 
 /// What the direct path reads and writes for an item.
 enum Covered<'a> {
     /// An `array` struct or tuple struct.
     Array(Positional<'a>),
+    /// A map struct keyed by integers.
+    Map(Keyed<'a>),
     /// A newtype struct: its field.
     Newtype(&'a Field),
     /// A unit struct: null.
@@ -26,6 +28,14 @@ enum Arm<'a> {
     Unit,
     Newtype(&'a Field),
     Positional(Positional<'a>),
+    Keyed(Keyed<'a>),
+}
+
+/// Fields read and written as map entries under integer keys, each at its index in the layout,
+/// which holds the keys: the keyed ones by key, the skipped ones defaulted.
+struct Keyed<'a> {
+    fields: Vec<(u8, &'a Field)>,
+    deny: bool,
 }
 
 /// Fields read and written as consecutive elements: the kept ones in order, the skipped ones
@@ -42,6 +52,11 @@ fn covered(item: &Item) -> Option<Covered<'_>> {
             form: StructForm::Array,
             order: Mode::Declared,
         } => positional(fields).map(Covered::Array),
+        Shape::Struct {
+            fields,
+            form: StructForm::Map { unknown },
+            order: Mode::Declared,
+        } => keyed(fields, *unknown == Unknown::Deny).map(Covered::Map),
         Shape::Newtype {
             field,
             order: Mode::Declared,
@@ -67,7 +82,8 @@ fn arm(payload: &Payload) -> Option<Arm<'_>> {
         Payload::Unit => Some(Arm::Unit),
         Payload::Newtype(field) if plain(field) => Some(Arm::Newtype(field)),
         Payload::Positional(fields) => positional(fields).map(Arm::Positional),
-        Payload::Newtype(_) | Payload::Struct(_) => None,
+        Payload::Struct(fields) => keyed(fields, false).map(Arm::Keyed),
+        Payload::Newtype(_) => None,
     }
 }
 
@@ -80,13 +96,26 @@ fn positional(fields: &[Field]) -> Option<Positional<'_>> {
     })
 }
 
+fn keyed(fields: &[Field], deny: bool) -> Option<Keyed<'_>> {
+    fields
+        .iter()
+        .enumerate()
+        .map(|(index, field)| {
+            (matches!(field.key, Key::Int(_) | Key::Label { .. } | Key::Skipped) && coded_alone(field))
+                .then(|| Some((u8::try_from(index).ok()?, field)))
+                .flatten()
+        })
+        .collect::<Option<_>>()
+        .map(|fields| Keyed { fields, deny })
+}
+
 /// A field coded by its type alone: no `bytes`, bound, `with` or `skip_serializing_if`.
 fn plain(field: &Field) -> bool {
-    matches!(field.key, Key::Position | Key::Skipped)
-        && !field.bytes
-        && !field.counted
-        && field.bound.is_none()
-        && field.with_module.is_none()
+    matches!(field.key, Key::Position | Key::Skipped) && !field.counted && coded_alone(field)
+}
+
+fn coded_alone(field: &Field) -> bool {
+    !field.bytes && field.bound.is_none() && field.with_module.is_none()
 }
 
 /// The hooks `which` impl overrides for `item`, or none when the direct path does not cover it
@@ -105,6 +134,7 @@ impl Covered<'_> {
     fn types(&self) -> Vec<&syn::Type> {
         match self {
             Self::Array(fields) => fields.kept.iter().map(|field| &field.ty).collect(),
+            Self::Map(fields) => fields.types(),
             Self::Newtype(field) => vec![&field.ty],
             Self::Unit => Vec::new(),
             Self::Index(variants) => variants
@@ -113,6 +143,7 @@ impl Covered<'_> {
                     Arm::Unit => Vec::new(),
                     Arm::Newtype(field) => vec![&field.ty],
                     Arm::Positional(fields) => fields.kept.iter().map(|field| &field.ty).collect(),
+                    Arm::Keyed(fields) => fields.types(),
                 })
                 .collect(),
         }
@@ -133,6 +164,13 @@ fn decode(covered: &Covered) -> TokenStream {
                 TokenStream::new(),
             )
         }
+        Covered::Map(fields) => (
+            fields.read(
+                &quote!(Self),
+                &quote!(const { <Self as ::cbor_static::Decode<'de>>::DECODE.layout() }),
+            ),
+            TokenStream::new(),
+        ),
         Covered::Newtype(Field { member, ty, .. }) => (
             quote! {
                 <#ty as ::cbor_static::Decode<'de>>::direct_read(__reader).map(|value| Self { #member: value })
@@ -164,6 +202,19 @@ fn decode(covered: &Covered) -> TokenStream {
                             ::core::result::Result::Ok(value)
                         }
                     },
+                    Arm::Keyed(fields) => {
+                        let read = fields.read(
+                            &quote!(Self::#ident),
+                            &quote!(const { <Self as ::cbor_static::Decode<'de>>::DECODE.payload_layout(#index as usize) }),
+                        );
+                        quote! {
+                            __p::direct::Variant::Payload(#index, mut __items) => {
+                                let value = __items.payload(__reader, |__reader| { #read })?;
+                                __items.finish(__reader)?;
+                                ::core::result::Result::Ok(value)
+                            }
+                        }
+                    }
                     Arm::Positional(fields) => {
                         let read = fields.read(&quote!(Self::#ident), &format_ident!("__fields"));
                         quote! {
@@ -211,6 +262,16 @@ fn encode(covered: &Covered) -> TokenStream {
             ),
             TokenStream::new(),
         ),
+        Covered::Map(fields) => (
+            fields.write(
+                &fields
+                    .kept()
+                    .map(|(_, Field { member, .. })| quote!(&self.#member))
+                    .collect::<Vec<_>>(),
+                &quote!(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }),
+            ),
+            TokenStream::new(),
+        ),
         Covered::Newtype(Field { member, .. }) => (
             quote!(::cbor_static::Encode::direct_write(&self.#member, writer)),
             quote! {
@@ -238,6 +299,25 @@ fn encode(covered: &Covered) -> TokenStream {
                             ::cbor_static::Encode::direct_write(value, writer)
                         }
                     },
+                    Arm::Keyed(fields) => {
+                        let members: Vec<_> = fields.kept().map(|(_, field)| &field.member).collect();
+                        let bindings: Vec<TokenStream> = (0..members.len())
+                            .map(|at| {
+                                let binding = format_ident!("__f{at}");
+                                quote!(#binding)
+                            })
+                            .collect();
+                        let write = fields.write(
+                            &bindings,
+                            &quote!(const { <Self as ::cbor_static::Encode>::ENCODE.payload_layout(#index as usize) }),
+                        );
+                        quote! {
+                            Self::#ident { #(#members: #bindings,)* .. } => {
+                                #head_two
+                                #write
+                            }
+                        }
+                    }
                     Arm::Positional(fields) => {
                         let members = fields.kept.iter().map(|field| &field.member);
                         let bindings: Vec<TokenStream> = (0..fields.kept.len())
@@ -330,6 +410,84 @@ impl Positional<'_> {
         quote! {
             let len: usize = #(#lengths)* { #fixed };
             #head
+            #(#writes)*
+            ::core::result::Result::Ok(())
+        }
+    }
+}
+
+impl Keyed<'_> {
+    fn kept(&self) -> impl Iterator<Item = &(u8, &Field)> {
+        self.fields
+            .iter()
+            .filter(|(_, field)| !matches!(field.key, Key::Skipped))
+    }
+
+    fn types(&self) -> Vec<&syn::Type> {
+        self.kept().map(|(_, field)| &field.ty).collect()
+    }
+
+    /// Reads the entries of a map, whose keys `layout` holds, into `value`, built by `ctor`.
+    fn read(&self, ctor: &TokenStream, layout: &TokenStream) -> TokenStream {
+        let deny = self.deny;
+        let slot = |index: &u8| format_ident!("__v{index}");
+        let slots = self.kept().map(|(index, _)| slot(index));
+        let arms = self.kept().map(|(index, Field { ty, .. })| {
+            let slot = slot(index);
+            quote!(#index => #slot = ::core::option::Option::Some(<#ty as ::cbor_static::Decode<'de>>::direct_read(__reader)?),)
+        });
+        let values = self.fields.iter().map(|(index, Field { member, ty, key, fallback, .. })| {
+            let value = match (key, fallback) {
+                (Key::Skipped, Fallback::Type | Fallback::Default) => quote!(::core::default::Default::default()),
+                (Key::Skipped, Fallback::Path(path)) => quote!(#path()),
+                (_, fallback) => {
+                    let absent = match fallback {
+                        Fallback::Type => quote!(<#ty as ::cbor_static::Decode<'de>>::direct_absent),
+                        Fallback::Default => quote!(|| ::core::result::Result::Ok(::core::default::Default::default())),
+                        Fallback::Path(path) => quote!(|| ::core::result::Result::Ok(#path())),
+                    };
+                    let slot = slot(index);
+                    quote!(__entries.take(__reader, #index, #slot, #absent)?)
+                }
+            };
+            quote!(#member: #value)
+        });
+        quote! {
+            let mut __entries = __reader.map()?;
+            #(let mut #slots = ::core::option::Option::None;)*
+            while let ::core::option::Option::Some(__field) = __entries.field::<#deny>(__reader, #layout)? {
+                match __field {
+                    #(#arms)*
+                    _ => {}
+                }
+            }
+            let value = #ctor { #(#values,)* };
+            __entries.finish(__reader);
+            ::core::result::Result::Ok(value)
+        }
+    }
+
+    /// Writes the map, whose keys `layout` holds, with an entry per kept field, each reached by its
+    /// expression in `values`, except an absent one that `skip_serializing_if` omits.
+    fn write(&self, values: &[TokenStream], layout: &TokenStream) -> TokenStream {
+        let kept: Vec<_> = self.kept().collect();
+        let fixed = kept.iter().filter(|(_, field)| !field.omit_if_absent).count();
+        let omitted = kept.iter().zip(values).filter(|((_, field), _)| field.omit_if_absent).map(|(_, value)| {
+            quote!(+ usize::from(!::cbor_static::Encode::direct_absent(#value)))
+        });
+        let writes = kept.iter().zip(values).map(|((index, field), value)| {
+            let write = quote! {
+                writer.key(#layout, #index)?;
+                ::cbor_static::Encode::direct_write(#value, writer)?;
+            };
+            if field.omit_if_absent {
+                quote!(if !::cbor_static::Encode::direct_absent(#value) { #write })
+            } else {
+                write
+            }
+        });
+        quote! {
+            writer.map(#fixed #(#omitted)*)?;
             #(#writes)*
             ::core::result::Result::Ok(())
         }

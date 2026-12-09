@@ -2,7 +2,7 @@
 //! input ending is [`ErrorKind::UnexpectedEnd`], and an item cut short where the engine would
 //! have needed it contiguous is [`ErrorKind::NeedContiguous`].
 
-use crate::engine::{Input, Item, entries, item_index, utf8};
+use crate::engine::{Input, Item, Skip, bit, entries, item_index, utf8};
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, Layout};
@@ -23,6 +23,14 @@ pub struct Reader<'de> {
 pub enum Variant {
     Unit(u8),
     Payload(u8, Items),
+}
+
+/// A map's entries left, or [`INDEFINITE`] until its break, the fields it has named, and the
+/// field of the container around it.
+pub struct Entries {
+    remaining: u64,
+    seen: u64,
+    outer: u8,
 }
 
 /// An array's elements left, or [`INDEFINITE`] until its break, and the field of the container
@@ -301,5 +309,129 @@ impl Items {
             reader.field = self.outer;
             Ok(())
         }
+    }
+}
+
+impl Reader<'_> {
+    /// The entries of a map whose fields the caller reads by key.
+    ///
+    /// # Errors
+    /// As the engine's map struct.
+    pub fn map(&mut self) -> Result<Entries, ErrorKind> {
+        let header = self.item()?;
+        match header.major {
+            Major::Map => Ok(Entries {
+                remaining: entries(header)?,
+                seen: 0,
+                outer: core::mem::replace(&mut self.field, 0),
+            }),
+            _ => Err(ErrorKind::TypeMismatch),
+        }
+    }
+
+    /// Skips `items` whole items, the first of which `header` may have begun, as the engine's skip
+    /// takes them from one chunk.
+    fn skip(&mut self, items: u64, header: Option<Header>) -> Result<(), ErrorKind> {
+        let mut skip = Skip::started(items);
+        if let Some(header) = header {
+            skip.on_header(header)?;
+        }
+        loop {
+            let wanted = skip.payload_left();
+            let segment = self.input.take(wanted);
+            if cfg!(cbor_static_oneshot) && u64::try_from(segment.len()).unwrap_or(u64::MAX) < wanted {
+                return Err(ErrorKind::NeedContiguous);
+            }
+            skip.payload(segment)?;
+            if skip.payload_left() > 0 {
+                return Err(ErrorKind::UnexpectedEnd);
+            }
+            if skip.done() {
+                return Ok(());
+            }
+            skip.on_header(self.header()?)?;
+        }
+    }
+}
+
+impl Entries {
+    /// The field whose key the next entry has, as `layout` holds the keys pre-encoded, or `None`
+    /// past the last entry. An entry no key names is skipped, or under `DENY` refused once its key's
+    /// head is read.
+    ///
+    /// # Errors
+    /// [`ErrorKind::DuplicateKey`] for a field named twice, [`ErrorKind::UnknownField`] under
+    /// `DENY`, or as the engine's map struct.
+    pub fn field<const DENY: bool>(
+        &mut self,
+        reader: &mut Reader,
+        layout: Option<&Layout>,
+    ) -> Result<Option<u8>, ErrorKind> {
+        let layout = layout.ok_or(ErrorKind::Unsupported)?;
+        while self.next(reader)? {
+            let key = reader.item()?;
+            let (items, started) = match key.major {
+                Major::Uint | Major::Nint => match item_index(layout, key) {
+                    Some(field) if self.seen & bit(field) != 0 => {
+                        return Err(ErrorKind::DuplicateKey);
+                    }
+                    Some(field) => {
+                        self.seen |= bit(field);
+                        reader.field = field;
+                        return Ok(Some(field));
+                    }
+                    None => (1, None),
+                },
+                _ => (2, Some(key)),
+            };
+            if DENY {
+                return Err(ErrorKind::UnknownField);
+            }
+            reader.skip(items, started)?;
+        }
+        Ok(None)
+    }
+
+    /// Whether another entry follows, taking the break that ends an indefinite map.
+    fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
+        match (self.remaining, reader.input.rest().first()) {
+            (0, _) => Ok(false),
+            (INDEFINITE, Some(&BREAK)) => reader.header().map(|_| {
+                self.remaining = 0;
+                false
+            }),
+            (INDEFINITE, None) => Err(ErrorKind::UnexpectedEnd),
+            (INDEFINITE, Some(_)) => Ok(true),
+            (_, _) => {
+                self.remaining -= 1;
+                Ok(true)
+            }
+        }
+    }
+
+    /// The value read for `field`, or past the map's end, `absent`: a field missing there is
+    /// reported at its own index, as the engine's struct close does.
+    ///
+    /// # Errors
+    /// As `absent`.
+    pub fn take<T>(
+        &self,
+        reader: &mut Reader,
+        field: u8,
+        value: Option<T>,
+        absent: fn() -> Result<T, ErrorKind>,
+    ) -> Result<T, ErrorKind> {
+        match value {
+            Some(value) => Ok(value),
+            None => {
+                reader.field = field;
+                absent()
+            }
+        }
+    }
+
+    /// Ends the map.
+    pub fn finish(self, reader: &mut Reader) {
+        reader.field = self.outer;
     }
 }

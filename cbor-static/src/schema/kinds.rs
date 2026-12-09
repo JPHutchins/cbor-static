@@ -118,6 +118,18 @@ impl EncKind {
         }
     }
 
+    /// The layout of an enum's variant `index`'s payload, when it is a struct.
+    #[must_use]
+    pub const fn payload_layout(&self, index: usize) -> Option<&'static Layout> {
+        match self {
+            Self::Enum { payloads, .. } if index < payloads.len() => match payloads[index] {
+                Some(payload) => payload.layout(),
+                None => None,
+            },
+            _ => None,
+        }
+    }
+
     /// `inner`, behind the check `limited` makes of a `#[cbor(max_len = N)]` field's value (#5
     /// Q15): an `Option` kind whose ops encode the value as `inner`, or fail, and which is absent
     /// where `inner` is.
@@ -547,6 +559,18 @@ impl DecKind {
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => None,
             Self::Struct { layout, .. } | Self::Enum { layout, .. } => Some(layout),
+        }
+    }
+
+    /// The layout of an enum's variant `index`'s payload, when it is a struct.
+    #[must_use]
+    pub const fn payload_layout(&self, index: usize) -> Option<&'static Layout> {
+        match self {
+            Self::Enum { variants, .. } if index < variants.len() => match variants[index].payload {
+                Some(payload) => payload.layout(),
+                None => None,
+            },
+            _ => None,
         }
     }
 
