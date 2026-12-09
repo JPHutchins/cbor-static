@@ -61,7 +61,10 @@ impl<'de> Reader<'de> {
     }
 
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        self.header()
+        match self.header()? {
+            header if header.is_break() => Err(ErrorKind::NotWellFormed),
+            header => Ok(header),
+        }
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
