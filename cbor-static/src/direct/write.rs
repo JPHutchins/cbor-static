@@ -6,6 +6,36 @@ use crate::scalar::{Heads, Scalar};
 use crate::schema::{Encode, Layout};
 use crate::wire::{Head, Major, NULL};
 
+/// A map field's value, which [`Writer::entries`] writes under its key, unless omitted.
+pub trait Value {
+    /// # Errors
+    /// [`ErrorKind::BufferTooSmall`].
+    fn write(&self, writer: &mut Writer<'_>) -> Result<(), ErrorKind>;
+
+    fn omitted(&self) -> bool {
+        false
+    }
+}
+
+impl<T: Encode> Value for T {
+    fn write(&self, writer: &mut Writer<'_>) -> Result<(), ErrorKind> {
+        self.direct_write(writer)
+    }
+}
+
+/// A `skip_serializing_if` field's value, omitted with its key when absent.
+pub struct Omittable<'a, T>(pub &'a T);
+
+impl<T: Encode> Value for Omittable<'_, T> {
+    fn write(&self, writer: &mut Writer<'_>) -> Result<(), ErrorKind> {
+        self.0.direct_write(writer)
+    }
+
+    fn omitted(&self) -> bool {
+        self.0.direct_absent()
+    }
+}
+
 pub struct Writer<'o> {
     out: &'o mut [u8],
     at: usize,
@@ -106,21 +136,30 @@ impl<'o> Writer<'o> {
         )
     }
 
-    /// # Errors
-    /// [`ErrorKind::BufferTooSmall`].
-    pub fn map(&mut self, len: usize) -> Result<(), ErrorKind> {
-        self.item(
-            Head::new(Major::Map, u64::try_from(len).unwrap_or(u64::MAX)).as_bytes(),
-            &[],
-        )
-    }
-
-    /// The key of field `index`, as `layout` holds it pre-encoded.
+    /// A map of the `entries` not omitted, each value under the key of its field's index in
+    /// `layout`, which holds the keys pre-encoded.
     ///
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
-    pub fn key(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {
-        self.item(layout.ok_or(ErrorKind::Unsupported)?.name_item(index), &[])
+    pub fn entries(
+        &mut self,
+        layout: Option<&Layout>,
+        entries: &[(u8, &dyn Value)],
+    ) -> Result<(), ErrorKind> {
+        let layout = layout.ok_or(ErrorKind::Unsupported)?;
+        let written = || entries.iter().filter(|(_, value)| !value.omitted());
+        self.item(
+            Head::new(
+                Major::Map,
+                u64::try_from(written().count()).unwrap_or(u64::MAX),
+            )
+            .as_bytes(),
+            &[],
+        )?;
+        written().try_for_each(|&(index, value)| {
+            self.item(layout.name_item(index), &[])?;
+            value.write(self)
+        })
     }
 
     /// # Errors
