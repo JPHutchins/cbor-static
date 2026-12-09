@@ -11,59 +11,6 @@ use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major, NULL, length};
 const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE_INFO;
 const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
 
-/// The field the engine's top frame would name, which an error reports.
-#[cfg(not(feature = "lean-errors"))]
-pub(super) type Field = u8;
-
-/// No field: every error reports field 0.
-#[cfg(feature = "lean-errors")]
-pub(super) type Field = Untracked;
-
-#[cfg(feature = "lean-errors")]
-#[derive(Clone, Copy)]
-pub(super) struct Untracked;
-
-/// Naming a [`Field`], counting to the next, and reading it back.
-pub(super) trait Track: Copy {
-    fn at(index: u8) -> Self;
-    fn index(self) -> u8;
-    fn next(&mut self);
-}
-
-#[expect(
-    clippy::inline_always,
-    reason = "inlined before any other pass, the default build's field stores are as they were written"
-)]
-impl Track for u8 {
-    #[inline(always)]
-    fn at(index: u8) -> Self {
-        index
-    }
-
-    #[inline(always)]
-    fn index(self) -> u8 {
-        self
-    }
-
-    #[inline(always)]
-    fn next(&mut self) {
-        *self += 1;
-    }
-}
-
-#[cfg(feature = "lean-errors")]
-impl Track for Untracked {
-    fn at(_: u8) -> Self {
-        Self
-    }
-
-    fn index(self) -> u8 {
-        0
-    }
-
-    fn next(&mut self) {}
-}
-
 /// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
     pub(super) input: Input<'de>,
@@ -385,4 +332,50 @@ impl Items {
             Ok(())
         }
     }
+}
+
+/// The field the engine's top frame would name, which an error reports.
+#[cfg(not(feature = "lean-errors"))]
+pub(super) type Field = u8;
+
+/// No field: every error reports field 0.
+#[cfg(feature = "lean-errors")]
+pub(super) type Field = Untracked;
+
+#[cfg(feature = "lean-errors")]
+#[derive(Clone, Copy)]
+pub(super) struct Untracked;
+
+/// Naming a [`Field`], counting to the next, and reading it back.
+pub(super) trait Track: Copy {
+    fn at(index: u8) -> Self;
+    fn index(self) -> u8;
+    fn next(&mut self);
+}
+
+impl Track for u8 {
+    fn at(index: u8) -> Self {
+        index
+    }
+
+    fn index(self) -> u8 {
+        self
+    }
+
+    fn next(&mut self) {
+        *self += 1;
+    }
+}
+
+#[cfg(feature = "lean-errors")]
+impl Track for Untracked {
+    fn at(_: u8) -> Self {
+        Self
+    }
+
+    fn index(self) -> u8 {
+        0
+    }
+
+    fn next(&mut self) {}
 }
