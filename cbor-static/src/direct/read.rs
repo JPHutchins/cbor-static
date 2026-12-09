@@ -44,8 +44,14 @@ impl<'de> Reader<'de> {
         self.input.at
     }
 
+    #[cfg(not(feature = "lean-errors"))]
     pub(super) const fn field(&self) -> u8 {
         self.field
+    }
+
+    #[cfg(feature = "lean-errors")]
+    pub(super) const fn field(&self) -> u8 {
+        0
     }
 
     /// Nothing left after the item, or else [`ErrorKind::TrailingInput`] where it ended.
@@ -77,11 +83,17 @@ impl<'de> Reader<'de> {
         }
     }
 
+    #[cfg(not(feature = "lean-errors"))]
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         match self.header()? {
             header if header.is_break() => Err(ErrorKind::NotWellFormed),
             header => Ok(header),
         }
+    }
+
+    #[cfg(feature = "lean-errors")]
+    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
+        self.header()
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
