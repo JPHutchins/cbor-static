@@ -7,6 +7,7 @@ mod map;
 mod read;
 mod write;
 
+pub use map::Slot;
 pub use read::{Items, Reader, Variant};
 pub use write::Writer;
 
