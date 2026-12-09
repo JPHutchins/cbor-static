@@ -392,7 +392,7 @@
 "<cs_rich_cbor_static_array_slice_n32::Msg7 as cbor_static::schema::Decode>::direct_read" = 112
 "<cs_rich_cbor_static_array_slice_n32::Msg7 as cbor_static::schema::Encode>::direct_write" = 16
 "<u32 as cbor_static::schema::Decode>::direct_read" = 48
-"_start" = 648
+"_start" = 640
 "cbor_static::direct::read::variant" = 64
 "cbor_static::wire::parse" = 24
 
@@ -451,7 +451,7 @@
 "<cs_rich_cbor_static_array_slice_n32::Msg7 as cbor_static::schema::Encode>::direct_write" = 32
 "<cs_rich_cbor_static_array_slice_n32::Msg7DataKind as cbor_static::schema::Decode>::direct_read" = 72
 "<cs_rich_cbor_static_array_slice_n32::Msg7DataKind as cbor_static::schema::Encode>::direct_write" = 24
-"_start" = 656
+"_start" = 640
 "cbor_static::engine::decode::map::item_index" = 72
 "cbor_static::wire::parse" = 16
 
@@ -638,6 +638,6 @@
 "<cs_rich_cbor_static_intkeys_slice_n32::Msg7DataKind as cbor_static::schema::Encode>::direct_write" = 32
 "<cs_rich_cbor_static_intkeys_slice_n32::Msg9IdKind as cbor_static::schema::Encode>::direct_write" = 32
 "<cs_rich_cbor_static_intkeys_slice_n32::Msg9RsnKind as cbor_static::schema::Encode>::direct_write" = 32
-"_start" = 768
+"_start" = 760
 "cbor_static::engine::decode::map::item_index" = 72
 "cbor_static::wire::parse" = 16

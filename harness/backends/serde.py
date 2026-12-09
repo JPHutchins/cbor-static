@@ -6,6 +6,7 @@ from harness.backends.backend import (
 	SERDE,
 	SERDE_BYTES,
 	Backend,
+	Errors,
 	flake_input,
 	no_impls,
 	path_dependency,
@@ -72,7 +73,7 @@ POSTCARD: Final = Backend(
 	enum_def=enum_def,
 	impls=no_impls,
 	roundtrip=roundtrip_fn(
-		"postcard::from_bytes::<{T}>(input)", "postcard::to_slice(&m, out).ok().map(|s| s.len())"
+		"postcard::from_bytes::<{T}>(input)", "postcard::to_slice(&m, out).map(|s| s.len())", Errors.KEPT
 	),
 	form=KeyForm.ARRAY,
 )
