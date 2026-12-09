@@ -3,7 +3,7 @@
 //! have needed it contiguous is [`ErrorKind::NeedContiguous`].
 
 use crate::engine::{Input, Item, entries, item_index, utf8};
-use crate::error::ErrorKind;
+use crate::error::{Error, ErrorKind};
 use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, Layout};
 use crate::stack::INDEFINITE;
@@ -45,8 +45,25 @@ impl<'de> Reader<'de> {
         self.input.at
     }
 
-    pub(super) const fn field(&self) -> u8 {
-        self.field
+    /// The input read whole, or else [`ErrorKind::TrailingInput`] where the item ended.
+    pub(super) fn whole(&self) -> Result<(), Error> {
+        if self.rest().is_empty() {
+            Ok(())
+        } else {
+            Err(Error::new(ErrorKind::TrailingInput, 0, self.offset()))
+        }
+    }
+
+    /// `kind` as the engine reports it, where the read stopped.
+    #[cold]
+    pub(super) fn failed(&self, kind: ErrorKind) -> Error {
+        match kind {
+            ErrorKind::UnexpectedEnd => Error::new(kind, 0, self.offset() + self.rest().len()),
+            ErrorKind::NeedContiguous => {
+                Error::new(ErrorKind::UnexpectedEnd, self.field, self.offset())
+            }
+            kind => Error::new(kind, self.field, self.offset()),
+        }
     }
 
     /// The one-shot engine reports a head cut short where the head starts.
