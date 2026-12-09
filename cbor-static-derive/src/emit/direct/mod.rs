@@ -224,7 +224,6 @@ fn decode(covered: &Covered) -> TokenStream {
     };
     quote! {
         const DIRECT_DECODE: bool = true #(&& <#tys as ::cbor_static::Decode<'de>>::DIRECT_DECODE)*;
-        #[inline(never)]
         fn direct_read(__reader: &mut __p::direct::Reader<'de>) -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
             #body
         }
@@ -312,7 +311,6 @@ fn encode(covered: &Covered) -> TokenStream {
     };
     quote! {
         const DIRECT_ENCODE: bool = true #(&& <#tys as ::cbor_static::Encode>::DIRECT_ENCODE)*;
-        #[inline(never)]
         fn direct_write(&self, writer: &mut __p::direct::Writer<'_>) -> ::core::result::Result<(), ::cbor_static::ErrorKind> {
             #body
         }
