@@ -171,7 +171,7 @@ def roundtrip(msg: Message, decoding: str = ROUNDTRIP) -> str:
 	>>> roundtrip(Message("T0", ()), "roundtrip_strict")
 	'fn roundtrip_t0(input: &[u8], out: &mut [u8]) -> usize { roundtrip_strict::<T0>(input, out) }\n'
 	"""
-	return f"#[inline(never)]\nfn {msg.fn_name}(input: &[u8], out: &mut [u8]) -> usize {{ {decoding}::<{msg.name}>(input, out) }}\n"
+	return f"fn {msg.fn_name}(input: &[u8], out: &mut [u8]) -> usize {{ {decoding}::<{msg.name}>(input, out) }}\n"
 
 
 CBOR_STATIC: Final = backend("cbor-static")

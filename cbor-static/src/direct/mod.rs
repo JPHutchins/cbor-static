@@ -16,7 +16,6 @@ use crate::schema::{Decode, Encode};
 
 /// # Errors
 /// As [`crate::from_slice`].
-#[inline(never)]
 pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
     let mut reader = Reader::new(Input::new(input));
     match T::direct_read(&mut reader) {
@@ -36,7 +35,6 @@ pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
 
 /// # Errors
 /// As [`crate::to_slice`].
-#[inline(never)]
 pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     let mut writer = Writer::new(out);
     match value.direct_write(&mut writer) {
