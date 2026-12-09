@@ -134,6 +134,7 @@ impl Covered<'_> {
 }
 
 fn decode(covered: &Covered) -> TokenStream {
+    let breakdown = matches!(covered, Covered::Index(_)).then(|| quote!(#[inline(never)]));
     let tys = covered.types();
     let (body, absent) = match covered {
         Covered::Array(fields) => {
@@ -224,6 +225,7 @@ fn decode(covered: &Covered) -> TokenStream {
     };
     quote! {
         const DIRECT_DECODE: bool = true #(&& <#tys as ::cbor_static::Decode<'de>>::DIRECT_DECODE)*;
+        #breakdown
         fn direct_read(__reader: &mut __p::direct::Reader<'de>) -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
             #body
         }
@@ -232,6 +234,7 @@ fn decode(covered: &Covered) -> TokenStream {
 }
 
 fn encode(covered: &Covered) -> TokenStream {
+    let breakdown = matches!(covered, Covered::Index(_)).then(|| quote!(#[inline(never)]));
     let tys = covered.types();
     let (body, absent) = match covered {
         Covered::Array(fields) => (
@@ -311,6 +314,7 @@ fn encode(covered: &Covered) -> TokenStream {
     };
     quote! {
         const DIRECT_ENCODE: bool = true #(&& <#tys as ::cbor_static::Encode>::DIRECT_ENCODE)*;
+        #breakdown
         fn direct_write(&self, writer: &mut __p::direct::Writer<'_>) -> ::core::result::Result<(), ::cbor_static::ErrorKind> {
             #body
         }
