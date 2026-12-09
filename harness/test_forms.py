@@ -15,12 +15,12 @@ def row(backend: str, count: int, flash: int, profile: str = "release") -> Measu
 		(
 			"cbor-static-array",
 			(1682, 2000, 3000),
-			"| z | array | 1,682 / 1,446 (+16%) | 2,000 / 1,822 (+10%) | 3,000 / 3,334 (-10%) |",
+			"| z | cbor-static-array | 1,682 / 1,446 (+16%) | 2,000 / 1,822 (+10%) | 3,000 / 3,334 (-10%) |",
 		),
 		(
 			"cbor-static-intkeys",
 			(2150, 2500, 3500),
-			"| z | integer | 2,150 / 1,446 (+49%) | 2,500 / 1,822 (+37%) | 3,500 / 3,334 (+5%) |",
+			"| z | cbor-static-intkeys | 2,150 / 1,446 (+49%) | 2,500 / 1,822 (+37%) | 3,500 / 3,334 (+5%) |",
 		),
 	],
 )
@@ -41,7 +41,7 @@ def test_each_form_against_postcard_at_small_n(form: str, flashes: tuple[int, ..
 
 def test_a_form_with_no_postcard_row_is_missing() -> None:
 	assert (
-		"| z | array | missing | missing | missing |"
+		"| z | cbor-static-array | missing | missing | missing |"
 		in against_postcard([row("cbor-static-array", 1, 1682)]).splitlines()
 	)
 

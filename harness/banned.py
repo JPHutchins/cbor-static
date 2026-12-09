@@ -4,7 +4,8 @@ compiler-builtins floating-point routines (R-135, D-22a); nor may the serde laye
 The serde layer's ``alloc`` firmware may link exactly alloc's error panic, where serde's own ``Vec``
 growth ends (#6 Q20), as the R-009 BTreeMap templates may.
 
-Every ELF read must show engine machinery, so a broken symbol reader cannot pass, and each rule's
+Every ELF read must show engine machinery, or the slice calls' own code for a type they cover,
+so a broken symbol reader cannot pass, and each rule's
 control firmware must link a banned symbol, so a build that hides them cannot pass either.
 """
 
@@ -13,7 +14,7 @@ import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness import labels
-from harness.backends.cbor_static import FORMS
+from harness.backends.cbor_static import CBOR_STATIC_ARRAY_SLICE, FORMS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
 from harness.features import built, fixture_name
@@ -48,12 +49,16 @@ if TYPE_CHECKING:
 	from collections.abc import Callable, Mapping
 	from pathlib import Path
 
+	from harness.backends.backend import Backend
+
 SERDE: Final = "serde layer"
 SERDE_TEXT: Final = "serde layer's collect_str text"
 SERDE_MACHINERY: Final = (
 	"<cbor_static::serde::ser::Serializer>::put",
 	"<cbor_static::serde::de::Deserializer>::open_map",
 )
+DIRECT: Final = "array form through the slice calls (when swept)"
+DIRECT_MACHINERY: Final = ("<cbor_static::direct::",)
 SOFT_FLOAT: Final = re.compile(r"__aeabi_(?:[fdh]|c[fd]|u?[il]2[fd])\w*|__[a-z]+[sdh]f[a-z0-9]*")
 
 
@@ -151,7 +156,10 @@ def main(rule: Rule) -> int:
 	swept = serde_sweep(rule.targets)
 	groups = {
 		"gate": gate(rule.targets),
-		"key forms (when swept)": swept_forms(rule.targets),
+		"key forms (when swept)": swept_forms(
+			rule.targets, tuple(form for form in FORMS if form != CBOR_STATIC_ARRAY_SLICE)
+		),
+		DIRECT: swept_forms(rule.targets, (CBOR_STATIC_ARRAY_SLICE,)),
 		"R-006 fixtures": tuple(fixture(name, target) for name in FIXTURES for target in rule.targets),
 		"R-009 positive controls": (
 			control(nightly=False, excluded=rule.excluded),
@@ -173,7 +181,9 @@ def main(rule: Rule) -> int:
 	}
 	groups = {name: elfs for name, elfs in groups.items() if not rule.within or name in rule.within}
 	machinery = {
-		elf: SERDE_MACHINERY if name in {SERDE, SERDE_TEXT} else MACHINERY
+		elf: {SERDE: SERDE_MACHINERY, SERDE_TEXT: SERDE_MACHINERY, DIRECT: DIRECT_MACHINERY}.get(
+			name, MACHINERY
+		)
 		for name, elfs in groups.items()
 		for elf in elfs
 	}
@@ -189,7 +199,9 @@ def main(rule: Rule) -> int:
 		for elf, found in read.items()
 		if elf.name in rule.tolerated
 	}
-	blind = sorted(elf_label(elf) for elf, found in read.items() if not matched(found, machinery[elf]))
+	unmatched = {elf for elf, found in read.items() if not matched(found, machinery[elf])}
+	blind = sorted(elf_label(elf) for elf in unmatched - set(groups.get(DIRECT, ())))
+	inlined = sorted(elf_label(elf) for elf in unmatched & set(groups.get(DIRECT, ())))
 	controls = {
 		f"{target}/{elf_label(elf)}": sorted(filter(rule.banned, names(elf)))
 		for target in rule.targets
@@ -207,6 +219,7 @@ def main(rule: Rule) -> int:
 		and (SERDE not in groups or bool(swept))
 		and not linked
 		and not blind
+		and not inlined
 		and all(controls.values())
 		and all(ALLOC_ERROR_PANIC in found for found in exempt.values())
 		and all(required <= set(found) for required, found in tolerated.values())
@@ -223,6 +236,7 @@ def main(rule: Rule) -> int:
 			"|---|---|",
 			f"| {rule.what} in the {len(read)} ELFs above | {', '.join(linked) or 'none ✅'} |",
 			f"| engine machinery found in each (reader control) | {'missing in ' + ', '.join(blind) if blind else 'all ✅'} |",
+			f"| the slice calls' own code found in each of theirs (reader control) | {'no direct-path code out of line (inlining change?) in ' + ', '.join(inlined) if inlined else 'all ✅'} |",
 			*(
 				f"| {rule.what} in the control {name} | {', '.join(found) or 'none ❌'} |"
 				for name, found in controls.items()
@@ -244,10 +258,10 @@ def main(rule: Rule) -> int:
 	return 0 if passed else 1
 
 
-def swept_forms(targets: tuple[str, ...]) -> tuple[Path, ...]:
-	"""Every swept ELF of cbor-static's key-form backends for `targets`."""
+def swept_forms(targets: tuple[str, ...], forms: tuple[Backend, ...]) -> tuple[Path, ...]:
+	"""Every swept ELF of the cbor-static key-form backends `forms` for `targets`."""
 	return tuple(
-		measured_elf(m) for m in load() if m.backend in {form.name for form in FORMS} and m.target in targets
+		measured_elf(m) for m in load() if m.backend in {form.name for form in forms} and m.target in targets
 	)
 
 

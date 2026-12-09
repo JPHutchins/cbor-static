@@ -1,4 +1,6 @@
-"""cbor-static under test: default glue enums (gated), repr tables and the one-shot engine (informational)."""
+"""cbor-static under test: default glue enums (gated), repr tables, the one-shot engine and the key
+forms, streamed and through the slice calls (informational).
+"""
 
 from typing import TYPE_CHECKING, Final
 
@@ -11,10 +13,15 @@ if TYPE_CHECKING:
 
 DERIVE: Final = "#[derive(cbor_static::Cbor)]"
 ROUNDTRIP: Final = "roundtrip"
+SLICES: Final = "roundtrip_slice"
 
 
 def backend(
-	name: str, repr_attr: str = "", rustflags: tuple[str, ...] = (), form: KeyForm = KeyForm.TEXT
+	name: str,
+	repr_attr: str = "",
+	rustflags: tuple[str, ...] = (),
+	form: KeyForm = KeyForm.TEXT,
+	decoding: str = ROUNDTRIP,
 ) -> Backend:
 	return Backend(
 		name=name,
@@ -24,7 +31,7 @@ def backend(
 		field_attrs=field_attrs(form),
 		enum_def=enum_def(repr_attr, form),
 		impls=no_impls,
-		roundtrip=roundtrip,
+		roundtrip=lambda msg: roundtrip(msg, decoding),
 		rustflags=rustflags,
 		form=form,
 	)
@@ -100,14 +107,10 @@ def enum_def(repr_attr: str, form: KeyForm) -> Callable[[EnumDef], str]:
 	>>> print(enum_def("", KeyForm.ARRAY)(EnumDef("K")), end="")
 	#[derive(cbor_static::Cbor)]
 	#[cbor(index)]
-	pub enum K { A, B(u32), C(KC) }
-	#[derive(cbor_static::Cbor)]
-	#[cbor(array)]
-	pub struct KC { x: u32, y: bool }
+	pub enum K { A, B(u32), C(u32, bool) }
 	"""
 	return lambda enum: (
-		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(enum, form)} }}\n"
-		+ variant_c_fields(enum, form)
+		f"{DERIVE}{repr_attr}{enum_form(form)}\npub enum {enum.name} {{ A, B(u32), {variant_c(form)} }}\n"
 	)
 
 
@@ -119,22 +122,14 @@ def enum_form(form: KeyForm) -> str:
 			return "\n#[cbor(index)]"
 
 
-def variant_c(enum: EnumDef, form: KeyForm) -> str:
+def variant_c(form: KeyForm) -> str:
 	match form:
 		case KeyForm.TEXT:
 			return "C { x: u32, y: bool }"
 		case KeyForm.INTEGER:
 			return "C { #[cbor(key = 0)] x: u32, #[cbor(key = 1)] y: bool }"
 		case KeyForm.ARRAY:
-			return f"C({enum.name}C)"
-
-
-def variant_c_fields(enum: EnumDef, form: KeyForm) -> str:
-	match form:
-		case KeyForm.TEXT | KeyForm.INTEGER:
-			return ""
-		case KeyForm.ARRAY:
-			return f"{DERIVE}{struct_form(form)}\npub struct {enum.name}C {{ x: u32, y: bool }}\n"
+			return "C(u32, bool)"
 
 
 def roundtrip(msg: Message, decoding: str = ROUNDTRIP) -> str:
@@ -150,7 +145,10 @@ CBOR_STATIC: Final = backend("cbor-static")
 CBOR_STATIC_REPR: Final = backend("cbor-static-repr", repr_attr="\n#[repr(C, u8)]")
 CBOR_STATIC_ONESHOT: Final = backend("cbor-static-oneshot", rustflags=("--cfg", "cbor_static_oneshot"))
 VARIANTS: Final = (CBOR_STATIC, CBOR_STATIC_REPR, CBOR_STATIC_ONESHOT)
+CBOR_STATIC_ARRAY_SLICE: Final = backend("cbor-static-array-slice", form=KeyForm.ARRAY, decoding=SLICES)
 FORMS: Final = (
 	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
 	backend("cbor-static-array", form=KeyForm.ARRAY),
+	backend("cbor-static-intkeys-slice", form=KeyForm.INTEGER, decoding=SLICES),
+	CBOR_STATIC_ARRAY_SLICE,
 )
