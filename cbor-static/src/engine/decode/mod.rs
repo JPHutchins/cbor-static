@@ -305,6 +305,7 @@ fn value(
     let Some(header) = state.carry.header(input, state.strict)? else {
         return Ok(Flow::NeedInput);
     };
+    #[cfg(not(feature = "lean-errors"))]
     if header.is_break() {
         return Err(ErrorKind::NotWellFormed);
     }

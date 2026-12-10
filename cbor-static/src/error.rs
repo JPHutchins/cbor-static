@@ -77,6 +77,55 @@ assert_eq!(
 /// ```
 /// assert_eq!(size_of::<cbor_static::Error>(), 8);
 /// ```
+///
+/// The feature `lean-errors` reports less, for firmware that would rather keep the flash:
+/// - `field` is always 0;
+/// - a break where an item goes is refused by whatever reads that item, at the same offset, not up
+///   front as [`ErrorKind::NotWellFormed`].
+///
+/// What decodes, what is refused and the bytes written are the same with it or without it, and the
+/// slice calls and the streaming calls still give the same error. The serde layer's errors are its
+/// own, and the feature leaves them as they are.
+///
+/// ```
+/// use cbor_static::{Cbor, Decode, ErrorKind};
+///
+/// #[derive(Cbor, Debug)]
+/// #[cbor(array)]
+/// struct Reading {
+///     id: u8,
+///     ok: bool,
+/// }
+///
+/// #[derive(Cbor, Debug)]
+/// #[cbor(deny_unknown_fields)]
+/// struct Strict {
+///     #[cbor(key = 0)]
+///     id: u8,
+/// }
+///
+/// #[derive(Cbor, Debug)]
+/// struct Open {
+///     #[cbor(key = 0)]
+///     id: u8,
+/// }
+///
+/// fn refused<'de, T: Decode<'de>>(input: &'de [u8]) -> (ErrorKind, u16, u32) {
+///     let mut slot = core::mem::MaybeUninit::<T>::uninit();
+///     let streamed = cbor_static::decode_into(input, &mut slot).map(|_| ()).unwrap_err();
+///     let sliced = cbor_static::from_slice::<T>(input).map(|_| ()).unwrap_err();
+///     assert_eq!(sliced, streamed);
+///     (sliced.kind, sliced.field, sliced.offset)
+/// }
+///
+/// let lean = cfg!(feature = "lean-errors");
+/// let field = |index| if lean { 0 } else { index };
+/// let a_break_where = |kind| if lean { kind } else { ErrorKind::NotWellFormed };
+/// assert_eq!(refused::<Reading>(b"\x82\x01\x01"), (ErrorKind::TypeMismatch, field(1), 3));
+/// assert_eq!(refused::<Reading>(b"\x82\x01\xff"), (a_break_where(ErrorKind::TypeMismatch), field(1), 3));
+/// assert_eq!(refused::<Strict>(b"\xa1\xff\x00").0, a_break_where(ErrorKind::UnknownField));
+/// assert_eq!(refused::<Open>(b"\xa1\xff\x00").0, ErrorKind::NotWellFormed);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Error {

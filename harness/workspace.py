@@ -1,6 +1,13 @@
 """The toolchains, target directories and seeds that every camas project in the workspace shares.
 
-Read from the workspace's own files once, at import.
+Read from the workspace's own files once, at import. Every cell builds cbor-static with every
+feature but the other toolchain's and the opt-in ones, which change what the crate reports and get
+cells of their own. A feature added to cbor-static's manifest fails this until it is placed:
+
+>>> sorted(FEATURES)
+['alloc', 'embedded-io', 'heapless', 'lean-errors', 'nightly', 'serde', 'std']
+>>> sorted(FEATURES - ENABLED["stable"]), sorted(FEATURES - ENABLED["nightly"])
+(['lean-errors', 'nightly'], ['lean-errors'])
 """
 
 import tomllib
@@ -15,7 +22,8 @@ from harness.manifests import FuzzManifest
 ROOT: Final = Path(__file__).parent.parent
 FEATURES: Final = frozenset(tomllib.loads((ROOT / "cbor-static" / "Cargo.toml").read_text())["features"])
 RUSTS: Final = {"stable": ".", "nightly": "nightly"}
-ENABLED: Final = {rust: FEATURES - (RUSTS.keys() - {rust}) for rust in RUSTS}
+OPT_IN: Final = frozenset({"lean-errors"})
+ENABLED: Final = {rust: FEATURES - OPT_IN - (RUSTS.keys() - {rust}) for rust in RUSTS}
 
 
 def features(enabled: frozenset[str]) -> str:
