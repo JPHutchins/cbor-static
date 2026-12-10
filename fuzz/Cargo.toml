@@ -23,7 +23,7 @@ smp_image = ["SMP_VECTORS/image"]
 
 [dependencies]
 libfuzzer-sys = "0.4"
-cbor-static = { path = "../cbor-static", features = ["heapless", "alloc", "std", "serde", "lean-errors"] }
+cbor-static = { path = "../cbor-static", features = ["heapless", "alloc", "std", "serde"] }
 cbor-static-conformance = { path = "../cbor-static-conformance" }
 fuzz-fixtures = { path = "../target/harness/crates/fuzz-fixtures" }
 ciborium = "=0.2.2"

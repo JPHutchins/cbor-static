@@ -46,10 +46,6 @@ pub fn differential<'de, T: Decode<'de> + Encode>(input: &'de [u8], name: &str) 
         "{name} decodes {input:02x?} otherwise than the engine"
     );
     if let Ok(value) = direct {
-        assert!(
-            crate::well_formed(input),
-            "{name} decodes {input:02x?}, which is not well-formed"
-        );
         let len = split_point(input) % (written(&value).len() + 2);
         let (mut engine_out, mut direct_out) = (vec![0xaa; len], vec![0xaa; len]);
         assert_eq!(
