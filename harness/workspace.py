@@ -8,6 +8,12 @@ cells of their own. A feature added to cbor-static's manifest fails this until i
 ['alloc', 'embedded-io', 'heapless', 'lean-errors', 'nightly', 'serde', 'std']
 >>> sorted(FEATURES - ENABLED["stable"]), sorted(FEATURES - ENABLED["nightly"])
 (['lean-errors', 'nightly'], ['lean-errors'])
+
+The fuzz targets also run with lean-errors, in a build of their own; the serde target is not one,
+as it holds the native errors to the serde layer's, which the feature leaves as they are:
+
+>>> set(LEAN_FUZZ_TARGETS) < set(FUZZ_TARGETS), "serde" in LEAN_FUZZ_TARGETS
+(True, False)
 """
 
 import tomllib
@@ -44,6 +50,7 @@ TARGET_DIR: Final = f"{ROOT}/target"
 STABLE_HOST: Final = {"CARGO_TARGET_DIR": f"{TARGET_DIR}/stable-host"}
 CONFORMANCE: Final = "-p cbor-static-conformance"
 FUZZ_TARGETS: Final = tuple(target.name for target in FuzzManifest.read(ROOT).targets)
+LEAN_FUZZ_TARGETS: Final = ("direct", "cose")
 FUZZ_TARGET_DIR: Final = f"{TARGET_DIR}/fuzz"
 FUZZ_SEEDS: Final = f"{FUZZ_TARGET_DIR}/seeds"
 FUZZ_CORPUS: Final = f"{FUZZ_TARGET_DIR}/corpus"

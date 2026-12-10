@@ -6,7 +6,7 @@ use core::mem::MaybeUninit;
 
 use cbor_static::{Decode, Encode, Encoder, ErrorKind, Progress};
 
-use crate::{Refused, split_point, written};
+use crate::{Refused, malformed, split_point, written};
 
 /// Checks `$input` as each type, by [`differential`]; a type that borrows is written with `'_`.
 #[macro_export]
@@ -25,8 +25,9 @@ macro_rules! direct {
     }};
 }
 
-/// Decoding `input` as `T` gives the same value or error both ways, and the value written into
-/// an output of a length `input` picks, up to one past its own, gives the same bytes or error.
+/// Decoding `input` as `T` gives the same value or error both ways, what decodes is not malformed,
+/// and the value written into an output of a length `input` picks, up to one past its own, gives
+/// the same bytes or error.
 ///
 /// # Panics
 ///
@@ -46,6 +47,10 @@ pub fn differential<'de, T: Decode<'de> + Encode>(input: &'de [u8], name: &str) 
         "{name} decodes {input:02x?} otherwise than the engine"
     );
     if let Ok(value) = direct {
+        assert!(
+            !malformed(input),
+            "{name} decodes {input:02x?}, which is not well-formed"
+        );
         let len = split_point(input) % (written(&value).len() + 2);
         let (mut engine_out, mut direct_out) = (vec![0xaa; len], vec![0xaa; len]);
         assert_eq!(
