@@ -9,9 +9,6 @@ publish = false
 [package.metadata]
 cargo-fuzz = true
 
-[features]
-lean-errors = ["cbor-static/lean-errors"]
-
 [package.metadata.seeds]
 tokens = ["CBOR_TEST_VECTORS", "COSE_WG_VECTORS", "RFC_VECTORS", "SMP_VECTORS/os", "SMP_VECTORS/image", "fixtures"]
 oracle = ["CBOR_TEST_VECTORS", "COSE_WG_VECTORS", "RFC_VECTORS", "SMP_VECTORS/os", "SMP_VECTORS/image", "fixtures"]
