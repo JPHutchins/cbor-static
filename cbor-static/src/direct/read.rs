@@ -234,6 +234,12 @@ impl Items {
             }
             (INDEFINITE, None) => Err(reader.ended()),
             (INDEFINITE, Some(_)) => Ok(true),
+            #[cfg(feature = "lean-errors")]
+            (_, Some(&BREAK)) => {
+                reader.input.take_exact(1);
+                self.remaining = 0;
+                Ok(false)
+            }
             (_, _) => {
                 self.remaining -= 1;
                 Ok(true)

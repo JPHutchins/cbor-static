@@ -33,6 +33,11 @@ pub(super) fn next_entry(
         (INDEFINITE, false) => Ok(Entry::Item(header)),
         #[cfg(not(feature = "lean-errors"))]
         (_, true) => Err(ErrorKind::NotWellFormed),
+        #[cfg(feature = "lean-errors")]
+        (_, true) => {
+            frame.remaining = 0;
+            Ok(Entry::End)
+        }
         (_, _) => {
             frame.remaining -= 1;
             Ok(Entry::Item(header))
