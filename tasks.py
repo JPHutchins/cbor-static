@@ -11,6 +11,7 @@ from harness.workspace import (
 	CONFORMANCE_HOST,
 	ENABLED,
 	FUZZ_TARGETS,
+	LEAN_FUZZ_TARGETS,
 	OPT_IN,
 	ROOT,
 	SEED,
@@ -18,6 +19,7 @@ from harness.workspace import (
 	TARGET_DIR,
 	TOOLCHAIN,
 	TOOLCHAINS,
+	Build,
 	features,
 	nightly_miri,
 	seeded,
@@ -210,14 +212,25 @@ daily_differential = Task(
 )
 DAILY_FUZZ_SECONDS = 900
 RUNNER_CPUS = 4
-daily_fuzz = Parallel(
-	Task(
-		f"uv run python -m harness.daily fuzz {{TARGET}} --seconds {DAILY_FUZZ_SECONDS} --fork {RUNNER_CPUS} "
-		f"--out {shlex.quote(f'{TARGET_DIR}/daily')}",
-		mutates=True,
-	),
-	matrix={"TARGET": FUZZ_TARGETS},
-	help=f"each fuzz target for {DAILY_FUZZ_SECONDS} s on a GitHub runner's {RUNNER_CPUS} CPUs, reported for the daily workflow",
+
+
+def daily_fuzzing(build: Build, targets: tuple[str, ...], fuzzed: str) -> Parallel:
+	return Parallel(
+		Task(
+			f"uv run python -m harness.daily fuzz {{TARGET}} --build {build} --seconds {DAILY_FUZZ_SECONDS} "
+			f"--fork {RUNNER_CPUS} --out {shlex.quote(f'{TARGET_DIR}/daily')}",
+			mutates=True,
+		),
+		matrix={"TARGET": targets},
+		help=f"{fuzzed} for {DAILY_FUZZ_SECONDS} s on a GitHub runner's {RUNNER_CPUS} CPUs, reported for the daily workflow",
+	)
+
+
+daily_fuzz = daily_fuzzing(Build.DEFAULT, FUZZ_TARGETS, "each fuzz target")
+daily_fuzz_lean = daily_fuzzing(
+	Build.LEAN,
+	LEAN_FUZZ_TARGETS,
+	"the targets that read raw, Verbatim and other items, built with lean-errors",
 )
 daily_jobs = daily_properties | daily_differential
 all = fix + check

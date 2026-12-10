@@ -31,7 +31,7 @@ jobs:
       - id: matrix
         run: |
           matrix=$(uv run --locked camas daily_jobs --github-matrix=tasks)
-          fuzz=$(uv run --locked python -m harness.daily fuzz-matrix "$(uv run --locked camas daily_fuzz --github-matrix=axes)")
+          fuzz=$(uv run --locked python -m harness.daily fuzz-matrix "$(uv run --locked camas daily_fuzz --github-matrix=axes)" "$(uv run --locked camas daily_fuzz_lean --github-matrix=axes)")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "fuzz=$fuzz" >> "$GITHUB_OUTPUT"
 
@@ -92,7 +92,7 @@ jobs:
           path: ${{ matrix.corpus }}
           key: ${{ matrix.job }}-corpus-${{ github.run_id }}
           restore-keys: ${{ matrix.job }}-corpus-
-      - run: nix develop -c camas daily_fuzz --TARGET=${{ matrix.TARGET }}
+      - run: nix develop -c camas ${{ matrix.task }} --TARGET=${{ matrix.TARGET }}
       - if: ${{ always() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

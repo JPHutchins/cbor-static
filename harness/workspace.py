@@ -17,6 +17,7 @@ as it holds the native errors to the serde layer's, which the feature leaves as 
 """
 
 import tomllib
+from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -68,3 +69,23 @@ nightly_miri: Final = partial(
 		"MIRIFLAGS": f"-Zmiri-env-forward={PROPTEST_RNG_SEED}",
 	},
 )
+
+
+class Build(StrEnum):
+	"""cbor-static as every other cell builds it, or with the feature lean-errors."""
+
+	DEFAULT = "default"
+	LEAN = "lean"
+
+	@property
+	def suffix(self) -> str:
+		"""What the build adds to the name of a fuzz task, the daily task that runs it, and its job.
+
+		>>> Build.DEFAULT.suffix, Build.LEAN.suffix
+		('', '_lean')
+		"""
+		match self:
+			case Build.DEFAULT:
+				return ""
+			case Build.LEAN:
+				return "_lean"

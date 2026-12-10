@@ -10,6 +10,7 @@ from harness.daily import issue
 from harness.daily.comment import comment
 from harness.daily.findings import Finding, Summary
 from harness.daily.report import SAMPLE, Result, to_step_summary
+from harness.workspace import Build
 
 app = App()
 
@@ -40,9 +41,17 @@ def fuzz(
 @app.command(name="fuzz-matrix")
 def fuzz_matrix(
 	axes: Annotated[str, Parameter(help="camas daily_fuzz --github-matrix=axes, as JSON")],
+	lean_axes: Annotated[str, Parameter(help="camas daily_fuzz_lean --github-matrix=axes, as JSON")],
 ) -> int:
-	"""The fuzz jobs' include matrix: each target with its job name and corpus path."""
-	print(harness.daily.fuzz.Matrix.of(harness.daily.fuzz.Axes.model_validate_json(axes)).model_dump_json())
+	"""The fuzz jobs' include matrix: each target with its task, job name and corpus path."""
+	print(
+		harness.daily.fuzz.Matrix.of(
+			{
+				Build.DEFAULT: harness.daily.fuzz.Axes.model_validate_json(axes),
+				Build.LEAN: harness.daily.fuzz.Axes.model_validate_json(lean_axes),
+			}
+		).model_dump_json()
+	)
 	return 0
 
 

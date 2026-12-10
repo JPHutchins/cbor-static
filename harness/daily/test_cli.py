@@ -8,6 +8,8 @@ from harness.daily import fuzz, issue, seeded
 from harness.daily.__main__ import app
 from harness.daily.comment import comment
 from harness.daily.report import REPORT, SAMPLE, Report, Result
+from harness.daily.seeded import LOG
+from harness.workspace import Build
 
 FUZZED = fuzz.report(fuzz.Fuzzing("oracle", 900, 4), 0, "", (), 0)
 
@@ -62,7 +64,7 @@ def test_the_issue_command_writes_the_verdicts_summary_without_the_task_reports(
 				"--matrix",
 				'{"task": ["daily_properties"]}',
 				"--fuzz-matrix",
-				fuzz.Matrix.of(fuzz.Axes(TARGET=("oracle",))).model_dump_json(),
+				fuzz.Matrix.of({Build.DEFAULT: fuzz.Axes(TARGET=("oracle",))}).model_dump_json(),
 				"--reports",
 				str(tmp_path / "reports"),
 				"--repository-url",
@@ -101,6 +103,7 @@ def test_the_issue_command_writes_the_verdicts_summary_without_the_task_reports(
 			assert "| daily_properties | ❌ failed |" in (tmp_path / "summary.md").read_text()
 
 
+@pytest.mark.parametrize("build", list(Build))
 @pytest.mark.parametrize(
 	("code", "finding", "result"),
 	[(0, None, Result.PASSED), (1, "crash-0a1b", Result.FAILED), (0, "oom-0a1b", Result.FAILED)],
@@ -108,17 +111,20 @@ def test_the_issue_command_writes_the_verdicts_summary_without_the_task_reports(
 def test_a_fuzz_run_reports_its_findings_and_fails_on_any(
 	tmp_path: Path,
 	monkeypatch: pytest.MonkeyPatch,
+	*,
+	build: Build,
 	code: int,
 	finding: str | None,
 	result: Result,
 ) -> None:
-	(tmp_path / "out" / "daily_fuzz-oracle" / "oracle").mkdir(parents=True)
-	(tmp_path / "out" / "daily_fuzz-oracle" / "oracle" / "crash-stale").write_bytes(b"\x00")
+	job = fuzz.job("oracle", build)
+	(tmp_path / "out" / job / "oracle").mkdir(parents=True)
+	(tmp_path / "out" / job / "oracle" / "crash-stale").write_bytes(b"\x00")
 	(tmp_path / "bin").mkdir()
 	(tmp_path / "bin" / "camas").write_text(
 		"#!/bin/sh\n"
 		'echo "camas $*"\n'
-		"case $1 in fuzz.reproduce) printf \"thread 'x' panicked at src/a.rs:1:2:\\nMsg3 refused [82, 01]\\n\"; exit 1;; esac\n"
+		f"case $1 in fuzz.reproduce{build.suffix}) printf \"thread 'x' panicked at src/a.rs:1:2:\\nMsg3 refused [82, 01]\\n\"; exit 1;; esac\n"
 		+ (
 			f'for arg; do case $arg in --ARTIFACTS=*) mkdir -p "${{arg#--ARTIFACTS=}}/oracle"; printf "\\202\\001" > "${{arg#--ARTIFACTS=}}/oracle/{finding}";; esac; done\n'
 			if finding
@@ -130,8 +136,9 @@ def test_a_fuzz_run_reports_its_findings_and_fails_on_any(
 	monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
 	monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
 
-	assert fuzz.main(fuzz.Fuzzing("oracle", 60, 1), tmp_path / "out") == int(result is Result.FAILED)
-	written = Report.loads((tmp_path / "out" / "daily_fuzz-oracle" / REPORT).read_text())
+	assert fuzz.main(fuzz.Fuzzing("oracle", 60, 1, build), tmp_path / "out") == int(result is Result.FAILED)
+	written = Report.loads((tmp_path / "out" / job / REPORT).read_text())
+	assert f"camas fuzz.fuzz{build.suffix} --TARGET=oracle" in (tmp_path / "out" / job / LOG).read_text()
 	assert written.result == result
 	assert "crash-stale" not in written.output
 	assert (f"{finding}, 2 bytes: 8201" in written.output) == (finding is not None)
@@ -144,7 +151,7 @@ def test_a_fuzz_run_reports_its_findings_and_fails_on_any(
 
 
 def test_a_fuzz_job_without_a_report_reads_as_missing(tmp_path: Path) -> None:
-	assert issue.jobs((fuzz.job("cose"),), tmp_path) == (issue.Missing("daily_fuzz-cose"),)
+	assert issue.jobs((fuzz.job("cose", Build.DEFAULT),), tmp_path) == (issue.Missing("daily_fuzz-cose"),)
 
 
 @pytest.fixture
@@ -233,7 +240,9 @@ def test_only_the_first_crashes_are_replayed(camas: Path) -> None:
 	paths = (*(camas / f"crash-{n:03}" for n in range(fuzz.REPLAYED_AT_MOST + 1)), camas / "oom-0")
 	for path in paths:
 		path.write_bytes(b"\x00")
-	summaries = [str(found.summary) for found in fuzz.replayed("oracle", tuple(reversed(paths)))]
+	summaries = [
+		str(found.summary) for found in fuzz.replayed("oracle", Build.DEFAULT, tuple(reversed(paths)))
+	]
 	assert summaries == [
 		*["src/a.rs:1:2: Msg3 refused"] * fuzz.REPLAYED_AT_MOST,
 		f"replay: not replayed: past the first {fuzz.REPLAYED_AT_MOST}",
@@ -243,7 +252,7 @@ def test_only_the_first_crashes_are_replayed(camas: Path) -> None:
 
 def test_a_replay_past_its_time_is_killed_with_what_it_started(camas: Path) -> None:
 	(camas / "crash-slow").write_bytes(b"\x00")
-	assert str(fuzz.replay("oracle", camas / "crash-slow", 1)) == "replay: timed out after 1 s"
+	assert str(fuzz.replay("oracle", Build.DEFAULT, camas / "crash-slow", 1)) == "replay: timed out after 1 s"
 	assert not running(int((camas / "child.pid").read_text()))
 
 
