@@ -2,12 +2,15 @@
 //! `TokenWriter::encode`, and encoders and decoders that live in a `static` or move between
 //! threads.
 
+mod common;
+
 use std::mem::MaybeUninit;
 use std::sync::Mutex;
 
 use cbor_static::{
     Cbor, Decoder, Encoder, ErrorKind, Progress, Token, TokenWriter, Tokens, to_slice,
 };
+use common::lean::break_where;
 use proptest::prelude::*;
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
@@ -97,7 +100,7 @@ fn no_item_begins_inside_an_indefinite_string_at_a_break_or_past_the_end() {
     assert_eq!(tokens.next(), Some(Ok(Token::Array(None))));
     assert_eq!(
         decoded::<u8>(&mut tokens),
-        Err((ErrorKind::NotWellFormed, 2))
+        Err((break_where(ErrorKind::TypeMismatch), 2))
     );
     assert_eq!(kinds(tokens), [Ok(Token::Break)]);
 
@@ -149,7 +152,7 @@ fn malformed_input_fails_alike_on_every_retry() {
     for _ in 0..3 {
         assert_eq!(
             decoded::<(u8, u8)>(&mut tokens),
-            Err((ErrorKind::NotWellFormed, 3))
+            Err((break_where(ErrorKind::TypeMismatch), 3))
         );
     }
     assert_eq!(tokens.next(), Some(Ok(Token::Array(Some(2)))));

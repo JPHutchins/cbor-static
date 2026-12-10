@@ -66,15 +66,17 @@ fn non_preferred_heads_are_not_deterministic() {
 }
 
 #[test]
-fn a_stray_break_is_malformed_under_either_profile() {
+fn a_stray_break_is_refused_alike_under_either_profile() {
+    use common::lean::break_where;
+
     strictly::<[u32; 1]>(
         b"\x81\xff",
-        Err(ErrorKind::NotWellFormed),
-        Err(ErrorKind::NotWellFormed),
+        Err(break_where(ErrorKind::TypeMismatch)),
+        Err(break_where(ErrorKind::TypeMismatch)),
     );
     strictly::<One>(
         b"\xa1\xff",
-        Err(ErrorKind::NotWellFormed),
+        Err(break_where(ErrorKind::UnknownField)),
         Err(ErrorKind::NotWellFormed),
     );
 }

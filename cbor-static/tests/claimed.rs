@@ -1,7 +1,10 @@
 //! An `AnyTag` after leads that claim tag numbers: its encoding refuses a number the decoder would
 //! give to an entry it reaches first, in an untagged enum and in a head-decided sequence.
 
+mod common;
+
 use cbor_static::{AnyTag, Cbor, Encoder, ErrorKind, Tagged, from_sequence, to_slice};
+use common::lean::field;
 
 #[derive(Cbor, Debug, PartialEq)]
 #[serde(untagged)]
@@ -202,7 +205,7 @@ fn a_refused_variant_reports_the_field_holding_its_enum() {
             first: 0,
             stamp: Stamp::Other(AnyTag::new(1, PAYLOAD)),
         }),
-        Some(1)
+        Some(field(1))
     );
 }
 
@@ -219,6 +222,6 @@ fn a_refused_sequence_field_reports_its_own_index() {
         )
         .err()
         .map(|e| e.field),
-        Some(2)
+        Some(field(2))
     );
 }

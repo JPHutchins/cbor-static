@@ -312,7 +312,7 @@ mod repeated {
         rest: Vec<RawEntry<'a>, 4>,
     }
 
-    const REST: u16 = 1;
+    const REST: u16 = crate::common::lean::field(1);
 
     fn labels(bytes: &[u8]) -> Result<usize, (ErrorKind, u16, u32)> {
         let mut slot = MaybeUninit::uninit();
@@ -536,7 +536,7 @@ mod allocated {
         rest: Vec<RawEntry<'a>>,
     }
 
-    const REST: u16 = 1;
+    const REST: u16 = crate::common::lean::field(1);
 
     fn labels(bytes: &[u8]) -> Result<usize, (ErrorKind, u16, u32)> {
         from_slice::<Labels>(bytes)
@@ -721,7 +721,7 @@ macro_rules! written_keys {
             V(Extra<'a>),
         }
 
-        const REST: u16 = 1;
+        const REST: u16 = crate::common::lean::field(1);
 
         fn raw(bytes: &'static [u8]) -> RawCbor<'static> {
             decode(bytes).expect("an item")
@@ -845,7 +845,7 @@ macro_rules! written_keys {
             }
 
             written_cases! { flattened:
-                a_key_of_the_struct_it_is_flattened_into: 1, &[(b"\x62id", b"\x03")] => Err((ErrorKind::DuplicateKey, 2, 10));
+                a_key_of_the_struct_it_is_flattened_into: 1, &[(b"\x62id", b"\x03")] => Err((ErrorKind::DuplicateKey, crate::common::lean::field(2), 10));
             }
 
             written_cases! { external:
@@ -897,12 +897,12 @@ macro_rules! written_keys {
 
             #[test]
             fn the_name_of_the_other_field() {
-                assert_eq!(captured(b"\xa1\x61\xfe\x00"), Err((ErrorKind::InvalidUtf8, 1, 2)));
+                assert_eq!(captured(b"\xa1\x61\xfe\x00"), Err((ErrorKind::InvalidUtf8, crate::common::lean::field(1), 2)));
             }
 
             #[test]
             fn the_name_of_a_skipped_field() {
-                assert_eq!(captured(b"\xa1\x61\xff\x00"), Err((ErrorKind::InvalidUtf8, 1, 2)));
+                assert_eq!(captured(b"\xa1\x61\xff\x00"), Err((ErrorKind::InvalidUtf8, crate::common::lean::field(1), 2)));
             }
         }
 

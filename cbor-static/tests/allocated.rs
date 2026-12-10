@@ -10,6 +10,7 @@ use core::mem::MaybeUninit;
 use std::collections::BTreeMap;
 
 use cbor_static::{Bounded, Cbor, Decode, Encode, ErrorKind, MaxEncodedLen, from_slice};
+use common::lean::field;
 use common::{encode, golden_released};
 use proptest::prelude::*;
 
@@ -142,7 +143,7 @@ fn an_error_inside_a_string_reports_its_field() {
     let owned = from_slice::<Owned>(input)
         .map(|_| ())
         .map_err(|e| (e.kind, e.field));
-    assert_eq!(owned, Err((ErrorKind::InvalidUtf8, 1)));
+    assert_eq!(owned, Err((ErrorKind::InvalidUtf8, field(1))));
     assert_eq!(
         owned,
         from_slice::<Borrowed>(input)
@@ -305,7 +306,7 @@ fn to_vec_sizes_its_vector_once_and_fails_as_to_slice_does() {
     assert_eq!(encoded.capacity(), encoded.len());
     assert_eq!(
         from_slice::<Record>(&encoded).map_err(|e| (e.kind, e.field)),
-        beyond_16_bits(record).map_err(|kind| (kind, 3))
+        beyond_16_bits(record).map_err(|kind| (kind, field(3)))
     );
     assert_eq!(
         cbor_static::to_vec(&Limited {

@@ -296,6 +296,9 @@ mod int;
 pub mod io;
 mod keys;
 mod lead;
+#[cfg(test)]
+#[path = "../tests/common/lean.rs"]
+mod lean;
 mod limits;
 mod minimums;
 mod nullable;

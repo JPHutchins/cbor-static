@@ -1,6 +1,8 @@
 //! `#[cbor(sequence)]`: a struct's fields as consecutive top-level items (RFC 8742), coded whole by
 //! the sequence entry points or inside `Wrapped`.
 
+mod common;
+
 use core::mem::MaybeUninit;
 
 use cbor_static::{
@@ -155,9 +157,11 @@ fn an_item_of_the_wrong_type_is_a_type_mismatch() {
 
 #[test]
 fn a_malformed_item_is_refused_where_it_is() {
+    use common::lean::break_where;
+
     assert_eq!(
         from_sequence::<Info>(b"\x0a\x40\xff").map_err(|e| (e.kind, e.offset)),
-        Err((ErrorKind::NotWellFormed, 3))
+        Err((break_where(ErrorKind::TypeMismatch), 3))
     );
 }
 

@@ -423,6 +423,8 @@ fn a_value_an_earlier_variant_would_decode_is_refused_before_it_is_written() {
 
 #[test]
 fn a_refused_value_in_a_field_names_that_field() {
+    use common::lean::field;
+
     let mut out = [0; 16];
     assert_eq!(
         to_slice(
@@ -433,7 +435,7 @@ fn a_refused_value_in_a_field_names_that_field() {
             &mut out
         )
         .map_err(|e| (e.kind, e.field)),
-        Err((ErrorKind::OutOfRange, 1))
+        Err((ErrorKind::OutOfRange, field(1)))
     );
 }
 

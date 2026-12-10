@@ -5,6 +5,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, MaxEncodedLen, Skipped, from_slice};
+use common::lean::field;
 use common::{decode, decode_strict, encode, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -81,7 +82,7 @@ fn a_required_choice_writes_its_variants_entry() {
 fn a_second_variant_of_one_choice_is_a_duplicate_key_at_its_entry() {
     assert_eq!(
         from_slice::<Headers>(b"\xa2\x05\x00\x06\x00").map_err(|e| (e.kind, e.field)),
-        Err((ErrorKind::DuplicateKey, 2))
+        Err((ErrorKind::DuplicateKey, field(2)))
     );
 }
 
@@ -89,7 +90,7 @@ fn a_second_variant_of_one_choice_is_a_duplicate_key_at_its_entry() {
 fn a_missing_required_choice_is_missing_at_its_first_variant() {
     assert_eq!(
         from_slice::<Slot>(b"\xa1\x64slot\x01").map_err(|e| (e.kind, e.field)),
-        Err((ErrorKind::MissingField, 1))
+        Err((ErrorKind::MissingField, field(1)))
     );
 }
 

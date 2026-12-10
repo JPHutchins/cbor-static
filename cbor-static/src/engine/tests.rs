@@ -433,6 +433,8 @@ struct Carrier {
 
 #[test]
 fn an_encode_error_reports_its_field_and_its_offset_across_buffers() {
+    use crate::lean::field;
+
     for chunk in [1, 7, 64] {
         let mut encoder = Encoder::new(&Carrier {
             a: 1,
@@ -442,7 +444,11 @@ fn an_encode_error_reports_its_field_and_its_offset_across_buffers() {
             [0u8; 64]
                 .chunks_mut(chunk)
                 .find_map(|piece| encoder.resume(piece).err()),
-            Some(Error::new(ErrorKind::UnknownVariant, 1, 6))
+            Some(Error {
+                kind: ErrorKind::UnknownVariant,
+                field: field(1),
+                offset: 6
+            })
         );
     }
 }

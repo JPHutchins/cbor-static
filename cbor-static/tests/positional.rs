@@ -5,6 +5,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, MaxEncodedLen};
+use common::lean::field;
 use common::{decode, golden};
 use rstest::rstest;
 
@@ -70,14 +71,14 @@ fn an_index_variant_decodes_from_each_encoding(#[case] bytes: &[u8], #[case] val
 }
 
 #[rstest]
-#[case::too_few(b"\x82\x02\x01", (ErrorKind::MissingField, 1, 3))]
+#[case::too_few(b"\x82\x02\x01", (ErrorKind::MissingField, field(1), 3))]
 #[case::only_the_discriminant(b"\x81\x02", (ErrorKind::MissingField, 0, 2))]
-#[case::too_many(b"\x84\x02\x01\x20\x00", (ErrorKind::TypeMismatch, 2, 4))]
-#[case::indefinite_too_many(b"\x9f\x02\x01\x20\x00\xff", (ErrorKind::TypeMismatch, 2, 4))]
-#[case::field_of_the_wrong_type(b"\x83\x02\x01\xf5", (ErrorKind::TypeMismatch, 1, 4))]
-#[case::counted_indefinite(b"\x9f\x08\x01\x03\xff", (ErrorKind::Unsupported, 8, 2))]
+#[case::too_many(b"\x84\x02\x01\x20\x00", (ErrorKind::TypeMismatch, field(2), 4))]
+#[case::indefinite_too_many(b"\x9f\x02\x01\x20\x00\xff", (ErrorKind::TypeMismatch, field(2), 4))]
+#[case::field_of_the_wrong_type(b"\x83\x02\x01\xf5", (ErrorKind::TypeMismatch, field(1), 4))]
+#[case::counted_indefinite(b"\x9f\x08\x01\x03\xff", (ErrorKind::Unsupported, field(8), 2))]
 #[case::unknown_discriminant(b"\x83\x09\x01\x02", (ErrorKind::UnknownVariant, 0, 2))]
-#[case::newtype_without_payload(b"\x81\x01", (ErrorKind::TypeMismatch, 1, 2))]
+#[case::newtype_without_payload(b"\x81\x01", (ErrorKind::TypeMismatch, field(1), 2))]
 fn an_index_variant_refuses_what_its_fields_refuse(
     #[case] bytes: &[u8],
     #[case] error: (ErrorKind, u16, u32),

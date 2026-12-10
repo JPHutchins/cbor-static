@@ -11,6 +11,7 @@ from harness.workspace import (
 	CONFORMANCE_HOST,
 	ENABLED,
 	FUZZ_TARGETS,
+	OPT_IN,
 	ROOT,
 	SEED,
 	STABLE_HOST,
@@ -33,6 +34,7 @@ BARE_TOOLCHAINS = tuple(
 )
 MIRI_SHARDS = tuple(str(shard) for shard in range(1, 5))
 MIRI_PACKAGE = f"-p cbor-static --features '{TOOLCHAIN['nightly']['FEATURES']}'"
+LEAN_FEATURES = features(ENABLED["stable"] | OPT_IN)
 
 
 conformance = Project("cbor-static-conformance")
@@ -101,6 +103,22 @@ oneshot = seeded(
 	),
 	help="the one-shot engine build, on whole input",
 )
+lean_tests = seeded(
+	Task(
+		f"cargo test -p cbor-static --features '{LEAN_FEATURES}' {{TESTS}}",
+		env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/lean-{{BUILD}}-host", "RUSTFLAGS": "{CFG} -D warnings"},
+	),
+	variants=(
+		{"BUILD": "stable", "TESTS": "", "CFG": ""},
+		{"BUILD": "oneshot", "TESTS": "--test direct", "CFG": "--cfg cbor_static_oneshot"},
+		{"BUILD": "usize16", "TESTS": "--test direct", "CFG": "--cfg cbor_static_usize16"},
+	),
+	help="lean-errors: every test, and the direct path's equivalence corpus under one-shot and 16-bit lengths",
+)
+lean = lean_tests | Task(
+	f"cargo clippy -p cbor-static --all-targets --features '{LEAN_FEATURES}' -- -D warnings",
+	env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/lean-clippy"},
+)
 test = seeded(
 	Task(
 		"cargo test --workspace --exclude cbor-static-conformance --features '{FEATURES}'",
@@ -155,6 +173,7 @@ check = (
 	| usize16
 	| serde_bare
 	| oneshot
+	| lean
 	| tasks_check
 	| harness
 	| conformance
@@ -175,7 +194,7 @@ diagnostics = seeded(
 	),
 	help="Q16: derive diagnostics under trybuild, whose expected stderr is the pinned stable rustc's",
 )
-properties = test | usize16 | serde_bare | oneshot
+properties = test | usize16 | serde_bare | oneshot | lean_tests
 kani = Task("cargo kani -p cbor-static --features heapless", env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/kani"})
 ci_jobs = (check - unit) | test | build | miri_doc | f32 | diagnostics | kani | flake | stack
 ci = ci_jobs | miri

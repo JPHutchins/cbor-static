@@ -189,6 +189,7 @@ fn malformed_input_fails_where_native_reports_it() {
     refused::<u16>(b"\x19\x01", ErrorKind::UnexpectedEnd, 2);
     refused::<Option<u8>>(b"\x18", ErrorKind::UnexpectedEnd, 1);
     refused::<&str>(b"\x62\xc3\x28", ErrorKind::InvalidUtf8, 3);
+    #[cfg(not(feature = "lean-errors"))]
     refused::<[u8; 1]>(b"\x81\xff", ErrorKind::NotWellFormed, 2);
     refused::<bool>(b"\xf8\x14", ErrorKind::NotWellFormed, 2);
     refused::<Point>(b"\xa1\x62x", ErrorKind::UnexpectedEnd, 3);
