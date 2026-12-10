@@ -1,7 +1,8 @@
 """cbor-static under test: default glue enums (gated), repr tables, the one-shot engine and the key
-forms, streamed and through the slice calls (informational).
+forms, streamed and through the slice calls, and those calls built with lean-errors (informational).
 """
 
+from functools import partial
 from itertools import combinations, islice, permutations
 from typing import TYPE_CHECKING, Final
 
@@ -31,7 +32,7 @@ def backend(
 ) -> Backend:
 	return Backend(
 		name=name,
-		dependencies=lambda: path_dependency("cbor-static", ROOT / "cbor-static"),
+		dependencies=dependency,
 		prelude=render("cbor_static_prelude.rs"),
 		struct_attrs=DERIVE + struct_form(form) + unknown_fields,
 		field_attrs=field_attrs(form),
@@ -41,6 +42,10 @@ def backend(
 		rustflags=rustflags,
 		form=form,
 	)
+
+
+def dependency(*features: str) -> str:
+	return path_dependency("cbor-static", ROOT / "cbor-static", features)
 
 
 def struct_form(form: KeyForm) -> str:
@@ -185,11 +190,32 @@ SLICE_FORMS: Final = (
 	backend("cbor-static-intkeys-deny-slice", form=KeyForm.INTEGER, decoding=SLICES, unknown_fields=DENY),
 	CBOR_STATIC_ARRAY_SLICE,
 )
+ENGINE_SLICE: Final = backend(
+	"cbor-static-intkeys-engine-slice", form=KeyForm.INTEGER, decoding=SLICES, unknown_fields=STREAMING
+)
+
+
+def lean(form: Backend) -> Backend:
+	"""`form` built with the feature lean-errors.
+
+	>>> lean(ENGINE_SLICE).name
+	'cbor-static-intkeys-engine-slice-lean'
+	>>> lean(ENGINE_SLICE).dependencies().endswith("features = ['lean-errors'] }")
+	True
+	"""
+	return form._replace(
+		name=f"{form.name}-lean",
+		dependencies=partial(dependency, "lean-errors"),
+	)
+
+
+LEAN_SLICE_FORMS: Final = tuple(map(lean, SLICE_FORMS))
+DIRECT_FORMS: Final = (*SLICE_FORMS, *LEAN_SLICE_FORMS)
 FORMS: Final = (
 	backend("cbor-static-intkeys", form=KeyForm.INTEGER),
 	backend("cbor-static-array", form=KeyForm.ARRAY),
 	*SLICE_FORMS,
-	backend(
-		"cbor-static-intkeys-engine-slice", form=KeyForm.INTEGER, decoding=SLICES, unknown_fields=STREAMING
-	),
+	ENGINE_SLICE,
+	*LEAN_SLICE_FORMS,
+	lean(ENGINE_SLICE),
 )

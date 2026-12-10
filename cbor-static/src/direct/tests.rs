@@ -8,6 +8,7 @@ use rstest::rstest;
 use super::{Reader, Writer, from_slice, to_slice};
 use crate::engine::Input;
 use crate::error::{Error, ErrorKind};
+use crate::lean::field;
 use crate::scalar::Heads;
 use crate::schema::{Decode, Encode};
 use crate::wire::{Head, Major};
@@ -32,8 +33,12 @@ fn encoded<T: Encode>(value: &T, len: usize, expected: (Result<usize, Error>, &[
     assert_eq!((to_slice(value, direct), &*direct), expected);
 }
 
-fn error<T>(kind: ErrorKind, field: u8, offset: usize) -> Result<T, Error> {
-    Err(Error::new(kind, field, offset))
+fn error<T>(kind: ErrorKind, field: u16, offset: u32) -> Result<T, Error> {
+    Err(Error {
+        kind,
+        field,
+        offset,
+    })
 }
 
 #[rstest]
@@ -120,8 +125,10 @@ fn a_head_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
 }
 
 #[test]
-fn a_break_where_a_value_goes_is_not_well_formed() {
-    decoded::<u32>(b"\xff", &error(ErrorKind::NotWellFormed, 0, 1));
+fn a_break_where_a_value_goes_is_not_well_formed_but_under_lean_errors() {
+    use crate::lean::break_where;
+
+    decoded::<u32>(b"\xff", &error(break_where(ErrorKind::TypeMismatch), 0, 1));
 }
 
 #[test]
@@ -162,7 +169,7 @@ fn trailing_input_is_refused_where_the_item_ends() {
 
 #[test]
 fn an_option_of_a_framed_kind_names_field_one_while_its_value_is_read() {
-    decoded::<Option<&str>>(b"\x41\x00", &error(ErrorKind::TypeMismatch, 1, 2));
+    decoded::<Option<&str>>(b"\x41\x00", &error(ErrorKind::TypeMismatch, field(1), 2));
 }
 
 #[test]
@@ -236,7 +243,7 @@ fn an_element_beyond_the_fields_is_refused_before_it_is_read() {
         Ok(1)
     );
     assert_eq!(items.finish(&mut reader), Err(ErrorKind::TypeMismatch));
-    assert_eq!((reader.field(), reader.offset()), (1, 2));
+    assert_eq!((u16::from(reader.field()), reader.offset()), (field(1), 2));
 }
 
 #[test]
@@ -276,7 +283,7 @@ fn a_missing_field_is_reported_at_its_own_index() {
         ),
         Err(ErrorKind::MissingField)
     );
-    assert_eq!(reader.field(), 2);
+    assert_eq!(u16::from(reader.field()), field(2));
 }
 
 #[test]
@@ -288,13 +295,13 @@ fn a_field_counts_once_read_and_the_array_restores_its_containers() {
         |reader| {
             let mut inner = reader.array()?;
             inner.field(reader, Reader::scalar::<u8>, <u8 as Decode>::direct_absent)?;
-            assert_eq!(reader.field(), 1);
+            assert_eq!(u16::from(reader.field()), field(1));
             inner.finish(reader)
         },
         <() as Decode>::direct_absent,
     );
     assert_eq!(inner, Ok(()));
-    assert_eq!(reader.field(), 1);
+    assert_eq!(u16::from(reader.field()), field(1));
 }
 
 #[test]
@@ -331,7 +338,7 @@ mod entries {
         let (mut named, mut count) = ([(0, 0); 3], 0);
         let ended = reader.map().and_then(|mut entries| {
             while let Some(field) = entries.field::<DENY>(&mut reader, Some(&LAYOUT))? {
-                assert_eq!(reader.field(), field);
+                assert_eq!(u16::from(reader.field()), crate::lean::field(field.into()));
                 named[count] = (field, reader.value::<u8>()?);
                 count += 1;
             }

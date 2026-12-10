@@ -70,6 +70,8 @@ fn a_vec_is_an_array_of_up_to_its_capacity() {
 
 #[test]
 fn a_linear_map_is_a_map_of_distinct_keys_in_input_order() {
+    use common::lean::break_where;
+
     golden_in_place(
         &map::<u8, bool, 4>([(2, true), (1, false)]),
         b"\xa2\x02\xf5\x01\xf4",
@@ -97,7 +99,7 @@ fn a_linear_map_is_a_map_of_distinct_keys_in_input_order() {
     );
     assert_eq!(
         decoded::<LinearMap<u8, bool, 4>>(b"\xbf\x01\xf5\x02\xff"),
-        Err(ErrorKind::NotWellFormed)
+        Err(break_where(ErrorKind::TypeMismatch))
     );
     assert_eq!(
         decoded::<LinearMap<u8, bool, 4>>(b"\x80"),

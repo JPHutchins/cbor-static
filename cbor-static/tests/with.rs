@@ -90,6 +90,8 @@ fn a_module_writes_and_reads_its_field_in_every_form() {
 
 #[test]
 fn a_module_error_is_the_fields_error() {
+    use common::lean::field;
+
     assert_eq!(
         cbor_static::decode_into::<Reading>(
             b"\xa3\x62id\x01\x63raw\x41\x02\x62ok\xf5",
@@ -97,7 +99,7 @@ fn a_module_error_is_the_fields_error() {
         )
         .map(|_| ())
         .map_err(|e| (e.kind, e.field, e.offset)),
-        Err((ErrorKind::TypeMismatch, 1, 10))
+        Err((ErrorKind::TypeMismatch, field(1), 10))
     );
     for (how, kind) in [(3, ErrorKind::OutOfRange), (4, ErrorKind::BufferTooSmall)] {
         let wrong = Wrong { how };

@@ -1,9 +1,23 @@
 """The toolchains, target directories and seeds that every camas project in the workspace shares.
 
-Read from the workspace's own files once, at import.
+Read from the workspace's own files once, at import. Every cell builds cbor-static with every
+feature but the other toolchain's and the opt-in ones, which change what the crate reports and get
+cells of their own. A feature added to cbor-static's manifest fails this until it is placed:
+
+>>> sorted(FEATURES)
+['alloc', 'embedded-io', 'heapless', 'lean-errors', 'nightly', 'serde', 'std']
+>>> sorted(FEATURES - ENABLED["stable"]), sorted(FEATURES - ENABLED["nightly"])
+(['lean-errors', 'nightly'], ['lean-errors'])
+
+The fuzz targets also run with lean-errors, in a build of their own; the serde target is not one,
+as it holds the native errors to the serde layer's, which the feature leaves as they are:
+
+>>> set(LEAN_FUZZ_TARGETS) < set(FUZZ_TARGETS), "serde" in LEAN_FUZZ_TARGETS
+(True, False)
 """
 
 import tomllib
+from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -15,7 +29,8 @@ from harness.manifests import FuzzManifest
 ROOT: Final = Path(__file__).parent.parent
 FEATURES: Final = frozenset(tomllib.loads((ROOT / "cbor-static" / "Cargo.toml").read_text())["features"])
 RUSTS: Final = {"stable": ".", "nightly": "nightly"}
-ENABLED: Final = {rust: FEATURES - (RUSTS.keys() - {rust}) for rust in RUSTS}
+OPT_IN: Final = frozenset({"lean-errors"})
+ENABLED: Final = {rust: FEATURES - OPT_IN - (RUSTS.keys() - {rust}) for rust in RUSTS}
 
 
 def features(enabled: frozenset[str]) -> str:
@@ -36,6 +51,7 @@ TARGET_DIR: Final = f"{ROOT}/target"
 STABLE_HOST: Final = {"CARGO_TARGET_DIR": f"{TARGET_DIR}/stable-host"}
 CONFORMANCE: Final = "-p cbor-static-conformance"
 FUZZ_TARGETS: Final = tuple(target.name for target in FuzzManifest.read(ROOT).targets)
+LEAN_FUZZ_TARGETS: Final = ("direct", "cose")
 FUZZ_TARGET_DIR: Final = f"{TARGET_DIR}/fuzz"
 FUZZ_SEEDS: Final = f"{FUZZ_TARGET_DIR}/seeds"
 FUZZ_CORPUS: Final = f"{FUZZ_TARGET_DIR}/corpus"
@@ -53,3 +69,23 @@ nightly_miri: Final = partial(
 		"MIRIFLAGS": f"-Zmiri-env-forward={PROPTEST_RNG_SEED}",
 	},
 )
+
+
+class Build(StrEnum):
+	"""cbor-static as every other cell builds it, or with the feature lean-errors."""
+
+	DEFAULT = "default"
+	LEAN = "lean"
+
+	@property
+	def suffix(self) -> str:
+		"""What the build adds to the name of a fuzz task, the daily task that runs it, and its job.
+
+		>>> Build.DEFAULT.suffix, Build.LEAN.suffix
+		('', '_lean')
+		"""
+		match self:
+			case Build.DEFAULT:
+				return ""
+			case Build.LEAN:
+				return "_lean"

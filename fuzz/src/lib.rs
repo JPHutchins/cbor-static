@@ -99,10 +99,10 @@ macro_rules! transcripts {
     }};
 }
 
-/// Decoding `input` as the type `name` never panics; what decodes writes bytes that decode and
-/// write the same bytes again, in the definite and the indefinite-length form alike (raw contents
-/// nested past the indefinite form's room aside); and fed in two chunks it decodes as at once,
-/// value or error alike.
+/// Decoding `input` as the type `name` never panics; what decodes is not malformed, and writes
+/// bytes that decode and write the same bytes again, in the definite and the indefinite-length
+/// form alike (raw contents nested past the indefinite form's room aside); and fed in two chunks
+/// it decodes as at once, value or error alike.
 /// A type that needs contiguous input may refuse the split as `NeedContiguous`.
 ///
 /// # Panics
@@ -119,6 +119,10 @@ pub fn typed(
 ) {
     let once = whole(input);
     if let Ok(written) = &once {
+        assert!(
+            !malformed(input),
+            "{name} decodes {input:02x?}, which is not well-formed"
+        );
         assert_eq!(
             whole(written).as_ref(),
             Ok(written),
@@ -151,19 +155,36 @@ pub fn typed(
     }
 }
 
-/// [`typed`]'s fix-point for an EDHOC CBOR sequence, which decodes only whole.
+/// [`typed`]'s fix-point for an EDHOC CBOR sequence, which decodes only whole, and what decodes is
+/// not malformed.
 ///
 /// # Panics
 ///
-/// When the bytes a decoded sequence writes do not decode and write the same bytes again.
+/// When a sequence that is malformed decodes, or the bytes a decoded sequence writes do not
+/// decode and write the same bytes again.
 pub fn sequence(input: &[u8], name: &str, whole: impl Fn(&[u8]) -> Result<Vec<u8>, Error>) {
     if let Ok(written) = whole(input) {
+        assert!(
+            !malformed(input),
+            "{name} decodes {input:02x?}, which is not well-formed"
+        );
         assert_eq!(
             whole(&written),
             Ok(written.clone()),
             "{name} rewrites its own bytes {written:02x?}, decoded from {input:02x?}"
         );
     }
+}
+
+/// Whether [`cbor_static::Tokens`] refuses `input` as [`ErrorKind::NotWellFormed`]. Its other refusals, such as
+/// nesting past its own limits, say nothing of whether a decoder may accept the bytes.
+#[must_use]
+pub fn malformed(input: &[u8]) -> bool {
+    use cbor_static::Tokens;
+
+    Tokens::new(input)
+        .find_map(Result::err)
+        .is_some_and(|error| error.kind == ErrorKind::NotWellFormed)
 }
 
 /// `input` decoded at once as `T`, written again.
@@ -317,8 +338,49 @@ impl Refused {
 
 #[cfg(test)]
 mod tests {
-    use super::{Refused, split_point, two_chunks, whole};
+    use super::{
+        IndefiniteForm, Refused, malformed, sequence, split_point, two_chunks, typed, whole,
+    };
     use cbor_static::ErrorKind;
+
+    #[test]
+    fn a_break_where_an_item_goes_is_malformed() {
+        assert!(malformed(b"\x81\xff"));
+        assert!(malformed(b"\x01\xff"));
+        assert!(!malformed(b"\x82\x01\x9f\xff"));
+    }
+
+    #[test]
+    fn what_the_walker_refuses_for_its_own_limits_is_not_malformed() {
+        assert!(!malformed(&[[0x9f; 65], [0xff; 65]].concat()));
+    }
+
+    #[test]
+    fn text_that_is_not_utf8_is_not_malformed() {
+        assert!(!malformed(b"\x62\xc3\x28"));
+    }
+
+    /// A type whose decoder accepts what is malformed, as a build accepting a stray break would,
+    /// fails the check on its first such input.
+    #[test]
+    #[should_panic(expected = "decodes [81, ff], which is not well-formed")]
+    fn a_decoder_that_accepts_a_stray_break_fails_the_typed_check() {
+        typed(
+            b"\x81\xff",
+            "Lax",
+            false,
+            IndefiniteForm::FixPoint,
+            |_| Ok(vec![0x80]),
+            |_| Ok(vec![0x9f, 0xff]),
+            |_, _| Ok(vec![0x80]),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "decodes [01, ff], which is not well-formed")]
+    fn a_sequence_decoder_that_accepts_a_stray_break_fails_the_sequence_check() {
+        sequence(b"\x01\xff", "Lax", |_| Ok(vec![0x01]));
+    }
 
     #[test]
     fn empty_input_splits_before_nothing() {

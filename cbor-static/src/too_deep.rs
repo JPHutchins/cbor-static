@@ -35,7 +35,8 @@ use crate::sizes::MaxEncodedLen;
 /// ```
 ///
 /// One level deeper is refused where the `TooDeep` sits: [`crate::Error::field`] is its place in
-/// the struct or owned container holding it, here the struct's field `next`:
+/// the struct or owned container holding it, here the struct's field `next` (0 under the feature
+/// `lean-errors`):
 ///
 /// ```
 /// use cbor_static::{ErrorKind, TooDeep};
@@ -51,7 +52,7 @@ use crate::sizes::MaxEncodedLen;
 ///         b"\xa2\x65value\x01\x64next\xa2\x65value\x02\x64next\xa1\x65value\x03"
 ///     )
 ///     .map_err(|e| (e.kind, e.field)),
-///     Err((ErrorKind::LimitExceeded, 1))
+///     Err((ErrorKind::LimitExceeded, if cfg!(feature = "lean-errors") { 0 } else { 1 }))
 /// );
 /// ```
 ///

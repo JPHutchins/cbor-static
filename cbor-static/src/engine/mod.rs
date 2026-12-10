@@ -546,11 +546,17 @@ fn frame_mut(frames: &mut [MaybeUninit<Frame>], index: Depth) -> Result<&mut Fra
         .ok_or(ErrorKind::Unsupported)
 }
 
+#[cfg(not(feature = "lean-errors"))]
 fn top_field(frames: &mut [MaybeUninit<Frame>], depth: Depth) -> u8 {
     depth
         .checked_sub(1)
         .and_then(|top| frame_mut(frames, top).ok())
         .map_or(0, |frame| frame.field)
+}
+
+#[cfg(feature = "lean-errors")]
+const fn top_field(_: &mut [MaybeUninit<Frame>], _: Depth) -> u8 {
+    0
 }
 
 fn push(

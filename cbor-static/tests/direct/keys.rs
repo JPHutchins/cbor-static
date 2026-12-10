@@ -5,6 +5,7 @@
 use cbor_static::{Cbor, Decode, Encode, ErrorKind};
 
 use super::common::{Borrowed, Outcome, agrees, agrees_borrowed, differs, pinned, pinned_encode};
+use super::lean::field;
 use super::{Inner, seven};
 
 #[derive(Cbor, Debug)]
@@ -396,7 +397,7 @@ fn a_map_without_only_integer_keys_or_with_a_bound_stays_on_the_engine() {
 fn a_duplicate_key_is_refused_before_its_value_naming_the_field_read_before_it() {
     pinned::<IntDeny<'_>>(
         b"\xa3\x00\x01\x01\x41x\x00\x02",
-        (ErrorKind::DuplicateKey, 1, 7),
+        (ErrorKind::DuplicateKey, field(1), 7),
     );
 }
 
@@ -455,10 +456,10 @@ fn the_input_ending_inside_a_skipped_entry_is_reported_at_its_end_under_no_field
 
 #[test]
 fn a_skipped_string_cut_short_ends_the_input_or_under_one_shot_stops_after_the_last_field() {
-    let field = if cfg!(cbor_static_oneshot) { 2 } else { 0 };
+    let index = if cfg!(cbor_static_oneshot) { 2 } else { 0 };
     pinned::<IntDefaults>(
         b"\xa2\x03\x05\x18\x64\x62a",
-        (ErrorKind::UnexpectedEnd, field, 7),
+        (ErrorKind::UnexpectedEnd, field(index), 7),
     );
 }
 
@@ -486,8 +487,10 @@ fn a_key_matches_in_any_encoding() {
 }
 
 #[test]
-fn a_break_where_a_key_goes_in_a_definite_map_is_not_well_formed() {
-    pinned::<IntDeny<'_>>(b"\xa1\xff", (ErrorKind::NotWellFormed, 0, 2));
+fn a_break_where_a_key_goes_in_a_definite_map_is_not_well_formed_but_under_lean_errors() {
+    use super::lean::break_where;
+
+    pinned::<IntDeny<'_>>(b"\xa1\xff", (break_where(ErrorKind::UnknownField), 0, 2));
 }
 
 #[test]
@@ -525,9 +528,12 @@ fn a_key_or_value_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing()
 #[test]
 fn a_struct_variants_map_is_read_under_its_own_fields_then_the_variants_position() {
     pinned::<KeyedVariant<'_>>(b"\x82\x02\xa1\x00\xf5", (ErrorKind::TypeMismatch, 0, 5));
-    pinned::<KeyedVariant<'_>>(b"\x82\x02\xa1\x00\x01", (ErrorKind::MissingField, 1, 5));
+    pinned::<KeyedVariant<'_>>(
+        b"\x82\x02\xa1\x00\x01",
+        (ErrorKind::MissingField, field(1), 5),
+    );
     pinned::<KeyedVariant<'_>>(
         b"\x83\x02\xa2\x00\x01\x01\xf5\x00",
-        (ErrorKind::TypeMismatch, 2, 7),
+        (ErrorKind::TypeMismatch, field(2), 7),
     );
 }

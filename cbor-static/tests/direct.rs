@@ -11,11 +11,14 @@ mod corpus;
 mod common;
 #[path = "direct/keys.rs"]
 mod keys;
+#[path = "common/lean.rs"]
+mod lean;
 
 use core::mem::MaybeUninit;
 
 use cbor_static::{Cbor, Decode, Encode, ErrorKind, F16};
 use common::{Borrowed, Outcome, agrees, agrees_borrowed, differs, pinned, pinned_encode};
+use lean::field;
 use rstest::rstest;
 
 borrowed!(Texts, Optional, Nested, Pair, Commands);
@@ -371,25 +374,31 @@ fn skipped_fields() {
 
 #[test]
 fn an_element_past_the_fields_is_refused_before_it_is_read() {
-    pinned::<Simple>(b"\x83\xf5\xf6\xff", (ErrorKind::TypeMismatch, 2, 3));
+    pinned::<Simple>(b"\x83\xf5\xf6\xff", (ErrorKind::TypeMismatch, field(2), 3));
 }
 
 #[test]
 fn an_element_where_a_skipped_field_sits_is_read_then_refused() {
-    pinned::<Skipping>(b"\x83\x01\xf5\x19\x01\x00", (ErrorKind::TypeMismatch, 2, 6));
+    pinned::<Skipping>(
+        b"\x83\x01\xf5\x19\x01\x00",
+        (ErrorKind::TypeMismatch, field(2), 6),
+    );
 }
 
 #[test]
 fn a_missing_field_is_reported_at_its_own_index() {
-    pinned::<Generic<'_, u16>>(b"\x81\x05", (ErrorKind::MissingField, 2, 2));
+    pinned::<Generic<'_, u16>>(b"\x81\x05", (ErrorKind::MissingField, field(2), 2));
 }
 
 #[test]
 fn a_nested_struct_reports_its_own_fields_then_restores_its_containers() {
-    pinned::<Nested<'_>>(b"\x83\xf5\x82\x01\x41\x00", (ErrorKind::TypeMismatch, 1, 6));
+    pinned::<Nested<'_>>(
+        b"\x83\xf5\x82\x01\x41\x00",
+        (ErrorKind::TypeMismatch, field(1), 6),
+    );
     pinned::<Nested<'_>>(
         b"\x83\xf5\x82\x01\x61a\x00",
-        (ErrorKind::TypeMismatch, 2, 7),
+        (ErrorKind::TypeMismatch, field(2), 7),
     );
 }
 
@@ -423,7 +432,7 @@ fn a_type_is_on_the_direct_path_only_when_every_field_type_is() {
 #[test]
 fn a_head_cut_short_ends_the_input_or_under_one_shot_stops_where_it_starts() {
     let expected = if cfg!(cbor_static_oneshot) {
-        (1, 2)
+        (field(1), 2)
     } else {
         (0, 3)
     };
@@ -504,7 +513,10 @@ fn an_array_of_24_elements() {
 
 #[test]
 fn a_null_field_is_taken_as_its_one_byte_before_the_next_field() {
-    pinned::<Optional<'_>>(b"\x84\xf6\xf6\xf6\x41\x00", (ErrorKind::TypeMismatch, 3, 5));
+    pinned::<Optional<'_>>(
+        b"\x84\xf6\xf6\xf6\x41\x00",
+        (ErrorKind::TypeMismatch, field(3), 5),
+    );
 }
 
 #[test]
@@ -535,7 +547,7 @@ fn the_input_ending_inside_any_item_is_reported_at_its_end_under_no_field() {
 
 #[test]
 fn a_string_cut_short_is_reported_where_its_field_stands() {
-    pinned::<Texts<'_>>(b"\x82\x60\x43ab", (ErrorKind::UnexpectedEnd, 1, 3));
+    pinned::<Texts<'_>>(b"\x82\x60\x43ab", (ErrorKind::UnexpectedEnd, field(1), 3));
 }
 
 #[derive(Cbor, Debug)]
@@ -673,8 +685,13 @@ fn an_array_without_a_discriminant_is_a_mismatch() {
 }
 
 #[test]
-fn a_break_as_a_definite_arrays_discriminant_is_not_well_formed() {
-    pinned::<Command<'_>>(b"\x82\xff\x00", (ErrorKind::NotWellFormed, 0, 2));
+fn a_break_as_a_definite_arrays_discriminant_is_not_well_formed_but_under_lean_errors() {
+    use lean::break_where;
+
+    pinned::<Command<'_>>(
+        b"\x82\xff\x00",
+        (break_where(ErrorKind::TypeMismatch), 0, 2),
+    );
 }
 
 #[test]
@@ -691,13 +708,13 @@ fn a_discriminant_that_is_no_integer_is_a_mismatch() {
 
 #[test]
 fn a_variants_payload_is_read_under_its_position() {
-    pinned::<Command<'_>>(b"\x82\x01\xf5", (ErrorKind::TypeMismatch, 1, 3));
-    pinned::<Command<'_>>(b"\x83\x02\x01\xf5", (ErrorKind::TypeMismatch, 1, 4));
+    pinned::<Command<'_>>(b"\x82\x01\xf5", (ErrorKind::TypeMismatch, field(1), 3));
+    pinned::<Command<'_>>(b"\x83\x02\x01\xf5", (ErrorKind::TypeMismatch, field(1), 4));
 }
 
 #[test]
 fn an_element_past_a_newtype_variants_payload_is_refused_before_it_is_read() {
-    pinned::<Command<'_>>(b"\x83\x01\x05\x00", (ErrorKind::TypeMismatch, 1, 3));
+    pinned::<Command<'_>>(b"\x83\x01\x05\x00", (ErrorKind::TypeMismatch, field(1), 3));
 }
 
 #[derive(Cbor, Debug)]

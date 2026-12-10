@@ -4,6 +4,8 @@
 //! and in every chunk size, a type that claims chunked input gives `from_slice`'s value or the
 //! kind and field of its error.
 
+mod common;
+
 use core::fmt::Debug;
 use core::mem::MaybeUninit;
 
@@ -176,10 +178,12 @@ fn every_item_splits_as_it_decodes_whole_into_every_type() {
 /// An unknown entry's error names the `other` field whether one chunk holds the entry or not.
 #[test]
 fn an_unknown_entrys_malformed_value_names_the_other_field_in_any_chunks() {
+    use common::lean::field;
+
     let malformed = b"\xa2\x62id\x01\x61z\x62\xff\xfe";
     assert_eq!(
         whole::<Counted>(malformed),
-        Err((ErrorKind::InvalidUtf8, 1))
+        Err((ErrorKind::InvalidUtf8, field(1)))
     );
     splits_as_whole::<Counted>(malformed);
 }

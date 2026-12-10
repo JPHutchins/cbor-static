@@ -1,5 +1,7 @@
 #![allow(dead_code, reason = "each test crate uses some of these helpers")]
 
+pub mod lean;
+
 use core::fmt::Debug;
 use core::mem::MaybeUninit;
 

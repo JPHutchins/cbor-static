@@ -14,7 +14,7 @@ import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness import labels
-from harness.backends.cbor_static import FORMS, SLICE_FORMS
+from harness.backends.cbor_static import DIRECT_FORMS, FORMS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
 from harness.features import built, fixture_name
@@ -157,9 +157,9 @@ def main(rule: Rule) -> int:
 	groups = {
 		"gate": gate(rule.targets),
 		"key forms (when swept)": swept_forms(
-			rule.targets, tuple(form for form in FORMS if form not in SLICE_FORMS)
+			rule.targets, tuple(form for form in FORMS if form not in DIRECT_FORMS)
 		),
-		DIRECT: swept_forms(rule.targets, SLICE_FORMS),
+		DIRECT: swept_forms(rule.targets, DIRECT_FORMS),
 		"R-006 fixtures": tuple(fixture(name, target) for name in FIXTURES for target in rule.targets),
 		"R-009 positive controls": (
 			control(nightly=False, excluded=rule.excluded),

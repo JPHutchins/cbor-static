@@ -29,7 +29,9 @@ def main() -> int:
 				"keys, so none folds into another; the array form's are alike. The `-slice` backends round-trip through "
 				"`from_slice`/`to_slice`, the others through the streaming `Decoder`/`Encoder`; the `-deny-` backend's structs refuse "
 				"unknown fields; the `-engine-slice` backend's are `streaming`, so it is the engine through the "
-				"same slice calls, the direct path's baseline. The rich minicbor-derive rows use "
+				"same slice calls, the direct path's baseline. The `-lean` backends are the same built with the "
+				"feature lean-errors, whose errors name no field and leave a break to whatever reads the item. "
+				"The rich minicbor-derive rows use "
 				"minicbor-derive's own enum encoding, which differs from cbor-static's `index`."
 			),
 			f"### Small N: flash at N={', '.join(map(str, SMALL_COUNTS))}",
