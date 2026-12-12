@@ -404,6 +404,42 @@ fn a_nested_struct_reports_its_own_fields_then_restores_its_containers() {
 
 #[derive(Cbor, Debug)]
 #[cbor(array)]
+struct Narrow<'a> {
+    a: u8,
+    b: u32,
+    c: i32,
+    d: bool,
+    e: Option<u32>,
+    f: &'a str,
+    g: &'a [u8],
+}
+
+#[rstest]
+#[case::small_in_eight_bytes_into_u8(b"\x87\x1b\0\0\0\0\0\0\0\x05\x01\x01\xf5\x01\x60\x40")]
+#[case::high_half_into_u8(b"\x87\x1b\0\0\0\x01\0\0\0\0\x01\x01\xf5\x01\x60\x40")]
+#[case::u32_max_in_eight_bytes(b"\x87\x01\x1b\0\0\0\0\xff\xff\xff\xff\x01\xf5\x01\x60\x40")]
+#[case::high_half_into_u32(b"\x87\x01\x1b\0\0\0\x01\0\0\0\x05\x01\xf5\x01\x60\x40")]
+#[case::u64_max_into_u32(b"\x87\x01\x1b\xff\xff\xff\xff\xff\xff\xff\xff\x01\xf5\x01\x60\x40")]
+#[case::i32_min_in_eight_bytes(b"\x87\x01\x01\x3b\0\0\0\0\x7f\xff\xff\xff\xf5\x01\x60\x40")]
+#[case::past_i32_min(b"\x87\x01\x01\x3b\0\0\0\0\x80\0\0\0\xf5\x01\x60\x40")]
+#[case::high_half_into_i32(b"\x87\x01\x01\x3b\0\0\0\x01\0\0\0\0\xf5\x01\x60\x40")]
+#[case::high_half_into_bool(b"\x87\x01\x01\x01\x1b\0\0\0\x01\0\0\0\0\x01\x60\x40")]
+#[case::double_into_bool(b"\x87\x01\x01\x01\xfb\x3f\xf0\0\0\0\0\0\0\x01\x60\x40")]
+#[case::high_half_into_option(b"\x87\x01\x01\x01\xf5\x1b\0\0\0\x01\0\0\0\0\x60\x40")]
+#[case::double_into_option(b"\x87\x01\x01\x01\xf5\xfb\x3f\xf0\0\0\0\0\0\0\x60\x40")]
+#[case::text_length_past_32_bits(b"\x87\x01\x01\x01\xf5\x01\x7b\0\0\0\x01\0\0\0\0\x40")]
+#[case::bytes_length_past_32_bits_into_text(b"\x87\x01\x01\x01\xf5\x01\x5b\0\0\0\x01\0\0\0\0\x40")]
+#[case::bytes_length_past_32_bits(b"\x87\x01\x01\x01\xf5\x01\x60\x5b\0\0\0\x01\0\0\0\0")]
+#[case::small_count_in_eight_bytes(b"\x9b\0\0\0\0\0\0\0\x07\x01\x01\x01\xf5\x01\x60\x40")]
+#[case::count_past_32_bits(b"\x9b\0\0\0\x01\0\0\0\0\x01\x01\x01\xf5\x01\x60\x40")]
+#[case::count_u64_max(b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff\x01\x01\x01\xf5\x01\x60\x40")]
+#[case::count_u32_max_then_break(b"\x9a\xff\xff\xff\xff\x01\x01\x01\xf5\x01\x60\x40\xff")]
+fn eight_byte_heads_decode_alike_on_both_paths(#[case] bytes: &[u8]) {
+    assert_eq!(differs::<Narrow<'_>>(bytes), None);
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(array)]
 struct Wide {
     big: u128,
 }
