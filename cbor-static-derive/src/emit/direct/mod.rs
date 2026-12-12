@@ -159,6 +159,7 @@ fn decode(covered: &Covered) -> TokenStream {
                 <#ty as ::cbor_static::Decode<'de>>::direct_read(__reader).map(|value| Self { #member: value })
             },
             quote! {
+                const DIRECT_REQUIRED: bool = <#ty as ::cbor_static::Decode<'de>>::DIRECT_REQUIRED;
                 fn direct_absent() -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
                     <#ty as ::cbor_static::Decode<'de>>::direct_absent().map(|value| Self { #member: value })
                 }
@@ -321,10 +322,33 @@ fn encode(covered: &Covered) -> TokenStream {
 impl Positional<'_> {
     /// Reads the fields from `items` into `value`, built by `ctor`, and ends `items`.
     fn read(&self, ctor: &TokenStream, items: &Ident) -> TokenStream {
-        let reads = self.kept.iter().map(|field| {
+        let in_every_count = self
+            .kept
+            .iter()
+            .enumerate()
+            .filter(|(_, field)| matches!(field.fallback, Fallback::Type))
+            .map(|(index, Field { ty, .. })| {
+                let fields = index as u64 + 1;
+                quote!(if <#ty as ::cbor_static::Decode<'de>>::DIRECT_REQUIRED { min = #fields; })
+            })
+            .collect::<Vec<_>>();
+        let min = if in_every_count.is_empty() {
+            quote!(0)
+        } else {
+            quote!(const { let mut min = 0; #(#in_every_count)* min })
+        };
+        let max = self.kept.len() as u64;
+        let reads = self.kept.iter().enumerate().map(|(index, field)| {
             let Field { member, ty, .. } = field;
             let absent = absent(field);
-            quote!(#member: #items.field(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?)
+            let index = index as u64;
+            quote! {
+                #member: if #index < __min {
+                    #items.required(__reader, #index, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?
+                } else {
+                    #items.field_at(__reader, #index, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?
+                }
+            }
         });
         let defaults = self.skipped.iter().map(|field| {
             let member = &field.member;
@@ -337,6 +361,8 @@ impl Positional<'_> {
             quote!(finish_before_skipped)
         };
         quote! {
+            let __min: u64 = #min;
+            #items.bound(__min, #max)?;
             let value = #ctor { #(#reads,)* #(#defaults,)* };
             #items.#finish(__reader)?;
         }
