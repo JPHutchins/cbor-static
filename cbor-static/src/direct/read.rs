@@ -225,6 +225,7 @@ impl Items {
     }
 
     /// Whether another item follows, taking the break that ends an indefinite container.
+    #[cfg_attr(feature = "definite", inline(never))]
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
         if cfg!(feature = "definite") {
             return Ok(match self.remaining {
