@@ -77,3 +77,22 @@ POSTCARD: Final = Backend(
 	),
 	form=KeyForm.ARRAY,
 )
+
+
+def one_way(direction: str, body: str) -> Backend:
+	return POSTCARD._replace(
+		name=f"postcard-{direction}",
+		roundtrip=lambda msg: f"fn {msg.fn_name}(input: &[u8], out: &mut [u8]) -> usize {{ {body.format(T=msg.name)} }}\n",
+	)
+
+
+POSTCARD_ONE_WAY: Final = (
+	one_way(
+		"decode",
+		"let _ = out; match postcard::from_bytes::<{T}>(input) {{ Ok(value) => {{ black_box(value); 1 }} Err(error) => {{ black_box(error); 0 }} }}",
+	),
+	one_way(
+		"encode",
+		"let _ = input; match postcard::to_slice(unsafe {{ &*(black_box(0x2000_2000usize) as *const {T}) }}, out) {{ Ok(s) => s.len(), Err(error) => {{ black_box(error); 0 }} }}",
+	),
+)

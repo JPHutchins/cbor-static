@@ -4,11 +4,11 @@ from typing import TYPE_CHECKING, Final
 
 from harness.backends.backend import rust_type as rust_type
 from harness.backends.cbor_static import FORMS as CBOR_STATIC_FORMS
-from harness.backends.cbor_static import VARIANTS
+from harness.backends.cbor_static import PROBES, VARIANTS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
 from harness.backends.minicbor_derive import FORMS as MINICBOR_DERIVE_FORMS
-from harness.backends.serde import MINICBOR_SERDE, POSTCARD
+from harness.backends.serde import MINICBOR_SERDE, POSTCARD, POSTCARD_ONE_WAY
 
 if TYPE_CHECKING:
 	from collections.abc import Mapping
@@ -25,5 +25,7 @@ BACKENDS: Final[Mapping[str, Backend]] = {
 		*MINICBOR_DERIVE_FORMS,
 		MINICBOR_SERDE,
 		POSTCARD,
+		*PROBES,
+		*POSTCARD_ONE_WAY,
 	)
 }

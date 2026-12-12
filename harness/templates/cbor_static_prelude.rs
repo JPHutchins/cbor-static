@@ -74,3 +74,26 @@ fn roundtrip_sequence<'a, T: cbor_static::SequenceDecode<'a> + cbor_static::Sequ
         .and_then(|value| cbor_static::to_sequence(&*value, out).ok())
         .unwrap_or(0)
 }
+
+fn decode_slice<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(input: &'a [u8], _: &mut [u8]) -> usize {
+    match cbor_static::from_slice::<T>(input) {
+        Ok(value) => {
+            black_box(value);
+            1
+        }
+        Err(error) => {
+            black_box(error);
+            0
+        }
+    }
+}
+
+fn encode_slice<'a, T: cbor_static::Decode<'a> + cbor_static::Encode>(_: &'a [u8], out: &mut [u8]) -> usize {
+    match cbor_static::to_slice(unsafe { &*(black_box(0x2000_2000usize) as *const T) }, out) {
+        Ok(written) => written,
+        Err(error) => {
+            black_box(error);
+            0
+        }
+    }
+}

@@ -219,3 +219,28 @@ FORMS: Final = (
 	*LEAN_SLICE_FORMS,
 	lean(ENGINE_SLICE),
 )
+ONE_WAY_FORMS: Final = tuple(
+	backend(f"cbor-static-array-{direction}", form=KeyForm.ARRAY, decoding=f"{direction}_slice")
+	for direction in ("decode", "encode")
+)
+POSTCARD_JOBS: Final = ("trail", "offset", "field", "count", "indef", "partial")
+KNOCK_OUTS: Final = {
+	**{job: (job,) for job in (*POSTCARD_JOBS, "break", "wf", "strmajor", "wide", "memcpy", "utf8", "core_utf8")},
+	"postcard-jobs": POSTCARD_JOBS,
+	"minimal": (*POSTCARD_JOBS, "wf", "strmajor", "wide"),
+}
+
+
+def knocked(form: Backend, name: str) -> Backend:
+	"""`form` with the knock-outs `name` lists: a probe of what each job costs, never a library shape."""
+	return form._replace(
+		name=f"{form.name}-ko-{name}", rustflags=tuple(f for job in KNOCK_OUTS[name] for f in ("--cfg", f"ko_{job}"))
+	)
+
+
+PROBES: Final = (
+	*ONE_WAY_FORMS,
+	*map(lean, ONE_WAY_FORMS),
+	*(knocked(form, name) for form in (CBOR_STATIC_ARRAY_SLICE, lean(CBOR_STATIC_ARRAY_SLICE)) for name in KNOCK_OUTS),
+	*(knocked(form, name) for form in ONE_WAY_FORMS for name in ("postcard-jobs", "minimal")),
+)
