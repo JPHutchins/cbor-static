@@ -225,19 +225,26 @@ impl Items {
 
     /// Whether another item follows, taking the break that ends an indefinite container.
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
-        match (self.remaining, reader.input.rest().first()) {
-            (0, _) => Ok(false),
-            (INDEFINITE, Some(&BREAK)) => {
+        match self.remaining {
+            0 => Ok(false),
+            INDEFINITE => self.next_indefinite(reader),
+            _ => {
+                self.remaining -= 1;
+                Ok(true)
+            }
+        }
+    }
+
+    /// Whether another item of an indefinite container follows, taking the break that ends it.
+    fn next_indefinite(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
+        match reader.input.rest().first() {
+            Some(&BREAK) => {
                 reader.input.take_exact(1);
                 self.remaining = 0;
                 Ok(false)
             }
-            (INDEFINITE, None) => Err(reader.ended()),
-            (INDEFINITE, Some(_)) => Ok(true),
-            (_, _) => {
-                self.remaining -= 1;
-                Ok(true)
-            }
+            None => Err(reader.ended()),
+            Some(_) => Ok(true),
         }
     }
 
