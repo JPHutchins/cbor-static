@@ -105,6 +105,7 @@ pub enum TooDeep {}
 
 impl Scalar for TooDeep {
     const LEAD: Lead = Lead::ANY;
+    const NARROW: bool = true;
 
     fn encode<H: Heads>(self, _: &mut H) -> H::Written {
         match self {}

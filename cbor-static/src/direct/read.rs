@@ -15,6 +15,7 @@ const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
 pub struct Reader<'de> {
     pub(super) input: Input<'de>,
     pub(super) field: Field,
+    high: u32,
 }
 
 /// An index enum's variant, by its position: a unit variant is its discriminant alone; any other
@@ -36,6 +37,7 @@ impl<'de> Reader<'de> {
         Self {
             input,
             field: Field::at(0),
+            high: 0,
         }
     }
 
@@ -81,22 +83,54 @@ impl<'de> Reader<'de> {
     }
 
     #[cfg(not(feature = "lean-errors"))]
-    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
+    pub(super) fn item(&mut self) -> Result<Narrow, ErrorKind> {
         match self.header()? {
             header if header.is_break() => Err(ErrorKind::NotWellFormed),
-            header => Ok(header),
+            header => Ok(self.narrow(header)),
+        }
+    }
+
+    /// `header` with its argument's low half; the high half is kept until the next head.
+    fn narrow(&mut self, header: Header) -> Narrow {
+        let [a, b, c, d, e, f, g, h] = header.arg.to_be_bytes();
+        self.high = u32::from_be_bytes([a, b, c, d]);
+        Narrow {
+            major: header.major,
+            info: header.info,
+            past: header.arg > u64::from(u32::MAX),
+            low: u32::from_be_bytes([e, f, g, h]),
         }
     }
 
     #[cfg(feature = "lean-errors")]
-    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        self.header()
+    pub(super) fn item(&mut self) -> Result<Narrow, ErrorKind> {
+        let header = self.header()?;
+        Ok(self.narrow(header))
+    }
+
+    /// The next item's head with its whole argument.
+    pub(super) fn exact(&mut self) -> Result<Header, ErrorKind> {
+        let head = self.item()?;
+        Ok(self.widened(head, true))
+    }
+
+    /// The head just read: past 32 bits, its whole argument where `exact`, else one that every
+    /// argument past 32 bits decodes as.
+    #[inline(always)]
+    fn widened(&self, head: Narrow, exact: bool) -> Header {
+        Header {
+            major: head.major,
+            info: head.info,
+            arg: u64::from(if exact { self.high } else { head.past.into() }) << 32
+                | u64::from(head.low),
+        }
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
-        let header = self.item()?;
+        let head = self.item()?;
+        let header = self.widened(head, usize::BITS > 32 && !cfg!(cbor_static_usize16));
         let payload = match (header.major, header.indefinite()) {
             (Major::Bytes | Major::Text, false) => self
                 .input
@@ -114,9 +148,9 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf decoder for `T`.
     pub fn scalar<T: Scalar>(&mut self) -> Result<T, ErrorKind> {
-        let header = self.item()?;
+        let head = self.item()?;
         T::decode(&Item {
-            header,
+            header: self.widened(head, !T::NARROW),
             payload: &[],
             strict: None,
         })
@@ -158,7 +192,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's array struct.
     pub fn array(&mut self) -> Result<Items, ErrorKind> {
-        let header = self.item()?;
+        let header = self.exact()?;
         match header.major {
             Major::Array => Items::of(header, self),
             _ => Err(ErrorKind::TypeMismatch),
@@ -179,7 +213,7 @@ impl Reader<'_> {
         payloads: &[bool],
     ) -> Result<Variant, ErrorKind> {
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
-        let header = self.item()?;
+        let header = self.exact()?;
         match header.major {
             Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
                 (index, false) => Ok(Variant::Unit(index)),
@@ -282,7 +316,7 @@ impl Items {
         if !self.next(reader)? {
             return Err(ErrorKind::TypeMismatch);
         }
-        let header = reader.item()?;
+        let header = reader.exact()?;
         match header.major {
             Major::Uint | Major::Nint => Ok(header),
             _ => Err(ErrorKind::TypeMismatch),
@@ -332,6 +366,15 @@ impl Items {
             Ok(())
         }
     }
+}
+
+/// A head with its argument's low 32 bits, and whether any bit above them is set.
+#[derive(Clone, Copy)]
+pub(super) struct Narrow {
+    major: Major,
+    info: u8,
+    past: bool,
+    low: u32,
 }
 
 /// The field the engine's top frame would name, which an error reports.

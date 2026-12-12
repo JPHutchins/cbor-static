@@ -20,7 +20,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's map struct.
     pub fn map(&mut self) -> Result<Entries, ErrorKind> {
-        let header = self.item()?;
+        let header = self.exact()?;
         match header.major {
             Major::Map => Ok(Entries {
                 items: Items::of(header, self)?,
@@ -100,7 +100,7 @@ impl Entries {
     ) -> Result<Option<u8>, ErrorKind> {
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
         while self.items.next(reader)? {
-            let key = reader.item()?;
+            let key = reader.exact()?;
             let (items, started) = match key.major {
                 Major::Uint | Major::Nint => match item_index(layout, key) {
                     Some(field) if self.seen & bit(field) != 0 => {

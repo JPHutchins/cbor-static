@@ -104,6 +104,7 @@ const fn is_simple(value: u8) -> bool {
 
 impl Scalar for Undefined {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
+    const NARROW: bool = true;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
         out.head(Major::Simple, UNDEFINED.into())
@@ -120,6 +121,7 @@ impl Scalar for Undefined {
 /// Its value in the head: in the initial byte below 20, after `f8` from 32.
 impl Scalar for Simple {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
+    const NARROW: bool = true;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
         out.head(Major::Simple, self.0.into())
