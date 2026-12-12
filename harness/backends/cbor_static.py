@@ -209,6 +209,19 @@ def lean(form: Backend) -> Backend:
 	)
 
 
+def profiled(form: Backend, suffix: str, *features: str) -> Backend:
+	"""`form` built with `features`, named with `suffix` (4.4h spike profiles)."""
+	return form._replace(name=f"{form.name}-{suffix}", dependencies=partial(dependency, *features))
+
+
+PROFILE_FORMS: Final = tuple(
+	profiled(form, suffix, *features)
+	for form in (CBOR_STATIC_ARRAY_SLICE, ENGINE_SLICE, CBOR_STATIC)
+	for suffix, features in (
+		("definite", ("definite",)),
+		("definite-lean", ("definite", "lean-errors")),
+	)
+)
 LEAN_SLICE_FORMS: Final = tuple(map(lean, SLICE_FORMS))
 DIRECT_FORMS: Final = (*SLICE_FORMS, *LEAN_SLICE_FORMS)
 FORMS: Final = (
@@ -218,4 +231,5 @@ FORMS: Final = (
 	ENGINE_SLICE,
 	*LEAN_SLICE_FORMS,
 	lean(ENGINE_SLICE),
+	*PROFILE_FORMS,
 )

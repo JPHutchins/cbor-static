@@ -97,7 +97,7 @@ impl<'de> Reader<'de> {
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
         let header = self.item()?;
-        let indefinite = header.indefinite();
+        let indefinite = !cfg!(feature = "definite") && header.indefinite();
         let payload = match (header.major, indefinite) {
             (Major::Bytes | Major::Text, false) => self
                 .input
@@ -226,6 +226,15 @@ impl Items {
 
     /// Whether another item follows, taking the break that ends an indefinite container.
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
+        if cfg!(feature = "definite") {
+            return Ok(match self.remaining {
+                0 => false,
+                _ => {
+                    self.remaining -= 1;
+                    true
+                }
+            });
+        }
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),
             (INDEFINITE, Some(&BREAK)) => {

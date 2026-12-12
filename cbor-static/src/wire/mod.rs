@@ -198,6 +198,11 @@ pub fn parse(bytes: &[u8]) -> Result<Header, ErrorKind> {
             Err(ErrorKind::NotWellFormed)
         }
         (Major::Simple, 24) if arg < 32 => Err(ErrorKind::NotWellFormed),
+        (Major::Bytes | Major::Text | Major::Array | Major::Map, INDEFINITE)
+            if cfg!(feature = "definite") =>
+        {
+            Err(ErrorKind::Unsupported)
+        }
         _ => Ok(Header { major, info, arg }),
     }
 }
