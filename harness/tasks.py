@@ -30,7 +30,17 @@ sweep_v6m = Parallel(
 )
 probe = Parallel(
 	Task("uv run python -m harness.sweep --backend {BACKEND} --shape {SHAPE} --counts 1 2 4"),
-	matrix={"BACKEND": tuple(name for name in BACKENDS if "-ko-" in name or "-way" in name or name.split("-")[-1] in ("decode", "encode") or name.endswith(("decode-lean", "encode-lean"))), "SHAPE": tuple(SHAPES)},
+	matrix={
+		"BACKEND": tuple(
+			name
+			for name in BACKENDS
+			if "-ko-" in name
+			or "-way" in name
+			or name.split("-")[-1] in ("decode", "encode")
+			or name.endswith(("decode-lean", "encode-lean"))
+		),
+		"SHAPE": tuple(SHAPES),
+	},
 	help="spike only: the 4.4h knock-outs and one-way forms at N=1, 2 and 4",
 )
 machinery = Task("uv run python -m harness.symbols machinery")

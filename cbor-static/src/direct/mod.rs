@@ -20,7 +20,13 @@ pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
     let mut reader = Reader::new(Input::new(input));
     T::direct_read(&mut reader)
         .and_then(|value| reader.whole().map(|()| value))
-        .map_err(|kind| Error::new(kind, reader.field(), if cfg!(ko_offset) { 0 } else { reader.offset() }))
+        .map_err(|kind| {
+            Error::new(
+                kind,
+                reader.field(),
+                if cfg!(ko_offset) { 0 } else { reader.offset() },
+            )
+        })
 }
 
 /// # Errors
@@ -29,7 +35,11 @@ pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     let mut writer = Writer::new(out);
     match value.direct_write(&mut writer) {
         Ok(()) => Ok(writer.written()),
-        Err(kind) => Err(Error::new(kind, 0, if cfg!(ko_offset) { 0 } else { writer.written() })),
+        Err(kind) => Err(Error::new(
+            kind,
+            0,
+            if cfg!(ko_offset) { 0 } else { writer.written() },
+        )),
     }
 }
 

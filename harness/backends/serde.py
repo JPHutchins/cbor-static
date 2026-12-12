@@ -82,7 +82,9 @@ POSTCARD: Final = Backend(
 def one_way(direction: str, body: str) -> Backend:
 	return POSTCARD._replace(
 		name=f"postcard-{direction}",
-		roundtrip=lambda msg: f"fn {msg.fn_name}(input: &[u8], out: &mut [u8]) -> usize {{ {body.format(T=msg.name)} }}\n",
+		roundtrip=lambda msg: (
+			f"fn {msg.fn_name}(input: &[u8], out: &mut [u8]) -> usize {{ {body.format(T=msg.name)} }}\n"
+		),
 	)
 
 

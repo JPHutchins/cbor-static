@@ -21,7 +21,9 @@ impl<'o> Writer<'o> {
     }
 
     fn item(&mut self, head: &[u8], payload: &[u8]) -> Result<(), ErrorKind> {
-        if (cfg!(cbor_static_oneshot) || cfg!(ko_partial)) && self.out.len() - self.at < head.len() + payload.len() {
+        if (cfg!(cbor_static_oneshot) || cfg!(ko_partial))
+            && self.out.len() - self.at < head.len() + payload.len()
+        {
             return Err(ErrorKind::BufferTooSmall);
         }
         self.put(head)?;
@@ -36,7 +38,11 @@ impl<'o> Writer<'o> {
                 to.copy_from_slice(from);
             }
             self.at += len;
-            return if len == bytes.len() { Ok(()) } else { Err(ErrorKind::BufferTooSmall) };
+            return if len == bytes.len() {
+                Ok(())
+            } else {
+                Err(ErrorKind::BufferTooSmall)
+            };
         }
         let written = self
             .out

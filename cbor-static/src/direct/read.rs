@@ -130,7 +130,10 @@ impl<'de> Reader<'de> {
                 .ok_or(ErrorKind::UnexpectedEnd)?,
             _ => &[],
         };
-        match (header.major == major, !cfg!(ko_indef) && header.indefinite()) {
+        match (
+            header.major == major,
+            !cfg!(ko_indef) && header.indefinite(),
+        ) {
             (true, false) => Ok(payload),
             (true, true) => Err(ErrorKind::IndefiniteString),
             (false, _) => Err(ErrorKind::TypeMismatch),
@@ -152,7 +155,8 @@ impl<'de> Reader<'de> {
     /// As the engine's borrowed text leaf.
     pub fn str(&mut self) -> Result<&'de str, ErrorKind> {
         if cfg!(ko_core_utf8) {
-            return core::str::from_utf8(self.taken(Major::Text)?).map_err(|_| ErrorKind::InvalidUtf8);
+            return core::str::from_utf8(self.taken(Major::Text)?)
+                .map_err(|_| ErrorKind::InvalidUtf8);
         }
         utf8(self.taken(Major::Text)?)
     }
@@ -247,7 +251,11 @@ impl Items {
     /// own fields from the first.
     pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
         Ok(Self {
-            remaining: if cfg!(ko_indef) { header.arg } else { entries(header)? },
+            remaining: if cfg!(ko_indef) {
+                header.arg
+            } else {
+                entries(header)?
+            },
             outer: core::mem::replace(&mut reader.field, Field::at(0)),
         })
     }
