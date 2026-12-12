@@ -92,15 +92,7 @@ impl Head {
             4 => Self::from([initial, be[4], be[5], be[6], be[7], 0, 0, 0, 0], 5),
             _ => Self::from(
                 [
-                    initial,
-                    be[0],
-                    be[1],
-                    be[2],
-                    be[3],
-                    be[4],
-                    be[5],
-                    be[6],
-                    be[7],
+                    initial, be[0], be[1], be[2], be[3], be[4], be[5], be[6], be[7],
                 ],
                 9,
             ),
