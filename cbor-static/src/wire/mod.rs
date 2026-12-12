@@ -61,7 +61,7 @@ impl Major {
 
 impl Header {
     pub const fn indefinite(self) -> bool {
-        self.info == INDEFINITE
+        self.info == INDEFINITE && (!cfg!(feature = "definite") || matches!(self.major, Major::Simple))
     }
 
     pub const fn is_break(self) -> bool {
