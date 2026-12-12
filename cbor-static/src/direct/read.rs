@@ -98,20 +98,39 @@ impl<'de> Reader<'de> {
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
     /// before its decoder looks at the head, is taken whichever string it is.
+    #[cfg(not(any(ko_indef, ko_strmajor)))]
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
         let header = self.item()?;
-        if cfg!(ko_strmajor) && header.major != major {
-            return Err(ErrorKind::TypeMismatch);
-        }
-        let indefinite = !cfg!(ko_indef) && header.indefinite();
-        let payload = match (header.major, indefinite) {
+        let payload = match (header.major, header.indefinite()) {
             (Major::Bytes | Major::Text, false) => self
                 .input
                 .take_exact(length(header.arg)?)
                 .ok_or(ErrorKind::UnexpectedEnd)?,
             _ => &[],
         };
-        match (header.major == major, indefinite) {
+        match (header.major == major, header.indefinite()) {
+            (true, false) => Ok(payload),
+            (true, true) => Err(ErrorKind::IndefiniteString),
+            (false, _) => Err(ErrorKind::TypeMismatch),
+        }
+    }
+
+    /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
+    /// before its decoder looks at the head, is taken whichever string it is.
+    #[cfg(any(ko_indef, ko_strmajor))]
+    fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
+        let header = self.item()?;
+        if cfg!(ko_strmajor) && header.major != major {
+            return Err(ErrorKind::TypeMismatch);
+        }
+        let payload = match (header.major, !cfg!(ko_indef) && header.indefinite()) {
+            (Major::Bytes | Major::Text, false) => self
+                .input
+                .take_exact(length(header.arg)?)
+                .ok_or(ErrorKind::UnexpectedEnd)?,
+            _ => &[],
+        };
+        match (header.major == major, !cfg!(ko_indef) && header.indefinite()) {
             (true, false) => Ok(payload),
             (true, true) => Err(ErrorKind::IndefiniteString),
             (false, _) => Err(ErrorKind::TypeMismatch),
