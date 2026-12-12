@@ -29,7 +29,8 @@ from harness.manifests import FuzzManifest
 ROOT: Final = Path(__file__).parent.parent
 FEATURES: Final = frozenset(tomllib.loads((ROOT / "cbor-static" / "Cargo.toml").read_text())["features"])
 RUSTS: Final = {"stable": ".", "nightly": "nightly"}
-OPT_IN: Final = frozenset({"args32", "definite", "lean-errors"})
+LEAN_ERRORS: Final = "lean-errors"
+OPT_IN: Final = frozenset({"args32", "definite", LEAN_ERRORS})
 ENABLED: Final = {rust: FEATURES - OPT_IN - (RUSTS.keys() - {rust}) for rust in RUSTS}
 
 
