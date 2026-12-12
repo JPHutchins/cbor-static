@@ -28,8 +28,6 @@ pub trait Scalar: Copy + 'static {
     };
 
     const LEAD: Lead;
-    /// Whether every argument past 32 bits decodes alike, so the direct path reads only the low half.
-    const NARROW: bool = false;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written;
 
@@ -54,7 +52,6 @@ macro_rules! unsigned {
 	($($ty:ty),+) => {$(
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT;
-			const NARROW: bool = <$ty>::BITS <= 32;
 
 			fn encode<H: Heads>(self, out: &mut H) -> H::Written {
 				out.head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX))
@@ -72,7 +69,6 @@ macro_rules! signed {
 	($($ty:ty),+) => {$(
 		impl Scalar for $ty {
 			const LEAD: Lead = Lead::UINT.union(Lead::NINT);
-			const NARROW: bool = <$ty>::BITS <= 32;
 
 			fn encode<H: Heads>(self, out: &mut H) -> H::Written {
 				match i64::try_from(self).unwrap_or(i64::MIN) {
@@ -94,7 +90,6 @@ signed!(i8, i16, i32, i64, isize);
 /// `()`, and through it every unit struct, is `null` (D-08).
 impl Scalar for () {
     const LEAD: Lead = Lead::NULL;
-    const NARROW: bool = true;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
         out.head(Major::Simple, NULL.into())
@@ -110,7 +105,6 @@ impl Scalar for () {
 
 impl Scalar for bool {
     const LEAD: Lead = Lead::BOOL;
-    const NARROW: bool = true;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
         out.head(Major::Simple, if self { TRUE } else { FALSE }.into())

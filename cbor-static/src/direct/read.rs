@@ -97,7 +97,6 @@ impl<'de> Reader<'de> {
         Narrow {
             major: header.major,
             info: header.info,
-            past: header.arg > u64::from(u32::MAX),
             low: u32::from_be_bytes([e, f, g, h]),
         }
     }
@@ -108,29 +107,20 @@ impl<'de> Reader<'de> {
         Ok(self.narrow(header))
     }
 
-    /// The next item's head with its whole argument.
+    /// The next item's head, its argument's high half from the reader.
     pub(super) fn exact(&mut self) -> Result<Header, ErrorKind> {
         let head = self.item()?;
-        Ok(self.widened(head, true))
-    }
-
-    /// The head just read: past 32 bits, its whole argument where `exact`, else one that every
-    /// argument past 32 bits decodes as.
-    #[inline(always)]
-    fn widened(&self, head: Narrow, exact: bool) -> Header {
-        Header {
+        Ok(Header {
             major: head.major,
             info: head.info,
-            arg: u64::from(if exact { self.high } else { head.past.into() }) << 32
-                | u64::from(head.low),
-        }
+            arg: u64::from(self.high) << 32 | u64::from(head.low),
+        })
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
-        let head = self.item()?;
-        let header = self.widened(head, usize::BITS > 32 && !cfg!(cbor_static_usize16));
+        let header = self.exact()?;
         let payload = match (header.major, header.indefinite()) {
             (Major::Bytes | Major::Text, false) => self
                 .input
@@ -148,9 +138,8 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf decoder for `T`.
     pub fn scalar<T: Scalar>(&mut self) -> Result<T, ErrorKind> {
-        let head = self.item()?;
         T::decode(&Item {
-            header: self.widened(head, !T::NARROW),
+            header: self.exact()?,
             payload: &[],
             strict: None,
         })
@@ -368,12 +357,11 @@ impl Items {
     }
 }
 
-/// A head with its argument's low 32 bits, and whether any bit above them is set.
+/// A head with its argument's low 32 bits.
 #[derive(Clone, Copy)]
 pub(super) struct Narrow {
     major: Major,
     info: u8,
-    past: bool,
     low: u32,
 }
 
