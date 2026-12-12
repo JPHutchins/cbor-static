@@ -84,7 +84,9 @@ impl Head {
     pub const fn new(major: Major, arg: u64) -> Self {
         let be = arg.to_be_bytes();
         match arg {
-            0..0x1_0000_0000 => Self::narrow(major, u32::from_be_bytes([be[4], be[5], be[6], be[7]])),
+            0..0x1_0000_0000 => {
+                Self::narrow(major, u32::from_be_bytes([be[4], be[5], be[6], be[7]]))
+            }
             _ => Self::from(
                 [
                     (major as u8) << 5 | 0x1b,
