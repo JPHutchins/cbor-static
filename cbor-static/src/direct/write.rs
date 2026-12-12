@@ -109,7 +109,7 @@ impl<'o> Writer<'o> {
     pub fn option<T: Encode>(&mut self, value: Option<&T>) -> Result<(), ErrorKind> {
         match value {
             Some(value) => value.direct_write(self),
-            None => self.byte((Major::Simple as u8) << 5 | NULL),
+            None => self.item(&[(Major::Simple as u8) << 5 | NULL], &[]),
         }
     }
 
