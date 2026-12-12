@@ -20,8 +20,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's map struct.
     pub fn map(&mut self) -> Result<Entries, ErrorKind> {
-        let head = self.item()?;
-        let header = self.full(head);
+        let header = self.item()?;
         match header.major {
             Major::Map => Ok(Entries {
                 items: Items::of(header, self)?,
@@ -81,8 +80,7 @@ impl<'de> Reader<'de> {
             if skip.done() {
                 return Ok(());
             }
-            let head = self.header()?;
-            skip.on_header(self.full(head))?;
+            skip.on_header(self.header()?)?;
         }
     }
 }
@@ -102,8 +100,7 @@ impl Entries {
     ) -> Result<Option<u8>, ErrorKind> {
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
         while self.items.next(reader)? {
-            let head = reader.item()?;
-            let key = reader.full(head);
+            let key = reader.item()?;
             let (items, started) = match key.major {
                 Major::Uint | Major::Nint => match item_index(layout, key) {
                     Some(field) if self.seen & bit(field) != 0 => {

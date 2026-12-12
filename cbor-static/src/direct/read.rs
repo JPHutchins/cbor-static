@@ -70,13 +70,9 @@ impl<'de> Reader<'de> {
     }
 
     /// The one-shot engine reports a head cut short where the head starts.
-    pub(super) fn header(&mut self) -> Result<Head8, ErrorKind> {
+    pub(super) fn header(&mut self) -> Result<Header, ErrorKind> {
         match self.input.take_head()? {
-            Some(header) => Ok(Head8 {
-                major: header.major,
-                info: header.info,
-                arg: u32::try_from(header.arg).unwrap_or(u32::MAX),
-            }),
+            Some(header) => Ok(header),
             None if cfg!(cbor_static_oneshot) && !self.input.rest().is_empty() => {
                 Err(ErrorKind::UnexpectedEnd)
             }
@@ -85,7 +81,7 @@ impl<'de> Reader<'de> {
     }
 
     #[cfg(not(feature = "lean-errors"))]
-    pub(super) fn item(&mut self) -> Result<Head8, ErrorKind> {
+    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         match self.header()? {
             header if header.is_break() => Err(ErrorKind::NotWellFormed),
             header => Ok(header),
@@ -93,15 +89,14 @@ impl<'de> Reader<'de> {
     }
 
     #[cfg(feature = "lean-errors")]
-    pub(super) fn item(&mut self) -> Result<Head8, ErrorKind> {
+    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         self.header()
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
-        let head = self.item()?;
-        let header = self.full(head);
+        let header = self.item()?;
         let payload = match (header.major, header.indefinite()) {
             (Major::Bytes | Major::Text, false) => self
                 .input
@@ -119,8 +114,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf decoder for `T`.
     pub fn scalar<T: Scalar>(&mut self) -> Result<T, ErrorKind> {
-        let head = self.item()?;
-        let header = self.full(head);
+        let header = self.item()?;
         T::decode(&Item {
             header,
             payload: &[],
@@ -164,8 +158,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's array struct.
     pub fn array(&mut self) -> Result<Items, ErrorKind> {
-        let head = self.item()?;
-        let header = self.full(head);
+        let header = self.item()?;
         match header.major {
             Major::Array => Items::of(header, self),
             _ => Err(ErrorKind::TypeMismatch),
@@ -186,8 +179,7 @@ impl Reader<'_> {
         payloads: &[bool],
     ) -> Result<Variant, ErrorKind> {
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
-        let head = self.item()?;
-        let header = self.full(head);
+        let header = self.item()?;
         match header.major {
             Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
                 (index, false) => Ok(Variant::Unit(index)),
@@ -290,8 +282,7 @@ impl Items {
         if !self.next(reader)? {
             return Err(ErrorKind::TypeMismatch);
         }
-        let head = reader.item()?;
-        let header = reader.full(head);
+        let header = reader.item()?;
         match header.major {
             Major::Uint | Major::Nint => Ok(header),
             _ => Err(ErrorKind::TypeMismatch),
@@ -340,45 +331,6 @@ impl Items {
             self.end(reader);
             Ok(())
         }
-    }
-}
-
-/// A head whose argument fits 32 bits, which comes back from the out-of-line reader in registers.
-#[derive(Clone, Copy)]
-pub(super) struct Head8 {
-    major: Major,
-    info: u8,
-    arg: u32,
-}
-
-impl Head8 {
-    const fn is_break(self) -> bool {
-        matches!(self.major, Major::Simple) && self.info == INDEFINITE_INFO
-    }
-}
-
-impl Reader<'_> {
-    /// The whole head `head` was read from: an 8-byte argument is read again from behind the cursor.
-    #[inline(always)]
-    pub(super) fn full(&self, head: Head8) -> Header {
-        Header {
-            major: head.major,
-            info: head.info,
-            arg: match head.info {
-                27 => self.wide(),
-                _ => u64::from(head.arg),
-            },
-        }
-    }
-
-    /// The 8-byte argument just behind the cursor.
-    #[inline(never)]
-    fn wide(&self) -> u64 {
-        self.input
-            .span(self.input.at.saturating_sub(8), 8)
-            .unwrap_or_default()
-            .iter()
-            .fold(0, |acc, &b| acc << 8 | u64::from(b))
     }
 }
 
