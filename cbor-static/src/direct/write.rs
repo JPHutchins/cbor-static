@@ -4,7 +4,7 @@
 use crate::error::ErrorKind;
 use crate::scalar::{Heads, Scalar};
 use crate::schema::{Encode, Layout};
-use crate::wire::{Head, Major, NULL};
+use crate::wire::{Head, Major, NULL, preferred};
 
 pub struct Writer<'o> {
     out: &'o mut [u8],
@@ -47,7 +47,15 @@ impl<'o> Writer<'o> {
 
     /// The head of `major` with argument `arg`, then `payload`: one item.
     fn head(&mut self, major: Major, arg: u64, payload: &[u8]) -> Result<(), ErrorKind> {
-        self.item(Head::new(major, arg).as_bytes(), payload)
+        let (info, width) = preferred(arg);
+        let be = arg.to_be_bytes();
+        let argument = be.get(be.len() - width..).unwrap_or_default();
+        if cfg!(cbor_static_oneshot) && self.out.len() - self.at < 1 + width + payload.len() {
+            return Err(ErrorKind::BufferTooSmall);
+        }
+        self.put(&[(major as u8) << 5 | info])?;
+        self.put(argument)?;
+        self.put(payload)
     }
 
     fn string(&mut self, major: Major, payload: &[u8]) -> Result<(), ErrorKind> {

@@ -82,18 +82,17 @@ impl Header {
 impl Head {
     /// Preferred serialization (RFC 8949 §4.1) of `major` with argument `arg`.
     pub const fn new(major: Major, arg: u64) -> Self {
-        let initial = (major as u8) << 5;
         let be = arg.to_be_bytes();
-        match arg {
-            0..24 => Self::from([initial | be[7], 0, 0, 0, 0, 0, 0, 0, 0], 1),
-            24..0x100 => Self::from([initial | 0x18, be[7], 0, 0, 0, 0, 0, 0, 0], 2),
-            0x100..0x1_0000 => Self::from([initial | 0x19, be[6], be[7], 0, 0, 0, 0, 0, 0], 3),
-            0x1_0000..0x1_0000_0000 => {
-                Self::from([initial | 0x1a, be[4], be[5], be[6], be[7], 0, 0, 0, 0], 5)
-            }
+        let (info, width) = preferred(arg);
+        let initial = (major as u8) << 5 | info;
+        match width {
+            0 => Self::from([initial, 0, 0, 0, 0, 0, 0, 0, 0], 1),
+            1 => Self::from([initial, be[7], 0, 0, 0, 0, 0, 0, 0], 2),
+            2 => Self::from([initial, be[6], be[7], 0, 0, 0, 0, 0, 0], 3),
+            4 => Self::from([initial, be[4], be[5], be[6], be[7], 0, 0, 0, 0], 5),
             _ => Self::from(
                 [
-                    initial | 0x1b,
+                    initial,
                     be[0],
                     be[1],
                     be[2],
@@ -132,6 +131,17 @@ impl Head {
             Some((head, _)) => head,
             None => &[],
         }
+    }
+}
+
+/// The additional information and argument width preferred serialization (RFC 8949 §4.1) gives `arg`.
+pub const fn preferred(arg: u64) -> (u8, usize) {
+    match arg {
+        0..24 => (arg.to_be_bytes()[7], 0),
+        24..0x100 => (24, 1),
+        0x100..0x1_0000 => (25, 2),
+        0x1_0000..0x1_0000_0000 => (26, 4),
+        _ => (27, 8),
     }
 }
 
