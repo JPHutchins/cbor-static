@@ -4,7 +4,7 @@
 use crate::error::ErrorKind;
 use crate::scalar::{Heads, Scalar};
 use crate::schema::{Encode, Layout};
-use crate::wire::{Head, Major, NULL};
+use crate::wire::{Head, Major, NULL, preferred};
 
 pub struct Writer<'o> {
     out: &'o mut [u8],
@@ -55,7 +55,22 @@ impl<'o> Writer<'o> {
 
     /// As [`Writer::head`], for an argument of 32 bits or less.
     fn narrow(&mut self, major: Major, arg: u32, payload: &[u8]) -> Result<(), ErrorKind> {
-        self.item(Head::narrow(major, arg).as_bytes(), payload)
+        let (info, width) = preferred(arg);
+        let be = arg.to_be_bytes();
+        let argument = be.get(be.len() - width..).unwrap_or_default();
+        if cfg!(cbor_static_oneshot) && self.out.len() - self.at < 1 + width + payload.len() {
+            return Err(ErrorKind::BufferTooSmall);
+        }
+        self.byte((major as u8) << 5 | info)?;
+        self.put(argument)?;
+        self.put(payload)
+    }
+
+    fn byte(&mut self, byte: u8) -> Result<(), ErrorKind> {
+        let slot = self.out.get_mut(self.at).ok_or(ErrorKind::BufferTooSmall)?;
+        *slot = byte;
+        self.at += 1;
+        Ok(())
     }
 
     /// The head of `major` counting `len`, then `payload`: one item.
@@ -94,7 +109,7 @@ impl<'o> Writer<'o> {
     pub fn option<T: Encode>(&mut self, value: Option<&T>) -> Result<(), ErrorKind> {
         match value {
             Some(value) => value.direct_write(self),
-            None => self.item(&[(Major::Simple as u8) << 5 | NULL], &[]),
+            None => self.byte((Major::Simple as u8) << 5 | NULL),
         }
     }
 

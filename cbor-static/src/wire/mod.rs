@@ -106,13 +106,14 @@ impl Head {
 
     /// As [`Head::new`], for an argument of 32 bits or less.
     pub const fn narrow(major: Major, arg: u32) -> Self {
-        let initial = (major as u8) << 5;
+        let (info, width) = preferred(arg);
+        let initial = (major as u8) << 5 | info;
         let be = arg.to_be_bytes();
-        match arg {
-            0..24 => Self::from([initial | be[3], 0, 0, 0, 0, 0, 0, 0, 0], 1),
-            24..0x100 => Self::from([initial | 0x18, be[3], 0, 0, 0, 0, 0, 0, 0], 2),
-            0x100..0x1_0000 => Self::from([initial | 0x19, be[2], be[3], 0, 0, 0, 0, 0, 0], 3),
-            _ => Self::from([initial | 0x1a, be[0], be[1], be[2], be[3], 0, 0, 0, 0], 5),
+        match width {
+            0 => Self::from([initial, 0, 0, 0, 0, 0, 0, 0, 0], 1),
+            1 => Self::from([initial, be[3], 0, 0, 0, 0, 0, 0, 0], 2),
+            2 => Self::from([initial, be[2], be[3], 0, 0, 0, 0, 0, 0], 3),
+            _ => Self::from([initial, be[0], be[1], be[2], be[3], 0, 0, 0, 0], 5),
         }
     }
 
@@ -140,6 +141,17 @@ impl Head {
             Some((head, _)) => head,
             None => &[],
         }
+    }
+}
+
+/// The additional information and argument width preferred serialization (RFC 8949 §4.1) gives
+/// an argument of 32 bits or less.
+pub const fn preferred(arg: u32) -> (u8, usize) {
+    match arg {
+        0..24 => (arg.to_be_bytes()[3], 0),
+        24..0x100 => (24, 1),
+        0x100..0x1_0000 => (25, 2),
+        _ => (26, 4),
     }
 }
 
