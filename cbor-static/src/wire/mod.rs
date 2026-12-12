@@ -199,6 +199,7 @@ pub fn parse(bytes: &[u8]) -> Result<Header, ErrorKind> {
             Err(ErrorKind::NotWellFormed)
         }
         (Major::Simple, 24) if arg < 32 => Err(ErrorKind::NotWellFormed),
+        (_, 27) if cfg!(feature = "args32") => Err(ErrorKind::LimitExceeded),
         (Major::Bytes | Major::Text | Major::Array | Major::Map, INDEFINITE)
             if cfg!(feature = "definite") =>
         {

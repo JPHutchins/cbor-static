@@ -220,6 +220,10 @@ PROFILE_FORMS: Final = tuple(
 	for suffix, features in (
 		("definite", ("definite",)),
 		("definite-lean", ("definite", "lean-errors")),
+		("args32", ("args32",)),
+		("args32-lean", ("args32", "lean-errors")),
+		("definite-args32", ("definite", "args32")),
+		("definite-args32-lean", ("definite", "args32", "lean-errors")),
 	)
 )
 LEAN_SLICE_FORMS: Final = tuple(map(lean, SLICE_FORMS))

@@ -81,22 +81,22 @@ impl<'de> Reader<'de> {
     }
 
     #[cfg(not(feature = "lean-errors"))]
-    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
+    pub(super) fn item(&mut self) -> Result<Head, ErrorKind> {
         match self.header()? {
             header if header.is_break() => Err(ErrorKind::NotWellFormed),
-            header => Ok(header),
+            header => Ok(Head::from(header)),
         }
     }
 
     #[cfg(feature = "lean-errors")]
-    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        self.header()
+    pub(super) fn item(&mut self) -> Result<Head, ErrorKind> {
+        self.header().map(Head::from)
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
-        let header = self.item()?;
+        let header = self.item()?.whole();
         let indefinite = !cfg!(feature = "definite") && header.indefinite();
         let payload = match (header.major, indefinite) {
             (Major::Bytes | Major::Text, false) => self
@@ -115,7 +115,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf decoder for `T`.
     pub fn scalar<T: Scalar>(&mut self) -> Result<T, ErrorKind> {
-        let header = self.item()?;
+        let header = self.item()?.whole();
         T::decode(&Item {
             header,
             payload: &[],
@@ -159,7 +159,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's array struct.
     pub fn array(&mut self) -> Result<Items, ErrorKind> {
-        let header = self.item()?;
+        let header = self.item()?.whole();
         match header.major {
             Major::Array => Items::of(header, self),
             _ => Err(ErrorKind::TypeMismatch),
@@ -180,7 +180,7 @@ impl Reader<'_> {
         payloads: &[bool],
     ) -> Result<Variant, ErrorKind> {
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
-        let header = self.item()?;
+        let header = self.item()?.whole();
         match header.major {
             Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
                 (index, false) => Ok(Variant::Unit(index)),
@@ -291,7 +291,7 @@ impl Items {
         if !self.next(reader)? {
             return Err(ErrorKind::TypeMismatch);
         }
-        let header = reader.item()?;
+        let header = reader.item()?.whole();
         match header.major {
             Major::Uint | Major::Nint => Ok(header),
             _ => Err(ErrorKind::TypeMismatch),
@@ -339,6 +339,53 @@ impl Items {
         } else {
             self.end(reader);
             Ok(())
+        }
+    }
+}
+
+/// The head [`Reader::item`] returns: whole, or under args32, where no argument passes 32 bits,
+/// in eight bytes, which come back in registers.
+#[cfg(not(feature = "args32"))]
+pub(super) type Head = Header;
+
+#[cfg(feature = "args32")]
+#[derive(Clone, Copy)]
+pub(super) struct Head {
+    major: Major,
+    info: u8,
+    arg: u32,
+}
+
+#[cfg(feature = "args32")]
+impl From<Header> for Head {
+    fn from(header: Header) -> Self {
+        let [.., a, b, c, d] = header.arg.to_be_bytes();
+        Self {
+            major: header.major,
+            info: header.info,
+            arg: u32::from_be_bytes([a, b, c, d]),
+        }
+    }
+}
+
+/// The whole head an item's [`Head`] holds.
+pub(super) trait Whole {
+    fn whole(self) -> Header;
+}
+
+impl Whole for Header {
+    fn whole(self) -> Header {
+        self
+    }
+}
+
+#[cfg(feature = "args32")]
+impl Whole for Head {
+    fn whole(self) -> Header {
+        Header {
+            major: self.major,
+            info: self.info,
+            arg: self.arg.into(),
         }
     }
 }
