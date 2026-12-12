@@ -228,13 +228,11 @@ impl Items {
     #[cfg_attr(feature = "definite", inline(never))]
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
         if cfg!(feature = "definite") {
-            return Ok(match self.remaining {
-                0 => false,
-                _ => {
-                    self.remaining -= 1;
-                    true
-                }
-            });
+            if self.remaining == 0 {
+                return Ok(false);
+            }
+            self.remaining -= 1;
+            return Ok(true);
         }
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),

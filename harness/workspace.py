@@ -5,9 +5,9 @@ feature but the other toolchain's and the opt-in ones, which change what the cra
 cells of their own. A feature added to cbor-static's manifest fails this until it is placed:
 
 >>> sorted(FEATURES)
-['alloc', 'embedded-io', 'heapless', 'lean-errors', 'nightly', 'serde', 'std']
+['alloc', 'definite', 'embedded-io', 'heapless', 'lean-errors', 'nightly', 'serde', 'std']
 >>> sorted(FEATURES - ENABLED["stable"]), sorted(FEATURES - ENABLED["nightly"])
-(['lean-errors', 'nightly'], ['lean-errors'])
+(['definite', 'lean-errors', 'nightly'], ['definite', 'lean-errors'])
 
 The fuzz targets also run with lean-errors, in a build of their own; the serde target is not one,
 as it holds the native errors to the serde layer's, which the feature leaves as they are:
@@ -29,7 +29,7 @@ from harness.manifests import FuzzManifest
 ROOT: Final = Path(__file__).parent.parent
 FEATURES: Final = frozenset(tomllib.loads((ROOT / "cbor-static" / "Cargo.toml").read_text())["features"])
 RUSTS: Final = {"stable": ".", "nightly": "nightly"}
-OPT_IN: Final = frozenset({"lean-errors"})
+OPT_IN: Final = frozenset({"definite", "lean-errors"})
 ENABLED: Final = {rust: FEATURES - OPT_IN - (RUSTS.keys() - {rust}) for rust in RUSTS}
 
 
