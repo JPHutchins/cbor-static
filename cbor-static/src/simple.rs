@@ -106,7 +106,7 @@ impl Scalar for Undefined {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
-        out.head(Major::Simple, UNDEFINED.into())
+        out.narrow(Major::Simple, UNDEFINED.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -122,7 +122,7 @@ impl Scalar for Simple {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
-        out.head(Major::Simple, self.0.into())
+        out.narrow(Major::Simple, self.0.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {

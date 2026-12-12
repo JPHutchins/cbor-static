@@ -43,6 +43,11 @@ pub trait Heads {
 
     fn head(&mut self, major: Major, arg: u64) -> Self::Written;
 
+    /// A head whose argument is 32 bits or less.
+    fn narrow(&mut self, major: Major, arg: u32) -> Self::Written {
+        self.head(major, arg.into())
+    }
+
     fn float(&mut self, shortest: (u8, u64)) -> Self::Written;
 }
 
@@ -54,7 +59,10 @@ macro_rules! unsigned {
 			const LEAD: Lead = Lead::UINT;
 
 			fn encode<H: Heads>(self, out: &mut H) -> H::Written {
-				out.head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX))
+				match u32::try_from(self) {
+					Ok(narrow) if <$ty>::BITS <= 32 => out.narrow(Major::Uint, narrow),
+					_ => out.head(Major::Uint, u64::try_from(self).unwrap_or(u64::MAX)),
+				}
 			}
 
 			fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -71,9 +79,11 @@ macro_rules! signed {
 			const LEAD: Lead = Lead::UINT.union(Lead::NINT);
 
 			fn encode<H: Heads>(self, out: &mut H) -> H::Written {
-				match i64::try_from(self).unwrap_or(i64::MIN) {
-					value @ 0.. => out.head(Major::Uint, value.cast_unsigned()),
-					value => out.head(Major::Nint, (!value).cast_unsigned()),
+				match (i32::try_from(self), i64::try_from(self).unwrap_or(i64::MIN)) {
+					(Ok(value @ 0..), _) if <$ty>::BITS <= 32 => out.narrow(Major::Uint, value.cast_unsigned()),
+					(Ok(value), _) if <$ty>::BITS <= 32 => out.narrow(Major::Nint, (!value).cast_unsigned()),
+					(_, value @ 0..) => out.head(Major::Uint, value.cast_unsigned()),
+					(_, value) => out.head(Major::Nint, (!value).cast_unsigned()),
 				}
 			}
 
@@ -92,7 +102,7 @@ impl Scalar for () {
     const LEAD: Lead = Lead::NULL;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
-        out.head(Major::Simple, NULL.into())
+        out.narrow(Major::Simple, NULL.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
@@ -107,7 +117,7 @@ impl Scalar for bool {
     const LEAD: Lead = Lead::BOOL;
 
     fn encode<H: Heads>(self, out: &mut H) -> H::Written {
-        out.head(Major::Simple, if self { TRUE } else { FALSE }.into())
+        out.narrow(Major::Simple, if self { TRUE } else { FALSE }.into())
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
