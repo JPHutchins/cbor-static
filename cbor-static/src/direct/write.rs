@@ -47,11 +47,27 @@ impl<'o> Writer<'o> {
 
     /// The head of `major` with argument `arg`, then `payload`: one item.
     fn head(&mut self, major: Major, arg: u64, payload: &[u8]) -> Result<(), ErrorKind> {
-        self.item(Head::new(major, arg).as_bytes(), payload)
+        match u32::try_from(arg) {
+            Ok(arg) => self.narrow(major, arg, payload),
+            Err(_) => self.item(Head::new(major, arg).as_bytes(), payload),
+        }
+    }
+
+    /// As [`Writer::head`], for an argument of 32 bits or less.
+    fn narrow(&mut self, major: Major, arg: u32, payload: &[u8]) -> Result<(), ErrorKind> {
+        self.item(Head::narrow(major, arg).as_bytes(), payload)
+    }
+
+    /// The head of `major` counting `len`, then `payload`: one item.
+    fn counted(&mut self, major: Major, len: usize, payload: &[u8]) -> Result<(), ErrorKind> {
+        match u32::try_from(len) {
+            Ok(len) => self.narrow(major, len, payload),
+            Err(_) => self.head(major, u64::try_from(len).unwrap_or(u64::MAX), payload),
+        }
     }
 
     fn string(&mut self, major: Major, payload: &[u8]) -> Result<(), ErrorKind> {
-        self.head(major, argument(payload.len()), payload)
+        self.counted(major, payload.len(), payload)
     }
 
     /// # Errors
@@ -102,9 +118,9 @@ impl<'o> Writer<'o> {
         index: u8,
         len: usize,
     ) -> Result<(), ErrorKind> {
-        self.head(
+        self.counted(
             Major::Array,
-            argument(len),
+            len,
             layout.ok_or(ErrorKind::Unsupported)?.name_item(index),
         )
     }
@@ -113,7 +129,7 @@ impl<'o> Writer<'o> {
     /// [`ErrorKind::BufferTooSmall`].
     #[inline(never)]
     pub fn map(&mut self, len: usize) -> Result<(), ErrorKind> {
-        self.head(Major::Map, argument(len), &[])
+        self.counted(Major::Map, len, &[])
     }
 
     /// The key of field `index`, as `layout` holds it pre-encoded.
@@ -128,12 +144,8 @@ impl<'o> Writer<'o> {
     /// [`ErrorKind::BufferTooSmall`].
     #[inline(never)]
     pub fn array(&mut self, len: usize) -> Result<(), ErrorKind> {
-        self.head(Major::Array, argument(len), &[])
+        self.counted(Major::Array, len, &[])
     }
-}
-
-fn argument(len: usize) -> u64 {
-    u64::try_from(len).unwrap_or(u64::MAX)
 }
 
 /// A scalar's head, written as one item.
@@ -142,6 +154,10 @@ impl Heads for Writer<'_> {
 
     fn head(&mut self, major: Major, arg: u64) -> Self::Written {
         Writer::head(self, major, arg, &[])
+    }
+
+    fn narrow(&mut self, major: Major, arg: u32) -> Self::Written {
+        Writer::narrow(self, major, arg, &[])
     }
 
     fn float(&mut self, shortest: (u8, u64)) -> Self::Written {
