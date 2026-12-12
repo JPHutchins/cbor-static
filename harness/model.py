@@ -34,7 +34,13 @@ FLAT_KINDS: Final = (
 	FieldKind.BYTES,
 )
 RICH_KINDS: Final = (*FLAT_KINDS, FieldKind.NESTED, FieldKind.ENUM)
-SHAPES: Final = {"flat": FLAT_KINDS, "rich": RICH_KINDS}
+NARROW_KINDS: Final = tuple(kind for kind in FLAT_KINDS if kind is not FieldKind.U64)
+SHAPES: Final = {
+	"flat": FLAT_KINDS,
+	"rich": RICH_KINDS,
+	"flat32": NARROW_KINDS,
+	"rich32": (*NARROW_KINDS, FieldKind.NESTED, FieldKind.ENUM),
+}
 
 
 class EnumDef(NamedTuple):
