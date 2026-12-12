@@ -11,8 +11,8 @@ from harness.workspace import (
 	CONFORMANCE_HOST,
 	ENABLED,
 	FUZZ_TARGETS,
+	LEAN_ERRORS,
 	LEAN_FUZZ_TARGETS,
-	OPT_IN,
 	ROOT,
 	SEED,
 	STABLE_HOST,
@@ -36,7 +36,7 @@ BARE_TOOLCHAINS = tuple(
 )
 MIRI_SHARDS = tuple(str(shard) for shard in range(1, 5))
 MIRI_PACKAGE = f"-p cbor-static --features '{TOOLCHAIN['nightly']['FEATURES']}'"
-LEAN_FEATURES = features(ENABLED["stable"] | OPT_IN)
+LEAN_FEATURES = features(ENABLED["stable"] | {LEAN_ERRORS})
 
 
 conformance = Project("cbor-static-conformance")
