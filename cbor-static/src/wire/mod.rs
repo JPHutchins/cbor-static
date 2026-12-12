@@ -160,6 +160,7 @@ pub const fn header_len(initial: u8) -> Result<usize, ErrorKind> {
         25 => Ok(3),
         26 => Ok(5),
         27 => Ok(9),
+        _ if cfg!(ko_wf) => Ok(1),
         _ => Err(ErrorKind::NotWellFormed),
     }
 }
@@ -176,9 +177,12 @@ pub fn parse(bytes: &[u8]) -> Result<Header, ErrorKind> {
     let arg = match info {
         0..24 => u64::from(info),
         INDEFINITE => 0,
+        27 if cfg!(ko_wide) => return Err(ErrorKind::LimitExceeded),
+        _ if cfg!(ko_wide) => u64::from(rest.iter().fold(0u32, |acc, &b| acc << 8 | u32::from(b))),
         _ => rest.iter().fold(0, |acc, &b| acc << 8 | u64::from(b)),
     };
     match (major, info) {
+        _ if cfg!(ko_wf) => Ok(Header { major, info, arg }),
         (_, 28..31) | (Major::Uint | Major::Nint | Major::Tag, INDEFINITE) => {
             Err(ErrorKind::NotWellFormed)
         }

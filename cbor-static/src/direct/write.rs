@@ -21,7 +21,7 @@ impl<'o> Writer<'o> {
     }
 
     fn item(&mut self, head: &[u8], payload: &[u8]) -> Result<(), ErrorKind> {
-        if cfg!(cbor_static_oneshot) && self.out.len() - self.at < head.len() + payload.len() {
+        if (cfg!(cbor_static_oneshot) || cfg!(ko_partial)) && self.out.len() - self.at < head.len() + payload.len() {
             return Err(ErrorKind::BufferTooSmall);
         }
         self.put(head)?;
@@ -29,6 +29,15 @@ impl<'o> Writer<'o> {
     }
 
     fn put(&mut self, bytes: &[u8]) -> Result<(), ErrorKind> {
+        if cfg!(ko_memcpy) {
+            let room = self.out.get_mut(self.at..).unwrap_or_default();
+            let len = room.len().min(bytes.len());
+            if let (Some(to), Some(from)) = (room.get_mut(..len), bytes.get(..len)) {
+                to.copy_from_slice(from);
+            }
+            self.at += len;
+            return if len == bytes.len() { Ok(()) } else { Err(ErrorKind::BufferTooSmall) };
+        }
         let written = self
             .out
             .get_mut(self.at..)
@@ -38,7 +47,7 @@ impl<'o> Writer<'o> {
             .map(|(d, s)| *d = *s)
             .count();
         self.at += written;
-        if written == bytes.len() {
+        if cfg!(ko_partial) || written == bytes.len() {
             Ok(())
         } else {
             Err(ErrorKind::BufferTooSmall)
@@ -47,6 +56,11 @@ impl<'o> Writer<'o> {
 
     /// The head of `major` with argument `arg`, then `payload`: one item.
     fn head(&mut self, major: Major, arg: u64, payload: &[u8]) -> Result<(), ErrorKind> {
+        let arg = if cfg!(ko_wide) {
+            u64::from(u32::try_from(arg).map_err(|_| ErrorKind::LimitExceeded)?)
+        } else {
+            arg
+        };
         self.item(Head::new(major, arg).as_bytes(), payload)
     }
 

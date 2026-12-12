@@ -53,7 +53,7 @@ impl<'de> Reader<'de> {
 
     /// Nothing left after the item, or else [`ErrorKind::TrailingInput`] where it ended.
     pub(super) fn whole(&self) -> Result<(), ErrorKind> {
-        if self.rest().is_empty() {
+        if cfg!(ko_trail) || self.rest().is_empty() {
             Ok(())
         } else {
             Err(ErrorKind::TrailingInput)
@@ -64,7 +64,9 @@ impl<'de> Reader<'de> {
     /// no field.
     #[inline(never)]
     pub(super) fn ended(&mut self) -> ErrorKind {
-        self.input.take_rest();
+        if !cfg!(ko_offset) {
+            self.input.take_rest();
+        }
         self.field = Field::at(0);
         ErrorKind::UnexpectedEnd
     }
@@ -72,6 +74,7 @@ impl<'de> Reader<'de> {
     /// The one-shot engine reports a head cut short where the head starts.
     pub(super) fn header(&mut self) -> Result<Header, ErrorKind> {
         match self.input.take_head()? {
+            Some(header) if cfg!(ko_indef) && header.indefinite() => Err(ErrorKind::NotWellFormed),
             Some(header) => Ok(header),
             None if cfg!(cbor_static_oneshot) && !self.input.rest().is_empty() => {
                 Err(ErrorKind::UnexpectedEnd)
@@ -80,15 +83,15 @@ impl<'de> Reader<'de> {
         }
     }
 
-    #[cfg(not(feature = "lean-errors"))]
+    #[cfg(not(any(feature = "lean-errors", ko_break)))]
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         match self.header()? {
-            header if header.is_break() => Err(ErrorKind::NotWellFormed),
+            header if !cfg!(ko_indef) && header.is_break() => Err(ErrorKind::NotWellFormed),
             header => Ok(header),
         }
     }
 
-    #[cfg(feature = "lean-errors")]
+    #[cfg(any(feature = "lean-errors", ko_break))]
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         self.header()
     }
@@ -97,14 +100,18 @@ impl<'de> Reader<'de> {
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
         let header = self.item()?;
-        let payload = match (header.major, header.indefinite()) {
+        if cfg!(ko_strmajor) && header.major != major {
+            return Err(ErrorKind::TypeMismatch);
+        }
+        let indefinite = !cfg!(ko_indef) && header.indefinite();
+        let payload = match (header.major, indefinite) {
             (Major::Bytes | Major::Text, false) => self
                 .input
                 .take_exact(length(header.arg)?)
                 .ok_or(ErrorKind::UnexpectedEnd)?,
             _ => &[],
         };
-        match (header.major == major, header.indefinite()) {
+        match (header.major == major, indefinite) {
             (true, false) => Ok(payload),
             (true, true) => Err(ErrorKind::IndefiniteString),
             (false, _) => Err(ErrorKind::TypeMismatch),
@@ -125,6 +132,9 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's borrowed text leaf.
     pub fn str(&mut self) -> Result<&'de str, ErrorKind> {
+        if cfg!(ko_core_utf8) {
+            return core::str::from_utf8(self.taken(Major::Text)?).map_err(|_| ErrorKind::InvalidUtf8);
+        }
         utf8(self.taken(Major::Text)?)
     }
 
@@ -218,13 +228,22 @@ impl Items {
     /// own fields from the first.
     pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
         Ok(Self {
-            remaining: entries(header)?,
+            remaining: if cfg!(ko_indef) { header.arg } else { entries(header)? },
             outer: core::mem::replace(&mut reader.field, Field::at(0)),
         })
     }
 
     /// Whether another item follows, taking the break that ends an indefinite container.
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
+        if cfg!(ko_indef) {
+            return Ok(match self.remaining {
+                0 => false,
+                _ => {
+                    self.remaining -= 1;
+                    true
+                }
+            });
+        }
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),
             (INDEFINITE, Some(&BREAK)) => {
@@ -252,7 +271,7 @@ impl Items {
         read: fn(&mut Reader<'de>) -> Result<T, ErrorKind>,
         absent: fn() -> Result<T, ErrorKind>,
     ) -> Result<T, ErrorKind> {
-        let value = if self.next(reader)? {
+        let value = if cfg!(ko_count) || self.next(reader)? {
             read(reader)?
         } else {
             absent()?
@@ -325,7 +344,7 @@ impl Items {
     /// # Errors
     /// [`ErrorKind::TypeMismatch`] for another element.
     pub fn finish(mut self, reader: &mut Reader) -> Result<(), ErrorKind> {
-        if self.next(reader)? {
+        if !cfg!(ko_count) && self.next(reader)? {
             Err(ErrorKind::TypeMismatch)
         } else {
             self.end(reader);
@@ -335,14 +354,14 @@ impl Items {
 }
 
 /// The field the engine's top frame would name, which an error reports.
-#[cfg(not(feature = "lean-errors"))]
+#[cfg(not(any(feature = "lean-errors", ko_field)))]
 pub(super) type Field = u8;
 
 /// No field: every error reports field 0.
-#[cfg(feature = "lean-errors")]
+#[cfg(any(feature = "lean-errors", ko_field))]
 pub(super) type Field = Untracked;
 
-#[cfg(feature = "lean-errors")]
+#[cfg(any(feature = "lean-errors", ko_field))]
 #[derive(Clone, Copy)]
 pub(super) struct Untracked;
 
@@ -366,7 +385,7 @@ impl Track for u8 {
     }
 }
 
-#[cfg(feature = "lean-errors")]
+#[cfg(any(feature = "lean-errors", ko_field))]
 impl Track for Untracked {
     fn at(_: u8) -> Self {
         Self

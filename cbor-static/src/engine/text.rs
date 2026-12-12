@@ -79,6 +79,9 @@ impl Utf8 {
 
 /// Validates a whole string.
 pub fn validate(bytes: &[u8]) -> Result<(), ErrorKind> {
+    if cfg!(ko_utf8) {
+        return Ok(());
+    }
     let mut utf8 = Utf8::new();
     utf8.feed(bytes);
     utf8.finish()
