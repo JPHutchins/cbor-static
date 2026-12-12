@@ -173,13 +173,10 @@ pub fn parse(bytes: &[u8]) -> Result<Header, ErrorKind> {
     let (&initial, rest) = bytes.split_first().ok_or(ErrorKind::UnexpectedEnd)?;
     let major = Major::of(initial);
     let info = initial & 0x1f;
-    let arg = match *rest {
-        [] if info < 24 => u64::from(info),
-        [a] => u64::from(a),
-        [a, b] => u64::from(u16::from_be_bytes([a, b])),
-        [a, b, c, d] => u64::from(u32::from_be_bytes([a, b, c, d])),
-        [a, b, c, d, e, f, g, h] => u64::from_be_bytes([a, b, c, d, e, f, g, h]),
-        _ => 0,
+    let arg = match info {
+        0..24 => u64::from(info),
+        INDEFINITE => 0,
+        _ => rest.iter().fold(0, |acc, &b| acc << 8 | u64::from(b)),
     };
     match (major, info) {
         (_, 28..31) | (Major::Uint | Major::Nint | Major::Tag, INDEFINITE) => {
