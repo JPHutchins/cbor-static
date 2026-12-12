@@ -338,10 +338,6 @@ pub unsafe trait Decode<'de>: Sized {
     fn direct_read(_: &mut crate::direct::Reader<'de>) -> Result<Self, crate::ErrorKind> {
         Err(crate::ErrorKind::Unsupported)
     }
-    /// Whether [`Decode::direct_absent`] refuses: an `array` struct's field of this type is in
-    /// every element count it admits.
-    #[doc(hidden)]
-    const DIRECT_REQUIRED: bool = true;
     /// What an `array` struct's field of this type holds past the array's last element.
     ///
     /// # Errors

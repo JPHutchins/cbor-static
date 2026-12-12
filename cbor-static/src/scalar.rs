@@ -386,7 +386,6 @@ unsafe impl<'de, T: Decode<'de>> Decode<'de> for Option<T> {
     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
     const CHOICE: Option<Choice<DecKind>> = Choice::optional(T::CHOICE);
     const DIRECT_DECODE: bool = T::DIRECT_DECODE;
-    const DIRECT_REQUIRED: bool = false;
     fn direct_read(reader: &mut Reader<'de>) -> Result<Self, ErrorKind> {
         reader.option()
     }

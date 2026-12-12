@@ -29,15 +29,7 @@ pub enum Variant {
 pub struct Items {
     remaining: u64,
     outer: Field,
-    #[cfg(any(feature = "definite", feature = "lean-errors"))]
-    present: u64,
 }
-
-/// Profiles that check a definite array's count against its struct's fields once.
-const ONCE: bool = cfg!(any(feature = "definite", feature = "lean-errors"));
-
-/// Under lean-errors, the check is at the array's head, ahead of its fields' own errors.
-const AT_HEAD: bool = cfg!(feature = "lean-errors");
 
 impl<'de> Reader<'de> {
     pub(super) fn new(input: Input<'de>) -> Self {
@@ -229,8 +221,6 @@ impl Items {
         Ok(Self {
             remaining: entries(header)?,
             outer: core::mem::replace(&mut reader.field, Field::at(0)),
-            #[cfg(any(feature = "definite", feature = "lean-errors"))]
-            present: 0,
         })
     }
 
@@ -258,93 +248,6 @@ impl Items {
                 Ok(true)
             }
         }
-    }
-
-    #[cfg(any(feature = "definite", feature = "lean-errors"))]
-    const fn present(&self) -> u64 {
-        self.present
-    }
-
-    #[cfg(not(any(feature = "definite", feature = "lean-errors")))]
-    const fn present(&self) -> u64 {
-        0
-    }
-
-    #[cfg(any(feature = "definite", feature = "lean-errors"))]
-    const fn set_present(&mut self, present: u64) {
-        self.present = present;
-    }
-
-    #[cfg(not(any(feature = "definite", feature = "lean-errors")))]
-    const fn set_present(&mut self, _: u64) {}
-
-    /// Whether the count-once profiles count this container once.
-    const fn counted_once(&self) -> bool {
-        ONCE && (cfg!(feature = "definite") || self.remaining != INDEFINITE)
-    }
-
-    /// Bounds the elements of a struct's array by its fields: `min` in every count, `max` in all.
-    /// Under lean-errors a count outside them is refused here, at the array's head.
-    ///
-    /// # Errors
-    /// [`ErrorKind::TypeMismatch`] past `max`, [`ErrorKind::MissingField`] short of `min`.
-    pub fn bound(&mut self, min: u64, max: u64) -> Result<(), ErrorKind> {
-        if !self.counted_once() {
-            return Ok(());
-        }
-        let count = self.remaining;
-        if AT_HEAD && count > max {
-            return Err(ErrorKind::TypeMismatch);
-        }
-        if AT_HEAD && count < min {
-            return Err(ErrorKind::MissingField);
-        }
-        let present = count.min(max);
-        self.remaining = count - present;
-        self.set_present(present);
-        Ok(())
-    }
-
-    /// As [`Items::field`], for the field at `index`.
-    ///
-    /// # Errors
-    /// As `read`, or `absent`.
-    pub fn field_at<'de, T>(
-        &mut self,
-        reader: &mut Reader<'de>,
-        index: u64,
-        read: fn(&mut Reader<'de>) -> Result<T, ErrorKind>,
-        absent: fn() -> Result<T, ErrorKind>,
-    ) -> Result<T, ErrorKind> {
-        if !self.counted_once() {
-            return self.field(reader, read, absent);
-        }
-        let value = if index < self.present() {
-            read(reader)?
-        } else {
-            absent()?
-        };
-        reader.field.next();
-        Ok(value)
-    }
-
-    /// As [`Items::field_at`], for a field in every count [`Items::bound`] admits.
-    ///
-    /// # Errors
-    /// As `read`, or `absent`.
-    pub fn required<'de, T>(
-        &mut self,
-        reader: &mut Reader<'de>,
-        index: u64,
-        read: fn(&mut Reader<'de>) -> Result<T, ErrorKind>,
-        absent: fn() -> Result<T, ErrorKind>,
-    ) -> Result<T, ErrorKind> {
-        if !(AT_HEAD && self.counted_once()) {
-            return self.field_at(reader, index, read, absent);
-        }
-        let value = read(reader)?;
-        reader.field.next();
-        Ok(value)
     }
 
     /// The next element as the next field, or `absent` past the last element: a field missing
@@ -418,8 +321,6 @@ impl Items {
         Self {
             remaining: core::mem::replace(&mut self.remaining, 0),
             outer: core::mem::replace(&mut reader.field, Field::at(0)),
-            #[cfg(any(feature = "definite", feature = "lean-errors"))]
-            present: 0,
         }
     }
 
