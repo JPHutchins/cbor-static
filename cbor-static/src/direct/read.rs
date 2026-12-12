@@ -15,7 +15,6 @@ const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
 pub struct Reader<'de> {
     pub(super) input: Input<'de>,
     pub(super) field: Field,
-    high: u32,
 }
 
 /// An index enum's variant, by its position: a unit variant is its discriminant alone; any other
@@ -37,7 +36,6 @@ impl<'de> Reader<'de> {
         Self {
             input,
             field: Field::at(0),
-            high: 0,
         }
     }
 
@@ -83,44 +81,22 @@ impl<'de> Reader<'de> {
     }
 
     #[cfg(not(feature = "lean-errors"))]
-    pub(super) fn item(&mut self) -> Result<Narrow, ErrorKind> {
+    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
         match self.header()? {
             header if header.is_break() => Err(ErrorKind::NotWellFormed),
-            header => Ok(self.narrow(header)),
-        }
-    }
-
-    /// `header` with its argument's low half; the high half is kept until the next head.
-    fn narrow(&mut self, header: Header) -> Narrow {
-        let [a, b, c, d, e, f, g, h] = header.arg.to_be_bytes();
-        self.high = u32::from_be_bytes([a, b, c, d]);
-        Narrow {
-            major: header.major,
-            info: header.info,
-            low: u32::from_be_bytes([e, f, g, h]),
+            header => Ok(header),
         }
     }
 
     #[cfg(feature = "lean-errors")]
-    pub(super) fn item(&mut self) -> Result<Narrow, ErrorKind> {
-        let header = self.header()?;
-        Ok(self.narrow(header))
-    }
-
-    /// The next item's head, its argument's high half from the reader.
-    pub(super) fn exact(&mut self) -> Result<Header, ErrorKind> {
-        let head = self.item()?;
-        Ok(Header {
-            major: head.major,
-            info: head.info,
-            arg: u64::from(self.high) << 32 | u64::from(head.low),
-        })
+    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
+        self.header()
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
-        let header = self.exact()?;
+        let header = self.item()?;
         let payload = match (header.major, header.indefinite()) {
             (Major::Bytes | Major::Text, false) => self
                 .input
@@ -138,8 +114,9 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf decoder for `T`.
     pub fn scalar<T: Scalar>(&mut self) -> Result<T, ErrorKind> {
+        let header = self.item()?;
         T::decode(&Item {
-            header: self.exact()?,
+            header,
             payload: &[],
             strict: None,
         })
@@ -181,7 +158,7 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's array struct.
     pub fn array(&mut self) -> Result<Items, ErrorKind> {
-        let header = self.exact()?;
+        let header = self.item()?;
         match header.major {
             Major::Array => Items::of(header, self),
             _ => Err(ErrorKind::TypeMismatch),
@@ -202,7 +179,7 @@ impl Reader<'_> {
         payloads: &[bool],
     ) -> Result<Variant, ErrorKind> {
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
-        let header = self.exact()?;
+        let header = self.item()?;
         match header.major {
             Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
                 (index, false) => Ok(Variant::Unit(index)),
@@ -305,7 +282,7 @@ impl Items {
         if !self.next(reader)? {
             return Err(ErrorKind::TypeMismatch);
         }
-        let header = reader.exact()?;
+        let header = reader.item()?;
         match header.major {
             Major::Uint | Major::Nint => Ok(header),
             _ => Err(ErrorKind::TypeMismatch),
@@ -355,14 +332,6 @@ impl Items {
             Ok(())
         }
     }
-}
-
-/// A head with its argument's low 32 bits.
-#[derive(Clone, Copy)]
-pub(super) struct Narrow {
-    major: Major,
-    info: u8,
-    low: u32,
 }
 
 /// The field the engine's top frame would name, which an error reports.
