@@ -6,8 +6,10 @@ so the check cannot pass blind.
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import markdown
 from harness.feature_rows import HEAPLESS
 from harness.features import dependencies
+from harness.markdown import Column
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, write_crate
 from harness.symbols import matched, names
 from harness.templates import render
@@ -84,13 +86,18 @@ def table(leaked: Sequence[str], unlinked: Sequence[str]) -> str:
 	| 10 decoder symbol patterns in the encode-only firmware | dec_u32, Decoder |
 	| the same in the control, which also decodes | missing dec_map |
 	"""
-	return "\n".join(
+	return markdown.table(
+		(Column("check"), Column("result")),
 		(
-			"| check | result |",
-			"|---|---|",
-			f"| {len(DECODER)} decoder symbol patterns in the encode-only firmware | {', '.join(leaked) or 'none ✅'} |",
-			f"| the same in the control, which also decodes | {'missing ' + ', '.join(unlinked) if unlinked else f'all {len(DECODER)} ✅'} |",
-		)
+			(
+				f"{len(DECODER)} decoder symbol patterns in the encode-only firmware",
+				", ".join(leaked) or "none ✅",
+			),
+			(
+				"the same in the control, which also decodes",
+				"missing " + ", ".join(unlinked) if unlinked else f"all {len(DECODER)} ✅",
+			),
+		),
 	)
 
 

@@ -6,10 +6,12 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import markdown
 from harness.backends.backend import ROOT, Dependency, Local
 from harness.backends.cbor_static import CBOR_STATIC, dependency, roundtrip
 from harness.elf import sizes
 from harness.gate import PROFILE_LABELS
+from harness.markdown import Align, Column
 from harness.measure import CRATES, GATE_TARGET, HARNESS, PROFILES, build, elf_path, write_crate
 from harness.model import Message
 from harness.templates import render
@@ -67,15 +69,26 @@ def flashes_table(rows: Iterable[tuple[str, str, tuple[int, ...]]]) -> str:
 	| A key | z | 2,400 | 2,500 | 2,950 | 550 |
 	| A key | s | 2,600 | 2,700 | 2,500 | -100 |
 	"""
-	return "\n".join(
+	return markdown.table(
 		(
-			"| type | opt | named | named, deny_unknown_fields | generic with `other` | the profile type saves |",
-			"|---|---|---:|---:|---:|---:|",
-			*(
-				f"| {title} | {PROFILE_LABELS[profile]} | {named:,} | {denied:,} | {generic:,} | {generic - named:,} |"
-				for title, profile, (named, denied, generic) in rows
-			),
-		)
+			Column("type"),
+			Column("opt"),
+			Column("named", Align.NUMBER),
+			Column("named, deny_unknown_fields", Align.NUMBER),
+			Column("generic with `other`", Align.NUMBER),
+			Column("the profile type saves", Align.NUMBER),
+		),
+		(
+			(
+				title,
+				PROFILE_LABELS[profile],
+				f"{named:,}",
+				f"{denied:,}",
+				f"{generic:,}",
+				f"{generic - named:,}",
+			)
+			for title, profile, (named, denied, generic) in rows
+		),
 	)
 
 

@@ -6,7 +6,7 @@ lazy from pathlib import Path
 from cyclopts import App, Parameter
 from pydantic import TypeAdapter
 
-from harness.lines.report import Counted, counted, markdown
+from harness.lines.report import Counted, counted, tables
 from harness.workspace import ROOT
 
 app = App(help=__doc__)
@@ -22,7 +22,7 @@ def main(
 	found = counted(root)
 	out.mkdir(parents=True, exist_ok=True)
 	(out / "lines.json").write_bytes(TypeAdapter(tuple[Counted, ...]).dump_json(found, indent=1))
-	text = markdown(found)
+	text = tables(found)
 	(out / "lines.md").write_text(text + "\n")
 	print(text)
 	return 0

@@ -5,10 +5,12 @@ links no float, tag, bignum or string handlers while a positive control links th
 import sys
 from typing import TYPE_CHECKING, Final
 
+from harness import markdown
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC, dependency
 from harness.elf import symbols
 from harness.gate import load
+from harness.markdown import Column
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, measured_elf, write_crate
 from harness.templates import render
 
@@ -83,13 +85,20 @@ def fixtures_table(forbidden: Sequence[str], absent: Sequence[str]) -> str:
 	| scalars-only | no float, tag, bignum, str/bytes or core::fmt symbols | enc_str, core::fmt |
 	| numbers (positive control) | every float, tag and bignum handler linked | dec_half |
 	"""
-	return "\n".join(
+	return markdown.table(
+		(Column("fixture"), Column("check"), Column("result")),
 		(
-			"| fixture | check | result |",
-			"|---|---|---|",
-			f"| scalars-only | no float, tag, bignum, str/bytes or core::fmt symbols | {', '.join(forbidden) or 'none ✅'} |",
-			f"| numbers (positive control) | every float, tag and bignum handler linked | {', '.join(absent) or 'all ✅'} |",
-		)
+			(
+				"scalars-only",
+				"no float, tag, bignum, str/bytes or core::fmt symbols",
+				", ".join(forbidden) or "none ✅",
+			),
+			(
+				"numbers (positive control)",
+				"every float, tag and bignum handler linked",
+				", ".join(absent) or "all ✅",
+			),
+		),
 	)
 
 

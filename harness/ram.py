@@ -4,10 +4,12 @@ import struct
 import sys
 from typing import TYPE_CHECKING, Final
 
+from harness import markdown
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC, dependency
 from harness.elf import symbol_bytes, symbols
 from harness.generate import messages, render_message
+from harness.markdown import Align, Column
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, write_crate
 from harness.templates import render
 
@@ -50,12 +52,9 @@ def table(rows: Iterable[tuple[str, tuple[int, ...]]]) -> str:
 	| Rich0 | 3 | 1,024 | 52 | 60 |
 	| Rich1 | 1 | 8 | 20 | 2,000 |
 	"""
-	return "\n".join(
-		(
-			f"| rich type ({GATE_TARGET}) | {' | '.join(COLUMNS)} |",
-			"|---|" + "---:|" * len(COLUMNS),
-			*(f"| {name} | {' | '.join(f'{n:,}' for n in row_sizes)} |" for name, row_sizes in rows),
-		)
+	return markdown.table(
+		(Column(f"rich type ({GATE_TARGET})"), *(Column(column, Align.NUMBER) for column in COLUMNS)),
+		((name, *(f"{n:,}" for n in row_sizes)) for name, row_sizes in rows),
 	)
 
 

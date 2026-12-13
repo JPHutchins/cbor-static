@@ -13,13 +13,14 @@ import re
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from harness import labels
+from harness import labels, markdown
 from harness.backends.cbor_static import DIRECT_FORMS, FORMS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
 from harness.features import built, fixture_name
 from harness.features import fixture as feature_fixture
 from harness.gate import load
+from harness.markdown import Align, Column
 from harness.measure import (
 	CRATES,
 	GATE_TARGET,
@@ -188,28 +189,39 @@ class Checked(NamedTuple):
 		| x in t, which must link exactly `p`, `q` | missing ❌ |
 		| x in exempt e, which must link `core::panicking::panic_nounwind_fmt`, where `handle_alloc_error` ends | missing ❌ |
 		"""
-		return "\n".join(
+		return markdown.table(
+			(Column("check"), Column("result")),
 			(
-				"| check | result |",
-				"|---|---|",
-				f"| {self.what} in the {self.read} ELFs above | {', '.join(self.linked) or 'none ✅'} |",
-				f"| engine machinery found in each (reader control) | {'missing in ' + ', '.join(self.blind) if self.blind else 'all ✅'} |",
-				f"| the slice calls' own code found in each of theirs (reader control) | {'no direct-path code out of line (inlining change?) in ' + ', '.join(self.inlined) if self.inlined else 'all ✅'} |",
+				(f"{self.what} in the {self.read} ELFs above", ", ".join(self.linked) or "none ✅"),
+				(
+					"engine machinery found in each (reader control)",
+					"missing in " + ", ".join(self.blind) if self.blind else "all ✅",
+				),
+				(
+					"the slice calls' own code found in each of theirs (reader control)",
+					"no direct-path code out of line (inlining change?) in " + ", ".join(self.inlined)
+					if self.inlined
+					else "all ✅",
+				),
 				*(
-					f"| {self.what} in the control {name} | {', '.join(found) or 'none ❌'} |"
+					(f"{self.what} in the control {name}", ", ".join(found) or "none ❌")
 					for name, found in self.controls.items()
 				),
 				*(
-					f"| {self.what} in {label}, which must link exactly `{'`, `'.join(sorted(required))}` | "
-					f"{', '.join(found) if required <= set(found) else 'missing ❌'} |"
+					(
+						f"{self.what} in {label}, which must link exactly `{'`, `'.join(sorted(required))}`",
+						", ".join(found) if required <= set(found) else "missing ❌",
+					)
 					for label, (required, found) in self.tolerated.items()
 				),
 				*(
-					f"| {self.what} in exempt {name}, which must link `{ALLOC_ERROR_PANIC}`, where "
-					f"`handle_alloc_error` ends | {', '.join(found) if ALLOC_ERROR_PANIC in found else 'missing ❌'} |"
+					(
+						f"{self.what} in exempt {name}, which must link `{ALLOC_ERROR_PANIC}`, where `handle_alloc_error` ends",
+						", ".join(found) if ALLOC_ERROR_PANIC in found else "missing ❌",
+					)
 					for name, found in self.exempt.items()
 				),
-			)
+			),
 		)
 
 
@@ -221,8 +233,9 @@ def counted(groups: Mapping[str, int]) -> str:
 	| gate | 72 |
 	| x (when built) | 0 |
 	"""
-	return "\n".join(
-		("| ELFs | count |", "|---|---:|", *(f"| {group} | {count} |" for group, count in groups.items()))
+	return markdown.table(
+		(Column("ELFs"), Column("count", Align.NUMBER)),
+		((group, str(count)) for group, count in groups.items()),
 	)
 
 

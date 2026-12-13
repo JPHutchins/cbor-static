@@ -6,12 +6,14 @@ import sys
 from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import markdown
 from harness.backends.backend import serde_bytes_dependency, serde_dependency
 from harness.backends.cbor_static import VARIANTS, dependency
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import ALLOC, BY_TEMPLATE, FEATURES
 from harness.features import fixture, fixture_name
 from harness.gate import load
+from harness.markdown import Column
 from harness.measure import (
 	CRATES,
 	GATE_TARGET,
@@ -85,26 +87,24 @@ class Unused(NamedTuple):
 		| 2 x handlers in the 72 gate ELFs | release/n1: a |
 		| the same in the x control | missing b |
 		"""
-		return "\n".join(
+		return markdown.table(
+			(Column("check"), Column("result")),
 			(
-				"| check | result |",
-				"|---|---|",
-				*(
-					row
-					for found in self.found
-					for row in (
-						(
-							f"| {len(found.anchored.symbols)} {found.anchored.what} in the {self.gate_elfs} gate ELFs"
-							f"{found.anchored.absent_where} | "
-							f"{', '.join(found.leaked) or 'none ✅'} |"
-						),
-						(
-							f"| the same in {found.anchored.control} | "
-							f"{'missing ' + ', '.join(found.unlinked) if found.unlinked else f'all {len(found.anchored.symbols)} ✅'} |"
-						),
-					)
-				),
-			)
+				row
+				for found in self.found
+				for row in (
+					(
+						f"{len(found.anchored.symbols)} {found.anchored.what} in the {self.gate_elfs} gate ELFs{found.anchored.absent_where}",
+						", ".join(found.leaked) or "none ✅",
+					),
+					(
+						f"the same in {found.anchored.control}",
+						"missing " + ", ".join(found.unlinked)
+						if found.unlinked
+						else f"all {len(found.anchored.symbols)} ✅",
+					),
+				)
+			),
 		)
 
 

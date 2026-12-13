@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
+from harness import markdown
 from harness.lines import Kind, Line, Region, python, rust
+from harness.markdown import Align, Column
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Iterable, Iterator
@@ -197,14 +199,16 @@ def module(root: Path, area: Area, file: Path) -> str:
 	return file.relative_to((root / area.crate).parent).parts[0] if area.targeted and area.crate else ""
 
 
-COLUMNS: Final = ("files", *(measure.header for measure in MEASURES))
+COLUMNS: Final = tuple(
+	Column(header, Align.NUMBER) for header in ("files", *(measure.header for measure in MEASURES))
+)
 
 
-def markdown(found: tuple[Counted, ...]) -> str:
+def tables(found: tuple[Counted, ...]) -> str:
 	"""The targeted crates per module, then every other area.
 
 	>>> one = Counted(path="cbor-static/src/a.rs", area="cbor-static", module="a.rs", region=Region.SOURCE, code=1200, comment=3, doctest=2)
-	>>> print(markdown((one, one.model_copy(update={"path": "fuzz/src/lib.rs", "area": "fuzz/src", "module": ""}))))
+	>>> print(tables((one, one.model_copy(update={"path": "fuzz/src/lib.rs", "area": "fuzz/src", "module": ""}))))
 	### Targeted: each crate's source, per module
 	<BLANKLINE>
 	| crate | module | files | code | comment | doctest | test code | test comment | kani code | kani comment |
@@ -222,30 +226,36 @@ def markdown(found: tuple[Counted, ...]) -> str:
 		(
 			"### Targeted: each crate's source, per module",
 			"",
-			f"| crate | module | {' | '.join(COLUMNS)} |",
-			f"|---|---|{'---:|' * len(COLUMNS)}",
-			*(
-				row
-				for area in AREAS
-				if area.targeted
-				for row in (
-					*(
-						f"| {area.name} | {name} | {cells(totals(group))} |"
-						for name, group in grouped(each for each in found if each.area == area.name)
-					),
-					f"| {area.name} | all | {cells(totals(tuple(each for each in found if each.area == area.name)))} |",
-				)
-				if any(each.area == area.name for each in found)
+			markdown.table(
+				(Column("crate"), Column("module"), *COLUMNS),
+				(
+					row
+					for area in AREAS
+					if area.targeted
+					for row in (
+						*(
+							(area.name, name, *cells(totals(group)))
+							for name, group in grouped(each for each in found if each.area == area.name)
+						),
+						(
+							area.name,
+							"all",
+							*cells(totals(tuple(each for each in found if each.area == area.name))),
+						),
+					)
+					if any(each.area == area.name for each in found)
+				),
 			),
 			"",
 			"### Reported, not targeted",
 			"",
-			f"| area | {' | '.join(COLUMNS)} |",
-			f"|---|{'---:|' * len(COLUMNS)}",
-			*(
-				f"| {area.name} | {cells(totals(tuple(each for each in found if each.area == area.name)))} |"
-				for area in AREAS
-				if not area.targeted and any(each.area == area.name for each in found)
+			markdown.table(
+				(Column("area"), *COLUMNS),
+				(
+					(area.name, *cells(totals(tuple(each for each in found if each.area == area.name))))
+					for area in AREAS
+					if not area.targeted and any(each.area == area.name for each in found)
+				),
 			),
 		)
 	)
@@ -258,5 +268,5 @@ def grouped(found: Iterable[Counted]) -> Iterator[tuple[str, tuple[Counted, ...]
 	)
 
 
-def cells(found: tuple[int, ...]) -> str:
-	return " | ".join(f"{value:,}" for value in found)
+def cells(found: tuple[int, ...]) -> tuple[str, ...]:
+	return tuple(f"{value:,}" for value in found)

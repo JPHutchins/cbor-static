@@ -8,11 +8,13 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 
 from cyclopts import App
 
+from harness import markdown
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import SLICE_FORMS
 from harness.fit import fits
-from harness.forms import cell
+from harness.forms import flash_or_missing
 from harness.gate import PROFILE_LABELS, by_count, find, load
+from harness.markdown import Align, Column
 from harness.measure import COUNTS, GATE_TARGET, PROFILES
 from harness.model import SHAPES
 
@@ -200,20 +202,27 @@ def table(rows: list[Measurement]) -> str:
 	| cbor-static-intkeys-slice | flat | s | missing | missing | missing | missing | missing | missing | missing |
 	"""
 	found = fits([m for m in rows if m.backend in GATED], lambda m: m.flash)
-	return "\n".join(
+	return markdown.table(
 		(
-			f"| form | shape | opt | {' | '.join(f'N={n}' for n in COUNTS)} | fixed + per type (fit, not gated) |",
-			f"|---|---|---|{'---:|' * len(COUNTS)}---|",
-			*(
-				f"| {backend} | {shape} | {PROFILE_LABELS[profile]} | "
-				+ " | ".join(cell(flashes.get(n)) for n in COUNTS)
-				+ f" | {fitted(find(found, backend, shape, profile))} |"
-				for backend in GATED
-				for shape in SHAPES
-				for profile in PROFILES
-				for flashes in (by_count(rows, lambda m: m.flash, backend, shape, profile),)
-			),
-		)
+			Column("form"),
+			Column("shape"),
+			Column("opt"),
+			*(Column(f"N={n}", Align.NUMBER) for n in COUNTS),
+			Column("fixed + per type (fit, not gated)"),
+		),
+		(
+			(
+				backend,
+				shape,
+				PROFILE_LABELS[profile],
+				*(flash_or_missing(flashes.get(n)) for n in COUNTS),
+				fitted(find(found, backend, shape, profile)),
+			)
+			for backend in GATED
+			for shape in SHAPES
+			for profile in PROFILES
+			for flashes in (by_count(rows, lambda m: m.flash, backend, shape, profile),)
+		),
 	)
 
 

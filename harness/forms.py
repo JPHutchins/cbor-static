@@ -3,10 +3,12 @@
 import sys
 from typing import TYPE_CHECKING, Final
 
+from harness import markdown
 from harness.backends import BACKENDS
 from harness.backends.cbor_static import FORMS
 from harness.backends.serde import POSTCARD
 from harness.gate import PROFILE_LABELS, breakdown, built_by, by_count, load
+from harness.markdown import Align, Column
 from harness.measure import GATE_TARGET, HARNESS, PROFILES
 from harness.model import SHAPES
 
@@ -48,44 +50,50 @@ def main() -> int:
 
 
 def small_n(rows: list[Measurement]) -> str:
-	return "\n".join(
+	return markdown.table(
 		(
-			f"| shape | opt | form | backend | {' | '.join(f'N={n}' for n in SMALL_COUNTS)} |",
-			f"|---|---|---|---|{'---:|' * len(SMALL_COUNTS)}",
-			*(
-				f"| {shape} | {PROFILE_LABELS[profile]} | {backend.form.name.lower()} | {backend.name} | "
-				+ " | ".join(cell(flashes.get(n)) for n in SMALL_COUNTS)
-				+ " |"
-				for shape in SHAPES
-				for profile in PROFILES
-				for backend in sorted(BACKENDS.values(), key=lambda b: b.form.value)
-				for flashes in (by_count(rows, lambda m: m.flash, backend.name, shape, profile),)
-			),
-		)
+			Column("shape"),
+			Column("opt"),
+			Column("form"),
+			Column("backend"),
+			*(Column(f"N={n}", Align.NUMBER) for n in SMALL_COUNTS),
+		),
+		(
+			(
+				shape,
+				PROFILE_LABELS[profile],
+				backend.form.name.lower(),
+				backend.name,
+				*(flash_or_missing(flashes.get(n)) for n in SMALL_COUNTS),
+			)
+			for shape in SHAPES
+			for profile in PROFILES
+			for backend in sorted(BACKENDS.values(), key=lambda b: b.form.value)
+			for flashes in (by_count(rows, lambda m: m.flash, backend.name, shape, profile),)
+		),
 	)
 
 
 def against_postcard(rows: list[Measurement]) -> str:
-	return "\n".join(
+	return markdown.table(
+		(Column("opt"), Column("backend"), *(Column(f"N={n}", Align.NUMBER) for n in SMALL_COUNTS)),
 		(
-			f"| opt | backend | {' | '.join(f'N={n}' for n in SMALL_COUNTS)} |",
-			f"|---|---|{'---:|' * len(SMALL_COUNTS)}",
-			*(
-				f"| {PROFILE_LABELS[profile]} | {backend.name} | "
-				+ " | ".join(ratio(flashes.get(n), postcard.get(n)) for n in SMALL_COUNTS)
-				+ " |"
-				for profile in PROFILES
-				for postcard in (by_count(rows, lambda m: m.flash, POSTCARD.name, "flat", profile),)
-				for backend in FORMS
-				for flashes in (by_count(rows, lambda m: m.flash, backend.name, "flat", profile),)
-			),
-		)
+			(
+				PROFILE_LABELS[profile],
+				backend.name,
+				*(ratio(flashes.get(n), postcard.get(n)) for n in SMALL_COUNTS),
+			)
+			for profile in PROFILES
+			for postcard in (by_count(rows, lambda m: m.flash, POSTCARD.name, "flat", profile),)
+			for backend in FORMS
+			for flashes in (by_count(rows, lambda m: m.flash, backend.name, "flat", profile),)
+		),
 	)
 
 
-def cell(flash: int | None) -> str:
+def flash_or_missing(flash: int | None) -> str:
 	"""
-	>>> cell(4446), cell(None)
+	>>> flash_or_missing(4446), flash_or_missing(None)
 	('4,446', 'missing')
 	"""
 	return "missing" if flash is None else f"{flash:,}"

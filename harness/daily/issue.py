@@ -8,7 +8,9 @@ lazy from pathlib import Path
 from cyclopts import Parameter
 from pydantic import BaseModel, ConfigDict
 
-from harness.daily.report import REPORT, Report, Result, cell, code
+from harness import markdown
+from harness.daily.report import REPORT, Report, Result, code
+from harness.markdown import Column
 
 BODY_LIMIT: Final = 60000
 
@@ -147,7 +149,6 @@ def verdict(jobs: tuple[Job, ...], run: Run) -> Verdict:
 	| job | result | parameters | reproduce |
 	|---|---|---|---|
 	<BLANKLINE>
-	<BLANKLINE>
 	Artifacts: [the run's artifacts](https://github.com/o/r/actions/runs/42#artifacts)
 	<BLANKLINE>
 	>>> failing = verdict(
@@ -210,7 +211,7 @@ def summary(verdict: Verdict, label: str) -> str:
 	Rolling issue: [the `rolling` issues](https://github.com/o/r/issues?q=is%3Aissue+label%3A%22rolling%22)
 	<BLANKLINE>
 	>>> print(summary(Failing((Reported("daily_x", SAMPLE._replace(parameters=())),), Run("https://github.com/o/r", "42", "0123456", "main")), "rolling").splitlines()[4])
-	| daily_x | ❌ failed |  | `nix develop -c camas properties --SEED=7` |
+	| daily_x | ❌ failed | | `nix develop -c camas properties --SEED=7` |
 	"""
 	match verdict:
 		case Clean():
@@ -264,21 +265,23 @@ def body(jobs: tuple[Job, ...], run: Run, output_limit: int | None) -> str:
 
 def results(jobs: tuple[Job, ...], run: Run) -> str:
 	return (
-		"| job | result | parameters | reproduce |\n|---|---|---|---|\n"
-		+ "\n".join(map(row, jobs))
+		markdown.table(
+			(Column("job"), Column("result"), Column("parameters"), Column("reproduce")), map(row, jobs)
+		)
 		+ f"\n\nArtifacts: [the run's artifacts]({run.url}#artifacts)\n"
 	)
 
 
-def row(job: Job) -> str:
+def row(job: Job) -> tuple[str, str, str, str]:
 	match job:
 		case Reported(task=task, report=report):
 			return (
-				f"| {task} | {report.result.mark} {report.result} | "
-				f"{cell(', '.join(f'{name}={code(value)}' for name, value in report.parameters))} | "
-				f"{cell(code(report.reproduce))} |"
+				task,
+				f"{report.result.mark} {report.result}",
+				", ".join(f"{name}={code(value)}" for name, value in report.parameters),
+				code(report.reproduce),
 			)
 		case Missing(task=task):
-			return f"| {task} | ⚠️ no report | | the job's log, in the run |"
+			return task, "⚠️ no report", "", "the job's log, in the run"
 		case Unreadable(task=task, reason=reason):
-			return f"| {task} | ⚠️ unreadable report: {cell(reason)} | | the job's log, in the run |"
+			return task, f"⚠️ unreadable report: {reason}", "", "the job's log, in the run"
