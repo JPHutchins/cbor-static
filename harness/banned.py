@@ -19,11 +19,12 @@ from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
 from harness.features import built, fixture_name
 from harness.features import fixture as feature_fixture
-from harness.gate import INFORMATIONAL_TARGET, load
+from harness.gate import load
 from harness.measure import (
 	CRATES,
 	GATE_TARGET,
 	HARNESS,
+	INFORMATIONAL_TARGET,
 	PROFILES,
 	build,
 	elf_label,

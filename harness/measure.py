@@ -6,11 +6,14 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness.backends import BACKENDS
 from harness.backends.backend import ROOT
+from harness.backends.cbor_static import CBOR_STATIC
+from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
 from harness.elf import sizes
 from harness.generate import crate_name, render_crate
 from harness.llvm import rustc
 
 if TYPE_CHECKING:
+	from collections.abc import Mapping
 	from pathlib import Path
 
 	from harness.backends.backend import Backend
@@ -20,6 +23,11 @@ CRATES: Final = HARNESS / "crates"
 PROFILES: Final = ("release", "release-s")
 COUNTS: Final = (1, 2, 4, 8, 16, 32)
 GATE_TARGET: Final = "thumbv7m-none-eabi"
+INFORMATIONAL_TARGET: Final = "thumbv6m-none-eabi"
+SWEPT: Final[Mapping[str, tuple[str, ...]]] = {
+	GATE_TARGET: tuple(BACKENDS),
+	INFORMATIONAL_TARGET: (CBOR_STATIC.name, MINICBOR_HAND_TEXTKEYS.name),
+}
 MANGLING: Final = ("-C", "symbol-mangling-version=v0")
 
 

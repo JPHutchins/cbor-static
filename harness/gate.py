@@ -12,12 +12,22 @@ from harness.backends.serde import MINICBOR_SERDE
 from harness.elf import symbols
 from harness.fit import Fit, fits
 from harness.generate import crate_name
-from harness.measure import GATE_TARGET, HARNESS, PROFILES, Measurement, elf_path, target_dir
+from harness.measure import (
+	GATE_TARGET,
+	HARNESS,
+	INFORMATIONAL_TARGET,
+	PROFILES,
+	SWEPT,
+	Measurement,
+	elf_path,
+	target_dir,
+)
 from harness.model import SHAPES
-from harness.sweep import RESULTS
+from harness.sweep import RESULTS, results_path
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Iterable
+	from pathlib import Path
 
 	from harness.backends.backend import Backend
 
@@ -26,7 +36,6 @@ FIXED_ALLOWANCE: Final = 2048
 OVERHEAD_LIMIT: Final = 0.10
 SERDE_MARGIN: Final = 0.10
 PROFILE_LABELS: Final = {"release": "z", "release-s": "s"}
-INFORMATIONAL_TARGET: Final = "thumbv6m-none-eabi"
 
 
 class Verdict(NamedTuple):
@@ -94,7 +103,7 @@ def main() -> int:
 	return 0 if passed else 1
 
 
-def load() -> list[Measurement]:
+def load(results: Path = RESULTS) -> list[Measurement]:
 	return [
 		Measurement(
 			backend=row["backend"],
@@ -106,7 +115,13 @@ def load() -> list[Measurement]:
 			research=int(row["research"]),
 			rustc=row["rustc"],
 		)
-		for path in sorted(RESULTS.glob("*.csv"))
+		for path in sorted(
+			results_path(target, shape, backend, results)
+			for target, backends in SWEPT.items()
+			for shape in SHAPES
+			for backend in backends
+		)
+		if path.is_file()
 		for row in csv.DictReader(path.read_text().splitlines())
 	]
 
