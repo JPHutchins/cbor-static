@@ -14,6 +14,8 @@ dev = [
     "smp @ git+https://github.com/JPHutchins/smp@4a98574e325a56d8e9b3206c4b49b3d5a764efb6",
     "pytest>=9.2.0",
     "ruff>=0.17.4",
+    "tree-sitter>=0.27.0",
+    "tree-sitter-rust>=0.24.2",
 ]
 
 [build-system]

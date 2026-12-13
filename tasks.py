@@ -196,6 +196,11 @@ diagnostics = seeded(
 	),
 	help="Q16: derive diagnostics under trybuild, whose expected stderr is the pinned stable rustc's",
 )
+lines = Task(
+	f"uv run python -m harness.lines --out {shlex.quote(f'{TARGET_DIR}/lines')}",
+	mutates=True,
+	help="code, comment, doctest, test and Kani lines per crate module, and of the other areas",
+)
 properties = test | usize16 | serde_bare | oneshot | lean_tests
 kani = Task("cargo kani -p cbor-static --features heapless", env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/kani"})
 ci_jobs = (check - unit) | test | build | miri_doc | f32 | diagnostics | kani | flake | stack
