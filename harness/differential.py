@@ -12,7 +12,7 @@ from typing import Final
 from cyclopts import App
 from pydantic import BaseModel, ConfigDict, Field
 
-from harness.backends.backend import SERDE, SERDE_BYTES, flake_input
+from harness.backends.backend import SERDE, SERDE_BYTES, Dependency, Registry, flake_input
 from harness.crosscheck import COUNT, VARIANTS, both
 from harness.feature_rows import HEAPLESS
 from harness.features import dependencies
@@ -28,24 +28,22 @@ COMMON: Final = CONFORMANCE / "tests" / "common" / "differential" / "mod.rs"
 ORACLES: Final = ("ciborium", "minicbor", "serde_json")
 
 
-class Dependency(BaseModel):
+class Spec(BaseModel):
+	"""A registry dependency as a Cargo manifest states it."""
+
 	model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 	version: str
 	default_features: bool = Field(default=True, alias="default-features")
 	features: tuple[str, ...] = ()
 
-	def line(self, crate: str) -> str:
+	def dependency(self, crate: str) -> Dependency:
 		"""
-		>>> Dependency(version="=2.3.1", default_features=False, features=("half",)).line("minicbor")
-		'minicbor = { version = "=2.3.1", default-features = false, features = ["half"] }'
-		>>> Dependency(version="=0.2.2").line("ciborium")
-		'ciborium = { version = "=0.2.2", default-features = true, features = [] }'
+		>>> print(Spec(version="=2.3.1", default_features=False, features=("half",)).dependency("minicbor"))
+		minicbor = { version = "=2.3.1", default-features = false, features = ["half"] }
+		>>> print(Spec(version="=0.2.2").dependency("ciborium"))
+		ciborium = { version = "=0.2.2", default-features = true }
 		"""
-		features = ", ".join(f'"{feature}"' for feature in self.features)
-		return (
-			f'{crate} = {{ version = "{self.version}", '
-			f"default-features = {str(self.default_features).lower()}, features = [{features}] }}"
-		)
+		return Dependency(crate, Registry(self.version), self.features, self.default_features)
 
 
 class Manifest(BaseModel):
@@ -55,9 +53,9 @@ class Manifest(BaseModel):
 	def dependency(self, crate: str) -> Dependency:
 		match self.dev_dependencies[crate]:
 			case str(version):
-				return Dependency(version=version)
+				return Spec(version=version).dependency(crate)
 			case spec:
-				return Dependency.model_validate(spec)
+				return Spec.model_validate(spec).dependency(crate)
 
 
 class Package(BaseModel):
@@ -149,12 +147,15 @@ def files() -> dict[str, str]:
 			"Cargo.toml",
 			name="differential",
 			dependencies="\n".join(
-				(
-					dependencies((HEAPLESS, "alloc", "serde", "std")),
-					SERDE,
-					SERDE_BYTES,
-					"\n[dev-dependencies]",
-					*(manifest.dependency(crate).line(crate) for crate in ORACLES),
+				map(
+					str,
+					(
+						dependencies((HEAPLESS, "alloc", "serde", "std")),
+						SERDE,
+						SERDE_BYTES,
+						"\n[dev-dependencies]",
+						*map(manifest.dependency, ORACLES),
+					),
 				)
 			),
 		),

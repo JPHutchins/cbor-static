@@ -2,8 +2,10 @@
 
 import os
 from enum import Enum
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Final, NamedTuple
+
+lazy import tomlkit
 
 from harness.model import EnumDef, Field, FieldKind, KeyForm, Message
 from harness.templates import render
@@ -14,21 +16,65 @@ if TYPE_CHECKING:
 ROOT: Final = Path(__file__).resolve().parents[2]
 
 
-def pinned(crate: str, version: str, features: tuple[str, ...] = ()) -> str:
-	"""A dependency on exactly `version` of `crate`, with only `features`.
+class Registry(NamedTuple):
+	version: str
 
-	>>> pinned("serde_bytes", "0.11.19", ("alloc",))
-	'serde_bytes = { version = "=0.11.19", default-features = false, features = ["alloc"] }'
+
+class Local(NamedTuple):
+	path: PurePath
+
+
+class Dependency(NamedTuple):
+	"""A crate's line in a generated `[dependencies]` table; TOML itself writes each value, quoting and
+	escaping included.
 	"""
-	return f'{crate} = {{ version = "={version}", default-features = false, features = [{", ".join(f'"{feature}"' for feature in features)}] }}'
+
+	crate: str
+	source: Registry | Local
+	features: tuple[str, ...] = ()
+	default_features: bool = False
+
+	def __str__(self) -> str:
+		r"""
+		>>> print(Dependency("c", Local(Path("/x/c"))))
+		c = { path = "/x/c", default-features = false }
+		>>> print(Dependency("c", Registry("=1.2.3"), ("a",)))
+		c = { version = "=1.2.3", default-features = false, features = ["a"] }
+		>>> print(Dependency("c", Registry("1"), ("a", "b"), default_features=True))
+		c = { version = "1", default-features = true, features = ["a", "b"] }
+		>>> from pathlib import PureWindowsPath
+		>>> windows = Dependency("c", Local(PureWindowsPath('C:\\x\\"q"')))
+		>>> print(windows)
+		c = { path = "C:\\x\\\"q\"", default-features = false }
+		>>> import tomllib
+		>>> tomllib.loads(str(windows))["c"]["path"]
+		'C:\\x\\"q"'
+		"""
+		return f"{self.crate} = {{ {', '.join(f'{key} = {tomlkit.item(value).as_string()}' for key, value in self.fields)} }}"
+
+	@property
+	def fields(self) -> tuple[tuple[str, str | bool | list[str]], ...]:
+		return (
+			self.located,
+			("default-features", self.default_features),
+			*((("features", list(self.features)),) if self.features else ()),
+		)
+
+	@property
+	def located(self) -> tuple[str, str]:
+		match self.source:
+			case Registry(version=version):
+				return "version", version
+			case Local(path=path):
+				return "path", str(path)
 
 
-def serde_dependency(*features: str) -> str:
-	return pinned("serde", "1.0.230", ("derive", *features))
+def serde_dependency(*features: str) -> Dependency:
+	return Dependency("serde", Registry("=1.0.230"), ("derive", *features))
 
 
-def serde_bytes_dependency(*features: str) -> str:
-	return pinned("serde_bytes", "0.11.19", features)
+def serde_bytes_dependency(*features: str) -> Dependency:
+	return Dependency("serde_bytes", Registry("=0.11.19"), features)
 
 
 SERDE: Final = serde_dependency()
@@ -91,16 +137,6 @@ def flake_input(variable: str) -> Path:
 
 def no_impls(_msg: Message) -> str:
 	return ""
-
-
-def path_dependency(name: str, path: Path, features: tuple[str, ...] = ()) -> str:
-	"""
-	>>> path_dependency("minicbor", Path("/x/minicbor"))
-	'minicbor = { path = "/x/minicbor", default-features = false }'
-	>>> print(path_dependency("cbor-static", Path("/x/cbor-static"), ("heapless", "nightly")))
-	cbor-static = { path = "/x/cbor-static", default-features = false, features = ['heapless', 'nightly'] }
-	"""
-	return f'{name} = {{ path = "{path}", default-features = false{f", features = {list(features)}" if features else ""} }}'
 
 
 class Errors(Enum):

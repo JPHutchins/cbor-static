@@ -235,10 +235,13 @@ def fixture_files() -> dict[str, str]:
 			"Cargo.toml",
 			name="fuzz-fixtures",
 			dependencies="\n".join(
-				(
-					dependencies((HEAPLESS, "alloc", "serde", "std")),
-					serde_dependency("std"),
-					serde_bytes_dependency("std"),
+				map(
+					str,
+					(
+						dependencies((HEAPLESS, "alloc", "serde", "std")),
+						serde_dependency("std"),
+						serde_bytes_dependency("std"),
+					),
 				)
 			),
 		),

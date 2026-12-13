@@ -6,8 +6,8 @@ import sys
 from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from harness.backends.backend import ROOT, path_dependency, serde_bytes_dependency, serde_dependency
-from harness.backends.cbor_static import VARIANTS
+from harness.backends.backend import serde_bytes_dependency, serde_dependency
+from harness.backends.cbor_static import VARIANTS, dependency
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import ALLOC, BY_TEMPLATE, FEATURES
 from harness.features import fixture, fixture_name
@@ -171,7 +171,7 @@ def tokens() -> Path:
 				"Cargo.toml": render(
 					"Cargo.toml",
 					name=TOKENS,
-					dependencies=path_dependency("cbor-static", ROOT / "cbor-static"),
+					dependencies=dependency(),
 				),
 				"src/main.rs": render("tokens.rs"),
 			},
@@ -207,11 +207,7 @@ def serde_allocating(profile: str = "release") -> Path:
 		SERDE_ALLOCATING,
 		"serde_allocating.rs",
 		"\n".join(
-			(
-				path_dependency("cbor-static", ROOT / "cbor-static", ("serde", ALLOC)),
-				serde_dependency(ALLOC),
-				serde_bytes_dependency(ALLOC),
-			)
+			map(str, (dependency("serde", ALLOC), serde_dependency(ALLOC), serde_bytes_dependency(ALLOC)))
 		),
 		profile,
 	)
@@ -244,7 +240,7 @@ def allocating() -> Path:
 				"Cargo.toml": render(
 					"Cargo.toml",
 					name=ALLOCATING,
-					dependencies=path_dependency("cbor-static", ROOT / "cbor-static", (ALLOC,)),
+					dependencies=dependency(ALLOC),
 				),
 				"src/main.rs": render("allocating.rs", allocator=render("allocator.rs")),
 			},

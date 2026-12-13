@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 from typing import Final, NamedTuple
 
-from harness.backends.backend import ROOT, path_dependency
-from harness.backends.cbor_static import CBOR_STATIC, roundtrip
+from harness.backends.backend import ROOT, Dependency, Local
+from harness.backends.cbor_static import CBOR_STATIC, dependency, roundtrip
 from harness.elf import sizes
 from harness.gate import PROFILE_LABELS
 from harness.measure import CRATES, GATE_TARGET, HARNESS, PROFILES, build, elf_path, write_crate
@@ -108,11 +108,13 @@ def flash(fixture: Fixture, profile: str) -> int:
 					name=fixture.name,
 					dependencies="\n".join(
 						(
-							path_dependency("cbor-static", ROOT / "cbor-static"),
+							dependency(),
 							*(
 								(
-									path_dependency(
-										"cbor-static-conformance", ROOT / "cbor-static-conformance"
+									str(
+										Dependency(
+											"cbor-static-conformance", Local(ROOT / "cbor-static-conformance")
+										)
 									),
 								)
 								if fixture.conformance

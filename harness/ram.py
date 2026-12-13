@@ -4,8 +4,8 @@ import struct
 import sys
 from typing import Final
 
-from harness.backends.backend import ROOT, path_dependency
-from harness.backends.cbor_static import CBOR_STATIC
+from harness.backends.backend import ROOT
+from harness.backends.cbor_static import CBOR_STATIC, dependency
 from harness.elf import symbol_bytes, symbols
 from harness.generate import messages, render_message
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, write_crate
@@ -19,9 +19,7 @@ def main() -> int:
 	crate = write_crate(
 		CRATES / "ram",
 		{
-			"Cargo.toml": render(
-				"Cargo.toml", name="ram", dependencies=path_dependency("cbor-static", ROOT / "cbor-static")
-			),
+			"Cargo.toml": render("Cargo.toml", name="ram", dependencies=dependency()),
 			"src/main.rs": render(
 				"ram.rs",
 				items="\n".join(render_message(CBOR_STATIC, m) for m in generated),

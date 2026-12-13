@@ -3,22 +3,19 @@
 from typing import Final
 
 from harness.backends.backend import (
-	ROOT,
 	SERDE,
 	SERDE_BYTES,
 	Backend,
 	no_impls,
-	path_dependency,
 	roundtrip_fn,
 	serde_map_field_attrs,
 )
+from harness.backends.cbor_static import dependency
 from harness.backends.serde import DERIVE, enum_def
 
 CBOR_STATIC_SERDE: Final = Backend(
 	name="cbor-static-serde",
-	dependencies=lambda: "\n".join(
-		(path_dependency("cbor-static", ROOT / "cbor-static", ("serde",)), SERDE, SERDE_BYTES)
-	),
+	dependencies=lambda: "\n".join(map(str, (dependency("serde"), SERDE, SERDE_BYTES))),
 	prelude="",
 	struct_attrs=DERIVE,
 	field_attrs=serde_map_field_attrs,

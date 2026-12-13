@@ -5,8 +5,8 @@ links no float, tag, bignum or string handlers while a positive control links th
 import sys
 from typing import TYPE_CHECKING, Final
 
-from harness.backends.backend import ROOT, path_dependency
-from harness.backends.cbor_static import CBOR_STATIC
+from harness.backends.backend import ROOT
+from harness.backends.cbor_static import CBOR_STATIC, dependency
 from harness.elf import symbols
 from harness.gate import load
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, measured_elf, write_crate
@@ -83,7 +83,7 @@ def fixture(name: str, target: str = GATE_TARGET) -> Path:
 			"Cargo.toml": render(
 				"Cargo.toml",
 				name=f"fixture-{name}",
-				dependencies=path_dependency("cbor-static", ROOT / "cbor-static"),
+				dependencies=dependency(),
 			),
 			"src/main.rs": render("fixture.rs", fields=FIXTURES[name]),
 		},

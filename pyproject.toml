@@ -16,6 +16,7 @@ dev = [
     "ruff>=0.17.4",
     "tree-sitter>=0.27.0",
     "tree-sitter-rust>=0.24.2",
+    "tomlkit>=0.15.3",
 ]
 
 [build-system]
