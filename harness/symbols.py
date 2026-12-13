@@ -13,6 +13,7 @@ from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, measu
 from harness.templates import render
 
 if TYPE_CHECKING:
+	from collections.abc import Sequence
 	from pathlib import Path
 
 MACHINERY: Final = (
@@ -63,7 +64,26 @@ def fixtures() -> int:
 		scalars, (*OPTIONAL_KINDS, "enc_str", "dec_str", "enc_bytes", "dec_bytes", "core::fmt")
 	)
 	absent = sorted(set(OPTIONAL_KINDS) - set(matched(numbers, OPTIONAL_KINDS)))
-	table = "\n".join(
+	text = fixtures_table(forbidden, absent)
+	(HARNESS / "fixtures.md").write_text(text + "\n")
+	print(text)
+	return 1 if forbidden or absent else 0
+
+
+def fixtures_table(forbidden: Sequence[str], absent: Sequence[str]) -> str:
+	"""
+	>>> print(fixtures_table((), ()))
+	| fixture | check | result |
+	|---|---|---|
+	| scalars-only | no float, tag, bignum, str/bytes or core::fmt symbols | none ✅ |
+	| numbers (positive control) | every float, tag and bignum handler linked | all ✅ |
+	>>> print(fixtures_table(("enc_str", "core::fmt"), ["dec_half"]))
+	| fixture | check | result |
+	|---|---|---|
+	| scalars-only | no float, tag, bignum, str/bytes or core::fmt symbols | enc_str, core::fmt |
+	| numbers (positive control) | every float, tag and bignum handler linked | dec_half |
+	"""
+	return "\n".join(
 		(
 			"| fixture | check | result |",
 			"|---|---|---|",
@@ -71,9 +91,6 @@ def fixtures() -> int:
 			f"| numbers (positive control) | every float, tag and bignum handler linked | {', '.join(absent) or 'all ✅'} |",
 		)
 	)
-	(HARNESS / "fixtures.md").write_text(table + "\n")
-	print(table)
-	return 1 if forbidden or absent else 0
 
 
 def fixture(name: str, target: str = GATE_TARGET) -> Path:

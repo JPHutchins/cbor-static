@@ -2,7 +2,7 @@
 
 import struct
 import sys
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC, dependency
@@ -10,6 +10,9 @@ from harness.elf import symbol_bytes, symbols
 from harness.generate import messages, render_message
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, write_crate
 from harness.templates import render
+
+if TYPE_CHECKING:
+	from collections.abc import Iterable
 
 COLUMNS: Final = ("MAX_DEPTH", "stack (B)", "Encoder (B)", "Decoder (B)")
 
@@ -33,19 +36,27 @@ def main() -> int:
 	sizes = struct.iter_unpack(
 		"<4I", symbol_bytes(elf, next(s for s in symbols(ROOT, elf) if s.name == "SIZES"))
 	)
-	table = "\n".join(
+	text = table(zip((m.name for m in generated), sizes, strict=True))
+	(HARNESS / "ram.md").write_text(text + "\n")
+	print(text)
+	return 0
+
+
+def table(rows: Iterable[tuple[str, tuple[int, ...]]]) -> str:
+	"""
+	>>> print(table((("Rich0", (3, 1024, 52, 60)), ("Rich1", (1, 8, 20, 2000)))))
+	| rich type (thumbv7m-none-eabi) | MAX_DEPTH | stack (B) | Encoder (B) | Decoder (B) |
+	|---|---:|---:|---:|---:|
+	| Rich0 | 3 | 1,024 | 52 | 60 |
+	| Rich1 | 1 | 8 | 20 | 2,000 |
+	"""
+	return "\n".join(
 		(
 			f"| rich type ({GATE_TARGET}) | {' | '.join(COLUMNS)} |",
 			"|---|" + "---:|" * len(COLUMNS),
-			*(
-				f"| {m.name} | {' | '.join(f'{n:,}' for n in row_sizes)} |"
-				for m, row_sizes in zip(generated, sizes, strict=True)
-			),
+			*(f"| {name} | {' | '.join(f'{n:,}' for n in row_sizes)} |" for name, row_sizes in rows),
 		)
 	)
-	(HARNESS / "ram.md").write_text(table + "\n")
-	print(table)
-	return 0
 
 
 def row(name: str, lifetime: str) -> str:

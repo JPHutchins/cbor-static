@@ -47,7 +47,7 @@ from harness.unused import (
 )
 
 if TYPE_CHECKING:
-	from collections.abc import Callable, Mapping
+	from collections.abc import Callable, Mapping, Sequence
 	from pathlib import Path
 
 	from harness.backends.backend import Backend
@@ -153,6 +153,79 @@ RULES: Final = {
 }
 
 
+class Checked(NamedTuple):
+	"""What a rule found in the ELFs it read, and in its controls and the firmwares it exempts or
+	tolerates.
+	"""
+
+	what: str
+	read: int
+	linked: Sequence[str]
+	blind: Sequence[str]
+	inlined: Sequence[str]
+	controls: Mapping[str, Sequence[str]]
+	tolerated: Mapping[str, tuple[frozenset[str], Sequence[str]]]
+	exempt: Mapping[str, Sequence[str]]
+
+	def table(self) -> str:
+		"""
+		>>> print(Checked("x", 9, (), (), (), {"c": ["p"]}, {"t": (frozenset({"p"}), ["p"])}, {"e": [ALLOC_ERROR_PANIC]}).table())
+		| check | result |
+		|---|---|
+		| x in the 9 ELFs above | none ✅ |
+		| engine machinery found in each (reader control) | all ✅ |
+		| the slice calls' own code found in each of theirs (reader control) | all ✅ |
+		| x in the control c | p |
+		| x in t, which must link exactly `p` | p |
+		| x in exempt e, which must link `core::panicking::panic_nounwind_fmt`, where `handle_alloc_error` ends | core::panicking::panic_nounwind_fmt |
+		>>> print(Checked("x", 9, ["a: p"], ["b"], ["c", "d"], {"c": []}, {"t": (frozenset({"p", "q"}), ["p"])}, {"e": []}).table())
+		| check | result |
+		|---|---|
+		| x in the 9 ELFs above | a: p |
+		| engine machinery found in each (reader control) | missing in b |
+		| the slice calls' own code found in each of theirs (reader control) | no direct-path code out of line (inlining change?) in c, d |
+		| x in the control c | none ❌ |
+		| x in t, which must link exactly `p`, `q` | missing ❌ |
+		| x in exempt e, which must link `core::panicking::panic_nounwind_fmt`, where `handle_alloc_error` ends | missing ❌ |
+		"""
+		return "\n".join(
+			(
+				"| check | result |",
+				"|---|---|",
+				f"| {self.what} in the {self.read} ELFs above | {', '.join(self.linked) or 'none ✅'} |",
+				f"| engine machinery found in each (reader control) | {'missing in ' + ', '.join(self.blind) if self.blind else 'all ✅'} |",
+				f"| the slice calls' own code found in each of theirs (reader control) | {'no direct-path code out of line (inlining change?) in ' + ', '.join(self.inlined) if self.inlined else 'all ✅'} |",
+				*(
+					f"| {self.what} in the control {name} | {', '.join(found) or 'none ❌'} |"
+					for name, found in self.controls.items()
+				),
+				*(
+					f"| {self.what} in {label}, which must link exactly `{'`, `'.join(sorted(required))}` | "
+					f"{', '.join(found) if required <= set(found) else 'missing ❌'} |"
+					for label, (required, found) in self.tolerated.items()
+				),
+				*(
+					f"| {self.what} in exempt {name}, which must link `{ALLOC_ERROR_PANIC}`, where "
+					f"`handle_alloc_error` ends | {', '.join(found) if ALLOC_ERROR_PANIC in found else 'missing ❌'} |"
+					for name, found in self.exempt.items()
+				),
+			)
+		)
+
+
+def counted(groups: Mapping[str, int]) -> str:
+	"""
+	>>> print(counted({"gate": 72, "x (when built)": 0}))
+	| ELFs | count |
+	|---|---:|
+	| gate | 72 |
+	| x (when built) | 0 |
+	"""
+	return "\n".join(
+		("| ELFs | count |", "|---|---:|", *(f"| {group} | {count} |" for group, count in groups.items()))
+	)
+
+
 def main(rule: Rule) -> int:
 	swept = serde_sweep(rule.targets)
 	groups = {
@@ -229,29 +302,9 @@ def main(rule: Rule) -> int:
 		(
 			f"## {rule.requirement}, {rule.what}: {'PASS' if passed else 'FAIL'}",
 			"",
-			"| ELFs | count |",
-			"|---|---:|",
-			*(f"| {group} | {len(elfs)} |" for group, elfs in groups.items()),
+			counted({group: len(elfs) for group, elfs in groups.items()}),
 			"",
-			"| check | result |",
-			"|---|---|",
-			f"| {rule.what} in the {len(read)} ELFs above | {', '.join(linked) or 'none ✅'} |",
-			f"| engine machinery found in each (reader control) | {'missing in ' + ', '.join(blind) if blind else 'all ✅'} |",
-			f"| the slice calls' own code found in each of theirs (reader control) | {'no direct-path code out of line (inlining change?) in ' + ', '.join(inlined) if inlined else 'all ✅'} |",
-			*(
-				f"| {rule.what} in the control {name} | {', '.join(found) or 'none ❌'} |"
-				for name, found in controls.items()
-			),
-			*(
-				f"| {rule.what} in {label}, which must link exactly `{'`, `'.join(sorted(required))}` | "
-				f"{', '.join(found) if required <= set(found) else 'missing ❌'} |"
-				for label, (required, found) in tolerated.items()
-			),
-			*(
-				f"| {rule.what} in exempt {name}, which must link `{ALLOC_ERROR_PANIC}`, where "
-				f"`handle_alloc_error` ends | {', '.join(found) if ALLOC_ERROR_PANIC in found else 'missing ❌'} |"
-				for name, found in exempt.items()
-			),
+			Checked(rule.what, len(read), linked, blind, inlined, controls, tolerated, exempt).table(),
 		)
 	)
 	(HARNESS / f"{rule.report}.md").write_text(text + "\n")

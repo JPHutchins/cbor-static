@@ -74,6 +74,17 @@ class Unused(NamedTuple):
 		return bool(self.gate_elfs) and not any(found.leaked or found.unlinked for found in self.found)
 
 	def table(self) -> str:
+		"""
+		>>> from pathlib import Path
+		>>> x = Anchored("x handlers", frozenset({"a", "b"}), "the x control", Path, " or the y firmware")
+		>>> print(Unused(72, (Found(x, (), ()), Found(x._replace(absent_where=""), ("release/n1: a",), ("b",)))).table())
+		| check | result |
+		|---|---|
+		| 2 x handlers in the 72 gate ELFs or the y firmware | none ✅ |
+		| the same in the x control | all 2 ✅ |
+		| 2 x handlers in the 72 gate ELFs | release/n1: a |
+		| the same in the x control | missing b |
+		"""
 		return "\n".join(
 			(
 				"| check | result |",

@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 	from pathlib import Path
 
 	from harness.backends.backend import Backend
+	from harness.elf import Symbol
 
 MARGINAL_REDUCTION: Final = 0.30
 FIXED_ALLOWANCE: Final = 2048
@@ -166,27 +167,39 @@ def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tu
 
 
 def breakdown(backends: tuple[Backend, ...]) -> str:
+	return breakdown_table(
+		(backend.name, symbol)
+		for backend in backends
+		for symbol in sorted(
+			symbols(
+				ROOT,
+				elf_path(
+					target_dir(backend.name, "flat", GATE_TARGET),
+					GATE_TARGET,
+					"release",
+					crate_name("flat", backend, 1),
+				),
+			),
+			key=lambda s: s.size,
+			reverse=True,
+		)[:12]
+	)
+
+
+def breakdown_table(rows: Iterable[tuple[str, Symbol]]) -> str:
+	"""
+	>>> from harness.elf import Symbol
+	>>> print(breakdown_table((("a", Symbol("f" * 89 + "gh", 0, 1234)), ("b", Symbol("g", 0, 5)))))
+	| backend | symbol | bytes |
+	|---|---|---:|
+	| a | `fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffg` | 1,234 |
+	| b | `g` | 5 |
+	"""
 	return "\n".join(
 		(
 			"| backend | symbol | bytes |",
 			"|---|---|---:|",
-			*(
-				f"| {backend.name} | `{symbol.name[:90]}` | {symbol.size:,} |"
-				for backend in backends
-				for symbol in sorted(
-					symbols(
-						ROOT,
-						elf_path(
-							target_dir(backend.name, "flat", GATE_TARGET),
-							GATE_TARGET,
-							"release",
-							crate_name("flat", backend, 1),
-						),
-					),
-					key=lambda s: s.size,
-					reverse=True,
-				)[:12]
-			),
+			*(f"| {backend} | `{symbol.name[:90]}` | {symbol.size:,} |" for backend, symbol in rows),
 		)
 	)
 
@@ -224,6 +237,14 @@ def serde_verdicts(found: list[Fit]) -> tuple[SlopeVerdict | str, ...]:
 
 
 def slope_table(results: tuple[SlopeVerdict | str, ...]) -> str:
+	"""
+	>>> print(slope_table((SlopeVerdict("flat", "release", 1100.0, 1000.0), SlopeVerdict("rich", "release-s", 1101.4, 1000.0), "missing a or b for flat/release")))
+	| shape | opt | marginal: cbor-static-serde / minicbor-serde | margin (need ≤ +10%) | pass |
+	|---|---|---:|---:|---|
+	| flat | z | 1,100 / 1,000 | +10.0% | ✅ |
+	| rich | s | 1,101 / 1,000 | +10.1% | ❌ |
+	| missing a or b for flat/release | | | | ❌ |
+	"""
 	return "\n".join(
 		(
 			f"| shape | opt | marginal: {CBOR_STATIC_SERDE.name} / {MINICBOR_SERDE.name} | margin (need ≤ {SERDE_MARGIN:+.0%}) | pass |",
@@ -239,6 +260,14 @@ def slope_table(results: tuple[SlopeVerdict | str, ...]) -> str:
 
 
 def fit_table(found: list[Fit], target: str) -> str:
+	"""
+	>>> print(fit_table([Fit("b", "rich", "t", "release", 2112.4, 281.6, 10898), Fit("a", "rich", "t", "release", 1000.0, 200.0, 7400), Fit("a", "flat", "t", "release-s", 1.0, 2.0, 65), Fit("a", "flat", "u", "release", 9.0, 9.0, 9)], "t"))
+	| shape | opt | backend | fixed (B) | marginal (B/type) | flash @ N=32 (B) |
+	|---|---|---|---:|---:|---:|
+	| flat | s | a | 1 | 2 | 65 |
+	| rich | z | a | 1,000 | 200 | 7,400 |
+	| rich | z | b | 2,112 | 282 | 10,898 |
+	"""
 	rows = sorted((f for f in found if f.target == target), key=lambda f: (f.shape, f.profile, f.per_type))
 	return "\n".join(
 		(
@@ -253,6 +282,14 @@ def fit_table(found: list[Fit], target: str) -> str:
 
 
 def verdict_table(results: tuple[Verdict | str, ...]) -> str:
+	"""
+	>>> print(verdict_table((Verdict("rich", "release", 700.0, 1000.0, 9000.0, 7000.0), Verdict("flat", "release-s", 701.0, 1000.0, 9000.5, 6900.0), "missing a or b for flat/release")))
+	| shape | opt | marginal: cbor-static / baseline | reduction (need ≥ 30%) | fixed: cbor-static / baseline + 2,048 | pass |
+	|---|---|---:|---:|---:|---|
+	| rich | z | 700 / 1,000 | 30.0% | 9,000 / 9,048 | ✅ |
+	| flat | s | 701 / 1,000 | 29.9% | 9,000 / 8,948 | ❌ |
+	| missing a or b for flat/release | | | | | ❌ |
+	"""
 	return "\n".join(
 		(
 			f"| shape | opt | marginal: cbor-static / baseline | reduction (need ≥ {MARGINAL_REDUCTION:.0%}) | fixed: cbor-static / baseline + {FIXED_ALLOWANCE:,} | pass |",
@@ -269,6 +306,13 @@ def verdict_table(results: tuple[Verdict | str, ...]) -> str:
 
 
 def comparison(found: list[Fit], backend: str, against: str, label: str) -> str:
+	"""Each shape and opt level both backends were fitted at.
+
+	>>> print(comparison([Fit("a", "flat", GATE_TARGET, "release", 2100.0, 220.0, 0), Fit("b", "flat", GATE_TARGET, "release", 2000.0, 200.0, 0), Fit("a", "rich", GATE_TARGET, "release", 1.0, 1.0, 0)], "a", "b", "a vs b"))
+	| shape | opt | a vs b: marginal | a vs b: fixed (B) |
+	|---|---|---:|---:|
+	| flat | z | +10.0% | +100 |
+	"""
 	return "\n".join(
 		(
 			f"| shape | opt | {label}: marginal | {label}: fixed (B) |",
@@ -284,6 +328,16 @@ def comparison(found: list[Fit], backend: str, against: str, label: str) -> str:
 
 
 def small_n(rows: list[Measurement], measure: Callable[[Measurement], int]) -> str:
+	"""
+	>>> rows = [Measurement(b, "flat", GATE_TARGET, "release", n, f, 0, "r") for b, n, f in ((CBOR_STATIC.name, 1, 7604), (CBOR_STATIC.name, 2, 8154), (MINICBOR_HAND_TEXTKEYS.name, 1, 6075), (MINICBOR_HAND_TEXTKEYS.name, 2, 8723), (CBOR_STATIC.name, 4, 1))]
+	>>> print(small_n(rows, lambda m: m.flash))
+	| shape | opt | N=1: cbor-static / baseline | N=2: cbor-static / baseline | first measured N where cbor-static is smaller |
+	|---|---|---:|---:|---:|
+	| flat | z | 7,604 / 6,075 | 8,154 / 8,723 | 2 |
+	| flat | s | missing | missing | none |
+	| rich | z | missing | missing | none |
+	| rich | s | missing | missing | none |
+	"""
 	return "\n".join(
 		(
 			"| shape | opt | N=1: cbor-static / baseline | N=2: cbor-static / baseline | first measured N where cbor-static is smaller |",

@@ -190,6 +190,15 @@ def change(point: Point, old: int | None, new: int | None) -> str:
 
 
 def table(rows: list[Measurement]) -> str:
+	r"""
+	>>> from harness.measure import Measurement
+	>>> measured = [Measurement(GATED[0], "flat", GATE_TARGET, "release", n, f, 0, "r") for n, f in ((1, 1682), (2, 1964), (4, 2528))]
+	>>> print(*table(measured).splitlines()[:4], sep="\n")
+	| form | shape | opt | N=1 | N=2 | N=4 | N=8 | N=16 | N=32 | fixed + per type (fit, not gated) |
+	|---|---|---|---:|---:|---:|---:|---:|---:|---|
+	| cbor-static-intkeys-slice | flat | z | 1,682 | 1,964 | 2,528 | missing | missing | missing | 1,400 + 282 |
+	| cbor-static-intkeys-slice | flat | s | missing | missing | missing | missing | missing | missing | missing |
+	"""
 	found = fits([m for m in rows if m.backend in GATED], lambda m: m.flash)
 	return "\n".join(
 		(

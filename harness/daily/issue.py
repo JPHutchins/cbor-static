@@ -139,6 +139,17 @@ def verdict(jobs: tuple[Job, ...], run: Run) -> Verdict:
 	Clean()
 	>>> verdict((), RUN).title
 	'Daily run failed on main: no jobs ran (0123456)'
+	>>> print(verdict((), RUN).body)
+	Daily run [42](https://github.com/o/r/actions/runs/42) on `main` at [`0123456`](https://github.com/o/r/commit/0123456789abcdef) failed. The next clean run on the default branch closes this issue.
+	<BLANKLINE>
+	Fix it with a named regression test built from the failing input below, not from the seed: a seed reproduces only while the generators draw in the same order.
+	<BLANKLINE>
+	| job | result | parameters | reproduce |
+	|---|---|---|---|
+	<BLANKLINE>
+	<BLANKLINE>
+	Artifacts: [the run's artifacts](https://github.com/o/r/actions/runs/42#artifacts)
+	<BLANKLINE>
 	>>> failing = verdict(
 	...     (PASSED, Reported("daily_x", SAMPLE), Missing("daily_y"), Unreadable("daily_z", "2 reports")), RUN
 	... )
@@ -198,6 +209,8 @@ def summary(verdict: Verdict, label: str) -> str:
 	<BLANKLINE>
 	Rolling issue: [the `rolling` issues](https://github.com/o/r/issues?q=is%3Aissue+label%3A%22rolling%22)
 	<BLANKLINE>
+	>>> print(summary(Failing((Reported("daily_x", SAMPLE._replace(parameters=())),), Run("https://github.com/o/r", "42", "0123456", "main")), "rolling").splitlines()[4])
+	| daily_x | ❌ failed |  | `nix develop -c camas properties --SEED=7` |
 	"""
 	match verdict:
 		case Clean():
