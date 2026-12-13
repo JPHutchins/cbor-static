@@ -14,6 +14,7 @@ from harness.workspace import (
 	ROOT,
 	TARGET_DIR,
 	TOOLCHAIN,
+	Build,
 )
 
 NIGHTLY = ROOT / TOOLCHAIN["nightly"]["DIR"]
@@ -93,7 +94,11 @@ def fuzzing(fuzzed: Built) -> Parallel:
 
 
 DEFAULT: Final = Built(CARGO_FUZZ, FUZZ_TARGET_DIR, FUZZ_TARGETS)
-LEAN: Final = Built(f"{CARGO_FUZZ} --features lean-errors", f"{TARGET_DIR}/fuzz-lean", LEAN_FUZZ_TARGETS)
+LEAN: Final = Built(
+	f"{CARGO_FUZZ} --features {' '.join(sorted(Build.LEAN.opt_in))}",
+	f"{TARGET_DIR}/fuzz-lean",
+	LEAN_FUZZ_TARGETS,
+)
 
 fixtures = Task("uv run python -m harness.fuzz fixtures", cwd=ROOT, mutates=True)
 fix = Task("uv run ruff check --fix --exit-zero {paths}", paths="tasks.py", mutates=True) + Task(

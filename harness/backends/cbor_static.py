@@ -2,13 +2,13 @@
 forms, streamed and through the slice calls, and those calls built with lean-errors (informational).
 """
 
-from functools import partial
 from itertools import combinations, islice, permutations
 from typing import TYPE_CHECKING, Final
 
 from harness.backends.backend import ROOT, Backend, no_impls, path_dependency
 from harness.model import EnumDef, Field, FieldKind, KeyForm, Message
 from harness.templates import render
+lazy from harness.workspace import Build
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Iterable
@@ -205,7 +205,7 @@ def lean(form: Backend) -> Backend:
 	"""
 	return form._replace(
 		name=f"{form.name}-lean",
-		dependencies=partial(dependency, "lean-errors"),
+		dependencies=lambda: dependency(*sorted(Build.LEAN.opt_in)),
 	)
 
 

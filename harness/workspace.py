@@ -29,8 +29,56 @@ from harness.manifests import FuzzManifest
 ROOT: Final = Path(__file__).parent.parent
 FEATURES: Final = frozenset(tomllib.loads((ROOT / "cbor-static" / "Cargo.toml").read_text())["features"])
 RUSTS: Final = {"stable": ".", "nightly": "nightly"}
-OPT_IN: Final = frozenset({"lean-errors"})
-ENABLED: Final = {rust: FEATURES - OPT_IN - (RUSTS.keys() - {rust}) for rust in RUSTS}
+
+
+class Build(StrEnum):
+	"""cbor-static as every other cell builds it, or with the feature lean-errors."""
+
+	DEFAULT = "default"
+	LEAN = "lean"
+
+	@property
+	def opt_in(self) -> frozenset[str]:
+		"""The opt-in features only this build turns on.
+
+		>>> sorted(Build.DEFAULT.opt_in), sorted(Build.LEAN.opt_in)
+		([], ['lean-errors'])
+		"""
+		match self:
+			case Build.DEFAULT:
+				return frozenset()
+			case Build.LEAN:
+				return frozenset({"lean-errors"})
+
+	@property
+	def suffix(self) -> str:
+		"""What the build adds to the name of a fuzz task, the daily task that runs it, and its job.
+
+		>>> Build.DEFAULT.suffix, Build.LEAN.suffix
+		('', '_lean')
+		"""
+		match self:
+			case Build.DEFAULT:
+				return ""
+			case Build.LEAN:
+				return "_lean"
+
+
+OPT_IN: Final = frozenset[str]().union(*(build.opt_in for build in Build))
+
+
+def built_with(
+	rust: str, build: Build, manifest: frozenset[str] = FEATURES, opt_in: frozenset[str] = OPT_IN
+) -> frozenset[str]:
+	"""The features a cell builds cbor-static with. A second opt-in feature stays out of the lean cell:
+
+	>>> sorted(built_with("stable", Build.LEAN, frozenset({"std", "nightly", "lean-errors", "definite"}), frozenset({"lean-errors", "definite"})))
+	['lean-errors', 'std']
+	"""
+	return manifest - opt_in - (RUSTS.keys() - {rust}) | build.opt_in
+
+
+ENABLED: Final = {rust: built_with(rust, Build.DEFAULT) for rust in RUSTS}
 
 
 def features(enabled: frozenset[str]) -> str:
@@ -69,23 +117,3 @@ nightly_miri: Final = partial(
 		"MIRIFLAGS": f"-Zmiri-env-forward={PROPTEST_RNG_SEED}",
 	},
 )
-
-
-class Build(StrEnum):
-	"""cbor-static as every other cell builds it, or with the feature lean-errors."""
-
-	DEFAULT = "default"
-	LEAN = "lean"
-
-	@property
-	def suffix(self) -> str:
-		"""What the build adds to the name of a fuzz task, the daily task that runs it, and its job.
-
-		>>> Build.DEFAULT.suffix, Build.LEAN.suffix
-		('', '_lean')
-		"""
-		match self:
-			case Build.DEFAULT:
-				return ""
-			case Build.LEAN:
-				return "_lean"
