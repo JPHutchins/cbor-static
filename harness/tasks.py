@@ -2,10 +2,9 @@
 
 from camas import Claude, Config, Parallel, Task
 
-from harness.backends import BACKENDS
-from harness.backends.cbor_static import CBOR_STATIC, SLICE_FORMS
-from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
+from harness.backends.cbor_static import SLICE_FORMS
 from harness.feature_rows import BY_TEMPLATE
+from harness.measure import GATE_TARGET, INFORMATIONAL_TARGET, SWEPT
 from harness.model import SHAPES
 
 fix = Task("uv run ruff check --fix --exit-zero {paths}", paths=".", mutates=True) + Task(
@@ -21,11 +20,13 @@ all = fix + check
 
 sweep = Parallel(
 	Task("uv run python -m harness.sweep --backend {BACKEND} --shape {SHAPE}"),
-	matrix={"BACKEND": tuple(BACKENDS), "SHAPE": tuple(SHAPES)},
+	matrix={"BACKEND": SWEPT[GATE_TARGET], "SHAPE": tuple(SHAPES)},
 )
 sweep_v6m = Parallel(
-	Task("uv run python -m harness.sweep --backend {BACKEND} --shape {SHAPE} --target thumbv6m-none-eabi"),
-	matrix={"BACKEND": (CBOR_STATIC.name, MINICBOR_HAND_TEXTKEYS.name), "SHAPE": tuple(SHAPES)},
+	Task(
+		f"uv run python -m harness.sweep --backend {{BACKEND}} --shape {{SHAPE}} --target {INFORMATIONAL_TARGET}"
+	),
+	matrix={"BACKEND": SWEPT[INFORMATIONAL_TARGET], "SHAPE": tuple(SHAPES)},
 	help="informational (R-007); D-06 gates thumbv7m only",
 )
 machinery = Task("uv run python -m harness.symbols machinery")

@@ -12,7 +12,6 @@ from harness.workspace import (
 	ENABLED,
 	FUZZ_TARGETS,
 	LEAN_FUZZ_TARGETS,
-	OPT_IN,
 	ROOT,
 	SEED,
 	STABLE_HOST,
@@ -20,6 +19,7 @@ from harness.workspace import (
 	TOOLCHAIN,
 	TOOLCHAINS,
 	Build,
+	built_with,
 	features,
 	nightly_miri,
 	seeded,
@@ -36,7 +36,7 @@ BARE_TOOLCHAINS = tuple(
 )
 MIRI_SHARDS = tuple(str(shard) for shard in range(1, 5))
 MIRI_PACKAGE = f"-p cbor-static --features '{TOOLCHAIN['nightly']['FEATURES']}'"
-LEAN_FEATURES = features(ENABLED["stable"] | OPT_IN)
+LEAN_FEATURES = features(built_with("stable", Build.LEAN))
 
 
 conformance = Project("cbor-static-conformance")
@@ -195,6 +195,11 @@ diagnostics = seeded(
 		env=STABLE_HOST,
 	),
 	help="Q16: derive diagnostics under trybuild, whose expected stderr is the pinned stable rustc's",
+)
+lines = Task(
+	f"uv run python -m harness.lines --out {shlex.quote(f'{TARGET_DIR}/lines')}",
+	mutates=True,
+	help="code, comment, doctest, test and Kani lines per crate module, and of the other areas",
 )
 properties = test | usize16 | serde_bare | oneshot | lean_tests
 kani = Task("cargo kani -p cbor-static --features heapless", env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/kani"})

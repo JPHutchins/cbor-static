@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Annotated, Final, NamedTuple
 
 from cyclopts import App, Parameter
 
-from harness.backends.backend import ROOT, path_dependency
-from harness.backends.cbor_static import CBOR_STATIC, ROUNDTRIP, roundtrip
+from harness.backends.backend import ROOT, Dependency, Registry
+from harness.backends.cbor_static import CBOR_STATIC, ROUNDTRIP, dependency, roundtrip
 from harness.elf import sizes
 from harness.feature_rows import (
 	ALLOC,
@@ -180,9 +180,9 @@ def dependencies(cargo_features: tuple[str, ...]) -> str:
 	"""
 	return "\n".join(
 		(
-			path_dependency("cbor-static", ROOT / "cbor-static", cargo_features),
+			dependency(*cargo_features),
 			*(
-				f'{crate} = {{ version = "{MANIFEST["dependencies"][crate]["version"]}", default-features = false }}'
+				str(Dependency(crate, Registry(MANIFEST["dependencies"][crate]["version"])))
 				for crate in (
 					enabled.removeprefix("dep:")
 					for feature in cargo_features

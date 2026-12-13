@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from harness.backends.backend import Backend, flake_input, path_dependency, roundtrip_fn
+from harness.backends.backend import Backend, Dependency, Local, flake_input, roundtrip_fn
 from harness.model import EnumDef, Field, FieldKind, Message
 from harness.templates import render
 
@@ -92,10 +92,10 @@ def enum_def(enum: EnumDef) -> str:
 
 def minicbor(features: tuple[str, ...] = ()) -> str:
 	"""
-	>>> minicbor(("half",)).endswith("default-features = false, features = ['half'] }")
+	>>> minicbor(("half",)).endswith('default-features = false, features = ["half"] }')
 	True
 	"""
-	return path_dependency("minicbor", flake_input("MINICBOR") / "minicbor", features)
+	return str(Dependency("minicbor", Local(flake_input("MINICBOR") / "minicbor"), features))
 
 
 MINICBOR_HAND_TEXTKEYS: Final = Backend(

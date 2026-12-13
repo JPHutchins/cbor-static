@@ -6,10 +6,11 @@ from harness.backends.backend import (
 	SERDE,
 	SERDE_BYTES,
 	Backend,
+	Dependency,
 	Errors,
+	Local,
 	flake_input,
 	no_impls,
-	path_dependency,
 	roundtrip_fn,
 	serde_map_field_attrs,
 )
@@ -45,11 +46,14 @@ def positional_field_attrs(field: Field, _position: int) -> str:
 MINICBOR_SERDE: Final = Backend(
 	name="minicbor-serde",
 	dependencies=lambda: "\n".join(
-		(
-			MINICBOR_HAND_TEXTKEYS.dependencies(),
-			path_dependency("minicbor-serde", flake_input("MINICBOR") / "minicbor-serde"),
-			SERDE,
-			SERDE_BYTES,
+		map(
+			str,
+			(
+				MINICBOR_HAND_TEXTKEYS.dependencies(),
+				Dependency("minicbor-serde", Local(flake_input("MINICBOR") / "minicbor-serde")),
+				SERDE,
+				SERDE_BYTES,
+			),
 		)
 	),
 	prelude="",
@@ -65,7 +69,14 @@ MINICBOR_SERDE: Final = Backend(
 POSTCARD: Final = Backend(
 	name="postcard",
 	dependencies=lambda: "\n".join(
-		(path_dependency("postcard", flake_input("POSTCARD") / "source" / "postcard"), SERDE, SERDE_BYTES)
+		map(
+			str,
+			(
+				Dependency("postcard", Local(flake_input("POSTCARD") / "source" / "postcard")),
+				SERDE,
+				SERDE_BYTES,
+			),
+		)
 	),
 	prelude="",
 	struct_attrs=DERIVE,

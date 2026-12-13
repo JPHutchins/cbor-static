@@ -1,8 +1,13 @@
+from typing import TYPE_CHECKING
+
 import pytest
 
 from harness.backends.serde import POSTCARD
 from harness.forms import against_postcard, small_n
 from harness.measure import GATE_TARGET, Measurement
+
+if TYPE_CHECKING:
+	from collections.abc import Callable
 
 
 def row(backend: str, count: int, flash: int, profile: str = "release") -> Measurement:
@@ -51,3 +56,24 @@ def test_small_n_reports_a_missing_count() -> None:
 		"| flat | z | array | cbor-static-array | 4,446 | missing | missing |"
 		in small_n([row("cbor-static-array", 1, 4446)]).splitlines()
 	)
+
+
+@pytest.mark.parametrize(
+	("render", "header"),
+	[
+		pytest.param(
+			small_n,
+			("| shape | opt | form | backend | N=1 | N=2 | N=4 |", "|---|---|---|---|---:|---:|---:|"),
+			id="small n",
+		),
+		pytest.param(
+			against_postcard,
+			("| opt | backend | N=1 | N=2 | N=4 |", "|---|---|---:|---:|---:|"),
+			id="against postcard",
+		),
+	],
+)
+def test_a_table_opens_with_its_header_and_alignment(
+	render: Callable[[list[Measurement]], str], header: tuple[str, str]
+) -> None:
+	assert tuple(render([]).splitlines()[:2]) == header

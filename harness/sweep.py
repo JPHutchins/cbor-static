@@ -55,8 +55,8 @@ def main(
 	return 0
 
 
-def results_path(target: str, shape: str, backend: str) -> Path:
-	return RESULTS / f"{target}-{shape}-{backend}.csv"
+def results_path(target: str, shape: str, backend: str, results: Path = RESULTS) -> Path:
+	return results / f"{target}-{shape}-{backend}.csv"
 
 
 if __name__ == "__main__":

@@ -4,15 +4,20 @@ types, which capture every other label with ``#[cbor(other)]``.
 
 import sys
 from pathlib import Path
-from typing import Final, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
-from harness.backends.backend import ROOT, path_dependency
-from harness.backends.cbor_static import CBOR_STATIC, roundtrip
+from harness import markdown
+from harness.backends.backend import ROOT, Dependency, Local
+from harness.backends.cbor_static import CBOR_STATIC, dependency, roundtrip
 from harness.elf import sizes
 from harness.gate import PROFILE_LABELS
+from harness.markdown import Align, Column
 from harness.measure import CRATES, GATE_TARGET, HARNESS, PROFILES, build, elf_path, write_crate
 from harness.model import Message
 from harness.templates import render
+
+if TYPE_CHECKING:
+	from collections.abc import Iterable
 
 LABELS_DIR: Final = HARNESS / "labels"
 DENY: Final = "\n#[serde(deny_unknown_fields)]"
@@ -49,19 +54,41 @@ def main() -> int:
 
 
 def table() -> str:
-	return "\n".join(
+	return flashes_table(
+		(comparison.title, profile, tuple(flash(fixture, profile) for fixture in fixtures(comparison)))
+		for comparison in COMPARISONS
+		for profile in PROFILES
+	)
+
+
+def flashes_table(rows: Iterable[tuple[str, str, tuple[int, ...]]]) -> str:
+	"""
+	>>> print(flashes_table((("A key", "release", (2400, 2500, 2950)), ("A key", "release-s", (2600, 2700, 2500)))))
+	| type | opt | named | named, deny_unknown_fields | generic with `other` | the profile type saves |
+	|---|---|---:|---:|---:|---:|
+	| A key | z | 2,400 | 2,500 | 2,950 | 550 |
+	| A key | s | 2,600 | 2,700 | 2,500 | -100 |
+	"""
+	return markdown.table(
 		(
-			"| type | opt | named | named, deny_unknown_fields | generic with `other` | the profile type saves |",
-			"|---|---|---:|---:|---:|---:|",
-			*(
-				f"| {comparison.title} | {PROFILE_LABELS[profile]} | {named:,} | {denied:,} | {generic:,} | {generic - named:,} |"
-				for comparison in COMPARISONS
-				for profile in PROFILES
-				for named, denied, generic in (
-					tuple(flash(fixture, profile) for fixture in fixtures(comparison)),
-				)
-			),
-		)
+			Column("type"),
+			Column("opt"),
+			Column("named", Align.NUMBER),
+			Column("named, deny_unknown_fields", Align.NUMBER),
+			Column("generic with `other`", Align.NUMBER),
+			Column("the profile type saves", Align.NUMBER),
+		),
+		(
+			(
+				title,
+				PROFILE_LABELS[profile],
+				f"{named:,}",
+				f"{denied:,}",
+				f"{generic:,}",
+				f"{generic - named:,}",
+			)
+			for title, profile, (named, denied, generic) in rows
+		),
 	)
 
 
@@ -108,11 +135,13 @@ def flash(fixture: Fixture, profile: str) -> int:
 					name=fixture.name,
 					dependencies="\n".join(
 						(
-							path_dependency("cbor-static", ROOT / "cbor-static"),
+							dependency(),
 							*(
 								(
-									path_dependency(
-										"cbor-static-conformance", ROOT / "cbor-static-conformance"
+									str(
+										Dependency(
+											"cbor-static-conformance", Local(ROOT / "cbor-static-conformance")
+										)
 									),
 								)
 								if fixture.conformance

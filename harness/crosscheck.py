@@ -51,7 +51,7 @@ def main() -> int:
 				"Cargo.toml",
 				name="crosscheck",
 				dependencies="\n".join(
-					(minicbor(("half",)), dependencies((HEAPLESS, "serde")), SERDE, SERDE_BYTES)
+					map(str, (minicbor(("half",)), dependencies((HEAPLESS, "serde")), SERDE, SERDE_BYTES))
 				),
 			),
 			"src/lib.rs": "#![allow(dead_code)]\n" + "".join(map(module, SHAPES)),

@@ -7,9 +7,11 @@ from html import escape
 from itertools import accumulate, takewhile
 from typing import TYPE_CHECKING, Final
 
+from harness import markdown
 from harness.daily.findings import classes
 from harness.daily.issue import BODY_LIMIT, Missing, Reported, Run, Unreadable, passed
-from harness.daily.report import cell, code, fence
+from harness.daily.report import code, fence
+from harness.markdown import Column
 
 if TYPE_CHECKING:
 	from harness.daily.findings import Finding
@@ -119,8 +121,12 @@ def section(job: Job, shown: Shown) -> str:
 			grouped = classes(report.findings)
 			return (
 				f"### {task}: {len(report.findings)} input{'s' if len(report.findings) > 1 else ''} "
-				f"in {len(grouped)} class{'es' if len(grouped) > 1 else ''}\n\n| inputs | class |\n|---|---|\n"
-				+ "".join(f"| {len(members)} | {cell(code(category))} |\n" for category, members in grouped)
+				f"in {len(grouped)} class{'es' if len(grouped) > 1 else ''}\n\n"
+				+ markdown.table(
+					(Column("inputs"), Column("class")),
+					((str(len(members)), code(category)) for category, members in grouped),
+				)
+				+ "\n"
 				+ "".join(
 					f"\n<details><summary>{len(members)} x <code>{escape(category)}</code></summary>\n\n"
 					+ "".join(block(finding) for finding in members if (task, finding.name) in shown)

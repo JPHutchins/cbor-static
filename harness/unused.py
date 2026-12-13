@@ -6,12 +6,14 @@ import sys
 from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-from harness.backends.backend import ROOT, path_dependency, serde_bytes_dependency, serde_dependency
-from harness.backends.cbor_static import VARIANTS
+from harness import markdown
+from harness.backends.backend import serde_bytes_dependency, serde_dependency
+from harness.backends.cbor_static import VARIANTS, dependency
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import ALLOC, BY_TEMPLATE, FEATURES
 from harness.features import fixture, fixture_name
 from harness.gate import load
+from harness.markdown import Column
 from harness.measure import (
 	CRATES,
 	GATE_TARGET,
@@ -74,26 +76,35 @@ class Unused(NamedTuple):
 		return bool(self.gate_elfs) and not any(found.leaked or found.unlinked for found in self.found)
 
 	def table(self) -> str:
-		return "\n".join(
+		"""
+		>>> from pathlib import Path
+		>>> x = Anchored("x handlers", frozenset({"a", "b"}), "the x control", Path, " or the y firmware")
+		>>> print(Unused(72, (Found(x, (), ()), Found(x._replace(absent_where=""), ("release/n1: a",), ("b",)))).table())
+		| check | result |
+		|---|---|
+		| 2 x handlers in the 72 gate ELFs or the y firmware | none ✅ |
+		| the same in the x control | all 2 ✅ |
+		| 2 x handlers in the 72 gate ELFs | release/n1: a |
+		| the same in the x control | missing b |
+		"""
+		return markdown.table(
+			(Column("check"), Column("result")),
 			(
-				"| check | result |",
-				"|---|---|",
-				*(
-					row
-					for found in self.found
-					for row in (
-						(
-							f"| {len(found.anchored.symbols)} {found.anchored.what} in the {self.gate_elfs} gate ELFs"
-							f"{found.anchored.absent_where} | "
-							f"{', '.join(found.leaked) or 'none ✅'} |"
-						),
-						(
-							f"| the same in {found.anchored.control} | "
-							f"{'missing ' + ', '.join(found.unlinked) if found.unlinked else f'all {len(found.anchored.symbols)} ✅'} |"
-						),
-					)
-				),
-			)
+				row
+				for found in self.found
+				for row in (
+					(
+						f"{len(found.anchored.symbols)} {found.anchored.what} in the {self.gate_elfs} gate ELFs{found.anchored.absent_where}",
+						", ".join(found.leaked) or "none ✅",
+					),
+					(
+						f"the same in {found.anchored.control}",
+						"missing " + ", ".join(found.unlinked)
+						if found.unlinked
+						else f"all {len(found.anchored.symbols)} ✅",
+					),
+				)
+			),
 		)
 
 
@@ -171,7 +182,7 @@ def tokens() -> Path:
 				"Cargo.toml": render(
 					"Cargo.toml",
 					name=TOKENS,
-					dependencies=path_dependency("cbor-static", ROOT / "cbor-static"),
+					dependencies=dependency(),
 				),
 				"src/main.rs": render("tokens.rs"),
 			},
@@ -207,11 +218,7 @@ def serde_allocating(profile: str = "release") -> Path:
 		SERDE_ALLOCATING,
 		"serde_allocating.rs",
 		"\n".join(
-			(
-				path_dependency("cbor-static", ROOT / "cbor-static", ("serde", ALLOC)),
-				serde_dependency(ALLOC),
-				serde_bytes_dependency(ALLOC),
-			)
+			map(str, (dependency("serde", ALLOC), serde_dependency(ALLOC), serde_bytes_dependency(ALLOC)))
 		),
 		profile,
 	)
@@ -244,7 +251,7 @@ def allocating() -> Path:
 				"Cargo.toml": render(
 					"Cargo.toml",
 					name=ALLOCATING,
-					dependencies=path_dependency("cbor-static", ROOT / "cbor-static", (ALLOC,)),
+					dependencies=dependency(ALLOC),
 				),
 				"src/main.rs": render("allocating.rs", allocator=render("allocator.rs")),
 			},

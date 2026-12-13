@@ -4,6 +4,7 @@ import csv
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import markdown
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC, CBOR_STATIC_ONESHOT, CBOR_STATIC_REPR
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
@@ -12,21 +13,32 @@ from harness.backends.serde import MINICBOR_SERDE
 from harness.elf import symbols
 from harness.fit import Fit, fits
 from harness.generate import crate_name
-from harness.measure import GATE_TARGET, HARNESS, PROFILES, Measurement, elf_path, target_dir
+from harness.markdown import Align, Column
+from harness.measure import (
+	GATE_TARGET,
+	HARNESS,
+	INFORMATIONAL_TARGET,
+	PROFILES,
+	SWEPT,
+	Measurement,
+	elf_path,
+	target_dir,
+)
 from harness.model import SHAPES
-from harness.sweep import RESULTS
+from harness.sweep import RESULTS, results_path
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Iterable
+	from pathlib import Path
 
 	from harness.backends.backend import Backend
+	from harness.elf import Symbol
 
 MARGINAL_REDUCTION: Final = 0.30
 FIXED_ALLOWANCE: Final = 2048
 OVERHEAD_LIMIT: Final = 0.10
 SERDE_MARGIN: Final = 0.10
 PROFILE_LABELS: Final = {"release": "z", "release-s": "s"}
-INFORMATIONAL_TARGET: Final = "thumbv6m-none-eabi"
 
 
 class Verdict(NamedTuple):
@@ -94,7 +106,7 @@ def main() -> int:
 	return 0 if passed else 1
 
 
-def load() -> list[Measurement]:
+def load(results: Path = RESULTS) -> list[Measurement]:
 	return [
 		Measurement(
 			backend=row["backend"],
@@ -106,7 +118,13 @@ def load() -> list[Measurement]:
 			research=int(row["research"]),
 			rustc=row["rustc"],
 		)
-		for path in sorted(RESULTS.glob("*.csv"))
+		for path in sorted(
+			results_path(target, shape, backend, results)
+			for target, backends in SWEPT.items()
+			for shape in SHAPES
+			for backend in backends
+		)
+		if path.is_file()
 		for row in csv.DictReader(path.read_text().splitlines())
 	]
 
@@ -151,28 +169,37 @@ def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tu
 
 
 def breakdown(backends: tuple[Backend, ...]) -> str:
-	return "\n".join(
-		(
-			"| backend | symbol | bytes |",
-			"|---|---|---:|",
-			*(
-				f"| {backend.name} | `{symbol.name[:90]}` | {symbol.size:,} |"
-				for backend in backends
-				for symbol in sorted(
-					symbols(
-						ROOT,
-						elf_path(
-							target_dir(backend.name, "flat", GATE_TARGET),
-							GATE_TARGET,
-							"release",
-							crate_name("flat", backend, 1),
-						),
-					),
-					key=lambda s: s.size,
-					reverse=True,
-				)[:12]
+	return breakdown_table(
+		(backend.name, symbol)
+		for backend in backends
+		for symbol in sorted(
+			symbols(
+				ROOT,
+				elf_path(
+					target_dir(backend.name, "flat", GATE_TARGET),
+					GATE_TARGET,
+					"release",
+					crate_name("flat", backend, 1),
+				),
 			),
-		)
+			key=lambda s: s.size,
+			reverse=True,
+		)[:12]
+	)
+
+
+def breakdown_table(rows: Iterable[tuple[str, Symbol]]) -> str:
+	"""
+	>>> from harness.elf import Symbol
+	>>> print(breakdown_table((("a", Symbol("f" * 89 + "gh", 0, 1234)), ("b", Symbol("g", 0, 5)))))
+	| backend | symbol | bytes |
+	|---|---|---:|
+	| a | `fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffg` | 1,234 |
+	| b | `g` | 5 |
+	"""
+	return markdown.table(
+		(Column("backend"), Column("symbol"), Column("bytes", Align.NUMBER)),
+		((backend, f"`{symbol.name[:90]}`", f"{symbol.size:,}") for backend, symbol in rows),
 	)
 
 
@@ -209,78 +236,164 @@ def serde_verdicts(found: list[Fit]) -> tuple[SlopeVerdict | str, ...]:
 
 
 def slope_table(results: tuple[SlopeVerdict | str, ...]) -> str:
-	return "\n".join(
+	"""
+	>>> print(slope_table((SlopeVerdict("flat", "release", 1100.0, 1000.0), SlopeVerdict("rich", "release-s", 1101.4, 1000.0), "missing a or b for flat/release")))
+	| shape | opt | marginal: cbor-static-serde / minicbor-serde | margin (need ≤ +10%) | pass |
+	|---|---|---:|---:|---|
+	| flat | z | 1,100 / 1,000 | +10.0% | ✅ |
+	| rich | s | 1,101 / 1,000 | +10.1% | ❌ |
+	| missing a or b for flat/release | | | | ❌ |
+	"""
+	return markdown.table(
 		(
-			f"| shape | opt | marginal: {CBOR_STATIC_SERDE.name} / {MINICBOR_SERDE.name} | margin (need ≤ {SERDE_MARGIN:+.0%}) | pass |",
-			"|---|---|---:|---:|---|",
-			*(
-				f"| {v.shape} | {PROFILE_LABELS[v.profile]} | {v.marginal:,.0f} / {v.baseline_marginal:,.0f} | {v.margin:+.1%} | {'✅' if v.passes else '❌'} |"
-				if isinstance(v, SlopeVerdict)
-				else f"| {v} | | | | ❌ |"
-				for v in results
-			),
-		)
+			Column("shape"),
+			Column("opt"),
+			Column(f"marginal: {CBOR_STATIC_SERDE.name} / {MINICBOR_SERDE.name}", Align.NUMBER),
+			Column(f"margin (need ≤ {SERDE_MARGIN:+.0%})", Align.NUMBER),
+			Column("pass"),
+		),
+		(
+			(
+				v.shape,
+				PROFILE_LABELS[v.profile],
+				f"{v.marginal:,.0f} / {v.baseline_marginal:,.0f}",
+				f"{v.margin:+.1%}",
+				"✅" if v.passes else "❌",
+			)
+			if isinstance(v, SlopeVerdict)
+			else (v, "", "", "", "❌")
+			for v in results
+		),
 	)
 
 
 def fit_table(found: list[Fit], target: str) -> str:
+	"""
+	>>> print(fit_table([Fit("b", "rich", "t", "release", 2112.4, 281.6, 10898), Fit("a", "rich", "t", "release", 1000.0, 200.0, 7400), Fit("a", "flat", "t", "release-s", 1.0, 2.0, 65), Fit("a", "flat", "u", "release", 9.0, 9.0, 9)], "t"))
+	| shape | opt | backend | fixed (B) | marginal (B/type) | flash @ N=32 (B) |
+	|---|---|---|---:|---:|---:|
+	| flat | s | a | 1 | 2 | 65 |
+	| rich | z | a | 1,000 | 200 | 7,400 |
+	| rich | z | b | 2,112 | 282 | 10,898 |
+	"""
 	rows = sorted((f for f in found if f.target == target), key=lambda f: (f.shape, f.profile, f.per_type))
-	return "\n".join(
+	return markdown.table(
 		(
-			"| shape | opt | backend | fixed (B) | marginal (B/type) | flash @ N=32 (B) |",
-			"|---|---|---|---:|---:|---:|",
-			*(
-				f"| {f.shape} | {PROFILE_LABELS[f.profile]} | {f.backend} | {f.intercept:,.0f} | {f.per_type:,.0f} | {f.flash_n32:,} |"
-				for f in rows
-			),
-		)
+			Column("shape"),
+			Column("opt"),
+			Column("backend"),
+			Column("fixed (B)", Align.NUMBER),
+			Column("marginal (B/type)", Align.NUMBER),
+			Column("flash @ N=32 (B)", Align.NUMBER),
+		),
+		(
+			(
+				f.shape,
+				PROFILE_LABELS[f.profile],
+				f.backend,
+				f"{f.intercept:,.0f}",
+				f"{f.per_type:,.0f}",
+				f"{f.flash_n32:,}",
+			)
+			for f in rows
+		),
 	)
 
 
 def verdict_table(results: tuple[Verdict | str, ...]) -> str:
-	return "\n".join(
+	"""
+	>>> print(verdict_table((Verdict("rich", "release", 700.0, 1000.0, 9000.0, 7000.0), Verdict("flat", "release-s", 701.0, 1000.0, 9000.5, 6900.0), "missing a or b for flat/release")))
+	| shape | opt | marginal: cbor-static / baseline | reduction (need ≥ 30%) | fixed: cbor-static / baseline + 2,048 | pass |
+	|---|---|---:|---:|---:|---|
+	| rich | z | 700 / 1,000 | 30.0% | 9,000 / 9,048 | ✅ |
+	| flat | s | 701 / 1,000 | 29.9% | 9,000 / 8,948 | ❌ |
+	| missing a or b for flat/release | | | | | ❌ |
+	"""
+	return markdown.table(
 		(
-			f"| shape | opt | marginal: cbor-static / baseline | reduction (need ≥ {MARGINAL_REDUCTION:.0%}) | fixed: cbor-static / baseline + {FIXED_ALLOWANCE:,} | pass |",
-			"|---|---|---:|---:|---:|---|",
-			*(
-				f"| {v.shape} | {PROFILE_LABELS[v.profile]} | {v.marginal:,.0f} / {v.baseline_marginal:,.0f} "
-				f"| {v.reduction:.1%} | {v.fixed:,.0f} / {v.baseline_fixed + FIXED_ALLOWANCE:,.0f} | {'✅' if v.passes else '❌'} |"
-				if isinstance(v, Verdict)
-				else f"| {v} | | | | | ❌ |"
-				for v in results
-			),
-		)
+			Column("shape"),
+			Column("opt"),
+			Column("marginal: cbor-static / baseline", Align.NUMBER),
+			Column(f"reduction (need ≥ {MARGINAL_REDUCTION:.0%})", Align.NUMBER),
+			Column(f"fixed: cbor-static / baseline + {FIXED_ALLOWANCE:,}", Align.NUMBER),
+			Column("pass"),
+		),
+		(
+			(
+				v.shape,
+				PROFILE_LABELS[v.profile],
+				f"{v.marginal:,.0f} / {v.baseline_marginal:,.0f}",
+				f"{v.reduction:.1%}",
+				f"{v.fixed:,.0f} / {v.baseline_fixed + FIXED_ALLOWANCE:,.0f}",
+				"✅" if v.passes else "❌",
+			)
+			if isinstance(v, Verdict)
+			else (v, "", "", "", "", "❌")
+			for v in results
+		),
 	)
 
 
 def comparison(found: list[Fit], backend: str, against: str, label: str) -> str:
-	return "\n".join(
+	"""Each shape and opt level both backends were fitted at.
+
+	>>> print(comparison([Fit("a", "flat", GATE_TARGET, "release", 2100.0, 220.0, 0), Fit("b", "flat", GATE_TARGET, "release", 2000.0, 200.0, 0), Fit("a", "rich", GATE_TARGET, "release", 1.0, 1.0, 0)], "a", "b", "a vs b"))
+	| shape | opt | a vs b: marginal | a vs b: fixed (B) |
+	|---|---|---:|---:|
+	| flat | z | +10.0% | +100 |
+	"""
+	return markdown.table(
 		(
-			f"| shape | opt | {label}: marginal | {label}: fixed (B) |",
-			"|---|---|---:|---:|",
-			*(
-				f"| {shape} | {PROFILE_LABELS[profile]} | {a.per_type / b.per_type - 1:+.1%} | {a.intercept - b.intercept:+,.0f} |"
-				for shape in SHAPES
-				for profile in PROFILES
-				if (a := find(found, backend, shape, profile)) and (b := find(found, against, shape, profile))
-			),
-		)
+			Column("shape"),
+			Column("opt"),
+			Column(f"{label}: marginal", Align.NUMBER),
+			Column(f"{label}: fixed (B)", Align.NUMBER),
+		),
+		(
+			(
+				shape,
+				PROFILE_LABELS[profile],
+				f"{a.per_type / b.per_type - 1:+.1%}",
+				f"{a.intercept - b.intercept:+,.0f}",
+			)
+			for shape in SHAPES
+			for profile in PROFILES
+			if (a := find(found, backend, shape, profile)) and (b := find(found, against, shape, profile))
+		),
 	)
 
 
 def small_n(rows: list[Measurement], measure: Callable[[Measurement], int]) -> str:
-	return "\n".join(
+	"""
+	>>> rows = [Measurement(b, "flat", GATE_TARGET, "release", n, f, 0, "r") for b, n, f in ((CBOR_STATIC.name, 1, 7604), (CBOR_STATIC.name, 2, 8154), (MINICBOR_HAND_TEXTKEYS.name, 1, 6075), (MINICBOR_HAND_TEXTKEYS.name, 2, 8723), (CBOR_STATIC.name, 4, 1))]
+	>>> print(small_n(rows, lambda m: m.flash))
+	| shape | opt | N=1: cbor-static / baseline | N=2: cbor-static / baseline | first measured N where cbor-static is smaller |
+	|---|---|---:|---:|---:|
+	| flat | z | 7,604 / 6,075 | 8,154 / 8,723 | 2 |
+	| flat | s | missing | missing | none |
+	| rich | z | missing | missing | none |
+	| rich | s | missing | missing | none |
+	"""
+	return markdown.table(
 		(
-			"| shape | opt | N=1: cbor-static / baseline | N=2: cbor-static / baseline | first measured N where cbor-static is smaller |",
-			"|---|---|---:|---:|---:|",
-			*(
-				f"| {shape} | {PROFILE_LABELS[profile]} | {flashes.get(1, 'missing')} | {flashes.get(2, 'missing')} "
-				f"| {crossover(flashes) or 'none'} |"
-				for shape in SHAPES
-				for profile in PROFILES
-				for flashes in (paired(rows, measure, shape, profile),)
-			),
-		)
+			Column("shape"),
+			Column("opt"),
+			Column("N=1: cbor-static / baseline", Align.NUMBER),
+			Column("N=2: cbor-static / baseline", Align.NUMBER),
+			Column("first measured N where cbor-static is smaller", Align.NUMBER),
+		),
+		(
+			(
+				shape,
+				PROFILE_LABELS[profile],
+				str(flashes.get(1, "missing")),
+				str(flashes.get(2, "missing")),
+				str(crossover(flashes) or "none"),
+			)
+			for shape in SHAPES
+			for profile in PROFILES
+			for flashes in (paired(rows, measure, shape, profile),)
+		),
 	)
 
 

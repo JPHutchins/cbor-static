@@ -9,7 +9,9 @@ from typing import Final, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
+from harness import markdown
 from harness.daily.findings import FINDINGS, Finding
+from harness.markdown import Column
 
 REPORT: Final = "report.json"
 SUMMARY: Final = "report.md"
@@ -84,15 +86,12 @@ class Report(NamedTuple):
 		)
 
 	def table(self) -> str:
-		return "\n".join(
+		return markdown.table(
+			(Column(""), Column("")),
 			(
-				"| | |",
-				"|---|---|",
-				*(
-					f"| {cell(name)} | {cell(code(value))} |"
-					for name, value in (*self.parameters, ("ran", self.ran), ("reproduce", self.reproduce))
-				),
-			)
+				(name, code(value))
+				for name, value in (*self.parameters, ("ran", self.ran), ("reproduce", self.reproduce))
+			),
 		)
 
 	def counted(self) -> str:
@@ -118,9 +117,10 @@ class Report(NamedTuple):
 			else "\n".join(
 				(
 					"",
-					"| counted | items |",
-					"|---|---|",
-					*(f"| {cell(name)} | {count} |" for name, count in self.counts.rows.items()),
+					markdown.table(
+						(Column("counted"), Column("items")),
+						((name, str(count)) for name, count in self.counts.rows.items()),
+					),
 					"",
 					*(
 						f"> [!WARNING]\n> No item reached {code(name)}: the generator never produced that case.\n"
@@ -210,14 +210,6 @@ def code(text: str) -> str:
 	"""
 	ticks = "`" * (max(map(len, re.findall("`+", text)), default=0) + 1)
 	return f"{ticks} {text} {ticks}" if "`" in text else f"{ticks}{text}{ticks}"
-
-
-def cell(text: str) -> str:
-	r"""
-	>>> cell("a | b")
-	'a \\| b'
-	"""
-	return text.replace("|", r"\|")
 
 
 def fenced(text: str) -> str:

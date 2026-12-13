@@ -6,13 +6,16 @@ so the check cannot pass blind.
 import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import markdown
 from harness.feature_rows import HEAPLESS
 from harness.features import dependencies
+from harness.markdown import Column
 from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, write_crate
 from harness.symbols import matched, names
 from harness.templates import render
 
 if TYPE_CHECKING:
+	from collections.abc import Sequence
 	from pathlib import Path
 
 DECODER: Final = (
@@ -62,15 +65,40 @@ def main() -> int:
 		(
 			f"## R-121, encode-only firmware links no decoder: {'PASS' if passed else 'FAIL'}",
 			"",
-			"| check | result |",
-			"|---|---|",
-			f"| {len(DECODER)} decoder symbol patterns in the encode-only firmware | {', '.join(leaked) or 'none ✅'} |",
-			f"| the same in the control, which also decodes | {'missing ' + ', '.join(unlinked) if unlinked else f'all {len(DECODER)} ✅'} |",
+			table(leaked, unlinked),
 		)
 	)
 	(HARNESS / "encode_only.md").write_text(text + "\n")
 	print(text)
 	return 0 if passed else 1
+
+
+def table(leaked: Sequence[str], unlinked: Sequence[str]) -> str:
+	"""
+	>>> print(table((), ()))
+	| check | result |
+	|---|---|
+	| 10 decoder symbol patterns in the encode-only firmware | none ✅ |
+	| the same in the control, which also decodes | all 10 ✅ |
+	>>> print(table(("dec_u32", "Decoder"), ["dec_map"]))
+	| check | result |
+	|---|---|
+	| 10 decoder symbol patterns in the encode-only firmware | dec_u32, Decoder |
+	| the same in the control, which also decodes | missing dec_map |
+	"""
+	return markdown.table(
+		(Column("check"), Column("result")),
+		(
+			(
+				f"{len(DECODER)} decoder symbol patterns in the encode-only firmware",
+				", ".join(leaked) or "none ✅",
+			),
+			(
+				"the same in the control, which also decodes",
+				"missing " + ", ".join(unlinked) if unlinked else f"all {len(DECODER)} ✅",
+			),
+		),
+	)
 
 
 def firmware(direction: Direction) -> Path:
