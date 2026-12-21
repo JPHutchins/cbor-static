@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! serde's data model in CBOR (feature `serde`), in the bytes the native derive writes for the
-//! same shapes (D-08): a struct is a map of text keys in declaration order, `None` and unit are
-//! null, and an enum is externally tagged. Decoding returns by value only (D-15a).
+//! same shapes: a struct is a map of text keys in declaration order, `None` and unit are
+//! null, and an enum is externally tagged. Decoding returns by value only.
 //!
 //! ```
 //! #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]

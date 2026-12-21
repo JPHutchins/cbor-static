@@ -9,7 +9,7 @@ use crate::wire::{Header, Major, length};
 pub(crate) const MAX_INDEFINITE: u8 = 64;
 pub(crate) const MAX_SAVED: usize = 8;
 
-/// Iterative skip (D-14a, D-14b): one merged count for definite nesting, a bitset over open
+/// Iterative skip: one merged count for definite nesting, a bitset over open
 /// indefinite levels marking which saved an outer count, a LIFO of those counts, and a stack of
 /// flags marking which open levels are maps, whose keys each owe a value.
 #[derive(Clone, Copy, Debug)]

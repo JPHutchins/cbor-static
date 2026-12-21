@@ -1,4 +1,4 @@
-"""R-009's verdict over the swept gate ELFs and the feature fixtures: at least 512 B of fixed-cost
+"""The verdict over the swept gate ELFs and the feature fixtures: at least 512 B of fixed-cost
 slack in every thumbv7m cell, every feature's ops absent from the gate ELFs and linked by a positive
 control, and each feature's cost, which is reported, not gated.
 """
@@ -32,7 +32,7 @@ def main() -> int:
 	passed = len(slacks) == len(results) and all(slack(v) >= SLACK for v in slacks) and unused.passed
 	text = "\n\n".join(
 		(
-			f"## R-009: {'PASS' if passed else 'FAIL'}",
+			f"## Feature costs: {'PASS' if passed else 'FAIL'}",
 			f"### Fixed-cost slack, {GATE_TARGET} (need ≥ {SLACK:,} B in every cell)",
 			slack_table(slacks),
 			"### Zero when unused",
@@ -41,7 +41,7 @@ def main() -> int:
 			cost_table(),
 		)
 	)
-	(HARNESS / "r009.md").write_text(text + "\n")
+	(HARNESS / "feature_costs.md").write_text(text + "\n")
 	print(text)
 	return 0 if passed else 1
 

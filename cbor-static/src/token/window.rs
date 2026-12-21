@@ -1,6 +1,6 @@
 //! The part of a `with` field's one item that lands in a [`super::TokenWriter`]'s buffer when the
-//! field's module runs again for it (#5 Q19). A writer reaches it only through [`WindowOps`], which
-//! only a `with` field's ops make (D-22).
+//! field's module runs again for it. A writer reaches it only through [`WindowOps`], which
+//! only a `with` field's ops make.
 
 use super::writer::encoding;
 use super::{Token, TokenWriter};

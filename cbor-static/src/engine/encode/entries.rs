@@ -1,5 +1,5 @@
-//! An `other` field's captured entries (R-128), in its struct's map: each key, then its value, as
-//! they arrived (D-11a), with no head of their own, since the map's head counts them. The frame's
+//! An `other` field's captured entries, in its struct's map: each key, then its value, as
+//! they arrived, with no head of their own, since the map's head counts them. The frame's
 //! `base` is the first entry, `remaining` the count, `seen` the entries written, `field` the
 //! `other` field's, and its phase whether an entry's key or value is next.
 

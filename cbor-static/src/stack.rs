@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Engine stack storage derived from the type (D-14): one [`Frame`] per nesting level.
+//! Engine stack storage derived from the type: one [`Frame`] per nesting level.
 
 use core::mem::{ManuallyDrop, MaybeUninit, align_of, size_of};
 
@@ -54,7 +54,7 @@ pub struct Twice<S> {
 }
 
 /// A stack's levels below its first: those of a map-form struct's fields, which a struct that
-/// flattens it holds in its own frame's place (#14 Q34).
+/// flattens it holds in its own frame's place.
 pub trait Unlevel {
     type Children;
 }

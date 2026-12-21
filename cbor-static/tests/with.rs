@@ -1,10 +1,10 @@
-//! #5 Q19: `#[cbor(with = module)]`, a field its module writes and reads as exactly one item through
+//! `#[cbor(with = module)]`, a field its module writes and reads as exactly one item through
 //! a `TokenWriter` and `Tokens`.
 #![expect(
     clippy::trivially_copy_pass_by_ref,
     clippy::ref_option,
     clippy::unnecessary_wraps,
-    reason = "a module's `encode` and `decode` take the signatures #5 Q19 gives them"
+    reason = "a module's `encode` and `decode` take the signatures a `with` field calls"
 )]
 
 mod common;

@@ -1,6 +1,6 @@
 #![deny(unsafe_code)]
 //! `Bounded<T, N>`, a `T` whose `len()` is at most `N`, which encodes and decodes as `T` under
-//! `#[cbor(max_len = N)]` (#5 Q15). It bounds a type wherever it is nested, where the attribute
+//! `#[cbor(max_len = N)]`. It bounds a type wherever it is nested, where the attribute
 //! bounds only its own field.
 
 use core::ops::Deref;

@@ -1,4 +1,4 @@
-//! R-113 (D-14a, D-14b): a generated, deterministic nesting corpus. The skip state's limits are
+//! A generated, deterministic nesting corpus. The skip state's limits are
 //! checked at and one past 64 open indefinite levels and 8 saved counts. Misplaced breaks and every
 //! short sequence over a small alphabet of heads are checked against the reference.
 

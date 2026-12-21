@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! `#[cbor(other)]` (R-128, #14 Q35): a map's entries that no field claims go to the struct's one
+//! `#[cbor(other)]`: a map's entries that no field claims go to the struct's one
 //! `other` field, which counts them (`Skipped`) or captures each whole (`Vec<RawEntry>`), and writes
 //! the captured ones back in its place, verbatim.
 
@@ -287,7 +287,7 @@ mod captured {
     }
 }
 
-/// #79: an `other` capture refuses a key it already holds, compared as a field's key is.
+/// An `other` capture refuses a key it already holds, compared as a field's key is.
 #[cfg(feature = "heapless")]
 mod repeated {
     use core::mem::MaybeUninit;
@@ -569,7 +569,7 @@ mod allocated {
         )*};
     }
 
-    /// #79: each key is refused when the capture already holds it, compared as a field's key is,
+    /// Each key is refused when the capture already holds it, compared as a field's key is,
     /// and what the capture took is dropped.
     mod refused {
         use super::{ErrorKind, REST, labels};
@@ -640,7 +640,7 @@ macro_rules! agreed_cases {
     )*};
 }
 
-/// #82: a struct refuses to write a captured entry whose key one of its fields claims or an earlier
+/// A struct refuses to write a captured entry whose key one of its fields claims or an earlier
 /// captured entry holds, compared as the decoder compares them.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 macro_rules! written_keys {

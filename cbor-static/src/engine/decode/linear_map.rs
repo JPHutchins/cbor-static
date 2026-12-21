@@ -78,8 +78,8 @@ pub(super) fn entry(
 }
 
 /// Whether the key of entry `seen`, at `entry`, may join the map: under `Strict`, when its encoding
-/// sorts after the previous key's (Q29), which makes it unique too; otherwise, when it equals no
-/// earlier key (Q2).
+/// sorts after the previous key's, which makes it unique too; otherwise, when it equals no
+/// earlier key.
 fn distinct(
     state: &State,
     frames: &mut [MaybeUninit<Frame>],

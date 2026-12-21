@@ -155,7 +155,7 @@ fn key(
     }
 }
 
-/// A `skip`ped field (#13 Q31): never written, never matched, and given `T::default()` or its
+/// A `skip`ped field: never written, never matched, and given `T::default()` or its
 /// `default = "path"` on decode, so it takes nothing else.
 fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Field> {
     match attrs {
@@ -190,7 +190,7 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
     }
 }
 
-/// An `other` field (R-128): it takes its map's unknown entries, so it has no key of its own and
+/// An `other` field: it takes its map's unknown entries, so it has no key of its own and
 /// takes no other attribute.
 fn other(
     field: &syn::Field,
@@ -490,7 +490,7 @@ fn camel(field: &Ident) -> Ident {
 
 /// Whether a field of type `ty` is written as its type's byte string under the attribute `bytes`
 /// asks for it with: always under `#[cbor(bytes)]`, and under serde's `serde_bytes` unless it is a
-/// `&[u8]`, which is a byte string natively (D-08a).
+/// `&[u8]`, which is a byte string natively.
 fn as_byte_string(bytes: Option<Bytes>, ty: &Type) -> bool {
     match bytes {
         None => false,

@@ -1,6 +1,6 @@
-//! What a map-form struct's `#[cbor(other)]` field holds (R-128, #14 Q35): the entries of its map
-//! that no field claims, counted, or captured whole and borrowed, which encode back verbatim
-//! (D-11a). The kinds here are reached only from the `*_OTHER` map ops (D-05b).
+//! What a map-form struct's `#[cbor(other)]` field holds: the entries of its map
+//! that no field claims, counted, or captured whole and borrowed, which encode back
+//! verbatim. The kinds here are reached only from the `*_OTHER` map ops.
 #![expect(
     clippy::cast_ptr_alignment,
     reason = "a field pointer is a descriptor offset taken with offset_of!, so it is aligned"
@@ -12,7 +12,7 @@ use crate::error::ErrorKind;
 use crate::schema::{DecKind, EncKind, Order, Other, Payload, sealed};
 
 /// An entry of a map that no field claims, captured by `#[cbor(other)]`: its key and its value,
-/// each the item it arrived as, which it encodes back as, verbatim (D-11a).
+/// each the item it arrived as, which it encodes back as, verbatim.
 ///
 /// ```
 /// let mut slot = core::mem::MaybeUninit::uninit();

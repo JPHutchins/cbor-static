@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! The next item as `deserialize_any` hands it on, by its own type (#6 Q7).
+//! The next item as `deserialize_any` hands it on, by its own type.
 
 use crate::serde::{Deserializer, Error};
 
@@ -17,7 +17,7 @@ pub(in crate::serde::de) enum Any<'de> {
     Map,
 }
 
-/// A string as it is handed on: borrowed, or with `alloc`, assembled from chunks (D-13a).
+/// A string as it is handed on: borrowed, or with `alloc`, assembled from chunks.
 #[cfg(feature = "alloc")]
 pub(in crate::serde::de) type Value<'de, T> = alloc::borrow::Cow<'de, T>;
 #[cfg(not(feature = "alloc"))]
@@ -25,10 +25,10 @@ pub(in crate::serde::de) type Value<'de, T> = &'de T;
 
 impl<'de> Deserializer<'de> {
     /// The next item, whatever its type; null is the unit both layers write for `()`, a unit
-    /// struct and `None` alike (#6 Q21). A tag but a bignum's, a simple value but a bool or null,
+    /// struct and `None` alike. A tag but a bignum's, a simple value but a bool or null,
     /// and an integer beyond 64 bits are type mismatches: serde's default `visit_u128` and
     /// `visit_i128`, which its buffering of untagged, internally tagged and `flatten` forms keeps,
-    /// format their error with `core::fmt` (#6 Q19).
+    /// format their error with `core::fmt`.
     #[inline(never)]
     pub(in crate::serde::de) fn next_any(&mut self) -> Result<Any<'de>, Error> {
         use crate::ErrorKind;

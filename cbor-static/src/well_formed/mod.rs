@@ -1,4 +1,4 @@
-//! Well-formedness (D-12, RFC 8949 Appendix F) across the three walkers that check it: `Tokens`,
+//! Well-formedness (RFC 8949 Appendix F) across the three walkers that check it: `Tokens`,
 //! the contiguous skip (`skip::item_len`), and the engine's streaming skip of an unknown field,
 //! fed in chunks. Each is compared with a naive reference.
 
@@ -17,7 +17,7 @@ use crate::error::ErrorKind;
 use crate::{Decoder, Fed, Tokens};
 
 /// Why an input is not well-formed, by Appendix F's kinds: too little data, or a syntax error.
-/// Invalid UTF-8 is its own class (D-12).
+/// Invalid UTF-8 is its own class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
     Truncated,

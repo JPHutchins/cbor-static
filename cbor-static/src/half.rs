@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! IEEE 754 binary16 on stable Rust, by its bits (D-22a, D-26).
+//! IEEE 754 binary16 on stable Rust, by its bits.
 
 use crate::engine::Item;
 use crate::error::ErrorKind;
@@ -8,7 +8,7 @@ use crate::scalar::{Heads, Scalar, floating};
 use crate::wire::float;
 
 /// An IEEE 754 binary16 value, held as its bits. It encodes as one `f9` item, and decodes from any
-/// float that binary16 holds exactly (D-12). Two are equal when their bits are.
+/// float that binary16 holds exactly. Two are equal when their bits are.
 ///
 /// ```
 /// use cbor_static::F16;

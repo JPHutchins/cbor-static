@@ -2,11 +2,11 @@
 //!
 //! `#[cbor(max_len = N)]` bounds a field's `len()`: bytes for `&str`, `&[u8]` and a `String`,
 //! elements for a `Vec`, entries for `BTreeMap` and `LinearMap`, alloc's and heapless's alike, and an `Option` of
-//! any of them when it is `Some` (#5 Q15). Encoding a longer value fails with `LimitExceeded`, and so does
+//! any of them when it is `Some`. Encoding a longer value fails with `LimitExceeded`, and so does
 //! decoding one: a definite length at its head, before any copy, and an indefinite one at the
 //! chunk or element that would pass `N`. A borrowed `&str` or `&[u8]` copies nothing and is
 //! checked once its payload is in one chunk, so a truncated one is `UnexpectedEnd`, and one split
-//! across chunks `NeedContiguous` (D-16).
+//! across chunks `NeedContiguous`.
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]

@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! Strings read whole or chunk by chunk: a `char` and a bignum's digits into fixed state, as the
-//! native decoder reads them, and with `alloc`, any other string assembled (D-13a).
+//! native decoder reads them, and with `alloc`, any other string assembled.
 
 #[cfg(feature = "alloc")]
 use super::any::Value;

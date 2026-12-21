@@ -1,4 +1,4 @@
-//! #5 Q9, Q10: decoding reserves only what the input has delivered, never what a header declares,
+//! Decoding reserves only what the input has delivered, never what a header declares,
 //! and a reservation the allocator refuses is `OutOfMemory`, leaving nothing allocated. The global
 //! allocator counts each thread's live bytes and largest block, and refuses past a thread's budget;
 //! a block freed on another thread than allocated it wraps both counts alike.

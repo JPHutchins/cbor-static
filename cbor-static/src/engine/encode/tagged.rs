@@ -1,5 +1,5 @@
 //! Internally tagged enums, `{tag: name, ...payload fields}`, and adjacently tagged ones,
-//! `{tag: name, content: payload}` with no content for a unit variant (D-10). The layout holds the
+//! `{tag: name, content: payload}` with no content for a unit variant. The layout holds the
 //! variant names, then the tag key, then the content key.
 
 use core::mem::MaybeUninit;

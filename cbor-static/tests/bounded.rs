@@ -1,6 +1,6 @@
-//! heapless `Vec` and `LinearMap` (#12 Q19): arrays and maps of up to a capacity, decoded in place
-//! chunk by chunk, whose keys differ, and which drop exactly what was decoded when decoding stops
-//! (D-17).
+//! heapless `Vec` and `LinearMap`: arrays and maps of up to a capacity, decoded in place
+//! chunk by chunk, whose keys differ, and which drop exactly what was decoded when decoding
+//! stops.
 #![cfg(feature = "heapless")]
 
 mod common;

@@ -1,4 +1,4 @@
-//! Items borrowed whole from the input and checked once when decoded (D-20, D-11a): any item as
+//! Items borrowed whole from the input and checked once when decoded: any item as
 //! [`RawCbor`], and arrays and maps as [`ArrayRef`] and [`MapRef`], whose every element was decoded
 //! as its type, so iterating them cannot fail. They need contiguous input, and encode as the bytes
 //! they hold, verbatim.

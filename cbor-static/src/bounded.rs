@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! Fixed-capacity containers from heapless 0.9, behind feature `heapless` (#12 Q19, Q21).
+//! Fixed-capacity containers from heapless 0.9, behind feature `heapless`.
 
 use core::mem::offset_of;
 
@@ -129,7 +129,7 @@ unsafe impl<'de, T: Decode<'de>, const N: usize, L: LenType> Decode<'de> for Vec
     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
-/// A map of its entries in their order; under a deterministic root (D-11b), in their keys' order,
+/// A map of its entries in their order; under a deterministic root, in their keys' order,
 /// found as each entry is written by encoding the keys on room the map's stack keeps for two of
 /// `K`'s encoders, which is none for a scalar or string key.
 ///
@@ -162,8 +162,8 @@ unsafe impl<K: Encode + Eq, V: Encode, const N: usize> Encode for LinearMap<K, V
     const ORDER: Order = K::ORDER.join(V::ORDER);
 }
 
-/// A map of up to `N` entries, in input order, whose keys differ (D-12). Under `Strict`, each key's
-/// encoding must sort after the one before it (Q29): comparing them encodes both keys, on room the
+/// A map of up to `N` entries, in input order, whose keys differ. Under `Strict`, each key's
+/// encoding must sort after the one before it: comparing them encodes both keys, on room the
 /// map's own stack keeps for two of `K`'s encoders, which is none for a scalar or string key.
 ///
 /// ```
@@ -220,7 +220,7 @@ unsafe impl<const N: usize, L: LenType> Encode for String<N, L> {
 }
 
 /// Any text string of at most `N` bytes, definite or in chunks, which may arrive in chunks of
-/// input too (D-13, D-16).
+/// input too.
 ///
 /// ```
 /// let mut slot = core::mem::MaybeUninit::uninit();

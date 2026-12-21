@@ -34,7 +34,7 @@ pub static DEC_BYTES: DecKind = DecKind::Leaf {
     drop: None,
     payload: Payload::Taken,
 };
-/// A `skip`ped field (#13 Q31), which is never written: its encoding is always absent.
+/// A `skip`ped field, which is never written: its encoding is always absent.
 pub static ENC_SKIPPED: EncKind = EncKind::Leaf {
     encode: enc_nothing,
     absent: Some(always),
@@ -60,7 +60,7 @@ pub static NULL_ITEM: DecKind = DecKind::Leaf {
     payload: Payload::Refused,
 };
 /// A bignum's digits, a byte string copied into the magnitude in the slot of the `u128` or `i128`
-/// it becomes, chunk by chunk, definite or indefinite (D-16, #20).
+/// it becomes, chunk by chunk, definite or indefinite.
 static U128_DIGITS: DecKind = digits(unsigned);
 static I128_POSITIVE: DecKind = digits(positive);
 static I128_NEGATIVE: DecKind = digits(negative);

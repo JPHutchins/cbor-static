@@ -1,4 +1,4 @@
-//! Structs as maps keyed by text, integer or `keys = Label` (D-09), or as positional arrays.
+//! Structs as maps keyed by text, integer or `keys = Label`, or as positional arrays.
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
@@ -152,7 +152,7 @@ fn form_impls(
     quote!(#labels #map_form #array_form)
 }
 
-/// A unit struct, as `()`, or a newtype or `transparent` struct, as its `field` (D-08): the wrapped
+/// A unit struct, as `()`, or a newtype or `transparent` struct, as its `field`: the wrapped
 /// type's descriptor, behind a const assert that the struct is laid out as that type. A decoded
 /// value drops as the wrapper, which may have its own `Drop`. It commits to its field's key order,
 /// or in `mode`, to that one, which makes it a deterministic root of the field.
@@ -342,7 +342,7 @@ pub fn written(layout: &TokenStream) -> TokenStream {
 }
 
 /// For `keys = Label`, a match over `Label` that names each field's variant once: a variant
-/// without a field is E0004, and a field without a variant E0599 (D-09).
+/// without a field is E0004, and a field without a variant E0599.
 fn labels(fields: &[Field]) -> Option<TokenStream> {
     let (labels, variants): (Vec<_>, Vec<_>) = fields
         .iter()

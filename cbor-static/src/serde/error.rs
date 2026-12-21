@@ -7,7 +7,7 @@ use serde_core::{de, ser};
 use crate::error::ErrorKind;
 
 /// The serde layer's error: an [`ErrorKind`] and the byte offset reached, with no field index,
-/// which a serde format never learns (D-23a). The entry points return it as a [`crate::Error`].
+/// which a serde format never learns. The entry points return it as a [`crate::Error`].
 ///
 /// ```
 /// use cbor_static::ErrorKind;
@@ -89,7 +89,7 @@ impl From<Error> for crate::Error {
     }
 }
 
-/// The kind's name, without its offset or field, so no number is formatted (D-23).
+/// The kind's name, without its offset or field, so no number is formatted.
 ///
 /// ```
 /// use cbor_static::{Error, ErrorKind};

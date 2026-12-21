@@ -1,5 +1,5 @@
-//! Owned strings decode chunk by chunk from definite and indefinite strings (D-13, D-16, the half of
-//! R-115 that #12 took over): `char`, `[u8; N]` under `#[cbor(bytes)]`, and with `heapless`, a
+//! Owned strings decode chunk by chunk from definite and indefinite strings:
+//! `char`, `[u8; N]` under `#[cbor(bytes)]`, and with `heapless`, a
 //! `String` and a byte `Vec`.
 
 mod common;

@@ -1,4 +1,4 @@
-//! Items taken whole from the current chunk, which must hold them (D-20): the form reads the head,
+//! Items taken whole from the current chunk, which must hold them: the form reads the head,
 //! walks the rest of the item to check it is well-formed, and stores it through its kind. It opens
 //! no frame.
 

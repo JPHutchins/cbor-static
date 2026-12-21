@@ -17,12 +17,12 @@ use crate::token::Tokens;
 /// The name of no field: serde's field names are text, and these bytes are not UTF-8.
 const NOT_UTF8: &[u8] = b"\xff";
 
-/// How deep arrays and maps may nest, unless a [`Deserializer`] is given its own limit (R-303).
+/// How deep arrays and maps may nest, unless a [`Deserializer`] is given its own limit.
 const DEFAULT_DEPTH: u8 = 32;
 
 /// A serde Deserializer over [`Tokens`], borrowing definite strings from its input. It applies the
-/// native decoder's type checks (D-12) and nests at most 32 arrays and maps deep, or a limit of
-/// its own, past which a container is [`crate::ErrorKind::LimitExceeded`] (R-303).
+/// native decoder's type checks and nests at most 32 arrays and maps deep, or a limit of
+/// its own, past which a container is [`crate::ErrorKind::LimitExceeded`].
 ///
 /// ```
 /// use cbor_static::serde::Deserializer;
@@ -102,7 +102,7 @@ impl<'de> Deserializer<'de> {
     /// [`crate::ErrorKind::NotDeterministic`], and an entry no field claims is
     /// [`crate::ErrorKind::UnknownField`], as is any item read as serde's `IgnoredAny`. serde's
     /// buffered forms (untagged, internally tagged, `flatten`) decode their entries with serde's
-    /// own code, so an unclaimed entry inside them passes (D-10c).
+    /// own code, so an unclaimed entry inside them passes.
     ///
     /// ```
     /// use cbor_static::serde::Deserializer;

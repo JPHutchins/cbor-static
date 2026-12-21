@@ -1,5 +1,5 @@
 //! A map of up to a capacity of entries (heapless `LinearMap`): a map of its entries in their order,
-//! or under a deterministic root (D-11b), in the order of their keys' encodings. The frame's `seen`
+//! or under a deterministic root, in the order of their keys' encodings. The frame's `seen`
 //! counts whole entries, its `remaining` is the index of the entry being written, and its phase
 //! says whether that entry's key or value is next.
 
@@ -22,7 +22,7 @@ use crate::wire::Major;
 #[cfg(feature = "heapless")]
 pub static LINEAR_MAP: EncOps = EncOps { open, next };
 
-/// The select kind, whose one user is a deterministic map (Q33): its frame encodes this in place of
+/// The select kind, whose one user is a deterministic map: its frame encodes this in place of
 /// each key, and the open names the key to encode instead, the smallest whose encoding sorts after
 /// the last one written. Only `remaining` remembers that last entry, so the sort takes no scratch,
 /// at O(N²) comparisons for a bounded N.

@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
-//! [`super::Deserializer::new_strict`] (#6 Q4): input only as RFC 8949 §4.2.1's deterministic
+//! [`super::Deserializer::new_strict`]: input only as RFC 8949 §4.2.1's deterministic
 //! encoding writes it, through checks reached only from [`STRICT`], which only `new_strict` names,
-//! so firmware without it links none of them (D-22).
+//! so firmware without it links none of them.
 
 use crate::ErrorKind;
 use crate::wire::Header;

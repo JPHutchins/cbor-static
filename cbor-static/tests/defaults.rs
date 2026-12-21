@@ -1,4 +1,4 @@
-//! R-124 (#13 Q31): `default` on any `T: Default` field, and `default = "path"`, fill a field its
+//! `default` on any `T: Default` field, and `default = "path"`, fill a field its
 //! container lacks; encoding is unchanged.
 
 mod common;

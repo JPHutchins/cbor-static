@@ -1,5 +1,5 @@
-//! Restricted untagged enums (D-10): the item's head picks the one variant whose payload can start
-//! with it, by its initial byte's class and, for a tag, by its tag number (#13 Q9); a unit variant
+//! Restricted untagged enums: the item's head picks the one variant whose payload can start
+//! with it, by its initial byte's class and, for a tag, by its tag number; a unit variant
 //! is null. The layout stores each variant's [`Narrow`] lead, or its whole [`Lead`] when a set of
 //! tag numbers must tell variants apart. The head is given back, so the payload reads it again as
 //! its own; the payload decodes into the slot, then `assemble` builds the variant.

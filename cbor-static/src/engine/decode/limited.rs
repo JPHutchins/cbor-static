@@ -1,5 +1,5 @@
-//! The string, sequence and map forms of a value whose length `#[cbor(max_len = N)]` bounds
-//! (#5 Q15). Each rejects a definite length over `N` at its head, before anything is copied; the
+//! The string, sequence and map forms of a value whose length `#[cbor(max_len = N)]`
+//! bounds. Each rejects a definite length over `N` at its head, before anything is copied; the
 //! value's own `append` or `at` bounds an indefinite one as its chunks or elements arrive.
 
 use core::mem::MaybeUninit;

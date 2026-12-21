@@ -1,4 +1,4 @@
-//! R-126: a round trip for every type of the field vocabulary (D-20) this phase covers. Each value
+//! A round trip for types across the field vocabulary. Each value
 //! encodes, decodes back to itself whole and in every input chunk size the type allows, and
 //! encodes again to the same bytes. The other test files pin each type's bytes and errors.
 #![cfg_attr(feature = "nightly", feature(f16))]
@@ -20,20 +20,6 @@ where
     T: Encode + for<'de> Decode<'de> + PartialEq + Debug,
 {
     golden_in_place(value, &encode(value));
-}
-
-/// An owned value decoded whole: a 128-bit integer beyond 64 bits is a bignum, whose digits need
-/// contiguous input (as #11 pinned).
-fn whole<T>(value: &T)
-where
-    T: Encode + for<'de> Decode<'de> + PartialEq + Debug,
-{
-    let bytes = encode(value);
-    let mut slot = MaybeUninit::<T>::uninit();
-    assert_eq!(
-        cbor_static::decode_into(&bytes, &mut slot).map(|decoded| &*decoded == value),
-        Ok(true)
-    );
 }
 
 /// A borrowing value, which needs contiguous input: decoded whole, it encodes to the same bytes.
@@ -65,14 +51,14 @@ fn every_integer_width() {
     owned(&u32::MAX);
     owned(&u64::MAX);
     owned(&u128::from(u64::MAX));
-    whole(&u128::MAX);
+    owned(&u128::MAX);
     owned(&usize::MAX);
     owned(&i8::MIN);
     owned(&i16::MIN);
     owned(&i32::MIN);
     owned(&i64::MIN);
     owned(&i128::from(i64::MIN));
-    whole(&i128::MIN);
+    owned(&i128::MIN);
     owned(&isize::MIN);
 }
 

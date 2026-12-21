@@ -1,4 +1,4 @@
-//! A field that `default` or `default = "path"` fills when its container lacks it (D-08, #13 Q31):
+//! A field that `default` or `default = "path"` fills when its container lacks it:
 //! its type's own kind, behind one that only adds the default, so the field decodes as its type
 //! does and a type without such fields links none of this.
 

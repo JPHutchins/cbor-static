@@ -1,4 +1,4 @@
-//! `Strict` over raw items and fixed-capacity maps (#12 Q29): a raw item's every head is
+//! `Strict` over raw items and fixed-capacity maps: a raw item's every head is
 //! deterministic and its every map's keys rise bytewise, at any depth, and a `LinearMap`'s decoded
 //! keys rise bytewise by their encodings, chunk by chunk.
 

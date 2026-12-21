@@ -1,6 +1,6 @@
 #![deny(unsafe_code)]
-//! Bounds on a type's encoding (R-207), and the encode whose buffer the compiler sizes from them
-//! (R-201).
+//! Bounds on a type's encoding, and the encode whose buffer the compiler sizes from
+//! them.
 
 use crate::engine::{Encoder, Progress, Skipped};
 use crate::error::{Error, ErrorKind};

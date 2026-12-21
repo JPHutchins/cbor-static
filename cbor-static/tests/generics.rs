@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
-//! Generic structs and enums (R-127): each type parameter is bounded by the codec trait, as serde
+//! Generic structs and enums: each type parameter is bounded by the codec trait, as serde
 //! bounds it, and the layout is built inside each impl, since the offsets depend on the
-//! parameters. Exercised with #12's vocabulary.
+//! parameters.
 
 mod common;
 

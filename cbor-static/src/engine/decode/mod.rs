@@ -1,5 +1,5 @@
 //! The decode core: header assembly, leaves and the frame stack. Every structural form is reached
-//! only through the [`DecOps`] in its descriptor, so a firmware links only the forms it uses (D-22).
+//! only through the [`DecOps`] in its descriptor, so a firmware links only the forms it uses.
 
 mod any_tag;
 mod array;

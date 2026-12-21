@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 #![cfg(all(feature = "embedded-io", feature = "std"))]
-//! R-206 (#5 Q6, Q16): `to_writer` and `from_reader` over `embedded-io` and `std::io` are thin loops
+//! `to_writer` and `from_reader` over `embedded-io` and `std::io` are thin loops
 //! over the resumable engine. Readers and writers that move any number of bytes per call give the
 //! same bytes and values, their errors come back as `Io`, and a stream that ends early is
 //! `UnexpectedEnd` at the bytes read. A buffered reader gives up only the bytes of the item read.

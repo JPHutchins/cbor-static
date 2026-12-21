@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! Entry identifiers pre-encoded at compile time into one blob per layout, so that a key known
-//! only to const evaluation (`Label::Alg as i64`, D-09) costs the same as a literal.
+//! only to const evaluation (`Label::Alg as i64`) costs the same as a literal.
 //!
 //! An entry's `name_at`/`name_len` follow one rule for every identifier the encoder writes: its
 //! item spans `name_at - h .. name_at + name_len`, where `h` is 1, or 2 once `name_len` reaches
@@ -32,7 +32,7 @@ pub enum Key {
     None,
     /// A `skip`ped field's: one byte of text that is not UTF-8, which no key can match.
     Skipped,
-    /// An `other` field's, another such byte: the entries no key matches go to it (R-128).
+    /// An `other` field's, another such byte: the entries no key matches go to it.
     Other,
 }
 
@@ -81,7 +81,7 @@ pub const fn field(keys: &[Key], index: usize, at: usize, omit_if_absent: bool) 
     }
 }
 
-/// The order of `fields`' identifiers in `names` under deterministic encoding (D-11b), as indices
+/// The order of `fields`' identifiers in `names` under deterministic encoding, as indices
 /// into `fields`: bytewise by their encodings (RFC 8949 §4.2.1), or with `length_first`, shorter
 /// encodings first (§4.2.3). Entries that encode alike keep their order.
 #[must_use]
@@ -124,7 +124,7 @@ pub const fn permuted<X: Copy, S: Storage<X>>(items: S, order: &[u8]) -> S {
 }
 
 /// Whether no two of `layout`'s entries are named alike, `skip`ped and `other` fields aside, whose
-/// names no key can match; a struct and the structs it flattens share one map (#14 Q34).
+/// names no key can match; a struct and the structs it flattens share one map.
 #[must_use]
 pub const fn distinct(layout: &Layout) -> bool {
     let mut a = 0;
@@ -171,7 +171,7 @@ const fn bytewise_less(a: &[u8], b: &[u8]) -> bool {
 
 /// The decode ops for a map of `layout`'s entries: matching only the key kinds they name, an integer
 /// or a text, where a `skip`ped or `other` field's name counts as neither; and skipping, with `deny`
-/// rejecting, or with an `other` field taking, unknown entries (D-05a, D-05b).
+/// rejecting, or with an `other` field taking, unknown entries.
 ///
 /// # Panics
 /// At compile time, for more than one `other` field, or one beside `deny`.
@@ -261,7 +261,7 @@ const fn of_maps(maps: &Maps, layout: &Layout, deny: bool) -> &'static DecOps {
 }
 
 /// The encode ops for a map of `layout`'s entries: writing an `other` field's entries in its place,
-/// with no key of its own, when it has one (D-05b).
+/// with no key of its own, when it has one.
 ///
 /// # Panics
 /// At compile time, for more than one `other` field.
@@ -284,7 +284,7 @@ pub(crate) fn other_field(layout: &Layout) -> Option<u8> {
 }
 
 /// Whether a descriptor's layout has an `other` field. An internally tagged enum's tag shares its
-/// payload's map, so a payload's `other` field would take the tag entry (R-128).
+/// payload's map, so a payload's `other` field would take the tag entry.
 #[must_use]
 pub const fn holds_other(layout: Option<&Layout>) -> bool {
     match layout {
@@ -322,7 +322,7 @@ const fn named(name: &[u8], reserved: &Key) -> bool {
 }
 
 /// Whether an entry of `layout` is named by the text `name`. An internally tagged enum's tag shares
-/// its payload's map, so no payload field may be keyed like it (D-10).
+/// its payload's map, so no payload field may be keyed like it.
 #[must_use]
 pub const fn names_text(layout: Option<&Layout>, name: &str) -> bool {
     match layout {

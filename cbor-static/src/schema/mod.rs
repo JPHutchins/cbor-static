@@ -21,7 +21,7 @@ pub use kinds::{DecKind, DecVariant, EncKind, Payload};
 pub use order::Order;
 
 /// Encodes through the engine via a constant descriptor; implemented by `#[derive(Encode)]`, for
-/// generic types too, each type parameter bounded by the trait (R-127):
+/// generic types too, each type parameter bounded by the trait:
 ///
 /// ```
 /// #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -50,8 +50,8 @@ pub use order::Order;
 /// frames, and `MAX_DEPTH` must be the deepest nesting `ENCODE` reaches.
 /// `OPTION_ENCODE` must describe `Option<Self>` within `Stack`.
 ///
-/// A `Stack` that does not hold `MAX_DEPTH` frames does not compile where the type is encoded
-/// (D-14, R-111):
+/// A `Stack` that does not hold `MAX_DEPTH` frames does not compile where the type is
+/// encoded:
 ///
 /// ```compile_fail,E0080
 /// struct Liar(u32);
@@ -146,10 +146,10 @@ pub unsafe trait Encode: Sized {
     #[doc(hidden)]
     const SPLICED_ENCODE: &'static EncKind =
         panic!("cbor-static: a flattened field holds a `Vec` of `array` structs");
-    /// The deterministic encoding a value of this type selects as the root (D-11b).
+    /// The deterministic encoding a value of this type selects as the root.
     #[doc(hidden)]
     const DETERMINISTIC: Option<&'static DeterministicOps> = None;
-    /// The map key order this type's encoding commits to (D-11b).
+    /// The map key order this type's encoding commits to.
     #[doc(hidden)]
     const ORDER: Order = Order::Any;
     /// A keyed enum's variants as the entries of a map that flattens it.
@@ -181,8 +181,8 @@ pub unsafe trait Encode: Sized {
 /// frames it reaches. `NESTED_DECODERS` must count the decoders `DECODE` nests on the machine stack
 /// along its deepest path, at least.
 ///
-/// A `Stack` that does not hold `MAX_DEPTH` frames does not compile where the type is decoded
-/// (D-14, R-111):
+/// A `Stack` that does not hold `MAX_DEPTH` frames does not compile where the type is
+/// decoded:
 ///
 /// ```compile_fail,E0080
 /// #[derive(Debug)]
@@ -313,12 +313,12 @@ pub unsafe trait Decode<'de>: Sized {
         panic!("cbor-static: a flattened field holds a `Vec` of `array` structs");
     #[doc(hidden)]
     type OptionStack;
-    /// The initial-byte classes `Self` can start with; an untagged enum's variants share none
-    /// (D-10).
+    /// The initial-byte classes `Self` can start with; an untagged enum's variants share
+    /// none.
     #[doc(hidden)]
     const LEAD: Lead = Lead::ANY;
     /// Whether decoding needs contiguous input rather than chunks: borrowed types, internally and
-    /// adjacently tagged enums (D-10, D-16), and anything holding one.
+    /// adjacently tagged enums, and anything holding one.
     #[doc(hidden)]
     const CONTIGUOUS: bool;
     /// The decoders nested on the deepest path through `Self`: a raw view checks its contents with
@@ -349,7 +349,7 @@ pub unsafe trait Decode<'de>: Sized {
 }
 
 /// A byte array or vector's byte-string encoding, which a field selects with `#[cbor(bytes)]`;
-/// without it, these are arrays of integers, as in serde (#12 Q21).
+/// without it, these are arrays of integers, as in serde.
 ///
 /// ```
 /// #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -399,7 +399,7 @@ pub trait ByteString: sealed::ByteString {
     const MAX_DEPTH: usize;
 }
 
-/// What a map-form struct's `#[cbor(other)]` field may be (R-128): [`crate::Skipped`], which counts
+/// What a map-form struct's `#[cbor(other)]` field may be: [`crate::Skipped`], which counts
 /// the entries no field claims, or with feature `alloc` or `heapless`, a `Vec` of
 /// [`crate::RawEntry`], which captures them. The engine trusts these kinds, so the trait is sealed.
 ///
@@ -415,7 +415,7 @@ pub trait Other: sealed::Other {
     const ENCODE_OTHER: &'static EncKind;
     #[doc(hidden)]
     const DECODE_OTHER: &'static DecKind;
-    /// Captured entries cannot be sorted, so a deterministic type cannot hold them (D-11b).
+    /// Captured entries cannot be sorted, so a deterministic type cannot hold them.
     #[doc(hidden)]
     const ORDER: Order;
     #[doc(hidden)]
@@ -428,7 +428,7 @@ pub trait Other: sealed::Other {
 }
 
 /// A struct encoded as a map, which is what an internally tagged enum's newtype variant must wrap:
-/// the tag entry joins the payload's own entries (D-10). The derive implements it for named structs
+/// the tag entry joins the payload's own entries. The derive implements it for named structs
 /// that are not `#[cbor(array)]`, in each direction it derives.
 ///
 /// ```

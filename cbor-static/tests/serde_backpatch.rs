@@ -1,7 +1,7 @@
 #![cfg(all(feature = "serde", feature = "alloc"))]
-//! Sequences, maps and text of unknown length are written definite and preferred (#6 Q6): their
+//! Sequences, maps and text of unknown length are written definite and preferred: their
 //! one-byte head is patched when they close, moving their contents when the count needs a longer
-//! head. A declared length must be the number of items written (#57).
+//! head. A declared length must be the number of items written.
 
 use std::collections::BTreeMap;
 
@@ -423,7 +423,7 @@ struct Spread {
     rest: BTreeMap<String, u8>,
 }
 
-/// #82: serde writes a map's entries as its `Serialize` impl gives them, as `serde_json` does, so a
+/// serde writes a map's entries as its `Serialize` impl gives them, as `serde_json` does, so a
 /// flattened map's key that repeats a field's is written twice, which decoding refuses.
 #[test]
 fn a_flattened_maps_key_that_repeats_a_field_is_written_as_given() {

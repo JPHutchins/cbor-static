@@ -1,4 +1,4 @@
-//! Restricted untagged enums (D-10): a unit variant is null, any other is its payload alone.
+//! Restricted untagged enums: a unit variant is null, any other is its payload alone.
 
 use core::mem::MaybeUninit;
 

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! `from_slice` and `from_slice_partial` (R-203, R-205): by-value decoding of a whole slice, and of
+//! `from_slice` and `from_slice_partial`: by-value decoding of a whole slice, and of
 //! the items of an RFC 8742 CBOR sequence one at a time.
 
 use core::cell::Cell;

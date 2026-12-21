@@ -1,4 +1,4 @@
-"""Zero when unused (R-009 criterion 2, R-134): no gate ELF links the anchors of any optional
+"""Zero when unused: no gate ELF links the anchors of any optional
 code, and a control firmware that uses that code links them all.
 """
 
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 	from collections.abc import Callable
 	from pathlib import Path
 
-CONTROL: Final = "r009-positive-control"
+CONTROL: Final = "positive-control"
 TOKENS: Final = "tokens-control"
 ALLOCATING: Final = "allocating-control"
 SERDE: Final = "serde-control"
@@ -153,7 +153,7 @@ def control(nightly: bool, excluded: frozenset[str] = frozenset()) -> Path:
 	`excluded` templates.
 
 	>>> control_name(nightly=True, excluded=frozenset()), control_name(False, frozenset({"b", "a"}))
-	('r009-positive-control-nightly', 'r009-positive-control-without-a-b')
+	('positive-control-nightly', 'positive-control-without-a-b')
 	"""
 	features = tuple(
 		feature for feature in FEATURES if feature.nightly == nightly and feature.template not in excluded
@@ -212,7 +212,7 @@ def serde_strict(profile: str = "release") -> Path:
 
 def serde_allocating(profile: str = "release") -> Path:
 	"""A firmware that decodes owned strings, buffered forms and `flatten` with `alloc`, and encodes
-	them back with `to_vec`, as the native `allocating` firmware does (#5 Q9).
+	them back with `to_vec`, as the native `allocating` firmware does.
 	"""
 	return serde_firmware(
 		SERDE_ALLOCATING,

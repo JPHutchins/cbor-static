@@ -1,4 +1,4 @@
-//! R-101 and R-135 (D-22a): every binary16 pattern decodes to its IEEE 754 value and re-encodes
+//! Every binary16 pattern decodes to its IEEE 754 value and re-encodes
 //! unchanged, on every cell. `camas f32` runs every binary32 pattern in release. Nightly also
 //! checks binary16 against the `f16` primitive.
 #![cfg_attr(feature = "nightly", feature(f16, f32_from_f16))]

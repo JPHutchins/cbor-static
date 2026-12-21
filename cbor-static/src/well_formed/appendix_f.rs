@@ -1,4 +1,4 @@
-//! R-102: every example of RFC 8949 Appendix F.1, grouped as the RFC groups them, and every
+//! Every example of RFC 8949 Appendix F.1, grouped as the RFC groups them, and every
 //! reserved two-byte simple value `f8 00..1f`.
 
 use std::vec;

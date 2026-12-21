@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Deterministic encoding (D-11b, R-125): `#[cbor(deterministic)]` writes RFC 8949 §4.2.1's order,
+//! Deterministic encoding: `#[cbor(deterministic)]` writes RFC 8949 §4.2.1's order,
 //! bytewise by the keys' encodings, and `#[cbor(length_first)]` §4.2.3's, shorter encodings first.
 //! A type takes one or neither. This module holds no items.
 //!
@@ -66,7 +66,7 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! A flattened struct's keys sort among its parent's, since they share one map (#14 Q34):
+//! A flattened struct's keys sort among its parent's, since they share one map:
 //!
 //! ```
 //! #[derive(cbor_static::Encode)]
@@ -111,7 +111,7 @@
 //! let _ = cbor_static::to_slice(&Root { part: None }, &mut [0u8; 8]);
 //! ```
 //!
-//! `RawCbor`, `ArrayRef` and `MapRef` write the bytes they were decoded from (D-11a), sorted or
+//! `RawCbor`, `ArrayRef` and `MapRef` write the bytes they were decoded from, sorted or
 //! not; decoded under `Strict`, they were sorted:
 //!
 //! ```

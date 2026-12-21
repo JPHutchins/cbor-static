@@ -1,4 +1,4 @@
-"""cbor-static's serde layer, over minicbor-serde's types and attributes (R-301)."""
+"""cbor-static's serde layer, over minicbor-serde's types and attributes."""
 
 from typing import Final
 

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Deterministic encoding (D-11b, R-125): keys sorted at compile time in RFC 8949 §4.2.1's
+//! Deterministic encoding: keys sorted at compile time in RFC 8949 §4.2.1's
 //! bytewise order and §4.2.3's length-first order, and NaN canonicalised by the root's ops.
 
 mod common;

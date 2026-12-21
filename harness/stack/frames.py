@@ -56,7 +56,7 @@ def check() -> int:
 
 
 def measured() -> Frames:
-	"""The native fixture's frames under each profile's name, the serde layer's (D-15a) under the
+	"""The native fixture's frames under each profile's name, the serde layer's under the
 	profile's name prefixed with `serde-`, and the array and integer-key forms' through the slice
 	calls under it prefixed with `slice-` and `slice-intkeys-`.
 	"""

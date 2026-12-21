@@ -1,4 +1,4 @@
-//! What a type's encoding commits to about map key order (D-11b): its `Order`, the ops a root of it
+//! What a type's encoding commits to about map key order: its `Order`, the ops a root of it
 //! selects, and the asserts that keep every map under a deterministic type sorted alike.
 
 use proc_macro2::TokenStream;
@@ -6,7 +6,7 @@ use quote::quote;
 
 use crate::model::{Field, Key, Mode};
 
-/// What an `Encode` impl says about key order (D-11b): the `Order` its type commits to, unless it
+/// What an `Encode` impl says about key order: the `Order` its type commits to, unless it
 /// is the trait's `Any`, and the deterministic ops a root of this type selects.
 #[derive(Default)]
 pub struct Order {
@@ -35,7 +35,7 @@ fn order_of(mode: Mode) -> TokenStream {
     quote!(__p::Order::#order)
 }
 
-/// The `Order` of a type that writes no map of its own: its parts' (D-11b), or in a key order other
+/// The `Order` of a type that writes no map of its own: its parts', or in a key order other
 /// than declaration order, that one.
 pub fn joined(mode: Mode, parts: impl Iterator<Item = TokenStream>) -> Order {
     match mode {
@@ -51,7 +51,7 @@ pub fn joined(mode: Mode, parts: impl Iterator<Item = TokenStream>) -> Order {
 }
 
 /// In a key order other than declaration order, an assert that each named part's `Order` is that
-/// one or `Any`, so every map under the type is sorted alike (D-11b).
+/// one or `Any`, so every map under the type is sorted alike.
 pub fn admitted(mode: Mode, parts: impl Iterator<Item = (String, TokenStream)>) -> TokenStream {
     if mode == Mode::Declared {
         return TokenStream::new();

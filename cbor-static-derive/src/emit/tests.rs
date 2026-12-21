@@ -229,7 +229,7 @@ fn every_descriptor_const_fn_call_is_in_an_inline_const_block() {
 }
 
 /// The identifiers that only a field with `default`, `default = "path"` or `skip` brings into
-/// derive output (#13 Q5).
+/// derive output.
 const FALLBACK_IDENTS: [&str; 6] = [
     "defaulted",
     "skipped",

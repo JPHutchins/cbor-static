@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! CBOR tags (RFC 8949 §3.4) around any value (#12 Q25). A decoder skips no tag but these.
+//! CBOR tags (RFC 8949 §3.4) around any value. A decoder skips no tag but these.
 
 use crate::engine::{
     DECODE_SELF_DESCRIBED, DeterministicOps, ENCODE_TAG, EmbeddedDecoding, EmbeddedEncoding,
@@ -78,7 +78,7 @@ pub type Epoch<T> = Tagged<1, T>;
 pub struct SelfDescribed<T>(pub T);
 
 /// A value encoded on its own and carried as the contents of a byte string under tag 24
-/// (RFC 8949 §3.4.5.1, #5 Q18), so that a receiver may pass it on, or check a signature over its
+/// (RFC 8949 §3.4.5.1), so that a receiver may pass it on, or check a signature over its
 /// bytes, without decoding it. Decoding it needs contiguous input, and checks the contents under
 /// the decoder's own profile.
 ///

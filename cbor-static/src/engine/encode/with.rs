@@ -1,4 +1,4 @@
-//! A value a `#[cbor(with = module)]` field's module encodes (#5 Q19), through a [`TokenWriter`]
+//! A value a `#[cbor(with = module)]` field's module encodes, through a [`TokenWriter`]
 //! that keeps only the part of its one item that `Pending` takes next: opening runs the module once
 //! to check the item and count it, and each next part runs it again. Only such fields link this.
 

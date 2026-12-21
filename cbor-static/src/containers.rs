@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! Tuples and `[T; N]`, as arrays of their elements (D-20).
+//! Tuples and `[T; N]`, as arrays of their elements.
 
 use core::mem::{offset_of, size_of};
 

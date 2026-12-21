@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! Leaf field types: each maps to engine handlers reached only through its own descriptor (D-22).
+//! Leaf field types: each maps to engine handlers reached only through its own descriptor.
 
 use crate::direct::{Reader, Writer};
 use crate::engine::{
@@ -47,7 +47,7 @@ pub trait Heads {
 }
 
 /// Unsigned integers, `usize` included: no target's `usize` is wider than the wire's `u64`, and
-/// decoding narrows with a check (D-12, D-25).
+/// decoding narrows with a check.
 macro_rules! unsigned {
 	($($ty:ty),+) => {$(
 		impl Scalar for $ty {
@@ -87,7 +87,7 @@ macro_rules! signed {
 unsigned!(u8, u16, u32, u64, usize);
 signed!(i8, i16, i32, i64, isize);
 
-/// `()`, and through it every unit struct, is `null` (D-08).
+/// `()`, and through it every unit struct, is `null`.
 impl Scalar for () {
     const LEAD: Lead = Lead::NULL;
 

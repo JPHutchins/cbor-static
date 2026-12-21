@@ -1,4 +1,4 @@
-//! Struct shapes follow serde (D-08, #12 Q22): a unit struct and `()` are null, a newtype struct is
+//! Struct shapes follow serde: a unit struct and `()` are null, a newtype struct is
 //! its field, and a tuple struct is an array of every field.
 
 mod common;
@@ -121,7 +121,7 @@ struct Guarded {
     after: u32,
 }
 
-/// A newtype reuses its field's descriptor but still drops as itself, with its own `Drop` (D-17).
+/// A newtype reuses its field's descriptor but still drops as itself, with its own `Drop`.
 #[test]
 fn a_decoded_newtype_drops_as_itself() {
     DROPPED.store(0, Ordering::SeqCst);

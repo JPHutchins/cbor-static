@@ -1,4 +1,4 @@
-"""The Python size harness, its checks, and the Phase 0 and R-009 measurements it drives."""
+"""The Python size harness, its checks, and the measurements it drives."""
 
 from camas import Claude, Config, Parallel, Task
 
@@ -27,7 +27,7 @@ sweep_v6m = Parallel(
 		f"uv run python -m harness.sweep --backend {{BACKEND}} --shape {{SHAPE}} --target {INFORMATIONAL_TARGET}"
 	),
 	matrix={"BACKEND": SWEPT[INFORMATIONAL_TARGET], "SHAPE": tuple(SHAPES)},
-	help="informational (R-007); D-06 gates thumbv7m only",
+	help="informational; the size gate reads thumbv7m only",
 )
 machinery = Task("uv run python -m harness.symbols machinery")
 gate = Task("uv run python -m harness.gate")
@@ -43,38 +43,45 @@ direct_sizes_fix = Parallel(
 	Task("uv run python -m harness.sweep --backend {BACKEND} --shape {SHAPE}"),
 	matrix={"BACKEND": tuple(form.name for form in SLICE_FORMS), "SHAPE": tuple(SHAPES)},
 ) + Task("uv run python -m harness.direct_sizes fix", mutates=True)
-size_gate = sweep + machinery + gate + direct_sizes
 pay_for_what_you_use = Task("uv run python -m harness.symbols fixtures")
 unused = Task("uv run python -m harness.unused")
-encode_only = Task(
-	"uv run python -m harness.encode_only", help="R-121: encode-only firmware links no decoder"
+encode_only = Task("uv run python -m harness.encode_only", help="encode-only firmware links no decoder")
+panics = Task("uv run python -m harness.banned panics", help="no core::panicking in a cbor-static ELF")
+soft_float = Task(
+	"uv run python -m harness.banned soft_float", help="no soft-float routine in a cbor-static ELF"
 )
-panics = Task("uv run python -m harness.banned panics", help="R-132: no core::panicking in a cbor-static ELF")
-soft_float = Task("uv run python -m harness.banned soft_float", help="R-135: no soft-float routine either")
-formatting = Task(
-	"uv run python -m harness.banned formatting", help="D-23: the serde layer links no core::fmt"
-)
+formatting = Task("uv run python -m harness.banned formatting", help="the serde layer links no core::fmt")
 banned = panics + soft_float + formatting
 crosscheck = Task("uv run python -m harness.crosscheck")
 ram = Task("uv run python -m harness.ram")
-phase0 = (
+size_gate = (
 	(sweep | sweep_v6m | crosscheck | pay_for_what_you_use | ram | encode_only | labels)
 	+ machinery
 	+ gate
 	+ unused
 	+ forms
 	+ banned
+	+ direct_sizes
 )
 features = Parallel(
 	Task("uv run python -m harness.features --feature {FEATURE}"),
 	matrix={"FEATURE": tuple(BY_TEMPLATE)},
-	help="R-009: each feature's fixture against its reference, thumbv7m, N=1 and 8",
+	help="each feature's fixture against its reference, thumbv7m, N=1 and 8",
 )
-r009 = (sweep | features | labels) + machinery + gate + Task("uv run python -m harness.r009") + banned
+feature_costs = (
+	(sweep | features | labels) + machinery + gate + Task("uv run python -m harness.feature_costs") + banned
+)
 daily_render = Task(
 	"uv run python -m harness.daily render",
-	help="Q18: the daily workflow's summaries and issue body, rendered from a sample",
+	help="the daily workflow's summaries and issue body, rendered from a sample",
 )
-ci = (check | crosscheck | pay_for_what_you_use | encode_only | labels | size_gate + unused + forms) + banned
+ci = (
+	check
+	| crosscheck
+	| pay_for_what_you_use
+	| encode_only
+	| labels
+	| sweep + machinery + gate + direct_sizes + unused + forms
+) + banned
 
 _ = Config(default_task=all, github_task=ci, agent=Claude(fix=fix, check=check))

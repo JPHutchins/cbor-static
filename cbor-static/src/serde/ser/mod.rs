@@ -11,8 +11,8 @@ use crate::ErrorKind;
 use crate::serde::Error;
 use crate::wire::{Head, Major, float};
 
-/// A serde Serializer of preferred serialization (RFC 8949 §4.1), with definite lengths only
-/// (D-11), into a slice. A sequence, map or text of unknown length gets its length when it closes.
+/// A serde Serializer of preferred serialization (RFC 8949 §4.1), with definite lengths
+/// only, into a slice. A sequence, map or text of unknown length gets its length when it closes.
 ///
 /// ```
 /// use serde::Serialize;

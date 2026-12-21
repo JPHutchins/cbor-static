@@ -1,5 +1,5 @@
 //! The types an enum's payloads decode through, and where each payload field lies in the enum: the
-//! shadow structs, the `repr(C, u8)` mirror, and their offsets or the enum's own (D-21, R-129).
+//! shadow structs, the `repr(C, u8)` mirror, and their offsets or the enum's own.
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};

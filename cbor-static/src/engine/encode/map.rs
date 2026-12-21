@@ -1,4 +1,4 @@
-//! Structs as maps whose keys are pre-encoded in the layout. With an `other` field (D-05b), its
+//! Structs as maps whose keys are pre-encoded in the layout. With an `other` field, its
 //! captured entries take its place, each written as it arrived, under no key of its own.
 
 use core::mem::MaybeUninit;

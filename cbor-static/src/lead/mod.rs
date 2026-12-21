@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! The classes of initial byte an item can start with, and for a tag, which tag numbers. An
 //! untagged enum is restricted to variants whose leads are disjoint, so it picks its variant from
-//! the item's head alone (D-10, #13 Q9); a catch-all for the tags no earlier variant takes is the
+//! the item's head alone; a catch-all for the tags no earlier variant takes is the
 //! one overlap allowed.
 
 mod narrow;

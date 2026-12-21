@@ -1,5 +1,5 @@
 //! Const access to a [`Storage`]: the arrays a flattening struct's layout and kinds live in, whose
-//! lengths only the type system knows when a flattened field's type is generic (R-127). Every
+//! lengths only the type system knows when a flattened field's type is generic. Every
 //! `Storage<X>` is laid out as `[X; LEN]`, which the sealed impls guarantee, so each access here is
 //! an element of that array.
 

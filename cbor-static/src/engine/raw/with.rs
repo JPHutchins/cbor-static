@@ -1,4 +1,4 @@
-//! A value a `#[cbor(with = module)]` field's module decodes (#5 Q19), from tokens over exactly its
+//! A value a `#[cbor(with = module)]` field's module decodes, from tokens over exactly its
 //! item, taken whole and checked as a raw item is, under the decoder's profile.
 
 use core::marker::PhantomData;

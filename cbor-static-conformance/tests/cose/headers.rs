@@ -159,7 +159,7 @@ fn a_raw_header_value_keeps_its_bytes() {
 }
 
 /// RFC 9052 §3 rejects a message whose header map repeats a label: the order-keeping map and the
-/// typed headers both refuse it, a label the headers don't name included (#79).
+/// typed headers both refuse it, a label the headers don't name included.
 #[test]
 fn a_repeated_unnamed_label_fails_the_typed_headers_and_the_map() {
     use cbor_static::ErrorKind;

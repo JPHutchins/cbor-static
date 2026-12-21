@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! Encoding to [`std::io::Write`] and decoding from [`std::io::BufRead`] (#5 Q16).
+//! Encoding to [`std::io::Write`] and decoding from [`std::io::BufRead`].
 
 use std::io::{self, BufRead, Write};
 

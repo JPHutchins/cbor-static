@@ -188,7 +188,7 @@ fn an_unknown_entrys_malformed_value_names_the_other_field_in_any_chunks() {
     splits_as_whole::<Counted>(malformed);
 }
 
-/// #84: a counted unknown entry whose byte string key is longer than 16 bits can address is
+/// A counted unknown entry whose byte string key is longer than 16 bits can address is
 /// skipped past, in any chunks, so this map, cut short, ends early under any length limit.
 #[test]
 fn a_counted_entry_past_the_16_bit_limit_ends_early_in_any_chunks() {

@@ -1,4 +1,4 @@
-//! Structs as maps keyed by text, by integer (D-09), or both, whose unknown entries are skipped or,
+//! Structs as maps keyed by text, by integer, or both, whose unknown entries are skipped or,
 //! with `deny_unknown_fields`, rejected. Each combination is its own ops table, so a firmware links
 //! only the key matching it uses: integer keys that deny unknown entries link no skip, no key
 //! matcher and no UTF-8 validation.
@@ -51,7 +51,7 @@ fn value(
     }
 }
 
-/// With an `other` field, unknown entries go to it (R-128).
+/// With an `other` field, unknown entries go to it.
 fn entry<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],

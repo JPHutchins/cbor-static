@@ -1,4 +1,4 @@
-//! The per-type side of `#[cbor(max_len = N)]` (#5 Q15): the length check encoding runs before a
+//! The per-type side of `#[cbor(max_len = N)]`: the length check encoding runs before a
 //! value, and the decoders and copies that stop at `N`.
 
 use core::ptr;

@@ -52,7 +52,7 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// An integer as `N`, which floats are not (D-12).
+    /// An integer as `N`, which floats are not.
     #[inline(never)]
     pub(in crate::serde::de) fn integer<N: TryFrom<i128>>(&mut self) -> Result<N, Error> {
         let (token, at) = self.token_not(STRINGS_AND_CONTAINERS)?;
@@ -64,7 +64,7 @@ impl<'de> Deserializer<'de> {
         .and_then(|n| N::try_from(n).map_err(|_| self.past_head(ErrorKind::OutOfRange, at)))
     }
 
-    /// A `u128`: an integer, or a bignum of tag 2 (D-12).
+    /// A `u128`: an integer, or a bignum of tag 2.
     #[inline(never)]
     pub(in crate::serde::de) fn wide_unsigned(&mut self) -> Result<u128, Error> {
         match self.token_not(STRINGS_AND_CONTAINERS)? {
@@ -77,7 +77,7 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// An `i128`: an integer, or a bignum of tag 2 or 3 (D-12).
+    /// An `i128`: an integer, or a bignum of tag 2 or 3.
     #[inline(never)]
     pub(in crate::serde::de) fn wide_signed(&mut self) -> Result<i128, Error> {
         match self.token_not(STRINGS_AND_CONTAINERS)? {
@@ -113,7 +113,7 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// A float's binary64 bits, which integers are not (D-12).
+    /// A float's binary64 bits, which integers are not.
     #[inline(never)]
     pub(in crate::serde::de) fn double(&mut self) -> Result<u64, Error> {
         match self.token_not(STRINGS_AND_CONTAINERS)? {
@@ -122,7 +122,7 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// A float's binary32 bits, when it narrows exactly (D-12).
+    /// A float's binary32 bits, when it narrows exactly.
     #[inline(never)]
     pub(in crate::serde::de) fn single(&mut self) -> Result<u32, Error> {
         let at = self.tokens.offset();
@@ -130,7 +130,7 @@ impl<'de> Deserializer<'de> {
             .ok_or(self.past_head(ErrorKind::OutOfRange, at))
     }
 
-    /// Text, borrowed, or with `alloc` assembled from chunks (D-13a).
+    /// Text, borrowed, or with `alloc` assembled from chunks.
     #[inline(never)]
     pub(in crate::serde::de) fn text(&mut self) -> Result<Value<'de, str>, Error> {
         match self.token_not(&[Major::Array, Major::Map])? {
@@ -144,7 +144,7 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// Bytes, borrowed, or with `alloc` assembled from chunks (D-13a).
+    /// Bytes, borrowed, or with `alloc` assembled from chunks.
     #[inline(never)]
     pub(in crate::serde::de) fn bytes(&mut self) -> Result<Value<'de, [u8]>, Error> {
         match self

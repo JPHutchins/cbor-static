@@ -22,7 +22,7 @@ pub enum ErrorKind {
     TrailingInput,
     UnknownField,
     /// A head, float, length, bignum or key order that RFC 8949 §4.2.1's deterministic encoding
-    /// would not write, which the `Strict` profile rejects (D-12).
+    /// would not write, which the `Strict` profile rejects.
     ///
     /// ```
     /// let mut slot = core::mem::MaybeUninit::<u32>::uninit();
@@ -135,7 +135,7 @@ pub struct Error {
 }
 
 /// An error of `kind` at the start: what a `#[cbor(with = module)]` field's module returns, whose
-/// field and offset the engine reports in its place (#5 Q19).
+/// field and offset the engine reports in its place.
 ///
 /// ```
 /// use cbor_static::{Error, ErrorKind};

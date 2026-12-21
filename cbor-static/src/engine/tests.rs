@@ -508,7 +508,7 @@ fn a_skipped_default_is_dropped_with_its_struct() {
     }
 }
 
-/// What `from_reader` relies on (#5 Q5): a type that keeps nothing of its input holds no reference
+/// What `from_reader` relies on: a type that keeps nothing of its input holds no reference
 /// into a chunk past the feed that delivered it. Each chunk here is its own heap allocation, freed
 /// right after its feed, so a kept reference is a use-after-free under Miri.
 #[cfg(all(feature = "alloc", any(feature = "embedded-io", feature = "std")))]

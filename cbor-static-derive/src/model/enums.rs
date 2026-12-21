@@ -1,5 +1,5 @@
-//! An enum's representation (D-10), its variants' CBOR tags, and whether its layout comes from
-//! primitive-`repr` tables or from glue (D-21).
+//! An enum's representation, its variants' CBOR tags, and whether its layout comes from
+//! primitive-`repr` tables or from glue.
 
 use proc_macro2::Span;
 use syn::Attribute;
@@ -144,7 +144,7 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
     }
 }
 
-/// Only the forms that write variant names take `rename_all` or a variant's `rename` (Q8).
+/// Only the forms that write variant names take `rename_all` or a variant's `rename`.
 fn names_written(
     form: &EnumForm,
     rename_all: Option<Case>,
@@ -194,7 +194,7 @@ fn cbor_tags(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
 }
 
 /// An internally tagged newtype variant's payload is a map the tag entry joins, which only the
-/// payload type's own descriptor can write, not a `with` module (#5 Q19).
+/// payload type's own descriptor can write, not a `with` module.
 fn joined_payloads(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
     variants
         .iter()
@@ -263,7 +263,7 @@ fn tag_keys(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
     }
 }
 
-/// `#[cbor(offset_of_enum)]` (R-129) takes the tables' payload offsets from the enum itself, so it
+/// `#[cbor(offset_of_enum)]` takes the tables' payload offsets from the enum itself, so it
 /// needs tables: a primitive `repr` and implicit discriminants.
 fn offsets(offset_of_enum: bool, repr: Repr) -> syn::Result<Offsets> {
     match (offset_of_enum, repr) {
@@ -321,7 +321,7 @@ fn repr(attrs: &[Attribute]) -> syn::Result<Repr> {
 }
 
 /// An internally or adjacently tagged enum writes its tag entry apart from the payload's entries, so
-/// a compile-time key order cannot place it (#14, a 1e limitation).
+/// a compile-time key order cannot place it.
 fn order(form: &EnumForm, order: Option<Mode>) -> syn::Result<Mode> {
     match (form, order) {
         (EnumForm::Internal { .. } | EnumForm::Adjacent { .. }, Some(_)) => Err(syn::Error::new(

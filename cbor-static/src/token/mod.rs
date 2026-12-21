@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
-//! CBOR as a flat stream of heads, each with its definite string's payload (D-20), over
-//! contiguous input, and typed items handed off in the middle of one (#5 Q11).
+//! CBOR as a flat stream of heads, each with its definite string's payload, over
+//! contiguous input, and typed items handed off in the middle of one.
 
 #[cfg(feature = "serde")]
 mod serde;
@@ -19,7 +19,7 @@ use crate::schema::Decode;
 use crate::wire::{FALSE, Header, INDEFINITE, Major, NULL, TRUE, UNDEFINED, float, length};
 
 /// One head, with the payload of a definite string. `Negative(n)` is `-1 - n`, and `None` is an
-/// indefinite length. Floats compare by their bits (D-22a).
+/// indefinite length. Floats compare by their bits.
 ///
 /// ```
 /// use cbor_static::{Token, Tokens};
@@ -84,7 +84,7 @@ impl PartialEq for Token<'_> {
 impl Eq for Token<'_> {}
 
 /// The tokens of a CBOR sequence (RFC 8742), checked for well-formedness (RFC 8949 Appendix F)
-/// with the iterative skip state (D-14a, D-14b). An error ends the iteration. Nesting past the
+/// with the iterative skip state. An error ends the iteration. Nesting past the
 /// state's resource limits (RFC 8949 §5.1) is `LimitExceeded`: more than 64 open indefinite
 /// levels, or more than 8 indefinite items opened while their parent still owes items, which
 /// includes an indefinite key of an indefinite map.
@@ -130,7 +130,7 @@ impl<'de> Tokens<'de> {
     }
 
     /// The tokens of `bytes`, whose typed items [`Tokens::decode_into`] decodes under the profile
-    /// `strict` names: a `with` field's module reads its item through these (#5 Q19).
+    /// `strict` names: a `with` field's module reads its item through these.
     pub(crate) const fn under(bytes: &'de [u8], strict: Option<&'static StrictOps>) -> Self {
         Self {
             input: Input::new(bytes),
@@ -139,7 +139,7 @@ impl<'de> Tokens<'de> {
         }
     }
 
-    /// Decodes the next item as `T` into `out` (D-15), and moves past it. On failure the tokens stay
+    /// Decodes the next item as `T` into `out`, and moves past it. On failure the tokens stay
     /// where they were, so the item can be decoded as another type, or read token by token.
     ///
     /// ```

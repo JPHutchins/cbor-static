@@ -1,4 +1,4 @@
-"""R-009: every vocabulary feature beyond the harness's is reached through its own ops tables. The
+"""Every vocabulary feature beyond the harness's is reached through its own ops tables. The
 gate ELFs link none of them, a positive control links them all, and each feature's fixed and
 per-type flash is its fixture's delta against a reference fixture that lacks only the feature.
 """
@@ -94,7 +94,7 @@ def decoding(template: str) -> str:
 
 
 def fixture_name(template: str, count: int) -> str:
-	return f"r009-{template}-n{count}"
+	return f"feature-{template}-n{count}"
 
 
 def built(excluded: frozenset[str] = frozenset()) -> tuple[Path, ...]:

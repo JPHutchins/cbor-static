@@ -1,4 +1,4 @@
-//! `Decode::CONTIGUOUS` (#5 Q5), from an item's form and the fields it decodes.
+//! `Decode::CONTIGUOUS`, from an item's form and the fields it decodes.
 
 use proc_macro2::TokenStream;
 use quote::quote;

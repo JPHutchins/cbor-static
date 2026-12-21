@@ -1,4 +1,4 @@
-//! Enums discriminated by CBOR tag (D-10): the variant's tag head, then its payload.
+//! Enums discriminated by CBOR tag: the variant's tag head, then its payload.
 
 use core::mem::MaybeUninit;
 

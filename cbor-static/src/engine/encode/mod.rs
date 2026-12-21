@@ -1,5 +1,5 @@
 //! The encode core: leaves, output chunking and the frame stack. Every structural form is reached
-//! only through the [`EncOps`] in its descriptor, so a firmware links only the forms it uses (D-22).
+//! only through the [`EncOps`] in its descriptor, so a firmware links only the forms it uses.
 
 mod any_tag;
 mod array;
@@ -149,7 +149,7 @@ impl State {
         }
     }
 
-    /// An encoder of a root type that selects deterministic encoding (D-11b).
+    /// An encoder of a root type that selects deterministic encoding.
     #[inline(never)]
     pub(crate) const fn deterministic(
         root: &'static EncKind,
@@ -209,7 +209,7 @@ pub(crate) fn next_byte(
 }
 
 /// The bytewise order of two values' encodings, each encoded a byte at a time on half of `frames`:
-/// how `Strict` checks a map's keys rise (#12 Q29) and a deterministic map sorts them (Q33).
+/// how `Strict` checks a map's keys rise and a deterministic map sorts them.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) fn bytewise(
     kind: &'static EncKind,

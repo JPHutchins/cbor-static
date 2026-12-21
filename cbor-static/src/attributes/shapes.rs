@@ -18,7 +18,7 @@
 //! # `flatten`
 //!
 //! A field whose type is a derived map-form struct brings that struct's entries into its own
-//! struct's map, in its place, at compile time (#14 Q34). Its struct alone decides what an unknown
+//! struct's map, in its place, at compile time. Its struct alone decides what an unknown
 //! entry does: the flattened struct's own `deny_unknown_fields` does not apply.
 //!
 //! ```

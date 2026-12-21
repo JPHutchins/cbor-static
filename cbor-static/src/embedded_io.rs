@@ -1,6 +1,6 @@
 #![deny(unsafe_code)]
 //! Encoding to and decoding from `embedded-io` 0.7's blocking [`Write`], [`Read`] and
-//! [`BufRead`] (#5 Q16).
+//! [`BufRead`].
 
 use ::embedded_io::{BufRead, Read, Write};
 

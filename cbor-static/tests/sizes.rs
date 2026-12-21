@@ -1,4 +1,4 @@
-//! R-207: `encoded_len` is the length `to_slice` writes, within `MAX_ENCODED_LEN`, which each type's
+//! `encoded_len` is the length `to_slice` writes, within `MAX_ENCODED_LEN`, which each type's
 //! longest value reaches.
 
 use cbor_static::{Embedded, Encode, MaxEncodedLen, SelfDescribed, Tagged, encoded_len, to_slice};
@@ -82,7 +82,7 @@ fn an_item_wider_than_the_scratch() {
 }
 
 /// An embedded item is counted as `encoded_len` counts it, so the one-shot build fails on one
-/// wider than the scratch, before writing anything (#38 Q5).
+/// wider than the scratch, before writing anything.
 #[test]
 fn an_embedded_item_wider_than_the_scratch() {
     let wide = "x".repeat(100);
@@ -183,7 +183,7 @@ mod text {
 
     #[expect(
         clippy::trivially_copy_pass_by_ref,
-        reason = "the signature #5 Q19 gives a module"
+        reason = "the signature a `with` module's encode takes"
     )]
     pub fn encode(len: &usize, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
         writer.encode(&"x".repeat(*len).as_str()).map(|_| ())

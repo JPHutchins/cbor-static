@@ -25,7 +25,7 @@ impl<'de> Deserializer<'de> {
     }
 
     /// Whether another entry of the map `keys` reads follows. Before a struct's key, one that is not
-    /// text is skipped, so [`Self::identifier`] names no field in its place (D-12). Under Strict, a
+    /// text is skipped, so [`Self::identifier`] names no field in its place. Under Strict, a
     /// key that does not sort after the key before it is refused once its value is read: an
     /// unknown field or a duplicate is refused as such first, as the native Strict decoder
     /// refuses them. A key not text is checked whole before it is skipped, and refused past its
@@ -56,7 +56,7 @@ impl<'de> Deserializer<'de> {
         Ok(true)
     }
 
-    /// Before a variant's name in a map: only definite text names one (D-08).
+    /// Before a variant's name in a map: only definite text names one.
     #[inline(never)]
     pub(in crate::serde::de) fn variant_name(&mut self) -> Result<(), Error> {
         match self.tokens.initial() {
@@ -69,7 +69,7 @@ impl<'de> Deserializer<'de> {
     }
 
     /// A variant whose form does not fit its kind is a type mismatch: a unit variant is a bare
-    /// name, and any other a map (D-08).
+    /// name, and any other a map.
     #[inline(never)]
     pub(in crate::serde::de) fn variant_form(&self, fits: bool) -> Result<(), Error> {
         if fits {
@@ -85,7 +85,7 @@ impl<'de> Deserializer<'de> {
         self.tokens.initial().is_some_and(definite_text)
     }
 
-    /// The head of an array, entered one level deeper (R-303).
+    /// The head of an array, entered one level deeper.
     #[inline(never)]
     pub(in crate::serde::de) fn open_array(&mut self) -> Result<Remaining, Error> {
         match self.token_not(STRINGS_AND_MAPS)? {
@@ -94,7 +94,7 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// The head of a map, entered one level deeper (R-303).
+    /// The head of a map, entered one level deeper.
     #[inline(never)]
     pub(in crate::serde::de) fn open_map(&mut self) -> Result<Remaining, Error> {
         match self.token_not(STRINGS_AND_ARRAYS)? {

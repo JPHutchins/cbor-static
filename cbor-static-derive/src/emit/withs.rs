@@ -1,4 +1,4 @@
-//! `#[cbor(with = module)]` (#5 Q19): for each such field, a type of its own per derived direction
+//! `#[cbor(with = module)]`: for each such field, a type of its own per derived direction
 //! that calls the module, and the descriptor that calls it.
 
 use proc_macro2::{Ident, TokenStream};
@@ -35,7 +35,7 @@ pub fn via(field: &Field, site: Site, which: Trait) -> Option<TokenStream> {
 }
 
 /// For each of `owner`'s fields with `with = module`, in each direction `directions` derives, a
-/// type whose `WithEncode` or `WithDecode` calls the module's `encode` or `decode` (#5 Q19).
+/// type whose `WithEncode` or `WithDecode` calls the module's `encode` or `decode`.
 pub fn withs(item: &Item, owner: &Ident, fields: &[Field], directions: Directions) -> TokenStream {
     let Params {
         declared,

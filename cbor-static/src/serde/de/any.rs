@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
-//! `deserialize_any`: the visitor method the next item's own type names (#6 Q7). serde's
-//! untagged, internally tagged and `flatten` forms buffer their items through it (D-10c).
+//! `deserialize_any`: the visitor method the next item's own type names. serde's
+//! untagged, internally tagged and `flatten` forms buffer their items through it.
 
 use serde_core::de::Visitor;
 

@@ -1,4 +1,4 @@
-//! Raw items (#12 Q23, Q24, D-11a): `RawCbor`, `ArrayRef` and `MapRef` borrow a whole item from
+//! Raw items: `RawCbor`, `ArrayRef` and `MapRef` borrow a whole item from
 //! contiguous input, are checked when decoded so iterating cannot fail, and encode verbatim.
 
 mod common;
