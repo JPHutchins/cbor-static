@@ -1,0 +1,13 @@
+[graph]
+all-features = true
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+include-dev = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+required-git-spec = "rev"
+unused-allowed-source = "allow"
+allow-git = ["https://github.com/anweiss/cddl"]

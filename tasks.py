@@ -12,6 +12,7 @@ from harness.workspace import (
 	ENABLED,
 	FUZZ_TARGETS,
 	LEAN_FUZZ_TARGETS,
+	LICENSING,
 	ROOT,
 	SEED,
 	STABLE_HOST,
@@ -20,6 +21,7 @@ from harness.workspace import (
 	TOOLCHAINS,
 	Build,
 	built_with,
+	cargo_deny,
 	features,
 	nightly_miri,
 	seeded,
@@ -166,7 +168,12 @@ differential_wide = (
 	| Task(f"cargo test {CONFORMANCE_HOST} --tests -- differential::", env=STABLE_HOST)
 	| differential_generated
 )
-licenses = Task("reuse lint") | Task("uv run python -m harness.packaged")
+licenses = (
+	cargo_deny("cbor-static", LICENSING, "--exclude-dev")
+	| cargo_deny("cbor-static-conformance", LICENSING, "--workspace")
+	| Task("reuse lint")
+	| Task("uv run python -m harness.packaged")
+)
 fix = rust_fmt | tasks_fix | nix_fmt | harness | conformance | fuzz
 check = (
 	rust_fmt_check

@@ -16,6 +16,7 @@ as it holds the native errors to the serde layer's, which the feature leaves as 
 (True, False)
 """
 
+import shlex
 import tomllib
 from enum import StrEnum
 from functools import partial
@@ -108,6 +109,30 @@ PROPTEST_RNG_SEED: Final = "PROPTEST_RNG_SEED"
 PINNED_SEED: Final = "20261120"
 SEED: Final = "SEED"
 seeded: Final = partial(Parallel, matrix={SEED: (PINNED_SEED,)}, env={PROPTEST_RNG_SEED: f"{{{SEED}}}"})
+fuzz_fixtures: Final = partial(Task, "uv run python -m harness.fuzz fixtures", cwd=ROOT, mutates=True)
+LICENSING: Final = "licenses bans sources"
+
+
+def cargo_deny(package: str, checks: str, scope: str = "") -> Task:
+	"""cargo-deny's `checks` on the graph rooted at `package`, whose directory holds any license exceptions.
+
+	>>> cargo_deny("fuzz", "licenses", "--exclude-dev").cmd.rpartition("Cargo.toml")[2].removeprefix("'")
+	' --locked --exclude-dev check licenses'
+	"""
+	return Task(
+		" ".join(
+			(
+				"cargo deny --manifest-path",
+				shlex.quote(str(ROOT / package / "Cargo.toml")),
+				"--locked",
+				*((scope,) if scope else ()),
+				"check",
+				checks,
+			)
+		)
+	)
+
+
 nightly_miri: Final = partial(
 	Task,
 	cwd=ROOT / TOOLCHAIN["nightly"]["DIR"],
