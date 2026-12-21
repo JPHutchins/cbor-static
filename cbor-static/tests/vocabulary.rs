@@ -1,4 +1,4 @@
-//! R-126: a round trip for every type of the field vocabulary (D-20) this phase covers. Each value
+//! A round trip for types across the field vocabulary. Each value
 //! encodes, decodes back to itself whole and in every input chunk size the type allows, and
 //! encodes again to the same bytes. The other test files pin each type's bytes and errors.
 #![cfg_attr(feature = "nightly", feature(f16))]

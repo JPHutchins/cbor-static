@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! `Decode::CONTIGUOUS` (#5 Q5): borrowed types, internally and adjacently tagged enums, and
+//! `Decode::CONTIGUOUS`: borrowed types, internally and adjacently tagged enums, and
 //! anything holding one need contiguous input; everything else decodes chunk by chunk.
 
 use cbor_static::{Cbor, Decode, Skipped, Tagged};

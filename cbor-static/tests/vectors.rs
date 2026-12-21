@@ -1,4 +1,4 @@
-//! R-133 (D-27, D-27a): cbor-wg/cbor-test-vectors, pinned by flake.lock at 7e84843 and read from
+//! cbor-wg/cbor-test-vectors, pinned by flake.lock at 7e84843 and read from
 //! the `.cbor` twins of its EDN files. Floats compare bitwise, so NaN payloads count.
 
 use std::mem::MaybeUninit;
@@ -34,7 +34,7 @@ const GOOD: [(&str, &[u8]); 11] = vectors![
 const BAD: &[u8] = vector_file!("rfc8949/bad.cbor");
 
 /// Well-formed items with invalid tag content: tag 1 and tag 0 around the map `{"a": 0}`. Tag
-/// validity is a typed decode's job (D-12), not the token decoder's.
+/// validity is a typed decode's job, not the token decoder's.
 const WELL_FORMED_BAD: [&[u8]; 2] = [b"\xc1\xa1\x61a\x00", b"\xc0\xa1\x61a\x00"];
 
 struct Vector<'de> {

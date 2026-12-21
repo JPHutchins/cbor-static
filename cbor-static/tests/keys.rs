@@ -277,7 +277,7 @@ enum KeyParam {
     BaseIv = 5,
 }
 
-/// R-122: a field's `snake_case` name maps to its `keys` variant in `UpperCamelCase`.
+/// A field's `snake_case` name maps to its `keys` variant in `UpperCamelCase`.
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 #[cbor(keys = KeyParam)]
 struct Params {

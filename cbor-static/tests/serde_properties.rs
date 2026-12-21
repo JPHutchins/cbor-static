@@ -1,5 +1,5 @@
 #![cfg(all(feature = "serde", feature = "alloc"))]
-//! D-08: `serde_derive`'s defaults through the serde layer write the native derive's bytes for the
+//! `serde_derive`'s defaults through the serde layer write the native derive's bytes for the
 //! same type, and both layers read them back.
 
 use proptest::prelude::*;

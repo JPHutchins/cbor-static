@@ -1,7 +1,7 @@
 #![cfg(all(feature = "serde", feature = "alloc"))]
-//! R-304: the internally tagged, adjacently tagged and untagged forms, in `serde_derive`'s bytes,
+//! The internally tagged, adjacently tagged and untagged forms, in `serde_derive`'s bytes,
 //! through both layers. serde decodes these forms by buffering the item and dispatching with its own
-//! code (D-10c), so where the two layers decode alike both are checked, and each known divergence
+//! code, so where the two layers decode alike both are checked, and each known divergence
 //! is pinned at serde's result.
 
 use core::fmt::Debug;
@@ -111,7 +111,7 @@ enum Numeric {
     Int(u32),
 }
 
-/// D-10c: serde hands a buffered integer to a float, so the first variant wins.
+/// serde hands a buffered integer to a float, so the first variant wins.
 #[test]
 fn divergence_an_integer_decodes_into_a_float_through_serde() {
     assert_eq!(
@@ -142,7 +142,7 @@ enum Labelled {
     Text { s: String },
 }
 
-/// D-10c: serde hands a buffered byte string to a string.
+/// serde hands a buffered byte string to a string.
 #[test]
 fn divergence_a_byte_string_decodes_into_a_string_through_serde() {
     let bytes = b"\xa2\x61t\x64Text\x61s\x41a";
@@ -151,7 +151,7 @@ fn divergence_a_byte_string_decodes_into_a_string_through_serde() {
     assert_eq!(serde, Ok(Labelled::Text { s: "a".into() }));
 }
 
-/// D-10c: serde decodes a buffered struct's entries itself, so Strict never sees one go unclaimed.
+/// serde decodes a buffered struct's entries itself, so Strict never sees one go unclaimed.
 #[test]
 fn divergence_strict_finds_no_unknown_field_inside_a_buffered_form() {
     let sorted = b"\xa3\x61r\x02\x61z\x00\x64type\x66Circle";
@@ -193,7 +193,7 @@ fn divergence_buffered_content_is_human_readable() {
 }
 
 /// A plain `&[u8]` is a byte string natively, but serde writes it as an array of integers and reads
-/// it only from a byte string; `serde_bytes` makes the two agree (D-08a).
+/// it only from a byte string; `serde_bytes` makes the two agree.
 #[test]
 fn divergence_a_plain_byte_slice_is_an_array_through_serde() {
     #[derive(Serialize, Deserialize, cbor_static::Cbor, Debug, PartialEq)]

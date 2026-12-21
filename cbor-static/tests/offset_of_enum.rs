@@ -1,4 +1,4 @@
-//! R-129: `#[cbor(offset_of_enum)]` takes a primitive-`repr` enum's payload offsets from the enum
+//! `#[cbor(offset_of_enum)]` takes a primitive-`repr` enum's payload offsets from the enum
 //! itself, through nightly's `offset_of_enum`; every golden must match the shadow-struct path's.
 #![cfg(feature = "nightly")]
 #![feature(offset_of_enum)]

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! `flatten` (#14 Q34, R-127): a map-form struct's entries join its parent's map at the field's
+//! `flatten`: a map-form struct's entries join its parent's map at the field's
 //! place, concatenated at compile time.
 
 mod common;

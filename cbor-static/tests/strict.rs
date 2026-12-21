@@ -255,7 +255,7 @@ enum Message {
     Data(u32),
 }
 
-/// Internally and adjacently tagged maps need contiguous input (D-10).
+/// Internally and adjacently tagged maps need contiguous input.
 fn whole<'de, T: Decode<'de> + Copy + PartialEq + Debug>(
     bytes: &'de [u8],
     expected: Result<T, ErrorKind>,

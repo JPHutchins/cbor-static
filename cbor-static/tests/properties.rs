@@ -1,4 +1,4 @@
-//! R-101: preferred serialization (RFC 8949 §4.1). Encoding then decoding is the identity, heads
+//! Preferred serialization (RFC 8949 §4.1). Encoding then decoding is the identity, heads
 //! take the shortest argument, and floats the narrowest exact width down to binary16.
 
 mod common;

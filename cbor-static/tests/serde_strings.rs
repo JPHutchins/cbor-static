@@ -1,5 +1,5 @@
 #![cfg(feature = "serde")]
-//! Strings in chunks through the serde layer (D-13a): a `char` and a bignum's digits read their
+//! Strings in chunks through the serde layer: a `char` and a bignum's digits read their
 //! chunks into fixed state, as the native decoder does; with `alloc`, every other string is
 //! assembled and handed on as owned, and without it is refused.
 

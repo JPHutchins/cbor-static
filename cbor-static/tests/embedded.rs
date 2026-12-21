@@ -1,4 +1,4 @@
-//! #5 Q18: `Embedded<T>`, a value in tag 24's byte string, encoded by counting then streaming it,
+//! `Embedded<T>`, a value in tag 24's byte string, encoded by counting then streaming it,
 //! and decoded by a decoder of its own under the outer profile.
 
 mod common;
@@ -121,7 +121,7 @@ struct Root {
 }
 
 /// The value is counted under the root's deterministic encoding, which writes a NaN's payload
-/// away, so the byte string's head holds the length actually written (D-11b).
+/// away, so the byte string's head holds the length actually written.
 #[test]
 fn an_embedded_value_is_counted_as_its_root_writes_it() {
     let nan = f64::from_bits(0x7ff8_0000_0000_0001);

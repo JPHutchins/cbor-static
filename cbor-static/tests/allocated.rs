@@ -1,5 +1,5 @@
-//! Alloc `Vec`, `String`, `#[cbor(bytes)]` `Vec<u8>`, `Box`, `BTreeMap` and `Bounded` (#5 Q8): round trips at
-//! every chunk size, indefinite strings (D-13), `max_len` and nested limits (#5 Q15), and the field
+//! Alloc `Vec`, `String`, `#[cbor(bytes)]` `Vec<u8>`, `Box`, `BTreeMap` and `Bounded`: round trips at
+//! every chunk size, indefinite strings, `max_len` and nested limits, and the field
 //! an error inside one reports.
 #![cfg(feature = "alloc")]
 

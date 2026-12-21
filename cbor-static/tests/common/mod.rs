@@ -10,7 +10,7 @@ use cbor_static::{
     to_slice,
 };
 
-/// R-009's correctness criterion for an owned type: `value` encodes to exactly `bytes`, whole and
+/// What a correct owned type does: `value` encodes to exactly `bytes`, whole and
 /// in every output chunk size up to 64, and `bytes` decodes to `value`, whole and in every input
 /// chunk size up to 64, as its type claims.
 pub fn golden<T>(value: &T, bytes: &[u8])
@@ -75,8 +75,8 @@ where
     }
 }
 
-/// `golden` for internally and adjacently tagged values, whose decoding needs contiguous input
-/// (D-10, D-16): encoding still resumes at every chunk size, and decoding in chunks either
+/// `golden` for internally and adjacently tagged values, whose decoding needs contiguous
+/// input: encoding still resumes at every chunk size, and decoding in chunks either
 /// succeeds or reports `NeedContiguous`, as its type claims.
 pub fn golden_contiguous<T>(value: &T, bytes: &[u8])
 where
@@ -103,7 +103,7 @@ where
 }
 
 #[cfg(any(feature = "embedded-io", feature = "std"))]
-/// R-206: `value` written through every scratch buffer size up to 64 over `embedded-io`, or once
+/// `value` written through every scratch buffer size up to 64 over `embedded-io`, or once
 /// over `std::io`, is `bytes`; and `bytes` read through each scratch size over `embedded-io`, or
 /// through a `BufReader` holding that many bytes over `std::io`, is `value`.
 pub fn streamed<T>(value: &T, bytes: &[u8])

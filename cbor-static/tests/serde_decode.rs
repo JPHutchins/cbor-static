@@ -1,6 +1,6 @@
 #![cfg(feature = "serde")]
 //! Decoding through the serde layer refuses what the native decoder refuses, with the same kind at
-//! the same offset (D-12), and nests only as deep as its limit (R-303).
+//! the same offset, and nests only as deep as its limit.
 
 use core::fmt::Debug;
 

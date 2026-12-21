@@ -1,4 +1,4 @@
-//! #5 Q15: `#[cbor(max_len = N)]` bounds a field's `len()`. Encoding a longer one fails with
+//! `#[cbor(max_len = N)]` bounds a field's `len()`. Encoding a longer one fails with
 //! `LimitExceeded`; decoding rejects a longer definite length at its head, before any copy, and an
 //! indefinite one as its chunks or elements arrive.
 

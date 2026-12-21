@@ -1,4 +1,4 @@
-//! #5 Q2: `#[cbor(max_encoded_len)]` derives `MaxEncodedLen`, which each form's widest value
+//! `#[cbor(max_encoded_len)]` derives `MaxEncodedLen`, which each form's widest value
 //! reaches and every value stays within.
 
 use cbor_static::{Encode, MaxEncodedLen, encode_into, encoded_len, to_slice};

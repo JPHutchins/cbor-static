@@ -1,5 +1,5 @@
 #![cfg(all(feature = "serde", feature = "alloc"))]
-//! The serde layer writes the native derive's bytes for every shape of serde's data model (D-08),
+//! The serde layer writes the native derive's bytes for every shape of serde's data model,
 //! and reads them back, through both entry points of each direction.
 
 use core::fmt::Debug;

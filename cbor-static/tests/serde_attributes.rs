@@ -1,6 +1,6 @@
 #![cfg(all(feature = "serde", feature = "alloc"))]
-//! R-302's attribute corpus: one type per serde attribute the native derive honours, deriving both
-//! layers from one definition (D-08, D-08a). Each value encodes to the same bytes through both, and
+//! The attribute corpus: one type per serde attribute the native derive honours, deriving both
+//! layers from one definition. Each value encodes to the same bytes through both, and
 //! each layer's decode of them is the value, which the other layer re-encodes to the same bytes.
 
 use core::fmt::Debug;

@@ -1,4 +1,4 @@
-//! R-131 (D-24, D-24a): `unsafe` appears only under `src/engine/`, apart from `unsafe impl` of the
+//! `unsafe` appears only under `src/engine/`, apart from `unsafe impl` of the
 //! codec traits and the two `unsafe trait` declarations. Neither crate, nor a test, shares a
 //! mutable static.
 
@@ -12,7 +12,7 @@ use quote::ToTokens;
 const CODEC_TRAITS: [&str; 2] = ["Encode", "Decode"];
 
 /// The types that may be `Send`: each owns or exclusively borrows its state, so sending one moves
-/// that state and shares none of it (#38 Q8).
+/// that state and shares none of it.
 const SENT_NOT_SHARED: [&str; 2] = ["Encoder", "Decoder"];
 
 #[derive(Debug, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 #![cfg(feature = "serde")]
-//! `deserialize_any` hands each item to the visitor method its own type names (#6 Q7): integers
-//! and bignums of up to 64 bits as `u64` or `i64` (#6 Q19), floats as `f64`, null as unit (#6 Q21),
-//! strings borrowed, and arrays and maps entered one level deeper (R-303).
+//! `deserialize_any` hands each item to the visitor method its own type names: integers
+//! and bignums of up to 64 bits as `u64` or `i64`, floats as `f64`, null as unit,
+//! strings borrowed, and arrays and maps entered one level deeper.
 
 use cbor_static::ErrorKind;
 use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
@@ -109,7 +109,7 @@ fn integers_are_u64_or_i64() {
 }
 
 /// serde's default `visit_u128` and `visit_i128` format their error with `core::fmt`, and its
-/// buffering visitor keeps them, so `deserialize_any` hands on only values of 64 bits (#6 Q19).
+/// buffering visitor keeps them, so `deserialize_any` hands on only values of 64 bits.
 #[test]
 fn integers_beyond_64_bits_are_refused_past_them() {
     let negative = b"\x3b\x80\x00\x00\x00\x00\x00\x00\x00";
@@ -333,7 +333,7 @@ mod buffered {
         units: Units,
     }
 
-    /// Null is both layers' unit, `None` included, so buffered forms read back their own (#6 Q21).
+    /// Null is both layers' unit, `None` included, so buffered forms read back their own.
     #[test]
     fn units_and_none_inside_buffered_forms_round_trip() {
         for o in [None, Some(3)] {

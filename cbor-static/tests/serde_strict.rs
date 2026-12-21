@@ -1,5 +1,5 @@
 #![cfg(feature = "serde")]
-//! `Deserializer::new_strict` (#6 Q4) refuses what the native Strict decoder refuses, with the same
+//! `Deserializer::new_strict` refuses what the native Strict decoder refuses, with the same
 //! kind at the same offset: non-deterministic heads, floats and bignums, indefinite lengths and
 //! map keys out of order as `NotDeterministic`, and an entry no field claims as `UnknownField`.
 
@@ -260,7 +260,7 @@ mod buffered {
         inner: Inner,
     }
 
-    /// serde decodes a flattened struct's entries with its own code (D-10c): Strict still checks
+    /// serde decodes a flattened struct's entries with its own code: Strict still checks
     /// every head and key order while serde buffers them, but an entry no field claims passes.
     #[test]
     fn inside_serde_s_buffered_forms_only_unknown_fields_pass() {

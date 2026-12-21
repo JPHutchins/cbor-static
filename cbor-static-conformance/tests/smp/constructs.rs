@@ -44,7 +44,7 @@ fn a_map_keyed_by_name_is_a_linear_map() {
 
 /// A default Zephyr build names each task by its priority, so two tasks at one priority repeat a
 /// key (zephyrproject-rtos/zephyr#126661). A map whose keys repeat is not valid CBOR (RFC 8949
-/// §5.6), so it decodes as `DuplicateKey`, where smp keeps the last (#64).
+/// §5.6), so it decodes as `DuplicateKey`, where smp keeps the last.
 #[test]
 fn a_repeated_task_name_is_a_duplicate_key() {
     use cbor_static_conformance::smp::os::{TaskStatisticsReadResponse, TaskStatisticsZephyr};
@@ -137,8 +137,8 @@ fn an_optional_key_is_omitted_when_none() {
 }
 
 /// Zephyr writes indefinite-length maps (`bf … ff`), and cbor-static writes definite lengths
-/// only, so the firmware's bytes cannot round-trip. The nearest form is comparing them as data
-/// (#64).
+/// only, so the firmware's bytes cannot round-trip. The nearest form is comparing them as
+/// data.
 #[test]
 fn an_indefinite_length_map_is_compared_as_data() {
     use cbor_static_conformance::smp::os::EchoWriteResponse;

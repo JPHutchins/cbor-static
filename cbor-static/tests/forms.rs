@@ -1,5 +1,6 @@
-//! R-123 and R-124 (#13) as properties: every value of the 1d wire forms round-trips whole and in
-//! arbitrary chunks, and decoding fills what a map lacks with exactly the field's default.
+//! Properties of index enums, untagged enums told apart by tag, and defaulted fields: every value
+//! round-trips whole and in arbitrary chunks, and decoding fills what a map lacks with
+//! exactly the field's default.
 
 mod common;
 

@@ -1,4 +1,4 @@
-//! #5 Q11: typed items handed off in the middle of a token stream, by `Tokens::decode_into` and
+//! Typed items handed off in the middle of a token stream, by `Tokens::decode_into` and
 //! `TokenWriter::encode`, and encoders and decoders that live in a `static` or move between
 //! threads.
 
@@ -82,7 +82,7 @@ fn a_typed_key_still_owes_its_value_before_the_break() {
     assert_eq!(
         kinds(tokens),
         [Err(ErrorKind::NotWellFormed)],
-        "D-14b: a key's value is owed"
+        "a key's value is owed"
     );
 }
 

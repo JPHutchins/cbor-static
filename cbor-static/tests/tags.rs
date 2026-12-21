@@ -1,4 +1,4 @@
-//! Tags (#12 Q25): `Tagged<TAG, T>` over any `T`, the date/time tags 0 and 1, and the self-describe
+//! Tags: `Tagged<TAG, T>` over any `T`, the date/time tags 0 and 1, and the self-describe
 //! tag 55799, which decoding takes or leaves (RFC 8949 §3.4).
 
 mod common;

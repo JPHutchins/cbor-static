@@ -1,4 +1,4 @@
-//! R-103: wire lengths become `usize` through one checked conversion, which `--cfg
+//! Wire lengths become `usize` through one checked conversion, which `--cfg
 //! cbor_static_usize16` caps at `u16::MAX`. Streaming skips never convert, so they pass any length.
 
 mod common;
@@ -82,7 +82,7 @@ fn encoded<T: cbor_static::Encode>(value: &T) -> Vec<u8> {
     out
 }
 
-/// #84: an `other` field that counts its map's unknown entries skips each as a struct without one
+/// An `other` field that counts its map's unknown entries skips each as a struct without one
 /// does, past any length, so it decodes alike in any chunks.
 mod counted {
     use cbor_static::{Decode, ErrorKind, Skipped};

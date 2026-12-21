@@ -1,4 +1,4 @@
-//! Deterministic `LinearMap`s (D-11b, Q33): entries sorted as they are written, with no scratch
+//! Deterministic `LinearMap`s: entries sorted as they are written, with no scratch
 //! space, by the root's ops, in RFC 8949 §4.2.1's bytewise order and §4.2.3's length-first order.
 #![cfg(feature = "heapless")]
 #![forbid(unsafe_code)]

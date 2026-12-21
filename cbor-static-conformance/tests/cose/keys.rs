@@ -141,8 +141,8 @@ fn the_examples_carry_ephemeral_and_static_keys() {
     );
 }
 
-/// RFC 9052 §3's unique labels apply to a key's map too, a label the key doesn't name included
-/// (#79).
+/// RFC 9052 §3's unique labels apply to a key's map too, a label the key doesn't name
+/// included.
 #[test]
 fn a_repeated_unnamed_label_fails_the_key() {
     assert_eq!(

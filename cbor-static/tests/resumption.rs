@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! R-204: encoding and decoding resume across chunks. Any message is the same in chunks of 1 to 64
+//! Encoding and decoding resume across chunks. Any message is the same in chunks of 1 to 64
 //! bytes as in one, and a head of up to 9 bytes split between two chunks is carried across them,
 //! in each direction, at every point the split can fall.
 
