@@ -6,7 +6,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "camas[mcp]==0.1.31",
+    "camas[mcp]==0.1.33",
     "cbor2>=6.1.4",
     "cyclopts>=5.5.2",
     "mypy",
