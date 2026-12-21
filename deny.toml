@@ -11,3 +11,11 @@ unknown-git = "deny"
 required-git-spec = "rev"
 unused-allowed-source = "allow"
 allow-git = ["https://github.com/anweiss/cddl"]
+
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = [
+	{ id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, with no fixed release; only cddl, the CDDL oracle, uses it" },
+]

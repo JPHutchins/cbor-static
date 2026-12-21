@@ -111,6 +111,7 @@ SEED: Final = "SEED"
 seeded: Final = partial(Parallel, matrix={SEED: (PINNED_SEED,)}, env={PROPTEST_RNG_SEED: f"{{{SEED}}}"})
 fuzz_fixtures: Final = partial(Task, "uv run python -m harness.fuzz fixtures", cwd=ROOT, mutates=True)
 LICENSING: Final = "licenses bans sources"
+ADVISORIES: Final = "--hide-inclusion-graph advisories"
 
 
 def cargo_deny(package: str, checks: str, scope: str = "") -> Task:
