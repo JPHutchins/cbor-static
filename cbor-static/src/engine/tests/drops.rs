@@ -1,4 +1,4 @@
-//! R-114 (D-17): a decode that fails, or is abandoned, at any item drops exactly the `Drop` fields
+//! A decode that fails, or is abandoned, at any item drops exactly the `Drop` fields
 //! decoded before it, under either profile.
 
 use core::cell::Cell;
@@ -325,7 +325,7 @@ fn a_chunked_string_drops_what_came_before_it_or_with_it() {
 }
 
 /// An `other` field's captured entries borrow and need no drop; the fields around them still drop
-/// exactly as decoded, whichever way the decode stops (R-128).
+/// exactly as decoded, whichever way the decode stops.
 #[cfg(feature = "heapless")]
 mod captured {
     use super::{Profile, Tracked, outcome};
@@ -376,7 +376,7 @@ mod captured {
 }
 
 /// Fields that allocate drop exactly what was decoded, a partial element's allocation included,
-/// which Miri checks frees every allocation (R-114, #5 Q20).
+/// which Miri checks frees every allocation.
 #[cfg(feature = "alloc")]
 mod allocated {
     use std::boxed::Box;

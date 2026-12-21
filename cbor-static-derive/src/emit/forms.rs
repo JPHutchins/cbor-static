@@ -1,4 +1,4 @@
-//! What each enum representation (D-10) changes in the derive output: its ops, how a variant is
+//! What each enum representation changes in the derive output: its ops, how a variant is
 //! identified in the layout, the layout's extra entries, and the classes of initial byte its
 //! values start with.
 
@@ -55,7 +55,7 @@ pub fn variant_keys(form: &EnumForm, variants: &[Variant]) -> Vec<TokenStream> {
 }
 
 /// Each variant's discriminant as Rust assigns it: the one written, or one more than the one
-/// before, starting from 0 (D-10a). Each is the last one written plus a count, so the tokens grow
+/// before, starting from 0. Each is the last one written plus a count, so the tokens grow
 /// linearly with the variants.
 fn discriminants(variants: &[Variant]) -> Vec<TokenStream> {
     variants
@@ -88,7 +88,7 @@ pub fn extras(form: &EnumForm) -> Vec<TokenStream> {
 /// What a newtype variant's payload type must be under `form`, checked at compile time for the
 /// direction its impl derives (`Encode` or `Decode`, at `path`): an internally tagged payload joins
 /// the tag entry to its own entries, so it must be a map-form struct, none of whose keys is the tag,
-/// and with no `other` field to take the tag entry (a 1e limit).
+/// and with no `other` field to take the tag entry.
 pub fn newtype_check(
     form: &EnumForm,
     ty: &Type,
@@ -154,7 +154,7 @@ pub struct Walked {
 
 /// The ops and layout the decoder walks: the enum's own, or for an untagged enum the same
 /// placements with each variant's classes, behind asserts that no two variants share one save a
-/// catch-all after specific tags (D-10). Its tag numbers fit the narrow layout unless a set of them
+/// catch-all after specific tags. Its tag numbers fit the narrow layout unless a set of them
 /// must tell variants apart.
 pub fn decode_walk(
     form: &EnumForm,

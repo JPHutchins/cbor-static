@@ -37,7 +37,7 @@ pub unsafe fn fresh<K: Eq, V, const N: usize>(shadow: *const u8, len: usize) -> 
 }
 
 /// Moves the shadow out of the slot once, then fills an empty map in its place: a transient of one
-/// map's size (D-15).
+/// map's size.
 pub unsafe fn assemble<K: Eq, V, const N: usize>(slot: *mut u8) {
     let shadow = unsafe { slot.cast::<Vec<(K, V), N>>().read() };
     unsafe { slot.cast::<LinearMap<K, V, N>>().write(LinearMap::new()) };

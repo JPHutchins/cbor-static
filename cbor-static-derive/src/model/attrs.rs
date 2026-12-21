@@ -1,5 +1,5 @@
 //! `#[cbor(...)]` and `#[serde(...)]` attributes. `#[serde]` accepts only serde's own spellings;
-//! `#[cbor]` accepts every attribute and overrides (D-08).
+//! `#[cbor]` accepts every attribute and overrides.
 
 use proc_macro2::Span;
 use syn::{Attribute, Expr, ExprLit, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
@@ -42,20 +42,20 @@ pub enum Attr {
     ByKeys,
     /// `min_len = M`, `max_len = N`, `range = a..=b` or `literal = v`.
     Bound(Box<Bound>),
-    /// `max_encoded_len`: the item implements `MaxEncodedLen` (#5 Q2).
+    /// `max_encoded_len`: the item implements `MaxEncodedLen`.
     MaxEncodedLen,
     /// `streaming`: the item's slice calls use the streaming engine.
     Streaming,
-    /// `with = module`: the module's `encode` and `decode` write and read the field (#5 Q19).
+    /// `with = module`: the module's `encode` and `decode` write and read the field.
     With(Path),
 }
 
-/// Which attribute asks for a field's byte-string encoding; `#[cbor(bytes)]` overrides (D-08).
+/// Which attribute asks for a field's byte-string encoding; `#[cbor(bytes)]` overrides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bytes {
     /// `#[cbor(bytes)]`.
     Cbor,
-    /// `#[serde(with = "serde_bytes")]`, which a `&[u8]` needs only through serde (D-08a).
+    /// `#[serde(with = "serde_bytes")]`, which a `&[u8]` needs only through serde.
     SerdeBytes,
 }
 
@@ -499,7 +499,7 @@ fn role(already: Role, role: Role, span: Span) -> syn::Result<Role> {
     }
 }
 
-/// A type takes one key order (D-11b).
+/// A type takes one key order.
 fn ordered(already: Option<Mode>, mode: Mode, span: Span) -> syn::Result<Mode> {
     match already {
         None => Ok(mode),

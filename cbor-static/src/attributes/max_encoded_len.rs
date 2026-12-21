@@ -1,7 +1,7 @@
 //! # `max_encoded_len`
 //!
 //! `#[cbor(max_encoded_len)]` on a struct or enum implements [`crate::MaxEncodedLen`], which
-//! [`crate::encode_into`] sizes its buffer by (#5 Q2). Every field it writes must be bounded: by
+//! [`crate::encode_into`] sizes its buffer by. Every field it writes must be bounded: by
 //! its type, by `#[cbor(bytes)]` over a fixed-capacity byte string, or by `max_len`. A generic
 //! type's parameters must be bounded too.
 //!

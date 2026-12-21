@@ -212,7 +212,7 @@ fn impls(
 }
 
 /// A layout's consts, and how an impl refers to it: by name, or written out where its offsets
-/// depend on the item's parameters (R-127).
+/// depend on the item's parameters.
 struct Placed {
     consts: TokenStream,
     reference: TokenStream,

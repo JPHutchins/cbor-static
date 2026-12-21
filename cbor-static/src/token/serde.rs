@@ -48,8 +48,8 @@ impl<'de> Tokens<'de> {
         self.input.rest().first().copied()
     }
 
-    /// Moves past the next item, checked for well-formedness (D-12) with a skip state of its own
-    /// (D-14a, D-14b), so nesting costs no stack. On failure the tokens stay where they were, and
+    /// Moves past the next item, checked for well-formedness with a skip state of its
+    /// own, so nesting costs no stack. On failure the tokens stay where they were, and
     /// the error is where the native decoder's skip reports it.
     pub(crate) fn skip_item(&mut self) -> Result<(), Error> {
         self.skip_owing(0)

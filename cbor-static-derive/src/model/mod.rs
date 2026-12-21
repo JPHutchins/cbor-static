@@ -21,16 +21,16 @@ pub struct Item {
     pub ident: Ident,
     /// The one lifetime the item may borrow input for.
     pub lifetime: Option<Lifetime>,
-    /// Every parameter, the lifetime included (R-127).
+    /// Every parameter, the lifetime included.
     pub generics: Generics,
     pub shape: Shape,
-    /// `#[cbor(max_encoded_len)]`: whether the item implements `MaxEncodedLen` (#5 Q2).
+    /// `#[cbor(max_encoded_len)]`: whether the item implements `MaxEncodedLen`.
     pub max_encoded_len: bool,
     /// `#[cbor(streaming)]`: whether the item's slice calls use the streaming engine.
     pub streaming: bool,
 }
 
-/// The wire shape of a struct follows serde (D-08): a unit struct is `null`, a newtype struct its
+/// The wire shape of a struct follows serde: a unit struct is `null`, a newtype struct its
 /// field, and a tuple struct an array.
 pub enum Shape {
     Struct {
@@ -54,7 +54,7 @@ pub enum Shape {
     },
 }
 
-/// The key order a type writes its own maps in (D-01, D-11b).
+/// The key order a type writes its own maps in.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
     /// Declaration order.
@@ -66,7 +66,7 @@ pub enum Mode {
     LengthFirst,
 }
 
-/// Where a primitive-`repr` enum's payload offsets come from (D-21, R-129).
+/// Where a primitive-`repr` enum's payload offsets come from.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Offsets {
     /// `offset_of!` on `#[repr(C)]` shadow structs laid out as RFC 2195 lays out the variants.
@@ -76,7 +76,7 @@ pub enum Offsets {
     Enum,
 }
 
-/// How a struct is laid out on the wire (D-09).
+/// How a struct is laid out on the wire.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum StructForm {
     Map {
@@ -87,14 +87,14 @@ pub enum StructForm {
     Sequence,
 }
 
-/// What decoding does with a map entry no field claims (D-12).
+/// What decoding does with a map entry no field claims.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Unknown {
     Skip,
     Deny,
 }
 
-/// How an enum identifies its variant on the wire (D-10).
+/// How an enum identifies its variant on the wire.
 pub enum EnumForm {
     External,
     Index,
@@ -119,7 +119,7 @@ pub enum Repr {
     CU8,
 }
 
-/// A field's map key (D-09).
+/// A field's map key.
 pub enum Key {
     Text(String),
     Int(i64),
@@ -133,16 +133,16 @@ pub enum Key {
     /// A `skip`ped field, which no key names: never written, and given its default on decode.
     Skipped,
     /// A `flatten`ed field, which has no key of its own: its type's entries join its struct's map
-    /// in its place (#14 Q34).
+    /// in its place.
     Flattened,
     /// A `sequence` struct's flattened last field, a `Vec` of `array` structs: each element's
     /// fields as consecutive items, as long as the next item's head starts one.
     Repeated,
-    /// An `other` field, which no key names: its struct's unknown entries go to it (R-128).
+    /// An `other` field, which no key names: its struct's unknown entries go to it.
     Other,
 }
 
-/// What decoding writes into a field that its container lacks (D-08, #13 Q31).
+/// What decoding writes into a field that its container lacks.
 #[derive(Clone, Default)]
 pub enum Fallback {
     /// What the field's type writes: `None` for an `Option`; for any other type, nothing, so the
@@ -165,11 +165,11 @@ pub struct Field {
     /// on decode when the element count leaves room for it, or in a sequence, when the next item's
     /// head starts it.
     pub counted: bool,
-    /// `#[cbor(bytes)]`: the type's byte-string encoding, not its own (#12 Q21).
+    /// `#[cbor(bytes)]`: the type's byte-string encoding, not its own.
     pub bytes: bool,
     /// `#[cbor(min_len = M)]` and `max_len = N`, `range` or `literal`.
     pub bound: Option<Bound>,
-    /// `#[cbor(with = module)]`: the module that writes and reads the field (#5 Q19).
+    /// `#[cbor(with = module)]`: the module that writes and reads the field.
     pub with_module: Option<Path>,
 }
 
@@ -386,7 +386,7 @@ fn structure<'a>(
     }
 }
 
-/// A named struct with `transparent` (Q8): exactly one field, which it is on the wire, and no other
+/// A named struct with `transparent`: exactly one field, which it is on the wire, and no other
 /// struct attribute.
 fn transparent<'a>(
     attrs: &StructAttrs,
@@ -453,7 +453,7 @@ fn not_one_field() -> syn::Error {
     )
 }
 
-/// The item's one lifetime, if any: type and const parameters may join it (R-127).
+/// The item's one lifetime, if any: type and const parameters may join it.
 fn lifetime(ast: &DeriveInput) -> syn::Result<Option<Lifetime>> {
     ast.generics
         .params

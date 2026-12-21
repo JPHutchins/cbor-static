@@ -1,4 +1,4 @@
-//! An encoding stopped at an error by a form whose open can fail on the value itself (#34): the
+//! An encoding stopped at an error by a form whose open can fail on the value itself: the
 //! encoder restarts at a root whose open fails with that error again, so each later resume returns
 //! it and writes nothing. Only such forms link this; `resume` itself is unchanged.
 

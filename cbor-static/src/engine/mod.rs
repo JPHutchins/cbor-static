@@ -1,6 +1,6 @@
 #![allow(unsafe_code)]
 //! The one module that dereferences descriptor offsets. Every other module denies `unsafe`, except
-//! to declare or implement the codec traits (D-24a).
+//! to declare or implement the codec traits.
 
 mod admitted;
 #[cfg(feature = "heapless")]
@@ -208,7 +208,7 @@ pub enum Fed {
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 ///
-/// Its type's stack is inside it, so a `static` holds all of an encoding's state (#5 Q11):
+/// Its type's stack is inside it, so a `static` holds all of an encoding's state:
 ///
 /// ```
 /// use std::sync::Mutex;
@@ -385,7 +385,7 @@ impl<'de, 's, T: Decode<'de>> Decoder<'de, 's, T> {
         }
     }
 
-    /// A decoder under the `Strict` profile (D-12): it accepts only what RFC 8949 §4.2.1's
+    /// A decoder under the `Strict` profile: it accepts only what RFC 8949 §4.2.1's
     /// deterministic encoding writes, and rejects entries no field claims. Key order is checked
     /// against the type's own keys, so input may still arrive in chunks.
     ///
@@ -420,7 +420,7 @@ impl<'de, 's, T: Decode<'de>> Decoder<'de, 's, T> {
     }
 
     /// A decoder under the profile `strict` names, which a raw view's own decoder passes on to the
-    /// decoders that check its elements, so firmware without `Strict` links none of it (D-22).
+    /// decoders that check its elements, so firmware without `Strict` links none of it.
     pub(crate) fn under(slot: &'s mut MaybeUninit<T>, strict: Option<&'static StrictOps>) -> Self {
         Self {
             state: decode::State::under(T::DECODE, slot.as_mut_ptr().cast(), strict),
@@ -481,7 +481,7 @@ impl<'de, 's, T: Decode<'de>> Decoder<'de, 's, T> {
 #[cfg(any(feature = "embedded-io", feature = "std"))]
 impl<T: for<'de> Decode<'de>> Decoder<'static, '_, T> {
     /// [`Decoder::feed`], of a chunk that need outlive only this call: what `from_reader` feeds
-    /// from the one buffer it reads into (#5 Q5).
+    /// from the one buffer it reads into.
     pub(crate) fn feed_transient(&mut self, chunk: &[u8]) -> Result<Fed, Error> {
         crate::resumable::resumable::<T>();
         const {

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Shortest value-preserving float widths (RFC 8949 §4.1), by moving bits only (D-22a): no float
+//! Shortest value-preserving float widths (RFC 8949 §4.1), by moving bits only: no float
 //! arithmetic, comparison or cast, so no soft-float routine is linked.
 
 pub const HALF: u8 = 25;

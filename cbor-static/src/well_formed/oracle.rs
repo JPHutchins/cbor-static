@@ -1,5 +1,5 @@
 //! RFC 8949 well-formedness written the obvious way: recursion-free, with an explicit stack of
-//! open items. A reference for the D-14a skip state, not an implementation of it.
+//! open items. A reference for the skip state, not an implementation of it.
 
 use std::vec::Vec;
 

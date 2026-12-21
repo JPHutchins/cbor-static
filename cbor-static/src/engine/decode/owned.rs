@@ -1,5 +1,5 @@
 //! Strings copied into the value as their payload arrives, so they decode chunk by chunk, from a
-//! definite or an indefinite string (D-13, D-16). The form opens no frame: its progress lives in the
+//! definite or an indefinite string. The form opens no frame: its progress lives in the
 //! decoder's scratch, which nothing else holds while a payload is copied.
 
 use core::mem::MaybeUninit;
@@ -143,7 +143,7 @@ fn declared_end(copying: &Copying) -> usize {
         .saturating_add(usize::try_from(copying.left).unwrap_or(usize::MAX))
 }
 
-/// A definite chunk's length, which must also fit `usize` (R-103).
+/// A definite chunk's length, which must also fit `usize`.
 fn chunk(header: Header) -> Result<u64, ErrorKind> {
     if header.indefinite() {
         return Err(ErrorKind::NotWellFormed);

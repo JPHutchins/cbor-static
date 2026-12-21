@@ -1,6 +1,6 @@
 #![deny(unsafe_code)]
-//! What decoding from a reader asks of a type (#5 Q5): that it owns what it decodes, for any input
-//! lifetime, and that its decoding never needs the whole item in one chunk (D-16, D-19).
+//! What decoding from a reader asks of a type: that it owns what it decodes, for any input
+//! lifetime, and that its decoding never needs the whole item in one chunk.
 
 use crate::schema::Decode;
 

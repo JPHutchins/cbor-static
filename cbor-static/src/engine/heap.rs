@@ -1,4 +1,4 @@
-//! The per-type side of the containers that allocate (feature `alloc`, #5 Q9, Q10).
+//! The per-type side of the containers that allocate (feature `alloc`).
 #![expect(
     clippy::cast_ptr_alignment,
     reason = "every container pointer is a descriptor offset taken with offset_of!, so it is aligned"

@@ -1,7 +1,7 @@
 //! Internally (`#[serde(tag = "t")]`) and adjacently (`#[serde(tag = "t", content = "c")]`) tagged
-//! enums (D-10). The variant's name may follow any other entry, so the decoder first scans the
+//! enums. The variant's name may follow any other entry, so the decoder first scans the
 //! whole map in the current chunk for it, and for a second tag key: these enums need contiguous
-//! input (D-16). The layout holds the variant names, then the tag key, then the content key.
+//! input. The layout holds the variant names, then the tag key, then the content key.
 
 use core::mem::MaybeUninit;
 use core::ops::Range;

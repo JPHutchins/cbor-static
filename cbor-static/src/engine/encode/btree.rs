@@ -1,5 +1,5 @@
 //! An ordered map (alloc `BTreeMap`): a map of its entries in its keys' order, each found from the
-//! key before it, or under a deterministic root (D-11b), in the order of their keys' encodings, as a
+//! key before it, or under a deterministic root, in the order of their keys' encodings, as a
 //! `LinearMap`'s. The frame's `seen` counts whole entries, its `remaining` holds the address of the
 //! last key written, and its phase says whether the next entry's key or value is next.
 

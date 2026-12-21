@@ -20,7 +20,7 @@ pub(super) struct Map<'a, 'de> {
     pub(super) keys: Keys<'de>,
 }
 
-/// An externally tagged variant: its bare name, or a map of its name to its payload (D-08).
+/// An externally tagged variant: its bare name, or a map of its name to its payload.
 pub(super) struct Variant<'a, 'de> {
     pub(super) deserializer: &'a mut Deserializer<'de>,
     pub(super) payload: bool,

@@ -2,7 +2,7 @@
 //!
 //! The module's `encode` and `decode` write and read the field as exactly one item, through a
 //! [`crate::TokenWriter`] and [`crate::Tokens`], whose typed hand-off reaches the field's own
-//! parts (#5 Q11, Q19):
+//! parts:
 //!
 //! ```
 //! use core::time::Duration;
@@ -58,7 +58,7 @@
 //! }
 //! ```
 //!
-//! nor does it sort the keys of any map it writes, so a deterministic type cannot hold it (D-11b):
+//! nor does it sort the keys of any map it writes, so a deterministic type cannot hold it:
 //!
 //! ```compile_fail,E0080
 //! # mod nothing {

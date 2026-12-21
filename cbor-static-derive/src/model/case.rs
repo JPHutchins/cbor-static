@@ -1,4 +1,4 @@
-//! `rename_all`'s rules (#13 Q30), exactly as serde applies them: `serde_derive`'s `RenameRule`
+//! `rename_all`'s rules, exactly as serde applies them: `serde_derive`'s `RenameRule`
 //! (`apply_to_field`, `apply_to_variant`) at 1.0.230. The tests below hold serde's own test tables,
 //! and more rows, each checked against what serde 1.0.230 writes.
 

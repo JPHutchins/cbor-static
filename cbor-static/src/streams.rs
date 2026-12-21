@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! The loops both I/O trait families share (#5 Q6, Q16): an [`crate::Encoder`] resumed into a
+//! The loops both I/O trait families share: an [`crate::Encoder`] resumed into a
 //! scratch buffer the writer drains, and a [`crate::Decoder`] fed each read the reader fills into
 //! it, or each part a buffered reader lends it.
 

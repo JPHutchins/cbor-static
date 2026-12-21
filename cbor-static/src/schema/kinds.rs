@@ -82,7 +82,7 @@ pub enum EncKind {
 }
 
 impl EncKind {
-    /// A struct's field kinds, which a struct flattening it takes in its own (#14 Q34).
+    /// A struct's field kinds, which a struct flattening it takes in its own.
     #[must_use]
     pub const fn kinds(&self) -> &'static [&'static Self] {
         match self {
@@ -130,8 +130,8 @@ impl EncKind {
         }
     }
 
-    /// `inner`, behind the check `limited` makes of a `#[cbor(max_len = N)]` field's value (#5
-    /// Q15): an `Option` kind whose ops encode the value as `inner`, or fail, and which is absent
+    /// `inner`, behind the check `limited` makes of a `#[cbor(max_len = N)]` field's
+    /// value: an `Option` kind whose ops encode the value as `inner`, or fail, and which is absent
     /// where `inner` is.
     #[must_use]
     pub const fn limited(inner: &'static Self, limited: SomeFn) -> Self {
@@ -281,7 +281,7 @@ pub struct MapGlue {
     /// What an ordered map's close checks the shadow with before `assemble`.
     #[cfg(feature = "alloc")]
     pub settle: Option<SettleFn>,
-    /// The key's encoding, which `Strict` compares bytewise (#12 Q29).
+    /// The key's encoding, which `Strict` compares bytewise.
     pub key_encode: &'static EncKind,
 }
 
@@ -526,7 +526,7 @@ impl DecKind {
         }
     }
 
-    /// A struct's field kinds, which a struct flattening it takes in its own (#14 Q34).
+    /// A struct's field kinds, which a struct flattening it takes in its own.
     #[must_use]
     pub const fn kinds(&self) -> &'static [&'static Self] {
         match self {

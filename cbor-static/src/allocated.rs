@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! Containers that allocate, behind feature `alloc` (#5 Q8).
+//! Containers that allocate, behind feature `alloc`.
 
 use alloc::alloc::{Allocator, Global};
 use alloc::boxed::Box;
@@ -92,7 +92,7 @@ unsafe impl Encode for String {
     const MAX_DEPTH: usize = 0;
 }
 
-/// Any text string, definite or in chunks, which may arrive in chunks of input too (D-13, D-16).
+/// Any text string, definite or in chunks, which may arrive in chunks of input too.
 ///
 /// ```
 /// let name: String = cbor_static::from_slice(b"\x7f\x62ab\x61c\xff")?;
@@ -250,10 +250,10 @@ unsafe impl<K: Encode + Ord, V: Encode> Encode for BTreeMap<K, V> {
     const ORDER: Order = K::ORDER.join(V::ORDER);
 }
 
-/// A map whose keys differ (D-12), in any order. Its entries decode into a sequence reserved as
+/// A map whose keys differ, in any order. Its entries decode into a sequence reserved as
 /// each begins, which becomes the map when the map closes: a duplicate key is
 /// [`crate::ErrorKind::DuplicateKey`] at the map's end. Under `Strict`, each key's encoding must
-/// sort after the one before it (Q29), as it arrives.
+/// sort after the one before it, as it arrives.
 ///
 /// ```
 /// use std::collections::BTreeMap;

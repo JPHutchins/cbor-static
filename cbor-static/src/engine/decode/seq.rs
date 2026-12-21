@@ -1,6 +1,6 @@
 //! A sequence of up to a capacity of `T` (heapless `Vec`): an array whose elements decode in place,
 //! each committed to the sequence's length as it completes, so the sequence's own drop drops
-//! exactly what was decoded (D-17). The frame's `seen` counts the elements decoded.
+//! exactly what was decoded. The frame's `seen` counts the elements decoded.
 
 use core::mem::MaybeUninit;
 

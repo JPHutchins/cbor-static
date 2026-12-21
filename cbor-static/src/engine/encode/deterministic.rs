@@ -1,7 +1,7 @@
 //! Deterministic encoding (RFC 8949 §4.2.1, or §4.2.3's length-first order), which a root type with
-//! `#[cbor(deterministic)]` or `#[cbor(length_first)]` selects (D-11b). Derived keys are sorted at
+//! `#[cbor(deterministic)]` or `#[cbor(length_first)]` selects. Derived keys are sorted at
 //! compile time; these ops cover what only the encoder sees, so firmware without a deterministic
-//! type links none of them (D-22).
+//! type links none of them.
 
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 use core::cmp::Ordering;

@@ -1,5 +1,5 @@
-//! Strings borrowed whole or in the chunks of an indefinite length (D-13, R-115). The chunk scan is
-//! reached only through the kinds that accept chunks, so other firmware links none of it (D-22).
+//! Strings borrowed whole or in the chunks of an indefinite length. The chunk scan is
+//! reached only through the kinds that accept chunks, so other firmware links none of it.
 #![expect(
     clippy::cast_ptr_alignment,
     reason = "every field pointer is a descriptor offset taken with offset_of!, so it is aligned"

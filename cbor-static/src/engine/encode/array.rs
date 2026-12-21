@@ -1,4 +1,4 @@
-//! Structs as positional arrays (`#[cbor(array)]`, D-09) and tuples: every field up to the last
+//! Structs as positional arrays (`#[cbor(array)]`) and tuples: every field up to the last
 //! present one, so trailing absent `Option`s are truncated and earlier ones are null.
 
 use core::mem::MaybeUninit;

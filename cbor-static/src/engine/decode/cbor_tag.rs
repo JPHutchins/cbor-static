@@ -1,4 +1,4 @@
-//! Enums discriminated by CBOR tag (`#[cbor(cbor_tag = N)]` on each variant, D-10): the tag
+//! Enums discriminated by CBOR tag (`#[cbor(cbor_tag = N)]` on each variant): the tag
 //! number picks the variant, whose payload is the tagged item.
 
 use core::mem::MaybeUninit;

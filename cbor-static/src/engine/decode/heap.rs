@@ -1,6 +1,6 @@
 //! Containers that allocate (feature `alloc`): strings copied as their payload arrives, under a
-//! frame whose drop frees what the copy had grown when decoding fails partway (D-17), sequences
-//! whose every slot is reserved as its element begins (#5 Q9, Q10), boxes, and ordered maps, whose
+//! frame whose drop frees what the copy had grown when decoding fails partway, sequences
+//! whose every slot is reserved as its element begins, boxes, and ordered maps, whose
 //! entries decode in place into a shadow sequence that the map's close sorts and checks for
 //! duplicate keys, so a duplicate is reported at the map's end.
 

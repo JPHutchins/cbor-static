@@ -1,5 +1,5 @@
-//! Map-form structs with `flatten` fields, whose children's entries join the struct's own map
-//! (R-127, Q34); their layout is built inside each impl. Each child's names, entries and kinds
+//! Map-form structs with `flatten` fields, whose children's entries join the struct's own
+//! map; their layout is built inside each impl. Each child's names, entries and kinds
 //! are copied at compile time, at the field's place in declaration order, from the child's own
 //! descriptors into arrays whose shapes `Flat` names, so the engine sees one map of at most 64
 //! entries.
@@ -165,7 +165,7 @@ struct Built {
 }
 
 /// The layout and kinds of `fields` in one direction, each run of kinds given in declaration order:
-/// sorted in a key order other than declaration order (D-11b).
+/// sorted in a key order other than declaration order.
 fn built(
     fields: &[Field],
     (direction, which, path): (&TokenStream, Trait, &TokenStream),

@@ -1,4 +1,4 @@
-//! Model-based tests (#10, Q37): generated CBOR trees, with random head widths, indefinite
+//! Model-based tests: generated CBOR trees, with random head widths, indefinite
 //! containers and chunked strings, then byte mutations. Every walker must agree with the
 //! reference on acceptance and length, the streaming skip at every chunk size.
 

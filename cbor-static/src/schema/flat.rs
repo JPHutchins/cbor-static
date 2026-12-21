@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! What `flatten` concatenates at compile time (R-127, Q34): a flattened struct's entries join its
+//! What `flatten` concatenates at compile time: a flattened struct's entries join its
 //! parent's layout and kinds. Their values come from the child's own descriptors, which the codec
 //! traits vouch for; this module gives only the shapes of the arrays they are copied into, so that
 //! a generic child needs no length the compiler cannot name.

@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! `#[cbor(max_len = N)]` (#5 Q15): the types whose `len()` it bounds, and the kinds a field of
+//! `#[cbor(max_len = N)]`: the types whose `len()` it bounds, and the kinds a field of
 //! one takes under it, which a type without such fields never names.
 
 use core::marker::PhantomData;

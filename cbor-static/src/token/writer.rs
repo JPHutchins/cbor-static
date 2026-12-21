@@ -5,7 +5,7 @@ use crate::error::{Error, ErrorKind};
 use crate::schema::Encode;
 use crate::wire::{FALSE, Head, Major, NULL, TRUE, UNDEFINED, float};
 
-/// Writes tokens in preferred serialization (RFC 8949 §4.1), with definite lengths only (D-11).
+/// Writes tokens in preferred serialization (RFC 8949 §4.1), with definite lengths only.
 ///
 /// ```
 /// use cbor_static::{Token, TokenWriter};
@@ -95,7 +95,7 @@ impl<'a> TokenWriter<'a> {
         Ok(self)
     }
 
-    /// Appends `value`'s encoding (#5 Q11), or when it fails, leaves [`TokenWriter::written`] as it
+    /// Appends `value`'s encoding, or when it fails, leaves [`TokenWriter::written`] as it
     /// was.
     ///
     /// ```

@@ -22,7 +22,7 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! Integer and enum keys, negative ones included, and `deny_unknown_fields` (D-09, D-12):
+//! Integer and enum keys, negative ones included, and `deny_unknown_fields`:
 //!
 //! ```
 //! #[derive(Clone, Copy)]
@@ -50,7 +50,7 @@
 //! ```
 //!
 //! A field maps to the `keys` variant its name gives in `UpperCamelCase`, so `key_ops` maps to
-//! `KeyOps` (R-122). A field without its variant does not compile:
+//! `KeyOps`. A field without its variant does not compile:
 //!
 //! ```compile_fail,E0599
 //! #[derive(Clone, Copy)]
@@ -82,7 +82,7 @@
 //! }
 //! ```
 //!
-//! Positional structs, whose trailing `None`s are truncated, and tuples (D-09, D-20):
+//! Positional structs, whose trailing `None`s are truncated, and tuples:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -99,7 +99,7 @@
 //! ```
 //!
 //! Unit, newtype and tuple structs take serde's shapes: null, the field, and an array of every
-//! field (D-08):
+//! field:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -146,7 +146,7 @@
 //! }
 //! ```
 //!
-//! An `Option` of a nested type is null or the value (D-08, D-20):
+//! An `Option` of a nested type is null or the value:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -160,7 +160,7 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! Untagged enums whose variants start with different items, picked by the initial byte (D-10):
+//! Untagged enums whose variants start with different items, picked by the initial byte:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -175,7 +175,7 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! Integer-indexed and CBOR-tag-discriminated enums (D-10), whose positional variants'
+//! Integer-indexed and CBOR-tag-discriminated enums, whose positional variants'
 //! fields follow the discriminant ([`attributes::positional`]):
 //!
 //! ```
@@ -203,10 +203,10 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! A `repr(u8)` or `repr(C, u8)` enum with implicit discriminants decodes in place through tables
-//! (D-21), whose payload offsets come from shadow structs laid out as RFC 2195 lays out the
+//! A `repr(u8)` or `repr(C, u8)` enum with implicit discriminants decodes in place through
+//! tables, whose payload offsets come from shadow structs laid out as RFC 2195 lays out the
 //! variants. With `#[cbor(offset_of_enum)]` they come from `offset_of!` on the enum itself, which
-//! needs nightly and `#![feature(offset_of_enum)]` in the deriving crate (R-129); without it:
+//! needs nightly and `#![feature(offset_of_enum)]` in the deriving crate; without it:
 //!
 //! ```compile_fail,E0658
 //! #[derive(cbor_static::Cbor)]
@@ -217,7 +217,7 @@
 //! }
 //! ```
 //!
-//! Internally and adjacently tagged enums, whose decoding needs contiguous input (D-10, D-16):
+//! Internally and adjacently tagged enums, whose decoding needs contiguous input:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]

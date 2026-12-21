@@ -1,4 +1,4 @@
-//! Integer-indexed enums (`#[cbor(index)]`, D-10a): a unit variant is its discriminant alone, any
+//! Integer-indexed enums (`#[cbor(index)]`): a unit variant is its discriminant alone, any
 //! other `[discriminant, payload]`, or for a positional variant `[discriminant, fields...]`. The
 //! initial byte tells a unit variant apart, and the layout holds each discriminant pre-encoded,
 //! matched in any encoding.

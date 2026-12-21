@@ -1,4 +1,4 @@
-//! `#[cbor(max_encoded_len)]` (#5 Q2): the item's `MaxEncodedLen`, summed in const evaluation from
+//! `#[cbor(max_encoded_len)]`: the item's `MaxEncodedLen`, summed in const evaluation from
 //! its fields' own bounds, its keys and its heads. An unbounded field fails to compile (E0277) at
 //! the field's type.
 

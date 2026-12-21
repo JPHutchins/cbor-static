@@ -1,6 +1,6 @@
-//! A map-form struct's `other` field (R-128, #14 Q35), which takes the entries of its map that no
+//! A map-form struct's `other` field, which takes the entries of its map that no
 //! field claims: it counts each, then skips it chunk by chunk, or captures it whole from the chunk
-//! that holds it, key and value borrowed as they arrived (D-16). `Strict` rejects each first.
+//! that holds it, key and value borrowed as they arrived. `Strict` rejects each first.
 
 use core::mem::MaybeUninit;
 

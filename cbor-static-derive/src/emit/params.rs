@@ -1,4 +1,4 @@
-//! How a generic item's parameters are written into its impls and helper types (R-127).
+//! How a generic item's parameters are written into its impls and helper types.
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
@@ -9,7 +9,7 @@ use syn::{GenericParam, Generics, WhereClause, WherePredicate, parse_quote};
 use super::Trait;
 use crate::model::Item;
 
-/// How the item's parameters are written (R-127): as an impl or a helper type declares them, as
+/// How the item's parameters are written: as an impl or a helper type declares them, as
 /// the type names them, its where clause, and a marker field that uses every one of them.
 pub struct Params {
     pub declared: TokenStream,

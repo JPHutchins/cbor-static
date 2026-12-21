@@ -1,4 +1,4 @@
-//! Structs as positional arrays (`#[cbor(array)]`, D-09) and tuples: element `i` is field `i`, and
+//! Structs as positional arrays (`#[cbor(array)]`) and tuples: element `i` is field `i`, and
 //! fields after the last element take their defaults.
 
 use core::mem::MaybeUninit;

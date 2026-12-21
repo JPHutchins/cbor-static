@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! Lengths written when a container or text closes: an unknown one into the one-byte head reserved
-//! for it, moving what follows when the count needs a longer head (#6 Q6), and a declared one
+//! for it, moving what follows when the count needs a longer head, and a declared one
 //! checked against the items written.
 
 use super::Serializer;

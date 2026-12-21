@@ -1,7 +1,7 @@
 //! # `other`
 //!
 //! `#[cbor(other)]` on one field of a map-form struct, a flattened struct's included, takes the
-//! entries no field claims (R-128): [`crate::Skipped`] counts them, and with feature `alloc` or
+//! entries no field claims: [`crate::Skipped`] counts them, and with feature `alloc` or
 //! `heapless`, a `Vec` of [`crate::RawEntry`] captures each whole and writes it back in its place. It
 //! is a cbor-static attribute; serde's variant-level `other` is unsupported. `#[cbor(other,
 //! max_len = N)]` takes at most `N` entries: one more is `LimitExceeded`, refused before a capture

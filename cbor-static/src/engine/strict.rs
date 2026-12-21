@@ -1,6 +1,6 @@
-//! The `Strict` profile (D-12): a decoder with it accepts only what RFC 8949 §4.2.1's deterministic
+//! The `Strict` profile: a decoder with it accepts only what RFC 8949 §4.2.1's deterministic
 //! encoding writes, and no entry a field does not claim. Its checks are reached only through
-//! [`STRICT`], which only `Decoder::new_strict` names, so firmware without it links none (D-22).
+//! [`STRICT`], which only `Decoder::new_strict` names, so firmware without it links none.
 
 use core::mem::MaybeUninit;
 
@@ -26,10 +26,10 @@ pub struct StrictOps {
     pub(super) unknown: fn(&mut [MaybeUninit<Frame>], u8) -> Result<(), ErrorKind>,
     /// A map held whole in this chunk, of a count of entries.
     pub(super) sorted: fn(&[u8], u64) -> Result<(), ErrorKind>,
-    /// A raw item, whole: its every head, and the key order of its every map (#12 Q29).
+    /// A raw item, whole: its every head, and the key order of its every map.
     pub(super) raw: fn(&[u8]) -> Result<(), ErrorKind>,
     /// Two keys a map decoded, of one kind, whose encodings must rise bytewise; with the frames
-    /// free above the map, which encoding them needs (#12 Q29).
+    /// free above the map, which encoding them needs.
     #[cfg(any(feature = "heapless", feature = "alloc"))]
     pub(super) keys: Keys,
 }

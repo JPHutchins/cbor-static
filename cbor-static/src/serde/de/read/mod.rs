@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! The reads under every generic method of the Deserializer, non-generic or generic over an
-//! integer's width only (R-301).
+//! integer's width only.
 
 use crate::wire::Major;
 
