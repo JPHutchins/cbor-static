@@ -63,7 +63,7 @@ def main() -> int:
 	passed = not leaked and not unlinked
 	text = "\n".join(
 		(
-			f"## R-121, encode-only firmware links no decoder: {'PASS' if passed else 'FAIL'}",
+			f"## Encode-only firmware links no decoder: {'PASS' if passed else 'FAIL'}",
 			"",
 			table(leaked, unlinked),
 		)
@@ -102,21 +102,22 @@ def table(leaked: Sequence[str], unlinked: Sequence[str]) -> str:
 
 
 def firmware(direction: Direction) -> Path:
-	name = f"r121-{direction.name}"
 	build(
 		write_crate(
-			CRATES / name,
+			CRATES / direction.name,
 			{
-				"Cargo.toml": render("Cargo.toml", name=name, dependencies=dependencies((HEAPLESS,))),
+				"Cargo.toml": render(
+					"Cargo.toml", name=direction.name, dependencies=dependencies((HEAPLESS,))
+				),
 				"src/main.rs": render("directions.rs", derive=direction.derive, calls=direction.calls),
 			},
 		),
 		GATE_TARGET,
 		"release",
 		(),
-		HARNESS / "r121",
+		HARNESS / ENCODE_ONLY.name,
 	)
-	return elf_path(HARNESS / "r121", GATE_TARGET, "release", name)
+	return elf_path(HARNESS / ENCODE_ONLY.name, GATE_TARGET, "release", direction.name)
 
 
 if __name__ == "__main__":

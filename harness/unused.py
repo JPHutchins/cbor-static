@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 	from collections.abc import Callable
 	from pathlib import Path
 
-CONTROL: Final = "r009-positive-control"
+CONTROL: Final = "positive-control"
 TOKENS: Final = "tokens-control"
 ALLOCATING: Final = "allocating-control"
 SERDE: Final = "serde-control"
@@ -153,7 +153,7 @@ def control(nightly: bool, excluded: frozenset[str] = frozenset()) -> Path:
 	`excluded` templates.
 
 	>>> control_name(nightly=True, excluded=frozenset()), control_name(False, frozenset({"b", "a"}))
-	('r009-positive-control-nightly', 'r009-positive-control-without-a-b')
+	('positive-control-nightly', 'positive-control-without-a-b')
 	"""
 	features = tuple(
 		feature for feature in FEATURES if feature.nightly == nightly and feature.template not in excluded

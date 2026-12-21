@@ -94,7 +94,7 @@ def decoding(template: str) -> str:
 
 
 def fixture_name(template: str, count: int) -> str:
-	return f"r009-{template}-n{count}"
+	return f"feature-{template}-n{count}"
 
 
 def built(excluded: frozenset[str] = frozenset()) -> tuple[Path, ...]:

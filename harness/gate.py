@@ -135,17 +135,17 @@ def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tu
 	compilers = built_by(rows, (CBOR_STATIC.name, MINICBOR_HAND_TEXTKEYS.name))
 	serde_compilers = built_by(rows, (CBOR_STATIC_SERDE.name, MINICBOR_SERDE.name))
 	slopes = serde_verdicts(found)
-	d06 = len(compilers) == 1 and all(isinstance(v, Verdict) and v.passes for v in results)
-	r301 = len(serde_compilers) == 1 and all(isinstance(v, SlopeVerdict) and v.passes for v in slopes)
+	size_passes = len(compilers) == 1 and all(isinstance(v, Verdict) and v.passes for v in results)
+	serde_passes = len(serde_compilers) == 1 and all(isinstance(v, SlopeVerdict) and v.passes for v in slopes)
 	text = "\n\n".join(
 		(
-			f"## D-06 gate: {'PASS' if d06 else 'FAIL'}",
+			f"## Size gate: {'PASS' if size_passes else 'FAIL'}",
 			f"Flash = every allocated PROGBITS section; {GATE_TARGET}; gated and baseline built by: {' AND '.join(sorted(compilers))}",
 			verdict_table(results),
-			f"## R-301 serde gate: {'PASS' if r301 else 'FAIL'}",
+			f"## Serde size gate: {'PASS' if serde_passes else 'FAIL'}",
 			f"{GATE_TARGET}; both built by: {' AND '.join(sorted(serde_compilers))}",
 			slope_table(slopes),
-			f"### D-06 rule on {INFORMATIONAL_TARGET} (informational: not part of the verdict)",
+			f"### Size gate rule on {INFORMATIONAL_TARGET} (informational: not part of the verdict)",
 			verdict_table(verdicts(found, INFORMATIONAL_TARGET))
 			if any(f.target == INFORMATIONAL_TARGET for f in found)
 			else "Not measured: run `harness.sweep_v6m`.",
@@ -155,9 +155,9 @@ def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tu
 			fit_table(found, GATE_TARGET),
 			f"### Fits, research measure (.text + .rodata + .data), {GATE_TARGET}",
 			fit_table(fits(rows, lambda m: m.research), GATE_TARGET),
-			"### Glue enums vs `#[repr(C, u8)]` tables (D-21)",
+			"### Glue enums vs `#[repr(C, u8)]` tables",
 			comparison(found, CBOR_STATIC_REPR.name, CBOR_STATIC.name, "repr vs glue"),
-			f"### Resumability overhead (D-16); a marginal over {OVERHEAD_LIMIT:.0%} means ask the user",
+			f"### Resumability overhead; a marginal over {OVERHEAD_LIMIT:.0%} means ask the user",
 			comparison(found, CBOR_STATIC.name, CBOR_STATIC_ONESHOT.name, "resumable vs one-shot"),
 			f"### Fits, {INFORMATIONAL_TARGET} (informational)",
 			fit_table(found, INFORMATIONAL_TARGET),
@@ -165,7 +165,7 @@ def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tu
 			breakdown((CBOR_STATIC, MINICBOR_HAND_TEXTKEYS)),
 		)
 	)
-	return text, d06 and r301
+	return text, size_passes and serde_passes
 
 
 def breakdown(backends: tuple[Backend, ...]) -> str:
