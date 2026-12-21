@@ -1,6 +1,7 @@
 [project]
 name = "cbor-static-harness"
 version = "0.0.0"
+license = "MIT OR Apache-2.0"
 requires-python = ">=3.15"
 dependencies = []
 

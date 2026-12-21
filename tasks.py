@@ -8,10 +8,12 @@ import tomllib
 from camas import Claude, Config, Parallel, Project, Task, by_glob
 
 from harness.workspace import (
+	ADVISORIES,
 	CONFORMANCE_HOST,
 	ENABLED,
 	FUZZ_TARGETS,
 	LEAN_FUZZ_TARGETS,
+	LICENSING,
 	ROOT,
 	SEED,
 	STABLE_HOST,
@@ -20,7 +22,9 @@ from harness.workspace import (
 	TOOLCHAINS,
 	Build,
 	built_with,
+	cargo_deny,
 	features,
+	fuzz_fixtures,
 	nightly_miri,
 	seeded,
 )
@@ -166,6 +170,15 @@ differential_wide = (
 	| Task(f"cargo test {CONFORMANCE_HOST} --tests -- differential::", env=STABLE_HOST)
 	| differential_generated
 )
+licenses = (
+	cargo_deny("cbor-static", LICENSING, "--exclude-dev")
+	| cargo_deny("cbor-static-conformance", LICENSING, "--workspace")
+	| Task("reuse lint")
+	| Task("uv run python -m harness.packaged")
+)
+advisories = cargo_deny("cbor-static-conformance", ADVISORIES, "--workspace") | fuzz_fixtures() + cargo_deny(
+	"fuzz", ADVISORIES
+)
 fix = rust_fmt | tasks_fix | nix_fmt | harness | conformance | fuzz
 check = (
 	rust_fmt_check
@@ -181,6 +194,7 @@ check = (
 	| conformance
 	| fuzz
 	| differential_generated
+	| licenses
 )
 f32 = seeded(
 	Task(
@@ -215,6 +229,11 @@ daily_differential = Task(
 	mutates=True,
 	help="the differential oracles on a fresh seed and many more items, reported for the daily workflow",
 )
+daily_advisories = Task(
+	f"uv run python -m harness.daily unseeded advisories --out {shlex.quote(f'{TARGET_DIR}/daily')}",
+	mutates=True,
+	help="RustSec's advisories, which change without a commit, reported for the daily workflow",
+)
 DAILY_FUZZ_SECONDS = 900
 RUNNER_CPUS = 4
 
@@ -237,7 +256,7 @@ daily_fuzz_lean = daily_fuzzing(
 	LEAN_FUZZ_TARGETS,
 	"the targets that read raw, Verbatim and other items, built with lean-errors",
 )
-daily_jobs = daily_properties | daily_differential
+daily_jobs = daily_properties | daily_differential | daily_advisories
 all = fix + check
 
 _ = Config(default_task=all, github_task=ci, agent=Claude(fix=fix, check=check))

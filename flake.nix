@@ -71,6 +71,8 @@
             pkgs.cargo-mutants
             pkgs.cargo-nextest
             pkgs.cargo-fuzz
+            pkgs.cargo-deny
+            (pkgs.linkFarm "reuse" { "bin/reuse" = pkgs.lib.getExe pkgs.reuse; })
           ];
           CBOR_STATIC_DEV_SHELL = "1";
           COSE_WG_VECTORS = "${cose-wg-vectors}";

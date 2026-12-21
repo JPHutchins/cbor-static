@@ -1,4 +1,6 @@
-"""A camas task run on a fresh seed, which the report names so a failure reproduces locally."""
+"""A camas task run and reported, on a fresh seed if it takes one, which the report names so a failure
+reproduces locally.
+"""
 
 import os
 import secrets
@@ -17,18 +19,22 @@ TALLY: Final = "tally.json"
 TALLY_VARIABLE: Final = "DAILY_TALLY"
 
 
-def main(axis: str, task: str, out: Path, seed: int | None) -> int:
+def seeded(axis: str, task: str, out: Path, seed: int | None) -> int:
 	drawn = secrets.randbits(64) if seed is None else seed
 	print(f"{axis}={drawn}", flush=True)
+	return reported(task, ((axis, str(drawn)),), out)
+
+
+def reported(task: str, parameters: tuple[tuple[str, str], ...], out: Path) -> int:
 	directory = out / task
 	directory.mkdir(parents=True, exist_ok=True)
 	(directory / TALLY).unlink(missing_ok=True)
 	returncode = run(
-		("camas", task, f"--{axis}={drawn}", "--effects=(Status(),)"),
+		("camas", task, *flags(parameters), "--effects=(Status(),)"),
 		directory / LOG,
 		{**os.environ, TALLY_VARIABLE: str(directory / TALLY)},
 	)
-	written = report(axis, task, drawn, returncode, (directory / LOG).read_text(errors="replace"))._replace(
+	written = report(task, parameters, returncode, (directory / LOG).read_text(errors="replace"))._replace(
 		counts=counted(directory / TALLY)
 	)
 	(directory / REPORT).write_text(written.dumps())
@@ -74,20 +80,27 @@ def run(argv: tuple[str, ...], log: Path, env: Mapping[str, str]) -> int:
 	return process.returncode
 
 
-def report(axis: str, task: str, seed: int, returncode: int, log: str) -> Report:
+def flags(parameters: tuple[tuple[str, str], ...]) -> tuple[str, ...]:
+	return tuple(f"--{name}={value}" for name, value in parameters)
+
+
+def report(task: str, parameters: tuple[tuple[str, str], ...], returncode: int, log: str) -> Report:
 	r"""
-	>>> passed = report("SEED", "properties", 7, 0, "ok\n")
+	>>> passed = report("properties", (("SEED", "7"),), 0, "ok\n")
 	>>> passed.result, passed.output, passed.reproduce
 	(<Result.PASSED: 'passed'>, '', 'nix develop -c camas properties --SEED=7')
-	>>> failed = report("SEED", "properties", 7, 101, "".join(f"{n}\n" for n in range(TAIL_LINES + 5)))
+	>>> failed = report("properties", (("SEED", "7"),), 101, "".join(f"{n}\n" for n in range(TAIL_LINES + 5)))
 	>>> failed.result, failed.output.splitlines()[0], len(failed.output.splitlines()) == TAIL_LINES
 	(<Result.FAILED: 'failed'>, '5', True)
+	>>> unseeded = report("advisories", (), 0, "")
+	>>> unseeded.title, unseeded.parameters, unseeded.reproduce
+	('`camas advisories`', (), 'nix develop -c camas advisories')
 	"""
-	invocation = f"camas {task} --{axis}={seed}"
+	invocation = " ".join(("camas", task, *flags(parameters)))
 	return Report(
-		title=f"`camas {task}` on a fresh seed",
+		title=f"`camas {task}`{' on a fresh seed' if parameters else ''}",
 		result=Result.PASSED if returncode == 0 else Result.FAILED,
-		parameters=((axis, str(seed)),),
+		parameters=parameters,
 		ran=invocation,
 		reproduce=f"nix develop -c {invocation}",
 		output="" if returncode == 0 else "".join(log.splitlines(keepends=True)[-TAIL_LINES:]),

@@ -1,0 +1,4 @@
+exceptions = [
+	{ crate = "minicbor", allow = ["BlueOak-1.0.0"] },
+	{ crate = "libfuzzer-sys", allow = ["NCSA"] },
+]

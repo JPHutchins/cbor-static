@@ -4,7 +4,7 @@ lazy from pathlib import Path
 import pytest
 from cyclopts import CycloptsError
 
-from harness.daily import fuzz, issue, seeded
+from harness.daily import fuzz, issue
 from harness.daily.__main__ import app
 from harness.daily.comment import comment
 from harness.daily.report import REPORT, SAMPLE, Report, Result
@@ -29,19 +29,29 @@ def test_a_seed_inside_proptests_u64_parses(seed: int) -> None:
 	assert app.parse_args(seeded_with(seed), exit_on_error=False)[1].arguments["seed"] == seed
 
 
-@pytest.mark.parametrize(("code", "result"), [(0, Result.PASSED), (3, Result.FAILED)])
-def test_a_seeded_run_reports_to_the_summary_and_passes_its_exit_code_through(
-	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, result: Result
+@pytest.mark.parametrize("outcome", [(0, Result.PASSED), (3, Result.FAILED)])
+@pytest.mark.parametrize(
+	("command", "parameters"),
+	[(("seeded", "--axis", "SEED", "--seed", "7"), (("SEED", "7"),)), (("unseeded",), ())],
+)
+def test_a_task_run_reports_to_the_summary_and_passes_its_exit_code_through(
+	tmp_path: Path,
+	monkeypatch: pytest.MonkeyPatch,
+	outcome: tuple[int, Result],
+	command: tuple[str, ...],
+	parameters: tuple[tuple[str, str], ...],
 ) -> None:
 	(tmp_path / "bin").mkdir()
-	(tmp_path / "bin" / "camas").write_text(f'#!/bin/sh\necho "camas $*"\nexit {code}\n')
+	(tmp_path / "bin" / "camas").write_text(f'#!/bin/sh\necho "camas $*"\nexit {outcome[0]}\n')
 	(tmp_path / "bin" / "camas").chmod(0o755)
 	monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
 	monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
 
-	assert seeded.main("SEED", "properties", tmp_path / "out", 7) == code
+	code = app(
+		[*command, "--task", "properties", "--out", str(tmp_path / "out")], result_action="return_value"
+	)
 	written = Report.loads((tmp_path / "out" / "properties" / REPORT).read_text())
-	assert (written.result, written.parameters) == (result, (("SEED", "7"),))
+	assert ((code, written.result), written.parameters) == (outcome, parameters)
 	assert (tmp_path / "summary.md").read_text() == written.markdown()
 
 

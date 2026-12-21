@@ -144,8 +144,6 @@ def verdict(jobs: tuple[Job, ...], run: Run) -> Verdict:
 	>>> print(verdict((), RUN).body)
 	Daily run [42](https://github.com/o/r/actions/runs/42) on `main` at [`0123456`](https://github.com/o/r/commit/0123456789abcdef) failed. The next clean run on the default branch closes this issue.
 	<BLANKLINE>
-	Fix it with a named regression test built from the failing input below, not from the seed: a seed reproduces only while the generators draw in the same order.
-	<BLANKLINE>
 	| job | result | parameters | reproduce |
 	|---|---|---|---|
 	<BLANKLINE>
@@ -252,14 +250,29 @@ def body(jobs: tuple[Job, ...], run: Run, output_limit: int | None) -> str:
 	return (
 		f"Daily run [{run.run_id}]({run.url}) on {code(run.ref)} at [`{run.sha[:7]}`]"
 		f"({run.repository_url}/commit/{run.sha}) failed. The next clean run on the default branch closes this issue.\n\n"
-		"Fix it with a named regression test built from the failing input below, not from the seed: "
-		"a seed reproduces only while the generators draw in the same order.\n\n"
+		+ (
+			"Fix it with a named regression test built from the failing input below, not from the seed: "
+			"a seed reproduces only while the generators draw in the same order.\n\n"
+			if any(map(drawn, jobs))
+			else ""
+		)
 		+ results(jobs, run)
 		+ "".join(
 			f"\n<details><summary>{job.task}</summary>\n\n{job.report.markdown(output_limit)}\n</details>\n"
 			for job in jobs
 			if isinstance(job, Reported) and not passed(job)
 		)
+	)
+
+
+def drawn(job: Job) -> bool:
+	"""
+	>>> from harness.daily.report import SAMPLE
+	>>> drawn(Reported("properties", SAMPLE)), drawn(Reported("advisories", SAMPLE._replace(parameters=(), findings=())))
+	(True, False)
+	"""
+	return (
+		isinstance(job, Reported) and not passed(job) and bool(job.report.parameters or job.report.findings)
 	)
 
 

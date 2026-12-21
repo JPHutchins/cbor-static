@@ -11,10 +11,13 @@ from harness.workspace import (
 	FUZZ_TARGET_DIR,
 	FUZZ_TARGETS,
 	LEAN_FUZZ_TARGETS,
+	LICENSING,
 	ROOT,
 	TARGET_DIR,
 	TOOLCHAIN,
 	Build,
+	cargo_deny,
+	fuzz_fixtures,
 )
 
 NIGHTLY = ROOT / TOOLCHAIN["nightly"]["DIR"]
@@ -100,7 +103,7 @@ LEAN: Final = Built(
 	LEAN_FUZZ_TARGETS,
 )
 
-fixtures = Task("uv run python -m harness.fuzz fixtures", cwd=ROOT, mutates=True)
+fixtures = fuzz_fixtures()
 fix = Task("uv run ruff check --fix --exit-zero {paths}", paths="tasks.py", mutates=True) + Task(
 	"uv run ruff format {paths}", paths="tasks.py", mutates=True
 ) | fixtures + Task("cargo fmt", mutates=True)
@@ -115,6 +118,7 @@ static = (
 	| Task("uv run mypy tasks.py")
 	| Task("cargo fmt --check")
 	| Task("uv run python -m harness.fuzz check", cwd=ROOT)
+	| cargo_deny("fuzz", LICENSING)
 )
 check = fixtures + static
 test = Task(

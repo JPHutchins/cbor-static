@@ -26,7 +26,13 @@ def seeded(
 	] = None,
 ) -> int:
 	"""Run a camas task on a fresh seed and report it."""
-	return harness.daily.seeded.main(axis, task, out, seed)
+	return harness.daily.seeded.seeded(axis, task, out, seed)
+
+
+@app.command
+def unseeded(task: str, out: Path) -> int:
+	"""Run a camas task that takes no seed and report it."""
+	return harness.daily.seeded.reported(task, (), out)
 
 
 @app.command

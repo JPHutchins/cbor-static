@@ -1,0 +1,20 @@
+version = 1
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 JP Hutchins"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+[[annotations]]
+path = [
+	"cbor-static/src/well_formed/appendix_f.rs",
+	"cbor-static/src/wire/float/tests.rs",
+	"cbor-static/tests/splits.rs",
+]
+SPDX-FileCopyrightText = ["2026 JP Hutchins", "2020 IETF Trust and the persons identified as authors of the code"]
+SPDX-License-Identifier = "(MIT OR Apache-2.0) AND BSD-3-Clause"
+
+[[annotations]]
+path = "nix/rfc9528-erratum-8258.patch"
+SPDX-FileCopyrightText = "2024 IETF Trust and the persons identified as authors of the code"
+SPDX-License-Identifier = "BSD-3-Clause"

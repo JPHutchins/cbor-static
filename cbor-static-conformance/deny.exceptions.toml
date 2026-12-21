@@ -1,0 +1,6 @@
+exceptions = [
+	{ crate = "minicbor", allow = ["BlueOak-1.0.0"] },
+	{ crate = "base16", allow = ["CC0-1.0"] },
+	{ crate = "hexf-parse", allow = ["CC0-1.0"] },
+	{ crate = "ar_archive_writer", allow = ["Apache-2.0 WITH LLVM-exception"] },
+]
