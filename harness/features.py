@@ -176,7 +176,7 @@ def dependencies(cargo_features: tuple[str, ...]) -> str:
 
 	>>> from harness.feature_rows import HEAPLESS
 	>>> print(dependencies((HEAPLESS,)).splitlines()[1])
-	heapless = { version = "0.9.3", default-features = false }
+	heapless = { version = "0.9.4", default-features = false }
 	"""
 	return "\n".join(
 		(

@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 cbor-static = { path = "../cbor-static", features = ["heapless"] }
-heapless = { version = "0.9.3", default-features = false }
+heapless = { version = "0.9.4", default-features = false }
 
 [dev-dependencies]
 cbor-static = { path = "../cbor-static", features = ["heapless", "alloc"] }
