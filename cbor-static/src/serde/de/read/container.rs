@@ -133,12 +133,15 @@ impl<'de> Deserializer<'de> {
                 *remaining = Remaining::Count(left - 1);
                 Ok(true)
             }
-            Remaining::UntilBreak if self.tokens.initial() == Some(BREAK) => {
-                self.token()?;
-                *remaining = Remaining::Count(0);
-                Ok(false)
-            }
-            Remaining::UntilBreak => Ok(true),
+            Remaining::UntilBreak => match self.tokens.initial() {
+                Some(BREAK) => {
+                    self.token()?;
+                    *remaining = Remaining::Count(0);
+                    Ok(false)
+                }
+                Some(_) => Ok(true),
+                None => Err(self.here(ErrorKind::UnexpectedEnd)),
+            },
         }
     }
     /// Leaves an array or map whose visitor is done, which must have read every item: one left over
