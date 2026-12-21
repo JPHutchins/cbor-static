@@ -22,20 +22,6 @@ where
     golden_in_place(value, &encode(value));
 }
 
-/// An owned value decoded whole: a 128-bit integer beyond 64 bits is a bignum, whose digits need
-/// contiguous input (as #11 pinned).
-fn whole<T>(value: &T)
-where
-    T: Encode + for<'de> Decode<'de> + PartialEq + Debug,
-{
-    let bytes = encode(value);
-    let mut slot = MaybeUninit::<T>::uninit();
-    assert_eq!(
-        cbor_static::decode_into(&bytes, &mut slot).map(|decoded| &*decoded == value),
-        Ok(true)
-    );
-}
-
 /// A borrowing value, which needs contiguous input: decoded whole, it encodes to the same bytes.
 fn borrowed<'de, T: Encode + Decode<'de>>(bytes: &'de [u8]) {
     let mut slot = MaybeUninit::<T>::uninit();
@@ -65,14 +51,14 @@ fn every_integer_width() {
     owned(&u32::MAX);
     owned(&u64::MAX);
     owned(&u128::from(u64::MAX));
-    whole(&u128::MAX);
+    owned(&u128::MAX);
     owned(&usize::MAX);
     owned(&i8::MIN);
     owned(&i16::MIN);
     owned(&i32::MIN);
     owned(&i64::MIN);
     owned(&i128::from(i64::MIN));
-    whole(&i128::MIN);
+    owned(&i128::MIN);
     owned(&isize::MIN);
 }
 
