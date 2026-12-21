@@ -145,28 +145,35 @@ impl<'de> Deserializer<'de> {
     /// is a type mismatch at its head, as natively.
     #[inline(never)]
     pub(in crate::serde::de) fn leave(&mut self, remaining: Remaining) -> Result<(), Error> {
-        self.left(remaining, |_, at| Error::new(ErrorKind::TypeMismatch, at))
+        self.left(remaining, |deserializer| {
+            deserializer.here(ErrorKind::TypeMismatch)
+        })
     }
 
-    /// Leaves an externally tagged variant's map, which must hold no second entry: one is a type
-    /// mismatch just past its key's head, as natively.
+    /// Leaves an externally tagged variant's map, which must hold no second entry: one is refused
+    /// once its key's head is read, as natively.
     #[inline(never)]
     pub(in crate::serde::de) fn leave_variant(
         &mut self,
         remaining: Remaining,
     ) -> Result<(), Error> {
-        self.left(remaining, Self::refused)
+        use super::token::STRINGS_AND_CONTAINERS;
+
+        self.left(remaining, |deserializer| {
+            deserializer
+                .token_not(STRINGS_AND_CONTAINERS)
+                .map_or_else(|error| error, |(_, at)| deserializer.refused(at))
+        })
     }
 
     fn left(
         &mut self,
         mut remaining: Remaining,
-        leftover: fn(&Self, usize) -> Error,
+        leftover: fn(&mut Self) -> Error,
     ) -> Result<(), Error> {
         self.ordered()?;
-        let at = self.tokens.offset();
         if self.more(&mut remaining)? {
-            Err(leftover(self, at))
+            Err(leftover(self))
         } else {
             self.depth += 1;
             Ok(())

@@ -10,7 +10,8 @@ use crate::wire::{Major, header_len};
 pub(super) const STRINGS_AND_ARRAYS: &[Major] = &[Major::Bytes, Major::Text, Major::Array];
 /// The strings' majors and a map's: an array refuses each at its head.
 pub(super) const STRINGS_AND_MAPS: &[Major] = &[Major::Bytes, Major::Text, Major::Map];
-/// The strings' majors and the containers': a scalar refuses each at its head.
+/// The strings' majors and the containers': a scalar, or a variant's second entry, refuses each at its
+/// head.
 pub(super) const STRINGS_AND_CONTAINERS: &[Major] =
     &[Major::Bytes, Major::Text, Major::Array, Major::Map];
 
