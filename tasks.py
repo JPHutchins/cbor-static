@@ -179,6 +179,10 @@ licenses = (
 advisories = cargo_deny("cbor-static-conformance", ADVISORIES, "--workspace") | fuzz_fixtures() + cargo_deny(
 	"fuzz", ADVISORIES
 )
+spec_refs = Task(
+	"uv run python -m harness.spec_refs",
+	help="no source cites a requirement, decision or question ID of the tracker",
+)
 fix = rust_fmt | tasks_fix | nix_fmt | harness | conformance | fuzz
 check = (
 	rust_fmt_check
@@ -195,6 +199,7 @@ check = (
 	| fuzz
 	| differential_generated
 	| licenses
+	| spec_refs
 )
 f32 = seeded(
 	Task(
