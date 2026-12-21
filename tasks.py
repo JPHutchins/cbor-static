@@ -166,6 +166,7 @@ differential_wide = (
 	| Task(f"cargo test {CONFORMANCE_HOST} --tests -- differential::", env=STABLE_HOST)
 	| differential_generated
 )
+licenses = Task("reuse lint") | Task("uv run python -m harness.packaged")
 fix = rust_fmt | tasks_fix | nix_fmt | harness | conformance | fuzz
 check = (
 	rust_fmt_check
@@ -181,6 +182,7 @@ check = (
 	| conformance
 	| fuzz
 	| differential_generated
+	| licenses
 )
 f32 = seeded(
 	Task(
