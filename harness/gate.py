@@ -1,4 +1,4 @@
-"""The D-06 size gate over the swept results, plus the informational R-007 comparisons and a report."""
+"""The size gate over the swept results, plus informational comparisons and a report."""
 
 import csv
 import sys
@@ -67,7 +67,7 @@ class Verdict(NamedTuple):
 
 
 class SlopeVerdict(NamedTuple):
-	"""R-301: cbor-static's serde layer costs about what minicbor-serde costs per type."""
+	"""cbor-static's serde layer costs about what minicbor-serde costs per type."""
 
 	shape: str
 	profile: str

@@ -1,1 +1,1 @@
-"""R-208: the stack-size regression gate."""
+"""The stack-size regression gate."""

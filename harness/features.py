@@ -1,4 +1,4 @@
-"""R-009: every vocabulary feature beyond the harness's is reached through its own ops tables. The
+"""Every vocabulary feature beyond the harness's is reached through its own ops tables. The
 gate ELFs link none of them, a positive control links them all, and each feature's fixed and
 per-type flash is its fixture's delta against a reference fixture that lacks only the feature.
 """

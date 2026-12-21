@@ -1,4 +1,4 @@
-"""R-121: firmware whose types derive `Encode` alone, and which only encodes, links none of the
+"""Firmware whose types derive `Encode` alone, and which only encodes, links none of the
 decoder. A control whose types derive `Cbor`, and which decodes strictly too, links every part of it,
 so the check cannot pass blind.
 """

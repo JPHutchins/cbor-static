@@ -1,4 +1,4 @@
-"""Zero when unused (R-009 criterion 2, R-134): no gate ELF links the anchors of any optional
+"""Zero when unused: no gate ELF links the anchors of any optional
 code, and a control firmware that uses that code links them all.
 """
 
@@ -212,7 +212,7 @@ def serde_strict(profile: str = "release") -> Path:
 
 def serde_allocating(profile: str = "release") -> Path:
 	"""A firmware that decodes owned strings, buffered forms and `flatten` with `alloc`, and encodes
-	them back with `to_vec`, as the native `allocating` firmware does (#5 Q9).
+	them back with `to_vec`, as the native `allocating` firmware does.
 	"""
 	return serde_firmware(
 		SERDE_ALLOCATING,

@@ -1,8 +1,8 @@
-"""R-004: for every generated message (flat and rich, N = 32), cbor-static and minicbor-hand-textkeys
+"""For every generated message (flat and rich, N = 32), cbor-static and minicbor-hand-textkeys
 produce byte-identical CBOR and each decodes the other's bytes; and the field vocabulary's longest
 encodings, alone and under tags, are minicbor's.
 
-R-302: the same messages, each deriving both cbor-static layers from one definition (D-08a), encode
+The same messages, each deriving both cbor-static layers from one definition, encode
 to identical bytes through both, and each layer decodes the other's.
 """
 

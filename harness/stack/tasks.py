@@ -1,4 +1,4 @@
-"""R-208: the stack-size baseline and its check."""
+"""The stack-size baseline and its check."""
 
 from camas import Config, Task
 

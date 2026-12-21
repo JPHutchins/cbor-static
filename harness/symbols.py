@@ -1,5 +1,5 @@
-"""Symbol checks: the engine machinery is linked into every gate ELF (D-06), and a scalars-only firmware
-links no float, tag, bignum or string handlers while a positive control links them all (D-22, R-006).
+"""Symbol checks: the engine machinery is linked into every gate ELF, and a scalars-only firmware
+links no float, tag, bignum or string handlers while a positive control links them all.
 """
 
 import sys

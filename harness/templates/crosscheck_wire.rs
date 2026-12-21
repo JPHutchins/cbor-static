@@ -20,7 +20,7 @@ fn serde_layer<T: serde::Serialize>(value: &T) -> Vec<u8> {
     buf[..len].to_vec()
 }
 
-/// R-302: one definition, both layers: the same bytes, and each decodes the other's.
+/// One definition, both layers: the same bytes, and each decodes the other's.
 macro_rules! layers {
     ($$ty:ty, $$value:expr) => {{
         let value = $$value;

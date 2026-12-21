@@ -1,8 +1,8 @@
-"""Symbols no cbor-static ELF the harness builds may link: ``core::panicking`` (R-132, D-24) and
-compiler-builtins floating-point routines (R-135, D-22a); nor may the serde layer's link ``core::fmt``
-(D-23), except its text through serde's ``collect_str``, which formats with ``core::fmt`` by design.
+"""Symbols no cbor-static ELF the harness builds may link: ``core::panicking`` and
+compiler-builtins floating-point routines; nor may the serde layer's link
+``core::fmt``, except its text through serde's ``collect_str``, which formats with ``core::fmt`` by design.
 The serde layer's ``alloc`` firmware may link exactly alloc's error panic, where serde's own ``Vec``
-growth ends (#6 Q20), as the R-009 BTreeMap templates may.
+growth ends, as the BTreeMap feature templates may.
 
 Every ELF read must show engine machinery, or the slice calls' own code for a type they cover,
 so a broken symbol reader cannot pass, and each rule's
@@ -66,7 +66,7 @@ SOFT_FLOAT: Final = re.compile(r"__aeabi_(?:[fdh]|c[fd]|u?[il]2[fd])\w*|__[a-z]+
 
 class Rule(NamedTuple):
 	"""Banned symbols, the report that names them, the control firmwares that must link
-	them, the R-009 feature templates exempt from it, each of which must link alloc's error panic,
+	them, the feature templates exempt from it, each of which must link alloc's error panic,
 	the groups of ELFs it reads, every group when empty, and the firmwares that must link exactly
 	the banned symbols named for them.
 	"""

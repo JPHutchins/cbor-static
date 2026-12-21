@@ -1,4 +1,4 @@
-"""R-007: per-type nesting depth, type-derived stack and encoder/decoder state RAM, measured on thumbv7m."""
+"""Per-type nesting depth, type-derived stack and encoder/decoder state RAM, measured on thumbv7m."""
 
 import struct
 import sys

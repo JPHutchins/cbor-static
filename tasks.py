@@ -90,14 +90,14 @@ usize16 = seeded(
 		{"BUILD": "bare", "FEATURES": ""},
 		{"BUILD": "featured", "FEATURES": TOOLCHAIN["stable"]["FEATURES"]},
 	),
-	help="R-103: wire lengths capped at u16::MAX, as on a 16-bit target; also the no-feature build, warnings denied",
+	help="wire lengths capped at u16::MAX, as on a 16-bit target; also the no-feature build, warnings denied",
 )
 serde_bare = seeded(
 	Task(
 		"cargo test -p cbor-static --features serde",
 		env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/serde-host", "RUSTFLAGS": "-D warnings"},
 	),
-	help="D-13a: the serde layer without alloc, which refuses strings in chunks it would assemble with it",
+	help="the serde layer without alloc, which refuses strings in chunks it would assemble with it",
 )
 oneshot = seeded(
 	Task(
@@ -201,14 +201,14 @@ f32 = seeded(
 		"cargo test --release -p cbor-static --test floats -- --ignored",
 		env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/release-host"},
 	),
-	help="R-101, R-135: all 2^32 binary32 patterns",
+	help="all 2^32 binary32 patterns",
 )
 diagnostics = seeded(
 	Task(
 		f"cargo test -p cbor-static --features '{TOOLCHAIN['stable']['FEATURES']}' --test diagnostics -- --ignored",
 		env=STABLE_HOST,
 	),
-	help="Q16: derive diagnostics under trybuild, whose expected stderr is the pinned stable rustc's",
+	help="derive diagnostics under trybuild, whose expected stderr is the pinned stable rustc's",
 )
 lines = Task(
 	f"uv run python -m harness.lines --out {shlex.quote(f'{TARGET_DIR}/lines')}",
@@ -222,7 +222,7 @@ ci = ci_jobs | miri
 daily_properties = Task(
 	f"uv run python -m harness.daily seeded properties --axis {SEED} --out {shlex.quote(f'{TARGET_DIR}/daily')}",
 	mutates=True,
-	help="Q18: the property suites on a fresh seed, reported for the daily workflow",
+	help="the property suites on a fresh seed, reported for the daily workflow",
 )
 daily_differential = Task(
 	f"uv run python -m harness.daily seeded differential_wide --axis {SEED} --out {shlex.quote(f'{TARGET_DIR}/daily')}",
