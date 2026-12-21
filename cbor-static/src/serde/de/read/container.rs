@@ -133,40 +133,50 @@ impl<'de> Deserializer<'de> {
                 *remaining = Remaining::Count(left - 1);
                 Ok(true)
             }
-            Remaining::UntilBreak if self.tokens.initial() == Some(BREAK) => {
-                self.token()?;
-                *remaining = Remaining::Count(0);
-                Ok(false)
-            }
-            Remaining::UntilBreak => Ok(true),
+            Remaining::UntilBreak => match self.tokens.initial() {
+                Some(BREAK) => {
+                    self.token()?;
+                    *remaining = Remaining::Count(0);
+                    Ok(false)
+                }
+                Some(_) => Ok(true),
+                None => Err(self.here(ErrorKind::UnexpectedEnd)),
+            },
         }
     }
     /// Leaves an array or map whose visitor is done, which must have read every item: one left over
     /// is a type mismatch at its head, as natively.
     #[inline(never)]
     pub(in crate::serde::de) fn leave(&mut self, remaining: Remaining) -> Result<(), Error> {
-        self.left(remaining, |_, at| Error::new(ErrorKind::TypeMismatch, at))
+        self.left(remaining, |deserializer| {
+            deserializer.here(ErrorKind::TypeMismatch)
+        })
     }
 
-    /// Leaves an externally tagged variant's map, which must hold no second entry: one is a type
-    /// mismatch just past its key's head, as natively.
+    /// Leaves an externally tagged variant's map, which must hold no second entry: one is refused
+    /// once its key's head is read, as natively.
     #[inline(never)]
     pub(in crate::serde::de) fn leave_variant(
         &mut self,
         remaining: Remaining,
     ) -> Result<(), Error> {
-        self.left(remaining, Self::refused)
+        use super::token::STRINGS_AND_CONTAINERS;
+
+        self.left(remaining, |deserializer| {
+            deserializer
+                .token_not(STRINGS_AND_CONTAINERS)
+                .map_or_else(|error| error, |(_, at)| deserializer.refused(at))
+        })
     }
 
     fn left(
         &mut self,
         mut remaining: Remaining,
-        leftover: fn(&Self, usize) -> Error,
+        leftover: fn(&mut Self) -> Error,
     ) -> Result<(), Error> {
         self.ordered()?;
-        let at = self.tokens.offset();
         if self.more(&mut remaining)? {
-            Err(leftover(self, at))
+            Err(leftover(self))
         } else {
             self.depth += 1;
             Ok(())

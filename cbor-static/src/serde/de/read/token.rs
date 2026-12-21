@@ -4,13 +4,14 @@
 use crate::ErrorKind;
 use crate::serde::{Deserializer, Error};
 use crate::token::Token;
-use crate::wire::{INDEFINITE, Major, header_len};
+use crate::wire::{Major, header_len};
 
 /// The strings' majors and an array's: a map or a variant's name refuses each at its head.
 pub(super) const STRINGS_AND_ARRAYS: &[Major] = &[Major::Bytes, Major::Text, Major::Array];
 /// The strings' majors and a map's: an array refuses each at its head.
 pub(super) const STRINGS_AND_MAPS: &[Major] = &[Major::Bytes, Major::Text, Major::Map];
-/// The strings' majors and the containers': a scalar refuses each at its head.
+/// The strings' majors and the containers': a scalar, or a variant's second entry, refuses each at its
+/// head.
 pub(super) const STRINGS_AND_CONTAINERS: &[Major] =
     &[Major::Bytes, Major::Text, Major::Array, Major::Map];
 
@@ -23,7 +24,7 @@ impl<'de> Deserializer<'de> {
         self.next_token(at)
     }
 
-    /// [`Self::token`] for a read that a definite item of a major in `refused` never satisfies,
+    /// [`Self::token`] for a read that an item of a major in `refused` never satisfies,
     /// which decides at the item's head as the native leaf does: once the head is whole, the item
     /// is a type mismatch just past it, whatever its payload holds or its count would owe, and
     /// however much of it arrived. A head cut short is still the end of the input.
@@ -32,7 +33,6 @@ impl<'de> Deserializer<'de> {
         match self.tokens.initial() {
             Some(initial)
                 if refused.contains(&Major::of(initial))
-                    && initial & 0x1f != INDEFINITE
                     && header_len(initial).is_ok_and(|len| len <= self.tokens.rest().len()) =>
             {
                 self.deterministic(at)?;

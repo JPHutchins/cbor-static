@@ -147,7 +147,8 @@
 "<&mut cbor_static::serde::ser::Serializer as serde_core::ser::Serializer>::serialize_newtype_variant::<u32>" = 16
 "<&mut cbor_static::serde::ser::Serializer as serde_core::ser::Serializer>::serialize_struct_variant" = 16
 "<&mut cbor_static::serde::ser::Serializer as serde_core::ser::Serializer>::serialize_unit_variant" = 8
-"<<cbor_static::serde::de::Deserializer>::leave::{closure#0} as core::ops::function::FnOnce<(&cbor_static::serde::de::Deserializer, usize)>>::call_once" = 8
+"<<cbor_static::serde::de::Deserializer>::leave::{closure#0} as core::ops::function::FnOnce<(&mut cbor_static::serde::de::Deserializer,)>>::call_once" = 8
+"<<cbor_static::serde::de::Deserializer>::leave_variant::{closure#0} as core::ops::function::FnOnce<(&mut cbor_static::serde::de::Deserializer,)>>::call_once" = 48
 "<<cs_rich_cbor_static_serde_n32::Msg23OffKind as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_enum::<cbor_static::serde::de::access::Variant>" = 120
 "<cbor_static::engine::input::Input>::rest" = 8
 "<cbor_static::engine::input::Input>::take_exact" = 16
@@ -261,7 +262,7 @@
 "<cbor_static::serde::de::Deserializer>::integer::<u32>" = 48
 "<cbor_static::serde::de::Deserializer>::integer::<u64>" = 48
 "<cbor_static::serde::de::Deserializer>::leave" = 40
-"<cbor_static::serde::de::Deserializer>::leave_variant" = 40
+"<cbor_static::serde::de::Deserializer>::leave_variant" = 64
 "<cbor_static::serde::de::Deserializer>::more" = 48
 "<cbor_static::serde::de::Deserializer>::next_key" = 56
 "<cbor_static::serde::de::Deserializer>::next_token" = 80
