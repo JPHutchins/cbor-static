@@ -66,14 +66,7 @@ impl<'de> Reader<'de> {
             skip.on_header(header)?;
         }
         loop {
-            let wanted = skip.payload_left();
-            let segment = self.input.take(wanted);
-            if cfg!(cbor_static_oneshot)
-                && u64::try_from(segment.len()).unwrap_or(u64::MAX) < wanted
-            {
-                return Err(ErrorKind::UnexpectedEnd);
-            }
-            skip.payload(segment)?;
+            skip.payload(self.input.take_segment(skip.payload_left())?)?;
             if skip.payload_left() > 0 {
                 return Err(self.ended());
             }

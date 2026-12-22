@@ -12,7 +12,7 @@ use crate::error::ErrorKind;
 use crate::lead::Lead;
 use crate::schema::{DecKind, Decode, EncKind, Encode};
 use crate::stack::{Level, deeper};
-use crate::wire::{INDEFINITE, Major};
+use crate::wire::Major;
 
 #[expect(clippy::unnecessary_wraps, reason = "a StoreFn can fail")]
 unsafe fn store_raw(dst: *mut u8, item: &Item<'_>) -> Result<(), ErrorKind> {
@@ -83,6 +83,8 @@ fn entries(
 
 /// Whether a container has no entries left: its break, or its count reached.
 fn ended(item: &Item<'_>, rest: &[u8], count: usize) -> bool {
+    use crate::wire::BREAK;
+
     if item.header.indefinite() {
         rest.first() == Some(&BREAK)
     } else {
@@ -113,8 +115,6 @@ fn used<'de, T: Decode<'de>>(
 pub(super) unsafe fn borrowed<'de>(bytes: &[u8]) -> &'de [u8] {
     unsafe { core::slice::from_raw_parts(bytes.as_ptr(), bytes.len()) }
 }
-
-pub(super) const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE;
 
 unsafe fn enc_raw(src: *const u8, out: &mut Pending) {
     out.tail(unsafe { src.cast::<RawCbor>().read() }.bytes);

@@ -240,8 +240,8 @@ impl<'a> Walk<'a> {
 
     /// The count of an indefinite-length array or map: its items up to its break, read ahead.
     fn counted(&self, major: Major) -> Result<u64, ErrorKind> {
-        use super::codec::BREAK;
         use crate::engine::skip::item_len;
+        use crate::wire::BREAK;
 
         let rest = self.input.rest();
         let mut at = 0;

@@ -222,7 +222,7 @@ fn texts(layout: &Layout) -> bool {
 /// Each key item of the map of `count` entries in `bytes`, after its head.
 fn keys(count: u64, bytes: &[u8]) -> impl Iterator<Item = Result<&[u8], ErrorKind>> {
     use crate::engine::skip::item_len;
-    use crate::stack::INDEFINITE;
+    use crate::wire::UNTIL_BREAK;
 
     let (mut at, mut left) = (0, count);
     core::iter::from_fn(move || {
@@ -234,8 +234,8 @@ fn keys(count: u64, bytes: &[u8]) -> impl Iterator<Item = Result<&[u8], ErrorKin
                 .take_head()?
                 .ok_or(ErrorKind::NeedContiguous)?;
             match (left, key.is_break()) {
-                (INDEFINITE, true) => return Ok(None),
-                (INDEFINITE, false) => {}
+                (UNTIL_BREAK, true) => return Ok(None),
+                (UNTIL_BREAK, false) => {}
                 _ => left -= 1,
             }
             let value = at + item_len(bytes.get(at..).unwrap_or(&[]))?;
@@ -273,7 +273,7 @@ mod tests {
 
     use super::keys;
     use crate::error::ErrorKind;
-    use crate::stack::INDEFINITE;
+    use crate::wire::UNTIL_BREAK;
 
     fn walked(count: u64, bytes: &[u8]) -> Result<Vec<&[u8]>, ErrorKind> {
         keys(count, bytes).collect()
@@ -290,7 +290,7 @@ mod tests {
     #[test]
     fn an_indefinite_maps_keys_end_at_its_break() {
         assert_eq!(
-            walked(INDEFINITE, b"\x61a\x01\xff\x61b\x02"),
+            walked(UNTIL_BREAK, b"\x61a\x01\xff\x61b\x02"),
             Ok(vec![&b"\x61a"[..]])
         );
     }

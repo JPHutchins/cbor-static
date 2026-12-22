@@ -25,6 +25,19 @@ impl<'a> Input<'a> {
         self.bytes.get(self.at..).unwrap_or(&[])
     }
 
+    /// The next of a payload's `left` bytes, as many as this chunk holds.
+    ///
+    /// # Errors
+    /// [`ErrorKind::UnexpectedEnd`] in a one-shot build, whose only chunk holds too few, all taken.
+    pub fn take_segment(&mut self, left: u64) -> Result<&'a [u8], ErrorKind> {
+        let segment = self.take(left);
+        if cfg!(cbor_static_oneshot) && u64::try_from(segment.len()).unwrap_or(u64::MAX) < left {
+            Err(ErrorKind::UnexpectedEnd)
+        } else {
+            Ok(segment)
+        }
+    }
+
     pub fn take(&mut self, max: u64) -> &'a [u8] {
         let rest = self.rest();
         let taken = rest
@@ -136,5 +149,25 @@ impl Carry {
             .map(|(d, s)| d.write(*s))
             .count();
         self.len = u8::try_from(start + copied).unwrap_or(u8::MAX);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    use super::Input;
+
+    #[rstest]
+    #[case::none_left(0, &[])]
+    #[case::fewer_than_the_chunk(2, &[1, 2])]
+    #[case::the_whole_chunk(3, &[1, 2, 3])]
+    fn a_segment_is_what_is_left_of_a_payload_the_chunk_holds(
+        #[case] left: u64,
+        #[case] segment: &[u8],
+    ) {
+        let mut input = Input::new(&[1, 2, 3]);
+        assert_eq!(input.take_segment(left), Ok(segment));
+        assert_eq!(input.at, segment.len());
     }
 }

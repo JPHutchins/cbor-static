@@ -94,7 +94,7 @@ use crate::stack::{Depth, Frame, Phase};
 use crate::wire::{Header, Major, length};
 pub(crate) use entries::entries;
 use entries::{Entry, next_entry, unnamed};
-pub(crate) use map::item_index;
+pub(crate) use map::{item_index, variant_at};
 use steps::{name, skip_unknown, start_name, start_skip};
 
 /// A header plus its payload, and the profile decoding it. A definite string's payload is its own;
@@ -305,8 +305,7 @@ fn value(
     let Some(header) = state.carry.header(input, state.strict)? else {
         return Ok(Flow::NeedInput);
     };
-    #[cfg(not(feature = "lean-errors"))]
-    if header.is_break() {
+    if header.misplaced_break() {
         return Err(ErrorKind::NotWellFormed);
     }
     match state.target.kind {

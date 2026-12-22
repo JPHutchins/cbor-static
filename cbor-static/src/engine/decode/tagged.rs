@@ -18,7 +18,7 @@ use crate::engine::input::Input;
 use crate::engine::skip::item_len;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Layout};
-use crate::stack::{Depth, Frame, INDEFINITE, Phase};
+use crate::stack::{Depth, Frame, Phase};
 use crate::wire::{Header, Major, length};
 
 pub static INTERNAL: DecOps = DecOps {
@@ -195,6 +195,8 @@ fn tagged_map(
 /// The variant the map in `bytes`, of `count` entries, names under its tag key: the layout entry
 /// after the `variants` names. The whole map is walked, so a second tag key is a duplicate.
 fn tagged(layout: &Layout, variants: usize, count: u64, bytes: &[u8]) -> Result<u8, ErrorKind> {
+    use crate::wire::UNTIL_BREAK;
+
     let tag = variants..variants + 1;
     let mut at = 0;
     let mut left = count;
@@ -205,8 +207,8 @@ fn tagged(layout: &Layout, variants: usize, count: u64, bytes: &[u8]) -> Result<
         }
         let (key, name) = text(bytes, at)?;
         match (left, key.is_break()) {
-            (INDEFINITE, true) => return found.ok_or(ErrorKind::MissingField),
-            (INDEFINITE, false) => {}
+            (UNTIL_BREAK, true) => return found.ok_or(ErrorKind::MissingField),
+            (UNTIL_BREAK, false) => {}
             _ => left -= 1,
         }
         let value = at + item_len(bytes.get(at..).unwrap_or(&[]))?;

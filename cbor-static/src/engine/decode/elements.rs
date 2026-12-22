@@ -8,7 +8,7 @@ use super::{After, Begin, DecOps, Flow, State, desc, end, entries, expect, open,
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::{Frame, INDEFINITE, Phase};
+use crate::stack::{Frame, Phase};
 use crate::wire::{Header, Major, length};
 
 pub static ELEMENTS: DecOps = DecOps {
@@ -26,11 +26,13 @@ fn value(
     _: &mut Input,
     header: Header,
 ) -> Result<Flow, ErrorKind> {
+    use crate::wire::UNTIL_BREAK;
+
     let DecKind::Array { len, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
     match (header.major, entries(header)?) {
-        (Major::Array, count) if count == INDEFINITE || length(count) == Ok(*len) => {
+        (Major::Array, count) if count == UNTIL_BREAK || length(count) == Ok(*len) => {
             open(state, frames, Phase::Value, count)
         }
         _ => Err(ErrorKind::TypeMismatch),

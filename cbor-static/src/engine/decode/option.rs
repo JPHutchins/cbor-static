@@ -9,7 +9,6 @@ use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 use crate::stack::{Frame, Phase};
-use crate::wire::{Major, NULL};
 
 pub static OPTION: DecOps = DecOps {
     value: Begin::Peek(value),
@@ -20,13 +19,13 @@ pub static OPTION: DecOps = DecOps {
     drop: holds_nothing,
 };
 
-const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
-
 fn value(
     state: &mut State,
     frames: &mut [MaybeUninit<Frame>],
     initial: u8,
 ) -> Result<Flow, ErrorKind> {
+    use crate::wire::NULL_INITIAL;
+
     let DecKind::Option { some, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };

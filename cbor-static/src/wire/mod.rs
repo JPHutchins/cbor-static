@@ -29,6 +29,12 @@ pub const SELF_DESCRIBE: u64 = 55_799;
 pub const ENCODED_CBOR: u64 = 24;
 /// The tag number the IANA CBOR tags registry lists as always invalid.
 pub const INVALID_TAG: u64 = u64::MAX;
+/// The initial byte of a break, which is its whole head.
+pub const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE;
+/// The initial byte of null, which is its whole head.
+pub const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
+/// The count of what an indefinite-length item holds, up to its break.
+pub const UNTIL_BREAK: u64 = u64::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
@@ -66,6 +72,11 @@ impl Header {
 
     pub const fn is_break(self) -> bool {
         matches!(self.major, Major::Simple) && self.indefinite()
+    }
+
+    /// No item starts with a break; where this lets one pass, what reads the item refuses it.
+    pub const fn misplaced_break(self) -> bool {
+        cfg!(not(feature = "lean-errors")) && self.is_break()
     }
 
     /// The initial byte of the head it was read from.
@@ -189,7 +200,9 @@ pub fn parse(bytes: &[u8]) -> Result<Header, ErrorKind> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Head, Header, Major, header_len, length, parse};
+    use rstest::rstest;
+
+    use super::{BREAK, Head, Header, Major, NULL_INITIAL, UNTIL_BREAK, header_len, length, parse};
     use crate::error::ErrorKind;
 
     #[test]
@@ -218,6 +231,41 @@ mod tests {
                 })
             );
         }
+    }
+
+    #[rstest]
+    #[case::a_break(BREAK, 0xff, true)]
+    #[case::null(NULL_INITIAL, 0xf6, false)]
+    fn a_break_and_null_are_whole_heads_of_one_byte(
+        #[case] initial: u8,
+        #[case] byte: u8,
+        #[case] is_break: bool,
+    ) {
+        assert_eq!(initial, byte);
+        assert_eq!(header_len(initial), Ok(1));
+        assert_eq!(parse(&[initial]).map(Header::is_break), Ok(is_break));
+    }
+
+    #[rstest]
+    #[case::a_break(BREAK, cfg!(not(feature = "lean-errors")))]
+    #[case::null(NULL_INITIAL, false)]
+    #[case::an_indefinite_array(0x9f, false)]
+    fn only_a_break_is_misplaced_and_never_under_lean_errors(
+        #[case] initial: u8,
+        #[case] misplaced: bool,
+    ) {
+        assert_eq!(
+            parse(&[initial]).map(Header::misplaced_break),
+            Ok(misplaced)
+        );
+    }
+
+    #[test]
+    fn the_count_until_a_break_is_the_largest_argument() {
+        assert_eq!(
+            parse(b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff").map(|header| header.arg),
+            Ok(UNTIL_BREAK)
+        );
     }
 
     #[test]

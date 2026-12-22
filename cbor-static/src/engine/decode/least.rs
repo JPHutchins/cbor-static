@@ -99,16 +99,16 @@ fn ends(
     frames: &mut [MaybeUninit<Frame>],
     input: &Input,
 ) -> Result<bool, ErrorKind> {
-    use super::array::BREAK;
     use crate::schema::DecKind;
-    use crate::stack::{INDEFINITE, Phase};
+    use crate::stack::Phase;
+    use crate::wire::{BREAK, UNTIL_BREAK};
 
     let frame = top(state.depth, frames)?;
     Ok(
         (!matches!(desc(frame), DecKind::Map { .. }) || frame.phase == Phase::Key)
             && match frame.remaining {
                 0 => true,
-                INDEFINITE => state.carry.initial(input) == Some(BREAK),
+                UNTIL_BREAK => state.carry.initial(input) == Some(BREAK),
                 _ => false,
             },
     )

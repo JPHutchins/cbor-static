@@ -7,15 +7,16 @@ use core::mem::MaybeUninit;
 
 use super::array::{Element, element};
 use super::enums::{child_done, close, drop};
+use super::map::variant_at;
 use super::{
     Begin, DecOps, Entry, Flow, State, at, desc, end, entries, expect, next_entry, open, ops, top,
     unnamed,
 };
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::{Frame, INDEFINITE, Phase};
-use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major};
+use crate::schema::{DecKind, DecVariant};
+use crate::stack::{Frame, Phase};
+use crate::wire::{Header, Major};
 
 pub static INDEX: DecOps = DecOps {
     value: Begin::Header(value),
@@ -53,7 +54,7 @@ fn unit(
     else {
         return Err(ErrorKind::Unsupported);
     };
-    match variant(layout, variants, header)? {
+    match variant_at(layout, variants, header)? {
         (
             _,
             DecVariant {
@@ -112,7 +113,7 @@ fn select(
     else {
         return Err(ErrorKind::Unsupported);
     };
-    match variant(layout, variants, header)? {
+    match variant_at(layout, variants, header)? {
         (_, DecVariant { payload: None, .. }) => Err(ErrorKind::TypeMismatch),
         (
             index,
@@ -125,19 +126,6 @@ fn select(
             Ok(Flow::Continue)
         }
     }
-}
-
-/// The variant whose discriminant `header` holds, and its position.
-fn variant(
-    layout: &Layout,
-    variants: &'static [DecVariant],
-    header: Header,
-) -> Result<(u8, &'static DecVariant), ErrorKind> {
-    use super::map::item_index;
-
-    item_index(layout, header)
-        .and_then(|index| Some((index, variants.get(usize::from(index))?)))
-        .ok_or(ErrorKind::UnknownVariant)
 }
 
 fn payload(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, ErrorKind> {
@@ -209,13 +197,11 @@ fn spliced(
 }
 
 const fn rest_head(rest: u64) -> Header {
+    use crate::wire::{INDEFINITE, UNTIL_BREAK};
+
     Header {
         major: Major::Array,
-        info: if rest == INDEFINITE {
-            INDEFINITE_INFO
-        } else {
-            27
-        },
+        info: if rest == UNTIL_BREAK { INDEFINITE } else { 27 },
         arg: rest,
     }
 }
@@ -225,7 +211,7 @@ mod tests {
     use super::{entries, rest_head};
     use crate::keys::{Key, field};
     use crate::schema::Layout;
-    use crate::stack::INDEFINITE;
+    use crate::wire::UNTIL_BREAK;
 
     #[test]
     fn the_rest_of_a_definite_array_is_as_many_elements() {
@@ -235,8 +221,8 @@ mod tests {
 
     #[test]
     fn the_rest_of_an_indefinite_array_is_indefinite() {
-        assert!(rest_head(INDEFINITE).indefinite());
-        assert_eq!(entries(rest_head(INDEFINITE)), Ok(INDEFINITE));
+        assert!(rest_head(UNTIL_BREAK).indefinite());
+        assert_eq!(entries(rest_head(UNTIL_BREAK)), Ok(UNTIL_BREAK));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 use crate::error::ErrorKind;
 use crate::scalar::{Heads, Scalar};
 use crate::schema::{Encode, Layout};
-use crate::wire::{Head, Major, NULL};
+use crate::wire::{Head, Major};
 
 pub struct Writer<'o> {
     out: &'o mut [u8],
@@ -76,9 +76,11 @@ impl<'o> Writer<'o> {
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
     pub fn option<T: Encode>(&mut self, value: Option<&T>) -> Result<(), ErrorKind> {
+        use crate::wire::NULL_INITIAL;
+
         match value {
             Some(value) => value.direct_write(self),
-            None => self.item(&[(Major::Simple as u8) << 5 | NULL], &[]),
+            None => self.item(&[NULL_INITIAL], &[]),
         }
     }
 

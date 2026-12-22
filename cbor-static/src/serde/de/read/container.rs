@@ -125,7 +125,7 @@ impl<'de> Deserializer<'de> {
     /// Whether another item or entry follows in a container entered with `remaining`.
     #[inline(never)]
     pub(in crate::serde::de) fn more(&mut self, remaining: &mut Remaining) -> Result<bool, Error> {
-        use super::BREAK;
+        use crate::wire::BREAK;
 
         match *remaining {
             Remaining::Count(0) => Ok(false),

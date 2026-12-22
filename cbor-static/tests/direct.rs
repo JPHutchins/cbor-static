@@ -529,6 +529,17 @@ fn an_indefinite_array_takes_its_break_as_one_byte() {
     pinned::<Simple>(b"\x9f\xf5\xf6\xff\x00", (ErrorKind::TrailingInput, 0, 4));
 }
 
+#[rstest]
+#[case::array(pinned::<Simple>, b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff")]
+#[case::map(pinned::<keys::IntDeny<'_>>, b"\xbb\xff\xff\xff\xff\xff\xff\xff\xff")]
+#[case::variant(pinned::<Command<'_>>, b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff")]
+fn the_largest_count_is_over_the_limit_not_until_a_break(
+    #[case] pinned: fn(&'static [u8], (ErrorKind, u16, u32)),
+    #[case] input: &'static [u8],
+) {
+    pinned(input, (ErrorKind::LimitExceeded, 0, 9));
+}
+
 #[test]
 fn trailing_input_after_any_item_is_refused_where_it_ends_under_no_field() {
     pinned::<Simple>(b"\x82\xf5\xf6\x00", (ErrorKind::TrailingInput, 0, 3));
@@ -648,6 +659,27 @@ fn index_enums() {
             Coded::Ping,
         ),
     ]);
+}
+
+#[rstest]
+#[case::within_the_array_head_and_discriminant(1)]
+#[case::within_the_discriminant(2)]
+fn a_variants_head_and_discriminant_that_do_not_fit_write_what_fits_or_under_one_shot_nothing(
+    #[case] len: usize,
+) {
+    let written = if cfg!(cbor_static_oneshot) { 0 } else { len };
+    pinned_encode(
+        &Coded::Pair(7, true),
+        len,
+        (
+            Err((
+                ErrorKind::BufferTooSmall,
+                0,
+                u32::try_from(written).expect("a short buffer"),
+            )),
+            &[&b"\x83\x18"[..written], &[0xaa; 2][written..len]].concat(),
+        ),
+    );
 }
 
 #[test]

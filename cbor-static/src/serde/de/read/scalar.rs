@@ -44,10 +44,10 @@ impl<'de> Deserializer<'de> {
     /// Whether the next item is null, which it then reads.
     #[inline(never)]
     pub(in crate::serde::de) fn took_null(&mut self) -> Result<bool, Error> {
-        use super::NULL;
+        use crate::wire::NULL_INITIAL;
 
         match self.tokens.initial() {
-            Some(NULL) => self.null().map(|()| true),
+            Some(NULL_INITIAL) => self.null().map(|()| true),
             _ => Ok(false),
         }
     }

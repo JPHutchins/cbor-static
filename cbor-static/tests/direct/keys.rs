@@ -79,7 +79,7 @@ struct TwentyFourKeyed {
 
 #[derive(Cbor, Debug)]
 #[cbor(deny_unknown_fields)]
-struct IntDeny<'a> {
+pub struct IntDeny<'a> {
     #[cbor(key = 0)]
     a: u32,
     #[cbor(key = 1)]

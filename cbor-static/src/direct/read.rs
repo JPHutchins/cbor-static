@@ -1,15 +1,11 @@
 //! Reading one item at a time from the whole input, as the engine reads it from one chunk: an
 //! error is where the reader stands, which for the input ending is its end, under no field.
 
-use crate::engine::{Input, Item, entries, item_index, utf8};
+use crate::engine::{Input, Item, entries, utf8};
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, Layout};
-use crate::stack::INDEFINITE;
-use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major, NULL, length};
-
-const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE_INFO;
-const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
+use crate::wire::{Header, Major, UNTIL_BREAK, length};
 
 /// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
@@ -24,7 +20,7 @@ pub enum Variant {
     Payload(u8, Items),
 }
 
-/// An array's elements or a map's entries left, or [`INDEFINITE`] until its break, and the field
+/// An array's elements or a map's entries left, or [`UNTIL_BREAK`], and the field
 /// of the container around it.
 pub struct Items {
     remaining: u64,
@@ -80,17 +76,11 @@ impl<'de> Reader<'de> {
         }
     }
 
-    #[cfg(not(feature = "lean-errors"))]
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        match self.header()? {
-            header if header.is_break() => Err(ErrorKind::NotWellFormed),
-            header => Ok(header),
+        match self.header() {
+            Ok(header) if header.misplaced_break() => Err(ErrorKind::NotWellFormed),
+            header => header,
         }
-    }
-
-    #[cfg(feature = "lean-errors")]
-    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        self.header()
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
@@ -140,6 +130,8 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As `T`'s.
     pub fn option<T: Decode<'de>>(&mut self) -> Result<Option<T>, ErrorKind> {
+        use crate::wire::NULL_INITIAL;
+
         if self.input.rest().first() == Some(&NULL_INITIAL) {
             self.input.take_exact(1);
             Ok(None)
@@ -178,16 +170,18 @@ impl Reader<'_> {
         layout: Option<&Layout>,
         payloads: &[bool],
     ) -> Result<Variant, ErrorKind> {
+        use crate::engine::variant_at;
+
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
         let header = self.item()?;
         match header.major {
-            Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
+            Major::Uint | Major::Nint => match variant_at(layout, payloads, header)? {
                 (index, false) => Ok(Variant::Unit(index)),
                 (_, true) => Err(ErrorKind::TypeMismatch),
             },
             Major::Array => {
                 let mut items = Items::of(header, self)?;
-                match variant(layout, payloads, items.discriminant(self)?)? {
+                match variant_at(layout, payloads, items.discriminant(self)?)? {
                     (_, false) => Err(ErrorKind::TypeMismatch),
                     (index, true) => {
                         self.field = Field::at(index);
@@ -198,14 +192,6 @@ impl Reader<'_> {
             _ => Err(ErrorKind::TypeMismatch),
         }
     }
-}
-
-/// The position of the variant whose discriminant `header` is, in any encoding, and whether it
-/// has a payload.
-fn variant(layout: &Layout, payloads: &[bool], header: Header) -> Result<(u8, bool), ErrorKind> {
-    item_index(layout, header)
-        .and_then(|index| Some((index, *payloads.get(usize::from(index))?)))
-        .ok_or(ErrorKind::UnknownVariant)
 }
 
 /// Whether the engine decodes an `Option` of this kind through a frame of its own.
@@ -225,15 +211,17 @@ impl Items {
 
     /// Whether another item follows, taking the break that ends an indefinite container.
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
+        use crate::wire::BREAK;
+
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),
-            (INDEFINITE, Some(&BREAK)) => {
+            (UNTIL_BREAK, Some(&BREAK)) => {
                 reader.input.take_exact(1);
                 self.remaining = 0;
                 Ok(false)
             }
-            (INDEFINITE, None) => Err(reader.ended()),
-            (INDEFINITE, Some(_)) => Ok(true),
+            (UNTIL_BREAK, None) => Err(reader.ended()),
+            (UNTIL_BREAK, Some(_)) => Ok(true),
             (_, _) => {
                 self.remaining -= 1;
                 Ok(true)

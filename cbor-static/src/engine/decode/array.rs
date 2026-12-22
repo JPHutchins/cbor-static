@@ -8,8 +8,8 @@ use crate::engine::bit;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::{Frame, INDEFINITE, Phase};
-use crate::wire::{Header, INDEFINITE as BREAK_INFO, Major};
+use crate::stack::{Frame, Phase};
+use crate::wire::{Header, Major};
 
 pub static ARRAY: DecOps = DecOps {
     value: Begin::Header(value),
@@ -75,20 +75,20 @@ pub(super) fn element(
     frames: &mut [MaybeUninit<Frame>],
     input: &mut Input,
 ) -> Result<Element, ErrorKind> {
+    use crate::wire::{BREAK, UNTIL_BREAK};
+
     let frame = top(state.depth, frames)?;
     match (frame.remaining, state.carry.initial(input)) {
         (0, _) => Ok(Element::End),
-        (INDEFINITE, None) => Ok(Element::Wait),
-        (INDEFINITE, Some(BREAK)) => state
+        (UNTIL_BREAK, None) => Ok(Element::Wait),
+        (UNTIL_BREAK, Some(BREAK)) => state
             .carry
             .header(input, state.strict)
             .map(|_| Element::End),
-        (INDEFINITE, Some(_)) => Ok(Element::Next),
+        (UNTIL_BREAK, Some(_)) => Ok(Element::Next),
         (_, _) => {
             frame.remaining -= 1;
             Ok(Element::Next)
         }
     }
 }
-
-pub(super) const BREAK: u8 = (Major::Simple as u8) << 5 | BREAK_INFO;
