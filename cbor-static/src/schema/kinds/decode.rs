@@ -20,7 +20,7 @@ pub enum DecKind {
         ops: &'static DecOps,
         layout: &'static Layout,
         drop: Option<WriteFn>,
-        kinds: &'static [&'static DecKind],
+        kinds: &'static [&'static Self],
     },
     Enum {
         ops: &'static DecOps,
@@ -31,7 +31,7 @@ pub enum DecKind {
     /// `[T; N]`: `len` elements of `elem`, `stride` bytes apart.
     Array {
         ops: &'static DecOps,
-        elem: &'static DecKind,
+        elem: &'static Self,
         drop: Option<WriteFn>,
         len: usize,
         stride: usize,
@@ -42,7 +42,7 @@ pub enum DecKind {
         ops: &'static DecOps,
         default: Option<WriteFn>,
         drop: Option<WriteFn>,
-        some: &'static DecKind,
+        some: &'static Self,
         assemble: WriteFn,
     },
     /// A string copied into the value, chunk by chunk: `begin` writes it empty, `append` copies
@@ -59,7 +59,7 @@ pub enum DecKind {
         ops: &'static DecOps,
         begin: BeginFn,
         drop: Option<WriteFn>,
-        elem: &'static DecKind,
+        elem: &'static Self,
         at: AtFn,
     },
     /// An item taken whole from contiguous input, and checked and written by `store`.
@@ -71,7 +71,7 @@ pub enum DecKind {
     /// `inner`, which the self-describe tag may precede.
     Described {
         ops: &'static DecOps,
-        inner: &'static DecKind,
+        inner: &'static Self,
         drop: Option<WriteFn>,
     },
     /// The one variant of a flattened enum that a map's entry holds, its payload `offset` bytes into
@@ -85,16 +85,16 @@ pub enum DecKind {
     /// A map of up to a capacity of entries of `key` and `value`, decoded through `glue`.
     Map {
         ops: &'static DecOps,
-        key: &'static DecKind,
+        key: &'static Self,
         drop: Option<WriteFn>,
-        value: &'static DecKind,
+        value: &'static Self,
         glue: &'static MapGlue,
     },
     /// `inner`, decoded into the room `allocate` makes, which `release` frees should it fail.
     #[cfg(feature = "alloc")]
     Boxed {
         ops: &'static DecOps,
-        inner: &'static DecKind,
+        inner: &'static Self,
         drop: Option<WriteFn>,
         allocate: AllocateFn,
         release: WriteFn,

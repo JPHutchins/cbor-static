@@ -129,7 +129,7 @@ struct Rows<'a>(ArrayRef<'a, View<'a>>);
 struct Indexed {
     id: u32,
     #[serde(skip)]
-    index: std::collections::BTreeMap<u32, Indexed>,
+    index: std::collections::BTreeMap<u32, Self>,
 }
 
 #[derive(Cbor)]

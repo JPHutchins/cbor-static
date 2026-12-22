@@ -168,7 +168,7 @@ impl MaxEncodedLen for i128 {
 }
 
 impl MaxEncodedLen for char {
-    const MAX_ENCODED_LEN: usize = container_len(char::MAX.len_utf8(), 1);
+    const MAX_ENCODED_LEN: usize = container_len(Self::MAX.len_utf8(), 1);
 }
 
 impl<T: MaxEncodedLen> MaxEncodedLen for Option<T> {

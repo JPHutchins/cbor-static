@@ -16,20 +16,20 @@ pub enum EncKind {
     Struct {
         ops: &'static EncOps,
         layout: &'static Layout,
-        kinds: &'static [&'static EncKind],
+        kinds: &'static [&'static Self],
         field_ptr: Option<FieldPtrFn>,
     },
     Enum {
         ops: &'static EncOps,
         layout: &'static Layout,
-        payloads: &'static [Option<&'static EncKind>],
+        payloads: &'static [Option<&'static Self>],
         index: IndexFn,
         field_ptr: Option<FieldPtrFn>,
     },
     /// `[T; N]`: `len` elements of `elem`, `stride` bytes apart.
     Array {
         ops: &'static EncOps,
-        elem: &'static EncKind,
+        elem: &'static Self,
         len: usize,
         stride: usize,
     },
@@ -37,7 +37,7 @@ pub enum EncKind {
     Option {
         ops: &'static EncOps,
         absent: Option<AbsentFn>,
-        some: &'static EncKind,
+        some: &'static Self,
         some_ptr: SomeFn,
     },
     /// [`crate::Chunks`]: a string its ops write chunk by chunk.
@@ -45,21 +45,21 @@ pub enum EncKind {
     /// A sequence of `elem`s, `stride` bytes apart, that `view` finds.
     Seq {
         ops: &'static EncOps,
-        elem: &'static EncKind,
+        elem: &'static Self,
         stride: usize,
         view: ViewFn,
     },
     /// `inner` wrapped in the CBOR tag `tag`.
     Tagged {
         ops: &'static EncOps,
-        inner: &'static EncKind,
+        inner: &'static Self,
         tag: &'static u64,
     },
     /// A map of `len` entries of `key` and `value`, each found by `entry`.
     Map {
         ops: &'static EncOps,
-        key: &'static EncKind,
-        value: &'static EncKind,
+        key: &'static Self,
+        value: &'static Self,
         len: LenFn,
         entry: EntryFn,
     },
@@ -69,8 +69,8 @@ pub enum EncKind {
     #[cfg(feature = "alloc")]
     Ordered {
         ops: &'static EncOps,
-        key: &'static EncKind,
-        value: &'static EncKind,
+        key: &'static Self,
+        value: &'static Self,
         len: LenFn,
         entry: EntryFn,
         after: AfterFn,

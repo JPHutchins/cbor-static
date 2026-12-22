@@ -33,7 +33,7 @@ unsafe impl Decode<'_> for Tracked {
     const DECODE: &'static DecKind = &DecKind::Leaf {
         decode: decode_tracked,
         default: None,
-        drop: drop_fn::<Tracked>(),
+        drop: drop_fn::<Self>(),
         payload: Payload::Refused,
     };
     type Stack = ();

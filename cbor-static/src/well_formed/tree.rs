@@ -34,19 +34,19 @@ pub(crate) enum Tree {
         bits: u64,
     },
     Array {
-        items: Vec<Tree>,
+        items: Vec<Self>,
         indefinite: bool,
         width: u8,
     },
     Map {
-        entries: Vec<(Tree, Tree)>,
+        entries: Vec<(Self, Self)>,
         indefinite: bool,
         width: u8,
     },
     Tag {
         number: u64,
         width: u8,
-        content: Box<Tree>,
+        content: Box<Self>,
     },
 }
 

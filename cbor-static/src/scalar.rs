@@ -127,7 +127,7 @@ impl Scalar for f64 {
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
-        floating(item).map(f64::from_bits)
+        floating(item).map(Self::from_bits)
     }
 }
 
@@ -140,7 +140,7 @@ impl Scalar for f32 {
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
         float::to_single(floating(item)?)
-            .map(f32::from_bits)
+            .map(Self::from_bits)
             .ok_or(ErrorKind::OutOfRange)
     }
 }

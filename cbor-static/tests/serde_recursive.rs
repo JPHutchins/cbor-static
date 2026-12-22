@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct Node {
     value: u8,
-    next: Option<Box<Node>>,
+    next: Option<Box<Self>>,
 }
 
 /// A chain of `levels` nodes, each one map deeper than the one holding it.
