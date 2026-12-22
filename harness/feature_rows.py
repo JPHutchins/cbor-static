@@ -389,7 +389,7 @@ FEATURES: Final = (
 		"heapless `Vec<u8>` under `#[cbor(bytes)]`",
 		"heapless_bytes",
 		"struct",
-		(f"{DECODE}::owned::BYTES", f"{STRINGS}::bounded::append_vec::<8, u8>"),
+		(f"{DECODE}::owned::BYTES", f"{STRINGS}::bounded::append_vec::<8, u8, {BOUND}::Unbounded>"),
 		cargo_features=(HEAPLESS,),
 	),
 	Feature(
@@ -541,7 +541,11 @@ FEATURES: Final = (
 		"alloc `Vec`",
 		"alloc_vec",
 		"struct",
-		(f"{DECODE}::seq::SEQ_HEAP", f"{ENCODE}::seq::SEQ", f"{HEAP}::at::<u32, {GLOBAL}>"),
+		(
+			f"{DECODE}::seq::SEQ_HEAP",
+			f"{ENCODE}::seq::SEQ",
+			f"{HEAP}::at::<u32, {GLOBAL}, {BOUND}::Unbounded>",
+		),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
@@ -558,7 +562,6 @@ FEATURES: Final = (
 		(
 			f"{DECODE}::heap::BYTES",
 			f"{STRINGS}::enc_view::<alloc::vec::Vec<u8>>",
-			f"{HEAP}::append_bytes::<{GLOBAL}>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -579,7 +582,7 @@ FEATURES: Final = (
 		(
 			f"{ENCODE}::limited::LIMITED",
 			f"{DECODE}::heap::held::<true, {BOUND}::AtMost<8>>",
-			f"{HEAP}::append_text_limited::<8>",
+			f"{HEAP}::append_text::<{BOUND}::AtMost<8>>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -590,8 +593,8 @@ FEATURES: Final = (
 		(
 			f"{DECODE}::seq::entry_within::<true, 0, {BOUND}::AtMost<4>>",
 			f"{DECODE}::heap::held::<false, {BOUND}::AtMost<4>>",
-			f"{HEAP}::at_limited::<u32, {GLOBAL}, 4>",
-			f"{HEAP}::append_bytes_limited::<{GLOBAL}, 4>",
+			f"{HEAP}::at::<u32, {GLOBAL}, {BOUND}::AtMost<4>>",
+			f"{HEAP}::append_bytes::<{GLOBAL}, {BOUND}::AtMost<4>>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -646,7 +649,7 @@ FEATURES: Final = (
 		"struct",
 		(
 			f"{DECODE}::linear_map::entry_within::<true, 0, {BOUND}::AtMost<4>>",
-			f"{HEAP}::at_limited::<(u8, u32), {GLOBAL}, 4>",
+			f"{HEAP}::at::<(u8, u32), {GLOBAL}, {BOUND}::AtMost<4>>",
 		),
 		cargo_features=(ALLOC,),
 	),

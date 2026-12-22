@@ -74,59 +74,12 @@ pub unsafe fn dec_within<const TEXT: bool, const MIN: usize, MAX: Bound>(
     .and_then(|next| reached::<MIN>(item.payload.len()).map(|()| next))
 }
 
-/// Whether a segment `at` bytes into a string keeps it within `N` bytes.
+/// Whether a segment `at` bytes into a string keeps it within `MAX` bytes.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(super) fn within<const N: usize>(at: usize, segment: &[u8]) -> Result<(), ErrorKind> {
-    match at.checked_add(segment.len()) {
-        Some(end) if end <= N => Ok(()),
-        _ => Err(ErrorKind::LimitExceeded),
-    }
-}
-
-#[cfg(feature = "heapless")]
-pub use bounded::{append_string_limited, append_vec_limited, at_limited};
-
-#[cfg(feature = "heapless")]
-mod bounded {
-    use core::ptr;
-
-    use heapless::LenType;
-
-    use super::within;
-    use crate::engine::{append_string, append_vec, at};
-    use crate::error::ErrorKind;
-
-    /// # Safety
-    /// As [`append_string`].
-    pub unsafe fn append_string_limited<const CAP: usize, L: LenType, const N: usize>(
-        dst: *mut u8,
-        at: usize,
-        segment: &[u8],
-    ) -> Result<(), ErrorKind> {
-        within::<N>(at, segment)?;
-        unsafe { append_string::<CAP, L>(dst, at, segment) }
-    }
-
-    /// # Safety
-    /// As [`append_vec`].
-    pub unsafe fn append_vec_limited<const CAP: usize, L: LenType, const N: usize>(
-        dst: *mut u8,
-        at: usize,
-        segment: &[u8],
-    ) -> Result<(), ErrorKind> {
-        within::<N>(at, segment)?;
-        unsafe { append_vec::<CAP, L>(dst, at, segment) }
-    }
-
-    /// [`at`], with no slot past element `N`.
-    ///
-    /// # Safety
-    /// As [`at`].
-    pub unsafe fn at_limited<T, const CAP: usize, L: LenType, const N: usize>(
-        vec: *mut u8,
-        len: usize,
-    ) -> *mut u8 {
-        let slot = unsafe { at::<T, CAP, L>(vec, len) };
-        if len < N { slot } else { ptr::null_mut() }
+pub(super) fn within<MAX: Bound>(at: usize, segment: &[u8]) -> Result<(), ErrorKind> {
+    if MAX::MOST.is_none_or(|most| at.checked_add(segment.len()).is_some_and(|end| end <= most)) {
+        Ok(())
+    } else {
+        Err(ErrorKind::LimitExceeded)
     }
 }

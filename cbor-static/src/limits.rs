@@ -161,8 +161,8 @@ mod bounded {
     use super::{Limited, LimitedBytes, LimitedDecode, allowed};
     use crate::bounded::glue;
     use crate::engine::{
-        AtMost, any_length, append_string_limited, append_vec_limited, at_limited, drop_fn, empty,
-        map_bounded, sequence_bounded, string_bounded,
+        AtMost, any_length, append_string, append_vec, at, drop_fn, empty, map_bounded,
+        sequence_bounded, string_bounded,
     };
     use crate::schema::{DecKind, Decode, Encode};
     use crate::sizes::{MaxEncodedLen, container_len};
@@ -182,7 +182,7 @@ mod bounded {
                 ops: &string_bounded::<true, AtMost<N>>(),
                 begin: empty::<String<CAP, L>>,
                 drop: drop_fn::<String<CAP, L>>(),
-                append: append_string_limited::<CAP, L, N>,
+                append: append_string::<CAP, L, AtMost<N>>,
                 finish: any_length,
             }
         };
@@ -198,7 +198,7 @@ mod bounded {
                 begin: empty::<Vec<T, CAP, L>>,
                 drop: drop_fn::<Vec<T, CAP, L>>(),
                 elem: T::DECODE,
-                at: at_limited::<T, CAP, L, N>,
+                at: at::<T, CAP, L, AtMost<N>>,
             }
         };
     }
@@ -217,7 +217,7 @@ mod bounded {
                 key: <K as Decode<'de>>::DECODE,
                 drop: drop_fn::<LinearMap<K, V, CAP>>(),
                 value: V::DECODE,
-                glue: &glue::<K, V, CAP>(at_limited::<(K, V), CAP, usize, N>),
+                glue: &glue::<K, V, CAP>(at::<(K, V), CAP, usize, AtMost<N>>),
             }
         };
     }
@@ -229,7 +229,7 @@ mod bounded {
                 ops: &string_bounded::<false, AtMost<N>>(),
                 begin: empty::<Vec<u8, CAP, L>>,
                 drop: drop_fn::<Vec<u8, CAP, L>>(),
-                append: append_vec_limited::<CAP, L, N>,
+                append: append_vec::<CAP, L, AtMost<N>>,
                 finish: any_length,
             }
         };
@@ -262,8 +262,8 @@ mod allocated {
     use super::{Limited, LimitedBytes, LimitedDecode};
     use crate::allocated::glue;
     use crate::engine::{
-        AtMost, any_length, append_bytes_limited, append_text_limited, at_heap_limited, drop_fn,
-        empty, map_bounded, new_in, sequence_bounded, string_heap,
+        AtMost, any_length, append_bytes, append_text, at_heap, drop_fn, empty, map_bounded,
+        new_in, sequence_bounded, string_heap,
     };
     use crate::schema::{DecKind, Decode, Encode};
     use crate::sizes::{MaxEncodedLen, container_len};
@@ -279,7 +279,7 @@ mod allocated {
             ops: &string_heap::<true, AtMost<N>>(),
             begin: empty::<String>,
             drop: drop_fn::<String>(),
-            append: append_text_limited::<N>,
+            append: append_text::<AtMost<N>>,
             finish: any_length,
         };
     }
@@ -292,7 +292,7 @@ mod allocated {
             begin: new_in::<T, A>,
             drop: drop_fn::<Vec<T, A>>(),
             elem: T::DECODE,
-            at: at_heap_limited::<T, A, N>,
+            at: at_heap::<T, A, AtMost<N>>,
         };
     }
 
@@ -301,7 +301,7 @@ mod allocated {
             ops: &string_heap::<false, AtMost<N>>(),
             begin: new_in::<u8, A>,
             drop: drop_fn::<Vec<u8, A>>(),
-            append: append_bytes_limited::<A, N>,
+            append: append_bytes::<A, AtMost<N>>,
             finish: any_length,
         };
     }
@@ -317,7 +317,7 @@ mod allocated {
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<BTreeMap<K, V>>(),
             value: V::DECODE,
-            glue: &glue::<K, V>(at_heap_limited::<(K, V), Global, N>),
+            glue: &glue::<K, V>(at_heap::<(K, V), Global, AtMost<N>>),
         };
     }
 

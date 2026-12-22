@@ -115,9 +115,8 @@ pub(crate) use heap::{
 };
 #[cfg(feature = "alloc")]
 pub(crate) use heap::{
-    allocate, append_bytes, append_bytes_limited, append_text, append_text_limited, at as at_heap,
-    at_limited as at_heap_limited, new_in, push as push_heap, release, unboxed, view as view_heap,
-    zeroed,
+    allocate, append_bytes, append_text, at as at_heap, new_in, push as push_heap, release,
+    unboxed, view as view_heap, zeroed,
 };
 pub(crate) use indefinite::IndefiniteEncoder;
 pub(crate) use input::Input;
@@ -132,8 +131,6 @@ pub(crate) use least::at_least;
 pub(crate) use least::finish_at_least;
 pub use limited::limited;
 pub(crate) use limited::{AtMost, Unbounded, dec_within};
-#[cfg(feature = "heapless")]
-pub use limited::{append_string_limited, append_vec_limited, at_limited};
 pub use pending::Pending;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,

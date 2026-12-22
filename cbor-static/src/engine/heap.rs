@@ -10,19 +10,22 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::ptr;
 
-use super::limited::within;
+use super::limited::{Bound, within};
 use crate::error::ErrorKind;
 
 /// Commits the `len` elements before slot `len`, then returns that slot, reserving it first when
-/// the vector is full; null when it cannot be reserved.
+/// the vector is full; null at `MAX` elements, before reserving anything, or when it cannot be
+/// reserved.
 ///
 /// # Safety
 /// `vec` points to a valid `Vec<T, A>`, whose first `len` elements, up to its capacity, are
 /// initialized.
-pub unsafe fn at<T, A: Allocator>(vec: *mut u8, len: usize) -> *mut u8 {
+pub unsafe fn at<T, A: Allocator, MAX: Bound>(vec: *mut u8, len: usize) -> *mut u8 {
     let vec = unsafe { &mut *vec.cast::<Vec<T, A>>() };
     unsafe { vec.set_len(len) };
-    if vec.len() == vec.capacity() && vec.try_reserve(1).is_err() {
+    if MAX::MOST.is_some_and(|most| len >= most)
+        || vec.len() == vec.capacity() && vec.try_reserve(1).is_err()
+    {
         return ptr::null_mut();
     }
     unsafe { vec.as_mut_ptr().add(len) }.cast()
@@ -60,19 +63,6 @@ pub fn zeroed<A: Allocator>(vec: &mut Vec<u8, A>, len: usize) -> Result<&mut [u8
     vec.get_mut(start..).ok_or(ErrorKind::Unsupported)
 }
 
-/// [`at`], with no slot past element `N`, which it refuses before reserving.
-///
-/// # Safety
-/// As [`at`].
-pub unsafe fn at_limited<T, A: Allocator, const N: usize>(vec: *mut u8, len: usize) -> *mut u8 {
-    if len < N {
-        unsafe { at::<T, A>(vec, len) }
-    } else {
-        unsafe { (*vec.cast::<Vec<T, A>>()).set_len(len) };
-        ptr::null_mut()
-    }
-}
-
 /// # Safety
 /// `vec` points to a valid `Vec<T, A>`.
 pub unsafe fn view<T, A: Allocator>(vec: *const u8) -> (*const u8, usize) {
@@ -80,53 +70,33 @@ pub unsafe fn view<T, A: Allocator>(vec: *const u8) -> (*const u8, usize) {
     (vec.as_ptr().cast(), vec.len())
 }
 
-/// Copies the next segment of a byte string into its vector.
+/// Copies the next segment of a byte string of at most `MAX` bytes into its vector.
 ///
 /// # Safety
 /// `dst` points to a valid `Vec<u8, A>`.
-pub unsafe fn append_bytes<A: Allocator>(
+pub unsafe fn append_bytes<A: Allocator, MAX: Bound>(
     dst: *mut u8,
-    _: usize,
+    at: usize,
     segment: &[u8],
 ) -> Result<(), ErrorKind> {
+    within::<MAX>(at, segment)?;
     extend(unsafe { &mut *dst.cast::<Vec<u8, A>>() }, segment)
 }
 
-/// Copies the next segment of text.
+/// Copies the next segment of a text of at most `MAX` bytes.
 ///
 /// # Safety
 /// `dst` points to a valid `String`.
-pub unsafe fn append_text(dst: *mut u8, _: usize, segment: &[u8]) -> Result<(), ErrorKind> {
+pub unsafe fn append_text<MAX: Bound>(
+    dst: *mut u8,
+    at: usize,
+    segment: &[u8],
+) -> Result<(), ErrorKind> {
+    within::<MAX>(at, segment)?;
     extend(
         unsafe { (*dst.cast::<alloc::string::String>()).as_mut_vec() },
         segment,
     )
-}
-
-/// [`append_bytes`], which keeps the byte string within `N` bytes.
-///
-/// # Safety
-/// As [`append_bytes`].
-pub unsafe fn append_bytes_limited<A: Allocator, const N: usize>(
-    dst: *mut u8,
-    at: usize,
-    segment: &[u8],
-) -> Result<(), ErrorKind> {
-    within::<N>(at, segment)?;
-    unsafe { append_bytes::<A>(dst, at, segment) }
-}
-
-/// [`append_text`], which keeps the text within `N` bytes.
-///
-/// # Safety
-/// As [`append_text`].
-pub unsafe fn append_text_limited<const N: usize>(
-    dst: *mut u8,
-    at: usize,
-    segment: &[u8],
-) -> Result<(), ErrorKind> {
-    within::<N>(at, segment)?;
-    unsafe { append_text(dst, at, segment) }
 }
 
 fn extend<A: Allocator>(vec: &mut Vec<u8, A>, segment: &[u8]) -> Result<(), ErrorKind> {

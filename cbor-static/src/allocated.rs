@@ -10,9 +10,10 @@ use core::mem::offset_of;
 
 use crate::engine::{
     AtFn, BYTES_HEAP, DECODE_BOXED, DECODE_BTREE_MAP, ENCODE_BTREE_MAP, ENCODE_OPTION, ENCODE_SEQ,
-    ENCODE_SPLICED, SEQ_HEAP, SPLICED_HEAP, TEXT_HEAP, after, allocate, any_length, append_bytes,
-    append_text, assemble_btree, at_heap, deferred, drop_fn, empty, enc_text, enc_view,
-    entry_btree, len_btree, new_in, release, settle, shadow_fits_btree, unboxed, view_heap,
+    ENCODE_SPLICED, SEQ_HEAP, SPLICED_HEAP, TEXT_HEAP, Unbounded, after, allocate, any_length,
+    append_bytes, append_text, assemble_btree, at_heap, deferred, drop_fn, empty, enc_text,
+    enc_view, entry_btree, len_btree, new_in, release, settle, shadow_fits_btree, unboxed,
+    view_heap,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -65,14 +66,14 @@ unsafe impl<'de, T: Decode<'de>, A: Allocator + Default> Decode<'de> for Vec<T, 
         begin: new_in::<T, A>,
         drop: drop_fn::<Self>(),
         elem: T::DECODE,
-        at: at_heap::<T, A>,
+        at: at_heap::<T, A, Unbounded>,
     };
     const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
         ops: &SPLICED_HEAP,
         begin: new_in::<T, A>,
         drop: drop_fn::<Self>(),
         elem: T::GROUP_DECODE,
-        at: at_heap::<T, A>,
+        at: at_heap::<T, A, Unbounded>,
     };
     type Stack = Level<T::Stack>;
     const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
@@ -114,7 +115,7 @@ unsafe impl Decode<'_> for String {
         ops: &TEXT_HEAP,
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
-        append: append_text,
+        append: append_text::<Unbounded>,
         finish: any_length,
     };
     type Stack = Level<()>;
@@ -164,7 +165,7 @@ impl<A: Allocator + Default> ByteString for Vec<u8, A> {
         ops: &BYTES_HEAP,
         begin: new_in::<u8, A>,
         drop: drop_fn::<Self>(),
-        append: append_bytes::<A>,
+        append: append_bytes::<A, Unbounded>,
         finish: any_length,
     };
     type Stack = Level<()>;
@@ -286,7 +287,7 @@ unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for 
         key: <K as Decode<'de>>::DECODE,
         drop: drop_fn::<Self>(),
         value: V::DECODE,
-        glue: &glue::<K, V>(at_heap::<(K, V), Global>),
+        glue: &glue::<K, V>(at_heap::<(K, V), Global, Unbounded>),
     };
     type Stack =
         Level<Widest<Widest<<K as Decode<'de>>::Stack, V::Stack>, Twice<<K as Encode>::Stack>>>;

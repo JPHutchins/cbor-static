@@ -3,9 +3,8 @@ use heapless::{LenType, LinearMap, String, Vec};
 use super::{AtLeast, AtLeastBytes, AtLeastDecode, between, reachable};
 use crate::bounded::glue;
 use crate::engine::{
-    AtMost, BYTES_OWNED, TEXT_OWNED, Unbounded, append_string, append_string_limited, append_vec,
-    append_vec_limited, at, at_limited, drop_fn, empty, finish_at_least, map_bounded,
-    sequence_bounded, string_bounded,
+    AtMost, BYTES_OWNED, TEXT_OWNED, Unbounded, append_string, append_vec, at, drop_fn, empty,
+    finish_at_least, map_bounded, sequence_bounded, string_bounded,
 };
 use crate::limits::Limited;
 use crate::schema::{DecKind, Decode, Encode};
@@ -19,7 +18,7 @@ impl<const CAP: usize, L: LenType, const M: usize> AtLeastDecode<'_>
             ops: &TEXT_OWNED,
             begin: empty::<String<CAP, L>>,
             drop: drop_fn::<String<CAP, L>>(),
-            append: append_string::<CAP, L>,
+            append: append_string::<CAP, L, Unbounded>,
             finish: finish_at_least::<M>,
         }
     };
@@ -34,7 +33,7 @@ impl<const CAP: usize, L: LenType, const M: usize, const N: usize> AtLeastDecode
             ops: &string_bounded::<true, AtMost<N>>(),
             begin: empty::<String<CAP, L>>,
             drop: drop_fn::<String<CAP, L>>(),
-            append: append_string_limited::<CAP, L, N>,
+            append: append_string::<CAP, L, AtMost<N>>,
             finish: finish_at_least::<M>,
         }
     };
@@ -50,7 +49,7 @@ impl<'de, T: Decode<'de>, const CAP: usize, L: LenType, const M: usize> AtLeastD
             begin: empty::<Vec<T, CAP, L>>,
             drop: drop_fn::<Vec<T, CAP, L>>(),
             elem: T::DECODE,
-            at: at::<T, CAP, L>,
+            at: at::<T, CAP, L, Unbounded>,
         }
     };
 }
@@ -65,7 +64,7 @@ impl<'de, T: Decode<'de>, const CAP: usize, L: LenType, const M: usize, const N:
             begin: empty::<Vec<T, CAP, L>>,
             drop: drop_fn::<Vec<T, CAP, L>>(),
             elem: T::DECODE,
-            at: at_limited::<T, CAP, L, N>,
+            at: at::<T, CAP, L, AtMost<N>>,
         }
     };
 }
@@ -84,7 +83,7 @@ where
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<LinearMap<K, V, CAP>>(),
             value: V::DECODE,
-            glue: &glue::<K, V, CAP>(at::<(K, V), CAP, usize>),
+            glue: &glue::<K, V, CAP>(at::<(K, V), CAP, usize, Unbounded>),
         }
     };
 }
@@ -103,7 +102,7 @@ where
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<LinearMap<K, V, CAP>>(),
             value: V::DECODE,
-            glue: &glue::<K, V, CAP>(at_limited::<(K, V), CAP, usize, N>),
+            glue: &glue::<K, V, CAP>(at::<(K, V), CAP, usize, AtMost<N>>),
         }
     };
 }
@@ -115,7 +114,7 @@ impl<const CAP: usize, L: LenType, const M: usize> AtLeastBytes for AtLeast<Vec<
             ops: &BYTES_OWNED,
             begin: empty::<Vec<u8, CAP, L>>,
             drop: drop_fn::<Vec<u8, CAP, L>>(),
-            append: append_vec::<CAP, L>,
+            append: append_vec::<CAP, L, Unbounded>,
             finish: finish_at_least::<M>,
         }
     };
@@ -130,7 +129,7 @@ impl<const CAP: usize, L: LenType, const M: usize, const N: usize> AtLeastBytes
             ops: &string_bounded::<false, AtMost<N>>(),
             begin: empty::<Vec<u8, CAP, L>>,
             drop: drop_fn::<Vec<u8, CAP, L>>(),
-            append: append_vec_limited::<CAP, L, N>,
+            append: append_vec::<CAP, L, AtMost<N>>,
             finish: finish_at_least::<M>,
         }
     };

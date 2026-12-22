@@ -7,8 +7,9 @@ use heapless::{LenType, LinearMap, String, Vec};
 
 use crate::engine::{
     AtFn, BYTES_OWNED, DECODE_LINEAR_MAP, DECODE_SEQ, DECODE_SPLICED, ENCODE_LINEAR_MAP,
-    ENCODE_SEQ, ENCODE_SPLICED, TEXT_OWNED, any_length, append_string, append_vec, assemble_map,
-    at, drop_fn, empty, enc_string, enc_view, entry, fresh, len_of, shadow_fits, view,
+    ENCODE_SEQ, ENCODE_SPLICED, TEXT_OWNED, Unbounded, any_length, append_string, append_vec,
+    assemble_map, at, drop_fn, empty, enc_string, enc_view, entry, fresh, len_of, shadow_fits,
+    view,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -112,14 +113,14 @@ unsafe impl<'de, T: Decode<'de>, const N: usize, L: LenType> Decode<'de> for Vec
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
         elem: T::DECODE,
-        at: at::<T, N, L>,
+        at: at::<T, N, L, Unbounded>,
     };
     const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
         ops: &DECODE_SPLICED,
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
         elem: T::GROUP_DECODE,
-        at: at::<T, N, L>,
+        at: at::<T, N, L, Unbounded>,
     };
     type Stack = Level<T::Stack>;
     const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
@@ -189,7 +190,7 @@ unsafe impl<'de, K: Decode<'de> + Encode + Eq, V: Decode<'de>, const N: usize> D
         key: <K as Decode<'de>>::DECODE,
         drop: drop_fn::<Self>(),
         value: V::DECODE,
-        glue: &glue::<K, V, N>(at::<(K, V), N, usize>),
+        glue: &glue::<K, V, N>(at::<(K, V), N, usize, Unbounded>),
     };
     type Stack =
         Level<Widest<Widest<<K as Decode<'de>>::Stack, V::Stack>, Twice<<K as Encode>::Stack>>>;
@@ -234,7 +235,7 @@ unsafe impl<const N: usize, L: LenType> Decode<'_> for String<N, L> {
         ops: &TEXT_OWNED,
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
-        append: append_string::<N, L>,
+        append: append_string::<N, L, Unbounded>,
         finish: any_length,
     };
     type Stack = ();
@@ -274,7 +275,7 @@ impl<const N: usize, L: LenType> ByteString for Vec<u8, N, L> {
         ops: &BYTES_OWNED,
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
-        append: append_vec::<N, L>,
+        append: append_vec::<N, L, Unbounded>,
         finish: any_length,
     };
     type Stack = ();
