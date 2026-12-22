@@ -21,12 +21,7 @@ pub(super) fn name(
     let kind = desc(top(state.depth, frames)?);
     let layout = kind.layout().ok_or(ErrorKind::Unsupported)?;
     let key = unsafe { &mut state.scratch.assume_init_mut().key };
-    let wanted = key.left();
-    let segment = input.take(wanted);
-    if cfg!(cbor_static_oneshot) && u64::try_from(segment.len()).unwrap_or(u64::MAX) < wanted {
-        return Err(ErrorKind::UnexpectedEnd);
-    }
-    key.feed(layout, segment);
+    key.feed(layout, input.take_segment(key.left())?);
     if key.left() > 0 {
         return Ok(Flow::NeedInput);
     }
@@ -42,12 +37,7 @@ fn skip(
 ) -> Result<Flow, ErrorKind> {
     let skipping = unsafe { &mut state.scratch.assume_init_mut().skip };
     loop {
-        let wanted = skipping.payload_left();
-        let segment = input.take(wanted);
-        if cfg!(cbor_static_oneshot) && u64::try_from(segment.len()).unwrap_or(u64::MAX) < wanted {
-            return Err(ErrorKind::UnexpectedEnd);
-        }
-        skipping.payload(segment)?;
+        skipping.payload(input.take_segment(skipping.payload_left())?)?;
         if skipping.payload_left() > 0 {
             return Ok(Flow::NeedInput);
         }

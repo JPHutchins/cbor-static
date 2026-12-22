@@ -100,17 +100,13 @@ fn copy(
     loop {
         let copying = unsafe { &mut state.scratch.assume_init_mut().copy };
         unsafe { append(dst, declared_end(copying), &[]) }?;
-        let segment = input.take(copying.left);
-        let taken = u64::try_from(segment.len()).unwrap_or(copying.left);
-        if cfg!(cbor_static_oneshot) && taken < copying.left {
-            return Err(ErrorKind::UnexpectedEnd);
-        }
+        let segment = input.take_segment(copying.left)?;
         unsafe { append(dst, copying.total, segment) }?;
         if copying.major == Major::Text {
             copying.utf8.feed(segment);
         }
         copying.total += segment.len();
-        copying.left -= taken;
+        copying.left -= u64::try_from(segment.len()).unwrap_or(copying.left);
         if copying.left > 0 {
             return Ok(Flow::NeedInput);
         }
