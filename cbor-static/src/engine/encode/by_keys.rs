@@ -11,9 +11,9 @@
 use core::marker::PhantomData;
 
 use super::option::frameless;
-use super::{Child, EncOps, Opened, State, field_addr, present};
+use super::{Child, EncOps, Opened, State};
 use crate::engine::FieldPtrFn;
-use crate::engine::decode::{KeySet, holds, key_set, reserved, stride};
+use crate::engine::decode::{KeySet, stride};
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode, EncKind, Layout};
 use crate::stack::Frames;
@@ -43,6 +43,7 @@ fn unclaimed(
     at: *const u8,
 ) -> Opened {
     use super::stopped::stop;
+    use crate::engine::decode::key_set;
 
     let (
         EncKind::Enum { index, .. },
@@ -73,6 +74,8 @@ fn unclaimed(
 /// Whether `set` holds every key `payload` writes, unless it accepts any, and each it requires; a
 /// key `set` cannot match is the error a decoder would stop at.
 fn accepts(set: KeySet, payload: &Child) -> Result<bool, ErrorKind> {
+    use crate::engine::decode::holds;
+
     let EncKind::Struct {
         layout,
         kinds,
@@ -97,7 +100,9 @@ fn written<'v>(
     ),
     base: *const u8,
 ) -> impl Iterator<Item = &'v [u8]> {
+    use super::{field_addr, present};
     use crate::engine::RawEntry;
+    use crate::engine::decode::reserved;
     use crate::keys::other_field;
 
     let other = other_field(layout).filter(|&other| present(layout, kinds, field_ptr, base, other));

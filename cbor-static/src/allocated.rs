@@ -1,19 +1,16 @@
 #![deny(unsafe_code)]
 //! Containers that allocate, behind feature `alloc`.
 
-use alloc::alloc::{Allocator, Global};
+use alloc::alloc::Allocator;
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::mem::offset_of;
 
 use crate::engine::{
     AtFn, Bound, DECODE_BOXED, ENCODE_BTREE_MAP, ENCODE_OPTION, ENCODE_SEQ, ENCODE_SPLICED,
-    SPLICED_HEAP, Unbounded, after, allocate, append_bytes, append_text, assemble_btree, at_heap,
-    deferred, drop_fn, empty, enc_text, enc_view, entry_btree, finish_at_least, len_btree,
-    map_bounded, new_in, release, sequence_bounded, settle, shadow_fits_btree, string_heap,
-    unboxed, view_heap,
+    SPLICED_HEAP, Unbounded, after, allocate, at_heap, drop_fn, empty, enc_text, enc_view,
+    entry_btree, finish_at_least, len_btree, new_in, release, string_heap, unboxed, view_heap,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -279,6 +276,8 @@ unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for 
 
 /// A text of `MIN` to `MAX` bytes.
 pub(crate) const fn text<const MIN: usize, MAX: Bound>() -> DecKind {
+    use crate::engine::append_text;
+
     DecKind::Owned {
         ops: const { &string_heap::<true, MAX>() },
         begin: empty::<String>,
@@ -290,6 +289,8 @@ pub(crate) const fn text<const MIN: usize, MAX: Bound>() -> DecKind {
 
 /// A byte string of `MIN` to `MAX` bytes.
 pub(crate) const fn bytes<A: Allocator + Default, const MIN: usize, MAX: Bound>() -> DecKind {
+    use crate::engine::append_bytes;
+
     DecKind::Owned {
         ops: const { &string_heap::<false, MAX>() },
         begin: new_in::<u8, A>,
@@ -307,6 +308,8 @@ pub(crate) const fn sequence<
     const MIN: usize,
     MAX: Bound,
 >() -> DecKind {
+    use crate::engine::sequence_bounded;
+
     DecKind::Seq {
         ops: const { &sequence_bounded::<true, MIN, MAX>() },
         begin: new_in::<T, A>,
@@ -324,6 +327,9 @@ pub(crate) const fn map<
     const MIN: usize,
     MAX: Bound,
 >() -> DecKind {
+    use crate::engine::map_bounded;
+    use alloc::alloc::Global;
+
     DecKind::Map {
         ops: const { &map_bounded::<true, MIN, MAX>() },
         key: <K as Decode<'de>>::DECODE,
@@ -335,6 +341,9 @@ pub(crate) const fn map<
 
 /// How a `BTreeMap<K, V>`'s entries decode into its shadow, whose slots `at` gives.
 const fn glue<K: Encode + Ord, V>(at: AtFn) -> MapGlue {
+    use crate::engine::{assemble_btree, deferred, settle, shadow_fits_btree};
+    use core::mem::offset_of;
+
     assert!(
         shadow_fits_btree::<K, V>(),
         "cbor-static: a BTreeMap's slot cannot hold its entries"

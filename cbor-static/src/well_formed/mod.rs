@@ -8,13 +8,9 @@ mod nesting;
 mod oracle;
 mod tree;
 
-use core::mem::MaybeUninit;
-use std::vec;
 use std::vec::Vec;
 
-use crate::engine::item_len;
 use crate::error::ErrorKind;
-use crate::{Decoder, Fed, Tokens};
 
 /// Why an input is not well-formed, by Appendix F's kinds: too little data, or a syntax error.
 /// Invalid UTF-8 is its own class.
@@ -63,6 +59,8 @@ impl From<ErrorKind> for Class {
 
 /// `Tokens` over all of `bytes` as a CBOR sequence.
 fn tokens(bytes: &[u8]) -> Result<(), Class> {
+    use crate::Tokens;
+
     Tokens::new(bytes)
         .try_for_each(|token| token.map(|_| ()))
         .map_err(|e| e.kind.into())
@@ -70,12 +68,17 @@ fn tokens(bytes: &[u8]) -> Result<(), Class> {
 
 /// The contiguous skip of the first item of `bytes`.
 fn skipped(bytes: &[u8]) -> Result<usize, Class> {
+    use crate::engine::item_len;
+
     item_len(bytes).map_err(Class::from)
 }
 
 /// The streaming skip of the first item of `bytes` as `Probe`'s unknown field, fed `chunk` bytes
 /// at a time: the item's length, or the error.
 fn streamed(bytes: &[u8], chunk: usize) -> Result<usize, ErrorKind> {
+    use crate::{Decoder, Fed};
+    use core::mem::MaybeUninit;
+
     let input = [PROBE_PREFIX.as_slice(), bytes].concat();
     let mut slot = MaybeUninit::<Probe>::uninit();
     let mut decoder = Decoder::new(&mut slot);
@@ -94,6 +97,8 @@ fn streamed(bytes: &[u8], chunk: usize) -> Result<usize, ErrorKind> {
 
 /// Every chunk size up to `len`, or only the smallest and largest under Miri.
 fn chunk_sizes(len: usize) -> Vec<usize> {
+    use std::vec;
+
     if cfg!(miri) {
         vec![1, len.max(1)]
     } else {

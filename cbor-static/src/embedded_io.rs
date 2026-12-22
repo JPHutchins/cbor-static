@@ -4,7 +4,6 @@
 
 use ::embedded_io::{BufRead, Read, Write};
 
-use crate::engine::{Encoder, IndefiniteEncoder};
 use crate::schema::{Decode, Encode};
 use crate::streams::{Buffered, IoError, drained};
 
@@ -31,6 +30,8 @@ pub fn to_writer<T: Encode, W: Write>(
     writer: &mut W,
     buf: &mut [u8],
 ) -> Result<usize, IoError<W::Error>> {
+    use crate::engine::Encoder;
+
     let mut encoder = Encoder::new(value);
     drained(&mut |out| encoder.resume(out), buf, &mut written_to(writer))
 }
@@ -56,6 +57,8 @@ pub fn to_writer_indefinite<T: Encode, W: Write>(
     writer: &mut W,
     buf: &mut [u8],
 ) -> Result<usize, IoError<W::Error>> {
+    use crate::engine::IndefiniteEncoder;
+
     let mut encoder = IndefiniteEncoder::new(value);
     drained(&mut |out| encoder.resume(out), buf, &mut written_to(writer))
 }

@@ -3,11 +3,9 @@
 //! `base` is the first entry, `remaining` the count, `seen` the entries written, `field` the
 //! `other` field's, and its phase whether an entry's key or value is next.
 
-use core::mem::offset_of;
-
-use super::{Child, EncOps, Opened, Part, State, desc, opened};
+use super::{Child, EncOps, Opened, Part, State};
+use crate::engine::RawEntry;
 use crate::engine::pending::Pending;
-use crate::engine::{RawEntry, push};
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
 use crate::stack::{Frame, Frames, Phase};
@@ -29,10 +27,10 @@ static REFUSED: EncKind = EncKind::Select { ops: &REFUSING };
     reason = "a capture's view is its vector's buffer of entries"
 )]
 pub(super) fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
-    use core::slice;
-
     use super::stopped::refuse_at;
-    use crate::engine::frame_mut;
+    use super::{desc, opened};
+    use crate::engine::{frame_mut, push};
+    use core::slice;
 
     let EncKind::Seq { view, .. } = kind else {
         return Err(ErrorKind::Unsupported);
@@ -101,6 +99,7 @@ fn refusing(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
 fn entry_part(frame: &mut Frame) -> Opened {
     use crate::engine::RawCbor;
     use crate::schema::Encode;
+    use core::mem::offset_of;
 
     if frame.seen >= frame.remaining {
         return Ok(None);

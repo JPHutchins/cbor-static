@@ -3,8 +3,7 @@
     reason = "every field pointer is a descriptor offset taken with offset_of!, so it is aligned"
 )]
 
-use super::text::utf8;
-use super::{BYTES_OWNED, FinishFn, Item, Next, Pending, StrictOps};
+use super::{FinishFn, Item, Next, Pending, StrictOps};
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, EncKind, Payload};
@@ -66,6 +65,8 @@ static I128_POSITIVE: DecKind = digits(positive);
 static I128_NEGATIVE: DecKind = digits(negative);
 
 const fn digits(finish: FinishFn) -> DecKind {
+    use super::BYTES_OWNED;
+
     DecKind::Owned {
         ops: &BYTES_OWNED,
         begin: zero,
@@ -272,6 +273,8 @@ unsafe fn enc_str(src: *const u8, out: &mut Pending) {
 }
 
 pub(super) unsafe fn dec_str(dst: *mut u8, item: &Item<'_>) -> Result<Next, ErrorKind> {
+    use super::text::utf8;
+
     match (item.header.major, item.header.indefinite()) {
         (Major::Text, false) => utf8(item.payload).map(unsafe { store::<&str>(dst) }),
         (Major::Text, true) => Err(ErrorKind::IndefiniteString),

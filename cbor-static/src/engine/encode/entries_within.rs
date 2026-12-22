@@ -1,10 +1,8 @@
 //! An `other` field's captured entries under `#[cbor(max_len = N)]`: refused, and the encoding
 //! stopped, when there are more than `N`, else written as [`super::entries`] writes them.
 
-use super::entries::{next, open};
+use super::entries::next;
 use super::{Child, EncOps, Opened, State};
-use crate::error::ErrorKind;
-use crate::schema::EncKind;
 use crate::stack::Frames;
 
 pub struct Within<const N: usize>;
@@ -21,7 +19,10 @@ fn open_within<const N: usize>(
     frames: &mut Frames,
     Child { kind, at }: Child,
 ) -> Opened {
+    use super::entries::open;
     use super::stopped::stop;
+    use crate::error::ErrorKind;
+    use crate::schema::EncKind;
 
     let EncKind::Seq { view, .. } = kind else {
         return Err(ErrorKind::Unsupported);

@@ -4,7 +4,7 @@
 //! last key written, 0 before the first, and its phase says whether the next entry's key or value is
 //! next.
 
-use super::{Child, EncOps, Opened, Part, State, desc, linear_map, opened};
+use super::{Child, EncOps, Opened, Part, State};
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
@@ -13,6 +13,7 @@ use crate::stack::{Frame, Frames, Phase};
 pub static BTREE_MAP: EncOps = EncOps { open, next };
 
 fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
+    use super::opened;
     use crate::engine::push;
     use crate::wire::Major;
 
@@ -27,6 +28,7 @@ fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Op
 }
 
 fn next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::{desc, linear_map};
     use core::ptr;
 
     if pending.deterministic().is_some() {

@@ -2,11 +2,8 @@
 //! encoder restarts at a root whose open fails with that error again, so each later resume returns
 //! it and writes nothing. Only such forms link this; `resume` itself is unchanged.
 
-use core::ptr;
-
 use super::option::frameless;
 use super::{Child, EncOps, Opened, State};
-use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
 use crate::stack::Frames;
@@ -17,6 +14,9 @@ static ROOT: EncKind = EncKind::Select { ops: &STOPPED };
 
 /// Stops the encoding at `kind`, keeping the depth and offset its error reports.
 pub(crate) fn stop(state: &mut State, kind: &'static ErrorKind) -> ErrorKind {
+    use crate::engine::pending::Pending;
+    use core::ptr;
+
     state.root = &ROOT;
     state.value = ptr::from_ref(kind).cast();
     state.started = false;

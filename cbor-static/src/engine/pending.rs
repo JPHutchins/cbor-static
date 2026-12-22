@@ -131,9 +131,10 @@ impl Pending {
 #[cfg(test)]
 mod tests {
     use super::Pending;
-    use crate::wire::Major;
 
     fn after_two_heads() -> (Pending, u8) {
+        use crate::wire::Major;
+
         let mut pending = Pending::new(None);
         pending.head(Major::Uint, 1);
         let mark = pending.written();

@@ -1,10 +1,9 @@
 use core::mem::MaybeUninit;
 
 use super::bit;
-use super::input::Input;
 use super::text::Utf8;
 use crate::error::ErrorKind;
-use crate::wire::{Header, Major, length};
+use crate::wire::{Header, Major};
 
 pub(crate) const MAX_INDEFINITE: u8 = 64;
 pub(crate) const MAX_SAVED: usize = 8;
@@ -216,6 +215,9 @@ pub fn rest_len(header: Header, rest: &[u8]) -> Result<usize, ErrorKind> {
 
 /// Feeds `bytes` to `skip` until it is done, returning how many it took.
 fn walk(skip: &mut Skip, bytes: &[u8]) -> Result<usize, ErrorKind> {
+    use super::input::Input;
+    use crate::wire::length;
+
     let mut input = Input::new(bytes);
     while !skip.done() {
         match length(skip.payload_left())? {
@@ -228,7 +230,7 @@ fn walk(skip: &mut Skip, bytes: &[u8]) -> Result<usize, ErrorKind> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Skip, item_len as skip};
+    use super::item_len as skip;
     use crate::error::ErrorKind;
 
     #[test]
@@ -298,6 +300,8 @@ mod tests {
 
     #[test]
     fn the_state_is_104_bytes() {
+        use super::Skip;
+
         assert_eq!(size_of::<Skip>(), 104);
     }
 
@@ -314,11 +318,7 @@ mod tests {
 
 #[cfg(kani)]
 mod proofs {
-    use core::mem::MaybeUninit;
-
-    use super::{MAX_INDEFINITE, MAX_SAVED, Skip, Walk};
-    use crate::engine::text::Utf8;
-    use crate::error::ErrorKind;
+    use super::{MAX_INDEFINITE, MAX_SAVED, Skip};
     use crate::wire::{Header, INDEFINITE, Major};
 
     const MAJORS: [Major; 8] = [
@@ -363,6 +363,10 @@ mod proofs {
 
     /// Any state that satisfies the invariant.
     fn any_skip() -> Skip {
+        use super::Walk;
+        use crate::engine::text::Utf8;
+        use core::mem::MaybeUninit;
+
         let chunked: bool = kani::any();
         let skip = Skip {
             walk: Walk {
@@ -406,6 +410,8 @@ mod proofs {
 
     #[kani::proof]
     fn an_indefinite_map_closes_only_on_a_key_boundary() {
+        use crate::error::ErrorKind;
+
         let mut skip = any_skip();
         kani::assume(
             skip.walk.levels > 0

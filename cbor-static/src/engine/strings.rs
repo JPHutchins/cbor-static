@@ -112,11 +112,13 @@ pub unsafe fn empty<T: Default>(dst: *mut u8) {
 mod bounded {
     use heapless::{LenType, String, Vec};
 
-    use super::{Major, Pending, write};
+    use super::Pending;
     use crate::engine::limited::{Bound, within};
     use crate::error::ErrorKind;
 
     pub unsafe fn enc_string<const N: usize, L: LenType>(src: *const u8, out: &mut Pending) {
+        use super::{Major, write};
+
         write(
             out,
             Major::Text,
@@ -164,11 +166,13 @@ mod bounded {
 
 #[cfg(test)]
 mod tests {
-    use super::{exactly, one_char, within};
+    use super::within;
     use crate::error::ErrorKind;
 
     #[test]
     fn within_copies_at_its_offset_only_what_fits() {
+        use super::exactly;
+
         let mut buffer = [0u8; 4];
         let dst = buffer.as_mut_ptr();
         assert_eq!(unsafe { within::<4>(dst, 0, b"ab") }, Ok(()));
@@ -188,6 +192,8 @@ mod tests {
 
     #[test]
     fn one_char_takes_exactly_one_character() {
+        use super::one_char;
+
         for (utf8, expected) in [
             ("é".as_bytes(), Ok('é')),
             (b"", Err(ErrorKind::TypeMismatch)),

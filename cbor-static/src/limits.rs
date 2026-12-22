@@ -4,8 +4,8 @@
 
 use core::marker::PhantomData;
 
-use crate::engine::{AtMost, DECODE_OPTION, DecodeFn, dec_within, drop_fn, limited, none, some};
-use crate::schema::{DecKind, Decode, EncKind, Payload};
+use crate::engine::{AtMost, DecodeFn, dec_within};
+use crate::schema::{DecKind, Decode, EncKind};
 use crate::sizes::{MaxEncodedLen, container_len, larger};
 
 /// A type whose `len()` a field's `max_len` bounds: bytes for strings, elements for sequences,
@@ -57,6 +57,8 @@ pub trait LimitedOther: crate::schema::sealed::LimitedOther {
 /// `max_len = N`.
 #[must_use]
 pub const fn encode_limited<T: Limit, const N: usize>(inner: &'static EncKind) -> EncKind {
+    use crate::engine::limited;
+
     allowed::<T, N>();
     EncKind::limited(inner, limited::<T, N>)
 }
@@ -123,6 +125,8 @@ where
 
 /// A borrowed string's kind, which `decode` bounds.
 pub(crate) const fn borrowed(decode: DecodeFn) -> DecKind {
+    use crate::schema::Payload;
+
     DecKind::Leaf {
         decode,
         default: None,
@@ -133,6 +137,8 @@ pub(crate) const fn borrowed(decode: DecodeFn) -> DecKind {
 
 /// `T`'s `Option`, as [`Decode::OPTION_DECODE`] gives it, around the `bounded` `T`.
 pub(crate) const fn optional<'de, T: Decode<'de>>(bounded: &'static DecKind) -> DecKind {
+    use crate::engine::{DECODE_OPTION, drop_fn, none, some};
+
     DecKind::Option {
         ops: &DECODE_OPTION,
         default: Some(none::<T>),

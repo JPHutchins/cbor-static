@@ -4,7 +4,7 @@
 use crate::engine::Item;
 use crate::error::ErrorKind;
 use crate::lead::Lead;
-use crate::scalar::{Heads, Scalar, floating};
+use crate::scalar::{Heads, Scalar};
 use crate::wire::float;
 
 /// An IEEE 754 binary16 value, held as its bits. It encodes as one `f9` item, and decodes from any
@@ -90,6 +90,8 @@ impl Scalar for F16 {
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
+        use crate::scalar::floating;
+
         float::to_half(floating(item)?)
             .map(Self)
             .ok_or(ErrorKind::OutOfRange)

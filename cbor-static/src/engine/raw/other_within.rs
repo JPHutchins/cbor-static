@@ -6,7 +6,7 @@
     reason = "a field pointer is a descriptor offset taken with offset_of!, so it is aligned"
 )]
 
-use super::other::{Skipped, count};
+use super::other::Skipped;
 use crate::engine::{ENCODE_SKIPPED, Item, Next, write_default};
 use crate::error::ErrorKind;
 use crate::limits::{Limited, LimitedOther};
@@ -47,6 +47,8 @@ impl<const N: usize> LimitedOther for Limited<Skipped, N> {
 }
 
 unsafe fn count_within<const N: usize>(dst: *mut u8, item: &Item<'_>) -> Result<Next, ErrorKind> {
+    use super::other::count;
+
     within::<N>(
         usize::try_from(unsafe { dst.cast::<Skipped>().read() }.count()).unwrap_or(usize::MAX),
     )?;
@@ -66,8 +68,6 @@ mod captured {
     use heapless::{LenType, Vec};
 
     use super::super::RawCbor;
-    use super::super::other::captured::capture;
-    use super::within;
     use crate::engine::{EntriesWithin, Item, Next, RawEntry, drop_fn, view, write_default};
     use crate::error::ErrorKind;
     use crate::limits::{Limited, LimitedOther, allowed};
@@ -159,6 +159,9 @@ mod captured {
         dst: *mut u8,
         item: &Item<'_>,
     ) -> Result<Next, ErrorKind> {
+        use super::super::other::captured::capture;
+        use super::within;
+
         within::<N>(unsafe { &*dst.cast::<Vec<RawEntry<'_>, CAP, L>>() }.len())?;
         unsafe { capture::<CAP, L>(dst, item) }
     }
@@ -170,8 +173,6 @@ mod allocated {
     use alloc::vec::Vec;
 
     use super::super::RawCbor;
-    use super::super::other::allocated::capture;
-    use super::within;
     use crate::engine::{EntriesWithin, Item, Next, RawEntry, drop_fn, new_in, view_heap};
     use crate::error::ErrorKind;
     use crate::limits::{Limited, LimitedOther};
@@ -222,6 +223,9 @@ mod allocated {
         dst: *mut u8,
         item: &Item<'_>,
     ) -> Result<Next, ErrorKind> {
+        use super::super::other::allocated::capture;
+        use super::within;
+
         within::<N>(unsafe { &*dst.cast::<Vec<RawEntry<'_>, A>>() }.len())?;
         unsafe { capture::<A>(dst, item) }
     }
@@ -230,7 +234,6 @@ mod allocated {
 #[cfg(test)]
 mod tests {
     use super::within;
-    use crate::error::ErrorKind;
 
     #[test]
     fn an_entry_short_of_the_limit_is_within_it() {
@@ -239,6 +242,8 @@ mod tests {
 
     #[test]
     fn an_entry_past_the_limit_exceeds_it() {
+        use crate::error::ErrorKind;
+
         assert_eq!(within::<2>(2), Err(ErrorKind::LimitExceeded));
     }
 }

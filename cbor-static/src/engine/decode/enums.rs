@@ -1,12 +1,9 @@
 //! Externally tagged enums: a unit variant is its name, any other `{name: payload}`.
 
-use super::{
-    After, Begin, DecOps, Entry, Flow, State, Stepped, at, desc, end, entries, expect, next_entry,
-    open, start_name, top,
-};
+use super::{After, Begin, DecOps, State, Stepped, desc, end, start_name, top};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::schema::{DecKind, DecVariant};
+use crate::schema::DecKind;
 use crate::stack::{Frame, Frames, Phase};
 use crate::wire::{Header, Major};
 
@@ -20,6 +17,8 @@ pub static EXTERNAL: DecOps = DecOps {
 };
 
 fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+    use super::{entries, open};
+
     match (header.major, header.indefinite()) {
         (Major::Text, false) => {
             open(state, frames, Phase::EnumUnit, 0)?;
@@ -37,6 +36,8 @@ fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) 
 }
 
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::{Entry, Flow, next_entry};
+
     let frame = top(state.depth, frames)?;
     let (phase, layout) = (
         frame.phase,
@@ -55,6 +56,9 @@ fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
 }
 
 fn named(state: &mut State, frames: &mut Frames, matched: Option<u8>) -> Stepped {
+    use super::{at, expect};
+    use crate::schema::DecVariant;
+
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..

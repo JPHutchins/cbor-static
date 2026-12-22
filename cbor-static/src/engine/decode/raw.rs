@@ -4,11 +4,9 @@
 
 use super::option::holding_nothing;
 use super::owned::never_a_parent;
-use super::{Begin, DecOps, Flow, Item, State, Stepped, complete};
+use super::{Begin, DecOps, Item, State, Stepped};
 use crate::engine::input::Input;
-use crate::engine::skip::rest_len;
 use crate::error::ErrorKind;
-use crate::schema::DecKind;
 use crate::stack::Frames;
 use crate::wire::Header;
 
@@ -18,6 +16,10 @@ pub type StoreFn = unsafe fn(*mut u8, &Item<'_>) -> Result<(), ErrorKind>;
 pub static RAW: DecOps = holding_nothing(Begin::Header(value), never_a_parent);
 
 fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
+    use super::{Flow, complete};
+    use crate::engine::skip::rest_len;
+    use crate::schema::DecKind;
+
     let DecKind::Raw { store, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };

@@ -3,8 +3,7 @@
 
 use core::marker::PhantomData;
 
-use super::embedded::{byte_string, decoded};
-use crate::engine::{DECODE_RAW as RAW, Item, drop_fn, some};
+use crate::engine::{DECODE_RAW as RAW, Item, drop_fn};
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode};
 
@@ -20,6 +19,9 @@ impl<'de, T: Decode<'de>> WrappedOptionDecoding<'de, T> {
 }
 
 unsafe fn store<'de, T: Decode<'de>>(dst: *mut u8, item: &Item<'_>) -> Result<(), ErrorKind> {
+    use super::embedded::{byte_string, decoded};
+    use crate::engine::some;
+
     match byte_string(item.payload)? {
         [] => unsafe { dst.cast::<Option<T>>().write(None) },
         contents => unsafe {

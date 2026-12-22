@@ -1,8 +1,7 @@
 //! `Option<T>` of a nested `T`: an untagged choice between null (`None`) and `T`, made on the
 //! initial byte. `T` decodes into the slot, then moves into `Some`; frame `field` 0 is `None`.
 
-use super::{After, Begin, DecOps, OnChildDone, State, Stepped, desc, expect, open, top, unnamed};
-use crate::engine::NULL_ITEM;
+use super::{After, Begin, DecOps, OnChildDone, State, Stepped, expect};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
@@ -11,6 +10,8 @@ use crate::stack::{Frame, Frames, Phase};
 pub static OPTION: DecOps = holding_nothing(Begin::Peek(value), child_done);
 
 fn value(state: &mut State, frames: &mut Frames, initial: u8) -> Stepped {
+    use super::{open, top};
+    use crate::engine::NULL_ITEM;
     use crate::wire::NULL_INITIAL;
 
     let DecKind::Option { some, .. } = state.target.kind else {
@@ -30,6 +31,8 @@ fn value(state: &mut State, frames: &mut Frames, initial: u8) -> Stepped {
 /// The ops of a form whose one payload, which `value` begins, is all it holds: `child_done` finishes
 /// it, and a frame still pending has nothing to drop.
 pub(super) const fn holding_nothing(value: Begin, child_done: OnChildDone) -> DecOps {
+    use super::unnamed;
+
     DecOps {
         value,
         entry: payload_only,
@@ -46,6 +49,8 @@ pub(super) fn payload_only(_: &mut State, _: &mut Frames, _: &mut Input) -> Step
 }
 
 fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
+    use super::desc;
+
     match (desc(frame), frame.field) {
         (
             DecKind::Option {

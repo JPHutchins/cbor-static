@@ -36,8 +36,6 @@ mod untagged;
 mod with;
 mod wrapped_option;
 
-use core::ptr;
-
 pub use any_tag::{AnyTagEncoding, holds_any_tag};
 pub use array::ARRAY;
 #[cfg(feature = "alloc")]
@@ -76,8 +74,8 @@ pub use untagged::UNTAGGED;
 pub use with::{WithEncode, WithEncoding};
 pub use wrapped_option::WrappedOptionEncoding;
 
+use super::Progress;
 use super::pending::Pending;
-use super::{Progress, frame_mut, top_field};
 use crate::engine::FieldPtrFn;
 use crate::error::{Error, ErrorKind};
 use crate::schema::{EncKind, Layout};
@@ -166,6 +164,8 @@ impl State {
 
 #[inline(never)]
 pub fn resume(state: &mut State, frames: &mut Frames, out: &mut [u8]) -> Result<Progress, Error> {
+    use super::top_field;
+
     let mut written = 0;
     loop {
         let drained = state
@@ -238,6 +238,8 @@ fn encoded_len(
 }
 
 fn advance(state: &mut State, frames: &mut Frames) -> Result<bool, ErrorKind> {
+    use super::frame_mut;
+
     if !state.started {
         state.started = true;
         return emit(
@@ -302,6 +304,8 @@ fn write(state: &mut State, frames: &mut Frames, mut next: Child) -> Result<(), 
 
 /// A frame for `kind`'s value at `at`, positioned at `field` in `phase`.
 fn opened(kind: &'static EncKind, at: *const u8, field: u8, phase: Phase) -> Frame {
+    use core::ptr;
+
     Frame {
         remaining: 0,
         seen: 0,

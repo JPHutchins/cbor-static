@@ -6,7 +6,7 @@
 use core::marker::PhantomData;
 
 use crate::engine::{AtMost, Unbounded, at_least, dec_within};
-use crate::limits::{Limit, Limited, allowed, borrowed, encode_limited, optional};
+use crate::limits::{Limit, Limited, borrowed, optional};
 use crate::schema::{DecKind, Decode, EncKind};
 
 /// The kinds of a `T` field under `min_len = M`; `T` is `Limited<U, N>` when `max_len = N` bounds
@@ -38,6 +38,8 @@ pub const fn encode_at_least<T: Limit, const M: usize>(inner: &'static EncKind) 
 pub const fn encode_between<T: Limit, const M: usize, const N: usize>(
     at_least: &'static EncKind,
 ) -> EncKind {
+    use crate::limits::encode_limited;
+
     between::<T, M, N>();
     encode_limited::<T, N>(at_least)
 }
@@ -51,6 +53,8 @@ const fn reachable<T: Limit, const M: usize>() {
 }
 
 const fn between<T: Limit, const M: usize, const N: usize>() {
+    use crate::limits::allowed;
+
     reachable::<T, M>();
     assert!(M <= N, "cbor-static: `min_len` is above `max_len`");
     allowed::<T, N>();

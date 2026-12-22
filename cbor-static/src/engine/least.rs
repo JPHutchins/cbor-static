@@ -38,10 +38,11 @@ pub(super) const fn reached<const M: usize>(len: usize) -> Result<(), ErrorKind>
 #[cfg(test)]
 mod tests {
     use super::reached;
-    use crate::error::ErrorKind;
 
     #[test]
     fn a_length_short_of_the_minimum_is_out_of_range() {
+        use crate::error::ErrorKind;
+
         assert_eq!(reached::<2>(1), Err(ErrorKind::OutOfRange));
     }
 

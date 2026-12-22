@@ -3,9 +3,8 @@ use core::mem::MaybeUninit;
 use std::vec::Vec;
 
 use super::leaf::store;
-use super::{Decoder, Encoder, Item, Next, drop_fn, index_tag};
+use super::{Decoder, Item, Next, drop_fn, index_tag};
 use crate::error::{Error, ErrorKind};
-use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, EncKind, Encode, Layout, Payload};
 
 mod drops;
@@ -24,6 +23,8 @@ impl Drop for Tracked {
 }
 
 unsafe fn decode_tracked(dst: *mut u8, item: &Item<'_>) -> Result<Next, ErrorKind> {
+    use crate::scalar::Scalar;
+
     u32::decode(item)
         .map(|_| Tracked)
         .map(unsafe { store::<Tracked>(dst) })
@@ -433,6 +434,7 @@ struct Carrier {
 
 #[test]
 fn an_encode_error_reports_its_field_and_its_offset_across_buffers() {
+    use super::Encoder;
     use crate::lean::field;
 
     for chunk in [1, 7, 64] {

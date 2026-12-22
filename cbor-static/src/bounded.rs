@@ -1,15 +1,11 @@
 #![deny(unsafe_code)]
 //! Fixed-capacity containers from heapless 0.9, behind feature `heapless`.
 
-use core::mem::offset_of;
-
 use heapless::{LenType, LinearMap, String, Vec};
 
 use crate::engine::{
-    AtFn, Bound, DECODE_SPLICED, ENCODE_LINEAR_MAP, ENCODE_SEQ, ENCODE_SPLICED, Unbounded,
-    append_string, append_vec, assemble_map, at, drop_fn, empty, enc_string, enc_view, entry,
-    finish_at_least, fresh, len_of, map_bounded, sequence_bounded, shadow_fits, string_bounded,
-    view,
+    AtFn, Bound, DECODE_SPLICED, ENCODE_LINEAR_MAP, ENCODE_SEQ, ENCODE_SPLICED, Unbounded, at,
+    drop_fn, empty, enc_string, enc_view, entry, finish_at_least, len_of, string_bounded, view,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -264,6 +260,8 @@ impl<const N: usize, L: LenType> ByteCapacity for Vec<u8, N, L> {
 
 /// A text of `MIN` to `MAX` bytes.
 pub(crate) const fn text<const N: usize, L: LenType, const MIN: usize, MAX: Bound>() -> DecKind {
+    use crate::engine::append_string;
+
     DecKind::Owned {
         ops: const { &string_bounded::<true, MAX>() },
         begin: empty::<String<N, L>>,
@@ -275,6 +273,8 @@ pub(crate) const fn text<const N: usize, L: LenType, const MIN: usize, MAX: Boun
 
 /// A byte string of `MIN` to `MAX` bytes.
 pub(crate) const fn bytes<const N: usize, L: LenType, const MIN: usize, MAX: Bound>() -> DecKind {
+    use crate::engine::append_vec;
+
     DecKind::Owned {
         ops: const { &string_bounded::<false, MAX>() },
         begin: empty::<Vec<u8, N, L>>,
@@ -293,6 +293,8 @@ pub(crate) const fn sequence<
     const MIN: usize,
     MAX: Bound,
 >() -> DecKind {
+    use crate::engine::sequence_bounded;
+
     DecKind::Seq {
         ops: const { &sequence_bounded::<false, MIN, MAX>() },
         begin: empty::<Vec<T, N, L>>,
@@ -311,6 +313,8 @@ pub(crate) const fn map<
     const MIN: usize,
     MAX: Bound,
 >() -> DecKind {
+    use crate::engine::map_bounded;
+
     DecKind::Map {
         ops: const { &map_bounded::<false, MIN, MAX>() },
         key: <K as Decode<'de>>::DECODE,
@@ -322,6 +326,9 @@ pub(crate) const fn map<
 
 /// How a `LinearMap<K, V, N>`'s entries decode into its shadow, whose slots `at` gives.
 const fn glue<K: Encode + Eq, V, const N: usize>(at: AtFn) -> MapGlue {
+    use crate::engine::{assemble_map, fresh, shadow_fits};
+    use core::mem::offset_of;
+
     assert!(
         shadow_fits::<K, V, N>(),
         "cbor-static: a LinearMap's slot cannot hold its entries"

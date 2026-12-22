@@ -7,7 +7,6 @@ use crate::token::Token;
 use crate::wire::Major;
 
 use super::any::Value;
-use super::strings::{Digits, Utf8};
 use super::token::STRINGS_AND_CONTAINERS;
 
 impl<'de> Deserializer<'de> {
@@ -96,6 +95,8 @@ impl<'de> Deserializer<'de> {
     /// A bignum's magnitude: a byte string, whole or in chunks, of at most 16 digits past its
     /// leading zeros; under Strict, of only the digits it needs, and more than a `u64` holds.
     pub(super) fn digits(&mut self) -> Result<u128, Error> {
+        use super::strings::Digits;
+
         let digits = match self
             .token_not(&[Major::Text, Major::Array, Major::Map])
             .map_err(|error| self.copied(error))?
@@ -169,6 +170,8 @@ impl<'de> Deserializer<'de> {
     /// Text, whole or in chunks, of exactly one character.
     #[inline(never)]
     pub(in crate::serde::de) fn character(&mut self) -> Result<char, Error> {
+        use super::strings::Utf8;
+
         match self
             .token_not(&[Major::Bytes, Major::Array, Major::Map])
             .map_err(|error| self.copied(error))?

@@ -4,7 +4,7 @@
 //! field before a present one is refused rather than written as another value.
 
 use super::array::{ArrayHead, ops};
-use super::{Child, EncOps, Part, desc, field_addr, present};
+use super::{EncOps, Part, present};
 use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
@@ -42,6 +42,8 @@ pub(super) fn written(
 }
 
 pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::{Child, desc, field_addr};
+
     let EncKind::Struct {
         layout,
         kinds,

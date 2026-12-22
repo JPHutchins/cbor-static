@@ -3,13 +3,8 @@
 //! initial byte tells a unit variant apart, and the layout holds each discriminant pre-encoded,
 //! matched in any encoding.
 
-use super::array::{Element, element};
-use super::enums::{child_done, close, drop};
 use super::map::variant_at;
-use super::{
-    Begin, DecOps, Entry, Flow, State, Step, Stepped, at, desc, end, entries, expect, next_entry,
-    open, ops, top, unnamed,
-};
+use super::{Begin, DecOps, Flow, State, Step, Stepped, at, desc, entries, expect, top};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant};
@@ -19,6 +14,9 @@ use crate::wire::{Header, Major};
 pub static INDEX: DecOps = ops_with(entry);
 
 const fn ops_with(entry: Step) -> DecOps {
+    use super::enums::{child_done, close, drop};
+    use super::unnamed;
+
     DecOps {
         value: Begin::Header(value),
         entry,
@@ -30,6 +28,8 @@ const fn ops_with(entry: Step) -> DecOps {
 }
 
 fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+    use super::open;
+
     match header.major {
         Major::Uint | Major::Nint => unit(state, frames, header),
         Major::Array => open(state, frames, Phase::EnumName, entries(header)?),
@@ -68,6 +68,9 @@ fn unit(state: &mut State, frames: &mut Frames, header: Header) -> Stepped {
 }
 
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::array::{Element, element};
+    use super::{Entry, end, next_entry};
+
     match top(state.depth, frames)?.phase {
         Phase::EnumName => match next_entry(state, frames, input)? {
             Entry::Wait => Ok(Flow::NeedInput),
@@ -147,6 +150,8 @@ fn positional_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -
 /// Hands a positional variant's payload the rest of the index array, as if its head were the
 /// payload's own.
 fn spliced(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::ops;
+
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..
@@ -179,9 +184,6 @@ const fn rest_head(rest: u64) -> Header {
 #[cfg(test)]
 mod tests {
     use super::{entries, rest_head};
-    use crate::keys::{Key, field};
-    use crate::schema::Layout;
-    use crate::wire::UNTIL_BREAK;
 
     #[test]
     fn the_rest_of_a_definite_array_is_as_many_elements() {
@@ -191,12 +193,17 @@ mod tests {
 
     #[test]
     fn the_rest_of_an_indefinite_array_is_indefinite() {
+        use crate::wire::UNTIL_BREAK;
+
         assert!(rest_head(UNTIL_BREAK).indefinite());
         assert_eq!(entries(rest_head(UNTIL_BREAK)), Ok(UNTIL_BREAK));
     }
 
     #[test]
     fn an_enum_layout_marks_its_positional_variants() {
+        use crate::keys::{Key, field};
+        use crate::schema::Layout;
+
         const KEYS: &[Key] = &[Key::Int(0), Key::Int(1)];
         const VARIANTS: Layout = Layout {
             names: &[],

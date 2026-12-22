@@ -2,9 +2,7 @@
 //! before a value, and the decoders and copies that stop at `N`, a borrowed string's with its
 //! `min_len` too.
 
-use core::ptr;
-
-use super::{Item, Next, leaf};
+use super::{Item, Next};
 use crate::error::ErrorKind;
 use crate::limits::Limit;
 use crate::wire::{Header, Major};
@@ -19,6 +17,8 @@ pub unsafe fn limited<T: Limit, const N: usize>(at: *const u8) -> *const u8 {
 
 /// `at`, or null unless the value there `passes`.
 pub(super) const fn passing(at: *const u8, passes: bool) -> *const u8 {
+    use core::ptr;
+
     if passes { at } else { ptr::null() }
 }
 
@@ -64,6 +64,7 @@ pub unsafe fn dec_within<const TEXT: bool, const MIN: usize, MAX: Bound>(
     dst: *mut u8,
     item: &Item<'_>,
 ) -> Result<Next, ErrorKind> {
+    use super::leaf;
     use super::least::reached;
 
     fits::<MAX>(item.header, if TEXT { Major::Text } else { Major::Bytes })?;

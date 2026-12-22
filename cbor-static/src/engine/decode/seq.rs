@@ -2,22 +2,20 @@
 //! committed to the sequence's length as it completes, so the sequence's own drop drops exactly
 //! what was decoded. The frame's `seen` counts the elements decoded.
 
-use super::array::{Element, element};
-use super::option::done;
-use super::{
-    After, Begin, DecOps, Flow, State, Step, Stepped, desc, end, entries, expect, open, top,
-    unnamed,
-};
+use super::{After, DecOps, State, Step, Stepped, desc, top};
 use crate::engine::AtFn;
 use crate::engine::input::Input;
 use crate::engine::limited::Bound;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 use crate::stack::{Frame, Frames, Phase};
-use crate::wire::{Header, Major};
+use crate::wire::Header;
 
 /// A sequence of `MIN` to `MAX` elements, whose slots are reserved as they are needed when `HEAP`.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
+    use super::option::done;
+    use super::{Begin, unnamed};
+
     DecOps {
         value: Begin::Header(value::<MAX>),
         entry: entry_within::<HEAP, MIN, MAX>,
@@ -42,7 +40,9 @@ fn value<MAX: Bound>(
     _: &mut Input,
     header: Header,
 ) -> Stepped {
+    use super::{entries, open};
     use crate::engine::limited::fits;
+    use crate::wire::Major;
 
     fits::<MAX>(header, Major::Array)?;
     let DecKind::Seq { begin, .. } = state.target.kind else {
@@ -58,6 +58,9 @@ fn value<MAX: Bound>(
 }
 
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::array::{Element, element};
+    use super::{Flow, end, expect};
+
     match element(state, frames, input)? {
         Element::Wait => return Ok(Flow::NeedInput),
         Element::End => return end(state, frames),

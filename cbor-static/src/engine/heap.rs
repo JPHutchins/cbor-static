@@ -4,7 +4,7 @@
     reason = "every container pointer is a descriptor offset taken with offset_of!, so it is aligned"
 )]
 
-use alloc::alloc::{Allocator, Layout};
+use alloc::alloc::Allocator;
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
@@ -127,6 +127,7 @@ pub unsafe fn new_in<T, A: Allocator + Default>(dst: *mut u8) {
 /// # Safety
 /// `slot` is valid for writes of a `Box<T, A>`.
 pub unsafe fn allocate<T, A: Allocator + Default>(slot: *mut u8) -> *mut u8 {
+    use alloc::alloc::Layout;
     use core::ptr::NonNull;
 
     let alloc = A::default();
@@ -233,13 +234,13 @@ pub const fn shadow_fits<K, V>() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use alloc::vec::Vec;
     use core::cell::Cell;
-
-    use super::zeroed;
 
     #[test]
     fn zeroed_appends_and_returns_only_the_new_bytes() {
+        use super::zeroed;
+        use alloc::vec::Vec;
+
         let mut vec = Vec::from([1u8, 2]);
         assert_eq!(zeroed(&mut vec, 3).map(|new| new.len()), Ok(3));
         assert_eq!(vec, [1, 2, 0, 0, 0]);

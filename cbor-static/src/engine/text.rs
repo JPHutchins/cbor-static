@@ -147,8 +147,6 @@ fn names(layout: &Layout) -> impl Iterator<Item = (u8, &crate::schema::FieldLayo
 
 #[cfg(test)]
 mod tests {
-    use std::vec::Vec;
-
     use rstest::rstest;
 
     use super::{Utf8, validate};
@@ -213,6 +211,8 @@ mod tests {
     #[test]
     #[cfg_attr(miri, ignore = "331,776 sequences")]
     fn agrees_with_core_on_every_boundary_sequence_at_every_split() {
+        use std::vec::Vec;
+
         (1..=4u32)
             .flat_map(|len| {
                 (0..BOUNDARIES.len().pow(len)).map(move |index| {

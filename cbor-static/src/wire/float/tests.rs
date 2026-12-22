@@ -1,10 +1,9 @@
-use super::{
-    BINARY16, BINARY32, CANONICAL_NAN, DOUBLE, HALF, SINGLE, deterministic, from_single,
-    half_to_single, shortest, to_half, to_single, value,
-};
+use super::{BINARY16, DOUBLE, HALF, SINGLE, deterministic, from_single, shortest, to_single};
 
 #[test]
 fn rfc8949_appendix_a_floats_take_their_shortest_width() {
+    use super::value;
+
     let cases: [(f64, u8, u64); 14] = [
         (0.0, HALF, 0x0000),
         (-0.0, HALF, 0x8000),
@@ -63,6 +62,8 @@ fn every_binary16_narrows_back_and_is_shortest() {
 
 #[test]
 fn every_binary16_is_exactly_a_binary32_and_narrows_back() {
+    use super::{half_to_single, to_half};
+
     for half in (0..=u16::MAX).step_by(if cfg!(miri) { 257 } else { 1 }) {
         let widened = BINARY16.widen(half.into());
         assert_eq!(
@@ -82,6 +83,8 @@ fn every_binary16_is_exactly_a_binary32_and_narrows_back() {
 
 #[test]
 fn every_binary16_is_deterministic_but_the_other_nans() {
+    use super::{BINARY32, CANONICAL_NAN};
+
     for half in (0..=u16::MAX).step_by(if cfg!(miri) { 257 } else { 1 }) {
         let nan = half & 0x7c00 == 0x7c00 && half & 0x3ff != 0;
         assert_eq!(

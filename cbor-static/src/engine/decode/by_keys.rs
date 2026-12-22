@@ -4,8 +4,8 @@
 //! every required key, and, unless it accepts any key, every key present, decodes the map from its
 //! head. After the leads, the layout's names hold each variant's [`MapKeys`] byte.
 
-use super::untagged::{UNTAGGED, decoded, value};
-use super::{Begin, DecOps, State, Stepped, entries};
+use super::untagged::{UNTAGGED, value};
+use super::{Begin, DecOps, State, Stepped};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
@@ -40,6 +40,9 @@ fn keyed<const NARROW: bool>(
     input: &mut Input,
     header: Header,
 ) -> Stepped {
+    use super::entries;
+    use super::untagged::decoded;
+
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -243,11 +246,11 @@ mod tests {
     use std::vec;
     use std::vec::Vec;
 
-    use super::keys;
     use crate::error::ErrorKind;
-    use crate::wire::UNTIL_BREAK;
 
     fn walked(count: u64, bytes: &[u8]) -> Result<Vec<&[u8]>, ErrorKind> {
+        use super::keys;
+
         keys(count, bytes).collect()
     }
 
@@ -261,6 +264,8 @@ mod tests {
 
     #[test]
     fn an_indefinite_maps_keys_end_at_its_break() {
+        use crate::wire::UNTIL_BREAK;
+
         assert_eq!(
             walked(UNTIL_BREAK, b"\x61a\x01\xff\x61b\x02"),
             Ok(vec![&b"\x61a"[..]])

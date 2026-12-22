@@ -6,13 +6,12 @@
 
 use super::enums::assembled;
 use super::option::holding_nothing;
-use super::{Begin, DecOps, State, Stepped, at, expect, open, top};
-use crate::engine::NULL_ITEM;
+use super::{Begin, DecOps, State, Stepped};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::{Frames, Phase};
+use crate::schema::{DecVariant, Layout};
+use crate::stack::Frames;
 use crate::wire::Header;
 
 pub static UNTAGGED: DecOps = holding_nothing(Begin::Header(value::<true>), assembled);
@@ -39,6 +38,8 @@ fn dispatched(
     header: Header,
     starts: fn(&Layout, u8, Header) -> bool,
 ) -> Stepped {
+    use crate::schema::DecKind;
+
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -61,6 +62,9 @@ pub(super) fn decoded(
     (layout, variants, variant): (&Layout, &[DecVariant], u8),
 ) -> Stepped {
     use super::described::give_back;
+    use super::{at, expect, open, top};
+    use crate::engine::NULL_ITEM;
+    use crate::stack::Phase;
 
     give_back(state, input, header)?;
     let dst = state.target.dst;

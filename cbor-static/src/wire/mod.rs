@@ -204,11 +204,13 @@ pub fn parse(bytes: &[u8]) -> Result<Header, ErrorKind> {
 mod tests {
     use rstest::rstest;
 
-    use super::{BREAK, Head, Header, Major, NULL_INITIAL, UNTIL_BREAK, header_len, length, parse};
+    use super::{BREAK, Header, NULL_INITIAL, header_len, parse};
     use crate::error::ErrorKind;
 
     #[test]
     fn heads_use_the_shortest_argument() {
+        use super::{Head, Major};
+
         let cases: [(Major, u64, &[u8]); 7] = [
             (Major::Uint, 0, &[0x00]),
             (Major::Uint, 23, &[0x17]),
@@ -264,6 +266,8 @@ mod tests {
 
     #[test]
     fn the_count_until_a_break_is_the_largest_argument() {
+        use super::UNTIL_BREAK;
+
         assert_eq!(
             parse(b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff").map(|header| header.arg),
             Ok(UNTIL_BREAK)
@@ -289,6 +293,8 @@ mod tests {
 
     #[test]
     fn lengths_beyond_the_target_are_a_resource_limit() {
+        use super::length;
+
         assert_eq!(length(0), Ok(0));
         assert_eq!(length(65_535), Ok(65_535));
         assert_eq!(

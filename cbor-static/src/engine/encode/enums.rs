@@ -1,9 +1,8 @@
 //! Externally tagged enums: a unit variant is its name, any other `{name: payload}`.
 
-use super::{Child, EncOps, Opened, Part, State, desc, field_addr, opened};
+use super::{Child, EncOps, Opened, Part, State};
 use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
-use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Layout};
 use crate::stack::{Frame, Frames, Phase};
@@ -25,6 +24,9 @@ pub(super) fn named(
     container: Major,
     len: u64,
 ) -> Opened {
+    use super::opened;
+    use crate::engine::push;
+
     let EncKind::Enum {
         layout,
         payloads,
@@ -55,6 +57,8 @@ pub(super) fn named(
 }
 
 pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::desc;
+
     let EncKind::Enum {
         layout,
         payloads,
@@ -93,6 +97,8 @@ pub(in crate::engine) fn payload_at(
     base: *const u8,
     variant: u8,
 ) -> *const u8 {
+    use super::field_addr;
+
     match (field_ptr, payload) {
         (
             Some(_),

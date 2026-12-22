@@ -1,7 +1,7 @@
 //! A lead as an untagged enum's layout stores it when one tag number at most tells its variants
 //! apart: the classes, and either one tag number or any.
 
-use crate::wire::{Major, NULL, float};
+use crate::wire::Major;
 
 pub const UINT: u16 = 1 << Major::Uint as u8;
 pub const NINT: u16 = 1 << Major::Nint as u8;
@@ -62,6 +62,8 @@ impl Narrow {
     /// The class of an item starting with `initial`, any tag number included.
     #[must_use]
     pub const fn of(initial: u8) -> Self {
+        use crate::wire::{NULL, float};
+
         match (initial >> 5, initial & 0x1f) {
             (7, 20 | 21) => Self::class(BOOL),
             (7, NULL) => Self::class(NULL_CLASS),

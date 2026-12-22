@@ -7,7 +7,7 @@
 use core::ops::Range;
 
 use crate::engine::{Fed, Progress};
-use crate::error::{Error, ErrorKind};
+use crate::error::Error;
 use crate::schema::Decode;
 
 /// A failure of the reader or writer, or of the encoding or decoding itself.
@@ -157,5 +157,7 @@ fn consumed<E>(feed: &mut Feed<'_>, reader: &mut dyn Buffered<E>) -> Result<(), 
 
 /// An empty scratch buffer, or a writer that took none of a non-empty part `written` bytes in.
 pub(crate) fn too_small<E>(written: usize) -> IoError<E> {
+    use crate::error::ErrorKind;
+
     IoError::Cbor(Error::new(ErrorKind::BufferTooSmall, 0, written))
 }

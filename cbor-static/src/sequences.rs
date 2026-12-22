@@ -4,9 +4,7 @@
 
 use core::mem::MaybeUninit;
 
-use crate::engine::{
-    SequenceDecode, SequenceEncode, Sequenced, no_items, sequenced, sequenced_slot,
-};
+use crate::engine::{SequenceDecode, SequenceEncode, Sequenced, sequenced};
 use crate::error::Error;
 
 /// Encodes `value`'s fields into `out` as consecutive items, returning the bytes written.
@@ -208,6 +206,8 @@ fn into<'de, 's, T: SequenceDecode<'de>>(
         &'s mut MaybeUninit<Sequenced<T>>,
     ) -> Result<&'s mut Sequenced<T>, Error>,
 ) -> Result<&'s mut T, Error> {
+    use crate::engine::sequenced_slot;
+
     match held_by_nothing(input) {
         Some(value) => Ok(slot.write(value)),
         None => decode(input, sequenced_slot(slot)).map(|sequenced| &mut sequenced.0),
@@ -216,5 +216,7 @@ fn into<'de, 's, T: SequenceDecode<'de>>(
 
 /// The sequence an empty `input` holds, when every field of `T` may be absent.
 fn held_by_nothing<'de, T: SequenceDecode<'de>>(input: &[u8]) -> Option<T> {
+    use crate::engine::no_items;
+
     input.is_empty().then(no_items::<T>).flatten()
 }

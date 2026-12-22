@@ -1,5 +1,3 @@
-use core::mem::needs_drop;
-
 use crate::schema::{Assemble, EnumGlue, MakeDefault};
 
 pub type IndexFn = unsafe fn(*const u8) -> u8;
@@ -98,6 +96,8 @@ unsafe fn drop_erased<T>(value: *mut u8) {
 
 #[must_use]
 pub const fn drop_fn<T>() -> Option<WriteFn> {
+    use core::mem::needs_drop;
+
     if needs_drop::<T>() {
         Some(drop_erased::<T>)
     } else {

@@ -3,11 +3,10 @@
 
 use core::marker::PhantomData;
 
-use super::{Child, EncOps, Opened, State, opened, tag};
+use super::{Child, EncOps, Opened, State, tag};
 use crate::any_tag::AnyTag;
-use crate::engine::push;
 use crate::schema::{EncKind, Encode};
-use crate::stack::{Frame, Frames, Phase};
+use crate::stack::Frames;
 use crate::wire::INVALID_TAG;
 
 /// The descriptor of an `AnyTag<T>`.
@@ -53,6 +52,9 @@ const fn any_payload_holds_any_tag(payloads: &[Option<&EncKind>]) -> bool {
 }
 
 fn open<T: Encode>(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
+    use super::opened;
+    use crate::engine::push;
+    use crate::stack::{Frame, Phase};
     use crate::wire::Major;
 
     const { AnyTag::<T>::VALUE_FIRST };

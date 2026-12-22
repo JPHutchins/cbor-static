@@ -1,16 +1,12 @@
 //! Structs as positional arrays (`#[cbor(array)]`) and tuples: every field up to the last
 //! present one, so trailing absent `Option`s are truncated and earlier ones are null.
 
-use super::{
-    BEFORE_FIRST, Child, EncOps, Opened, Part, State, counted, desc, field_addr, opened, present,
-};
+use super::{Child, EncOps, Opened, Part, State, counted};
 use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
-use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Layout};
-use crate::stack::{Frame, Frames, Phase};
-use crate::wire::Major;
+use crate::stack::{Frame, Frames};
 
 pub static ARRAY: EncOps = ops::<ArrayHead, false>();
 
@@ -28,6 +24,8 @@ impl Head for ArrayHead {
     const COUNTS: bool = true;
 
     fn write(state: &mut State, _: &mut Frames, len: u64) -> Result<(), ErrorKind> {
+        use crate::wire::Major;
+
         state.pending.head(Major::Array, len);
         Ok(())
     }
@@ -48,6 +46,9 @@ fn open<H: Head, const OMITS: bool>(
     Child { kind, at }: Child,
 ) -> Opened {
     use super::stopped::refuse_at;
+    use super::{BEFORE_FIRST, opened};
+    use crate::engine::push;
+    use crate::stack::Phase;
 
     let EncKind::Struct {
         layout,
@@ -91,11 +92,13 @@ fn written(
     (0..kinds.len())
         .filter_map(|f| u8::try_from(f).ok())
         .rev()
-        .find(|&f| present(layout, kinds, field_ptr, at, f))
+        .find(|&f| super::present(layout, kinds, field_ptr, at, f))
         .map_or(0, |last| u64::from(last) + 1)
 }
 
 fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::{desc, field_addr};
+
     let EncKind::Struct {
         layout,
         kinds,

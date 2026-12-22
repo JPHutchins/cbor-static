@@ -134,15 +134,15 @@ fn deterministic(holds: bool) -> Result<(), ErrorKind> {
 
 #[cfg(test)]
 mod tests {
-    use super::{bignum, head, order, sorted};
-    use crate::engine::bit;
     use crate::error::ErrorKind;
     use crate::keys::{Key, field, names, names_len};
     use crate::schema::Layout;
-    use crate::stack::{Frame, Phase};
+    use crate::stack::Frame;
 
     #[test]
     fn heads_must_take_their_preferred_length_and_be_definite() {
+        use super::head;
+
         let cases: [(&[u8], bool); 12] = [
             (b"\x17", true),
             (b"\x18\x17", false),
@@ -184,6 +184,9 @@ mod tests {
 
     /// A map's frame after `previous`, if any.
     fn after(previous: Option<u8>) -> Frame {
+        use crate::engine::bit;
+        use crate::stack::Phase;
+
         Frame {
             remaining: 0,
             seen: previous.map_or(0, bit),
@@ -196,6 +199,8 @@ mod tests {
 
     #[test]
     fn keys_rise_bytewise_by_their_encoding_head_included() {
+        use super::order;
+
         assert_eq!(order(&LAYOUT, &after(None), 3), Ok(()));
         for (previous, field) in [(1, 0), (1, 2), (0, 2), (2, 3), (1, 3)] {
             assert_eq!(order(&LAYOUT, &after(Some(previous)), field), Ok(()));
@@ -212,6 +217,8 @@ mod tests {
 
     #[test]
     fn a_bignum_has_no_leading_zero_and_outgrows_64_bits() {
+        use super::bignum;
+
         let cases: [(u128, usize, bool); 7] = [
             (0, 0, false),
             (1, 1, false),
@@ -232,6 +239,8 @@ mod tests {
 
     #[test]
     fn a_whole_map_has_rising_keys() {
+        use super::sorted;
+
         let cases: [(u64, &[u8], Result<(), ErrorKind>); 6] = [
             (0, b"", Ok(())),
             (3, b"\x18\x18\x01\x61b\x02\x62aa\x03", Ok(())),

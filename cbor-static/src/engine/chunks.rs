@@ -273,13 +273,14 @@ fn of<'a, T: ?Sized + Chunk>(item: &Item<'a>) -> Result<(Chunks<'a, T>, Next), E
 mod tests {
     use std::vec::Vec;
 
-    use super::{Chunks, Span, of};
-    use crate::engine::{Item, Next};
     use crate::error::ErrorKind;
-    use crate::wire::{Header, Major};
 
     /// The chunks an indefinite text string's `rest` holds, and the bytes they and the break took.
     fn text(rest: &[u8]) -> Result<(Vec<&str>, usize), ErrorKind> {
+        use super::of;
+        use crate::engine::{Item, Next};
+        use crate::wire::{Header, Major};
+
         of::<str>(&Item {
             header: Header {
                 major: Major::Text,
@@ -317,6 +318,8 @@ mod tests {
 
     #[test]
     fn a_span_yields_each_chunk_empty_ones_included() {
+        use super::{Chunks, Span};
+
         let chunks = |span: Span<'static>| span.chunks::<[u8]>().collect::<Vec<_>>();
         assert_eq!(chunks(Span::Definite(b"ab")), [b"ab"]);
         assert_eq!(chunks(Span::Definite(b"")), [b""]);

@@ -3,16 +3,12 @@
 //! only the key matching it uses: integer keys that deny unknown entries link no skip, no key
 //! matcher and no UTF-8 validation.
 
-use super::{
-    After, Begin, DecOps, Entry, Flow, Scratch, State, Stepped, at, desc, end, entries, expect,
-    name, next_entry, open, skip_unknown, start_name, top,
-};
+use super::{After, DecOps, Flow, State, Stepped, at, desc, expect, top};
 use crate::engine::bit;
 use crate::engine::input::Input;
-use crate::engine::text::KeyMatch;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Layout};
-use crate::stack::{Frame, Frames, Phase};
+use crate::stack::{Frame, Frames};
 use crate::wire::{Header, Major, parse};
 
 pub static MAP: DecOps = ops::<true, false, false, false>();
@@ -27,6 +23,8 @@ pub static MAP_MIXED_OTHER: DecOps = ops::<true, true, false, true>();
 
 pub(super) const fn ops<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>()
 -> DecOps {
+    use super::Begin;
+
     DecOps {
         value: Begin::Header(value),
         entry: entry::<TEXT, INT, DENY, OTHER>,
@@ -38,6 +36,9 @@ pub(super) const fn ops<const TEXT: bool, const INT: bool, const DENY: bool, con
 }
 
 fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+    use super::{entries, open};
+    use crate::stack::Phase;
+
     match header.major {
         Major::Map => open(state, frames, Phase::Key, entries(header)?),
         _ => Err(ErrorKind::TypeMismatch),
@@ -51,6 +52,7 @@ fn entry<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>
     input: &mut Input,
 ) -> Stepped {
     use super::other::{text_key, unclaimed};
+    use super::{Entry, end, next_entry};
 
     match next_entry(state, frames, input)? {
         Entry::Wait => Ok(Flow::NeedInput),
@@ -125,6 +127,7 @@ fn unknown<const DENY: bool>(
     items: u64,
     header: Option<Header>,
 ) -> Stepped {
+    use super::skip_unknown;
     use super::tagged::admit;
 
     if DENY {
@@ -140,6 +143,9 @@ pub(super) fn start_text_key<const INT: bool>(
     layout: &'static Layout,
     len: u64,
 ) -> Flow {
+    use super::{Scratch, name, start_name};
+    use crate::engine::text::KeyMatch;
+
     if INT {
         state.scratch.write(Scratch {
             key: KeyMatch::start(layout, len).excluding(heads(layout)),
@@ -260,7 +266,7 @@ mod tests {
     use super::{heads, item_index};
     use crate::keys::{Key, field, names, names_len};
     use crate::schema::Layout;
-    use crate::wire::{header_len, parse};
+    use crate::wire::parse;
 
     const KEYS: &[Key] = &[
         Key::Text("a"),
@@ -312,6 +318,8 @@ mod tests {
 
     #[test]
     fn an_item_matches_the_entry_with_its_head_in_any_encoding() {
+        use crate::wire::header_len;
+
         let cases: [(&[u8], Option<u8>); 8] = [
             (b"\x18\x61", Some(1)),
             (b"\x19\x00\x61", Some(1)),

@@ -4,7 +4,7 @@
 //! traits vouch for; this module gives only the shapes of the arrays they are copied into, so that
 //! a generic child needs no length the compiler cannot name.
 
-use crate::engine::{filled, offset, set};
+use crate::engine::offset;
 use crate::schema::{FieldLayout, Layout};
 
 /// Storage of `LEN` values of `X`, laid out as `[X; LEN]`: an array, or two storages side by side.
@@ -185,6 +185,8 @@ pub enum Run {
 /// At compile time, when the runs do not fill `S`, or the names outgrow 64 KiB.
 #[must_use]
 pub const fn entries<S: Storage<FieldLayout>>(own_names: usize, runs: &[Run]) -> S {
+    use crate::engine::{filled, set};
+
     let mut out: S = filled(FieldLayout {
         offset: 0,
         name_at: 0,

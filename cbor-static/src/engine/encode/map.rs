@@ -1,15 +1,13 @@
 //! Structs as maps whose keys are pre-encoded in the layout. With an `other` field, its
 //! captured entries take its place, each written as it arrived, under no key of its own.
 
-use super::{BEFORE_FIRST, Child, EncOps, Opened, Part, State, desc, field_addr, opened, present};
+use super::{Child, EncOps, Opened, Part, State, field_addr, present};
 use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
-use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::keys::other_field;
 use crate::schema::{EncKind, Layout};
 use crate::stack::{Frame, Frames, Phase};
-use crate::wire::Major;
 
 pub static MAP: EncOps = ops::<false>();
 pub static MAP_OTHER: EncOps = ops::<true>();
@@ -26,6 +24,10 @@ fn open<const OTHER: bool>(
     frames: &mut Frames,
     Child { kind, at }: Child,
 ) -> Opened {
+    use super::{BEFORE_FIRST, opened};
+    use crate::engine::push;
+    use crate::wire::Major;
+
     let EncKind::Struct {
         layout,
         kinds,
@@ -52,6 +54,8 @@ fn open<const OTHER: bool>(
 }
 
 fn next<const OTHER: bool>(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::desc;
+
     let EncKind::Struct {
         layout,
         kinds,

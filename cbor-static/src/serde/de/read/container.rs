@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 //! The reads of arrays, maps and variants.
 
-use super::token::{STRINGS_AND_ARRAYS, STRINGS_AND_MAPS};
-use super::{Entries, Keys, Remaining};
+use super::token::STRINGS_AND_ARRAYS;
+use super::{Keys, Remaining};
 use crate::ErrorKind;
 use crate::serde::{Deserializer, Error};
 use crate::token::Token;
@@ -32,6 +32,8 @@ impl<'de> Deserializer<'de> {
     /// first head.
     #[inline(never)]
     pub(in crate::serde::de) fn next_key(&mut self, keys: &mut Keys<'de>) -> Result<bool, Error> {
+        use super::Entries;
+
         if !self.more(&mut keys.remaining)? {
             return Ok(false);
         }
@@ -88,6 +90,8 @@ impl<'de> Deserializer<'de> {
     /// The head of an array, entered one level deeper.
     #[inline(never)]
     pub(in crate::serde::de) fn open_array(&mut self) -> Result<Remaining, Error> {
+        use super::token::STRINGS_AND_MAPS;
+
         match self.token_not(STRINGS_AND_MAPS)? {
             (Token::Array(len), at) => self.enter(at, len),
             (_, at) => Err(self.refused(at)),

@@ -3,9 +3,7 @@
 //! sequences, and boxes.
 
 use super::option::{done, payload_only};
-use super::{
-    After, Begin, DecOps, Flow, State, Stepped, desc, expect, owned, seq, spliced, top, unnamed,
-};
+use super::{After, Begin, DecOps, State, Stepped, desc, expect, owned, seq, spliced, unnamed};
 use crate::engine::input::Input;
 use crate::engine::limited::Bound;
 use crate::error::ErrorKind;
@@ -29,6 +27,8 @@ fn held<const TEXT: bool, MAX: Bound>(
     input: &mut Input,
     header: Header,
 ) -> Stepped {
+    use super::Flow;
+
     owned::value::<TEXT, MAX>(state, frames, input, header)?;
     hold(state, frames).map(|()| Flow::Continue)
 }
@@ -54,6 +54,8 @@ pub static BOXED: DecOps = DecOps {
 };
 
 fn boxed(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
+    use super::top;
+
     let DecKind::Boxed {
         inner, allocate, ..
     } = state.target.kind

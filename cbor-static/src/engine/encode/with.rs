@@ -4,14 +4,12 @@
 
 use core::marker::PhantomData;
 
-use super::stopped::{promoted, stop};
-use super::{Child, EncOps, Opened, Part, State, opened};
-use crate::engine::pending::{CAPACITY, Pending};
-use crate::engine::{push, top_field};
+use super::{Child, EncOps, Opened, Part, State};
+use crate::engine::pending::Pending;
 use crate::error::{Error, ErrorKind};
 use crate::schema::EncKind;
-use crate::stack::{Frame, Frames, Phase};
-use crate::token::{TokenWriter, Window};
+use crate::stack::{Frame, Frames};
+use crate::token::TokenWriter;
 
 /// A field's module, which writes its value as exactly one item. The derive implements it on a
 /// type of its own per field, whose `encode` calls the module's.
@@ -44,6 +42,11 @@ fn open<M: WithEncode>(
     frames: &mut Frames,
     Child { kind, at }: Child,
 ) -> Opened {
+    use super::opened;
+    use super::stopped::{promoted, stop};
+    use crate::engine::{push, top_field};
+    use crate::stack::Phase;
+
     match written::<M>(at, 0, &mut []) {
         Ok(len) => {
             let field = top_field(frames, state.depth);
@@ -63,6 +66,8 @@ fn open<M: WithEncode>(
 
 /// The next part of the item, as much as `Pending` holds, written by running the module again.
 fn next<M: WithEncode>(out: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use crate::engine::pending::CAPACITY;
+
     if frame.remaining >= frame.seen {
         return Ok(Part::Finished);
     }
@@ -85,6 +90,8 @@ fn next<M: WithEncode>(out: &mut Pending, frame: &mut Frame) -> Result<Part, Err
 /// Runs the module on the value at `at`, keeping in `part` the bytes it writes from `from` on, and
 /// returns the length of the one item it wrote.
 fn written<M: WithEncode>(at: *const u8, from: usize, part: &mut [u8]) -> Result<usize, ErrorKind> {
+    use crate::token::Window;
+
     let mut window = Window::new(from);
     let mut writer = TokenWriter::window(part, &mut window);
     M::encode(unsafe { &*at.cast::<M::Value>() }, &mut writer).map_err(|error| error.kind)?;

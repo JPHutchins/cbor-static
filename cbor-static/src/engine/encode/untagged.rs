@@ -1,16 +1,17 @@
 //! Restricted untagged enums: a unit variant is null, any other is its payload alone.
 
-use super::enums::payload_at;
 use super::option::frameless;
 use super::{Child, EncOps, Opened, State};
-use crate::error::ErrorKind;
-use crate::schema::EncKind;
 use crate::stack::Frames;
-use crate::wire::{Major, NULL};
 
 pub static UNTAGGED: EncOps = frameless(open);
 
 pub(super) fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
+    use super::enums::payload_at;
+    use crate::error::ErrorKind;
+    use crate::schema::EncKind;
+    use crate::wire::{Major, NULL};
+
     let EncKind::Enum {
         layout,
         payloads,

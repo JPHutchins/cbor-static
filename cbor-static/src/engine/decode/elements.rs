@@ -1,15 +1,12 @@
 //! `[T; N]`: an array of exactly `N` items of `T`, element `i` at `i * stride`. The frame's `seen`
 //! counts the elements decoded.
 
-use super::array::{Element, element};
-use super::{
-    After, Begin, DecOps, Flow, State, Stepped, desc, end, entries, expect, open, top, unnamed,
-};
+use super::{After, Begin, DecOps, State, Stepped, desc, expect, unnamed};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::{Frame, Frames, Phase};
-use crate::wire::{Header, Major, length};
+use crate::stack::{Frame, Frames};
+use crate::wire::Header;
 
 pub static ELEMENTS: DecOps = DecOps {
     value: Begin::Header(value),
@@ -21,7 +18,9 @@ pub static ELEMENTS: DecOps = DecOps {
 };
 
 fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
-    use crate::wire::UNTIL_BREAK;
+    use super::{entries, open};
+    use crate::stack::Phase;
+    use crate::wire::{Major, UNTIL_BREAK, length};
 
     let DecKind::Array { len, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
@@ -35,6 +34,9 @@ fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) 
 }
 
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::array::{Element, element};
+    use super::{Flow, end, top};
+
     match element(state, frames, input)? {
         Element::Wait => return Ok(Flow::NeedInput),
         Element::End => return end(state, frames),

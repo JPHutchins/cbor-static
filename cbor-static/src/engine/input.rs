@@ -156,8 +156,6 @@ impl Carry {
 mod tests {
     use rstest::rstest;
 
-    use super::Input;
-
     #[rstest]
     #[case::none_left(0, &[])]
     #[case::fewer_than_the_chunk(2, &[1, 2])]
@@ -166,6 +164,8 @@ mod tests {
         #[case] left: u64,
         #[case] segment: &[u8],
     ) {
+        use super::Input;
+
         let mut input = Input::new(&[1, 2, 3]);
         assert_eq!(input.take_segment(left), Ok(segment));
         assert_eq!(input.at, segment.len());

@@ -2,17 +2,11 @@
 //! field claims: it counts each, then skips it chunk by chunk, or captures it whole from the chunk
 //! that holds it, key and value borrowed as they arrived. `Strict` rejects each first.
 
-use super::map::{heads, select, start_text_key};
-use super::{Flow, Item, Next, State, Stepped, at, desc, ops, start_skip, top};
-use crate::engine::bit;
+use super::{Next, State, Stepped, desc, start_skip, top};
 use crate::engine::input::Input;
-use crate::engine::skip::{item_len, rest_len};
-use crate::engine::text::KeyMatch;
 use crate::error::ErrorKind;
-use crate::keys::other_field;
-use crate::schema::DecKind;
 use crate::stack::Frames;
-use crate::wire::{Header, Major};
+use crate::wire::Header;
 
 /// A text key, matched whole when this chunk holds its payload, so that an unknown entry can be
 /// captured from its head; otherwise matched across chunks as any map matches it.
@@ -22,6 +16,9 @@ pub(super) fn text_key<const INT: bool>(
     input: &mut Input,
     header: Header,
 ) -> Stepped {
+    use super::map::{heads, select, start_text_key};
+    use crate::engine::text::KeyMatch;
+
     let layout = desc(top(state.depth, frames)?)
         .layout()
         .ok_or(ErrorKind::Unsupported)?;
@@ -61,6 +58,8 @@ pub(super) fn unclaimed(
     key: Header,
     (items, header): (u64, Option<Header>),
 ) -> Stepped {
+    use super::{Flow, ops};
+
     let field = admit(state, frames)?;
     let entry = if captures(state, frames, field)? {
         whole(input, key)?
@@ -94,6 +93,8 @@ pub(super) fn unclaimed(
 /// An unknown text key matched across chunks, so already behind the cursor: counted, then its
 /// value skipped; a capture, which needs the whole entry, cannot take it.
 pub(super) fn unclaimed_name(state: &mut State, frames: &mut Frames) -> Stepped {
+    use crate::wire::Major;
+
     let behind = Header {
         major: Major::Text,
         info: 0,
@@ -109,6 +110,8 @@ pub(super) fn unclaimed_name(state: &mut State, frames: &mut Frames) -> Stepped 
 /// The top frame's `other` field, which an unknown entry goes to unless `Strict` refuses it, and
 /// which from then on is the field an error names, however the entry was chunked.
 fn admit(state: &State, frames: &mut Frames) -> Result<u8, ErrorKind> {
+    use crate::keys::other_field;
+
     if let Some(strict) = state.strict {
         (strict.unknown)(frames, state.depth)?;
     }
@@ -139,7 +142,9 @@ fn claim(
     key: Header,
     entry: &[u8],
 ) -> Result<Next, ErrorKind> {
-    use crate::schema::Payload;
+    use super::{Item, at};
+    use crate::engine::bit;
+    use crate::schema::{DecKind, Payload};
 
     let frame = top(state.depth, frames)?;
     let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
@@ -177,6 +182,8 @@ fn claim(
 /// The whole entry whose key's head, `key`, ends at the cursor, and the length of the rest of its
 /// key, when this chunk holds it.
 fn whole<'a>(input: &Input<'a>, key: Header) -> Result<Option<(&'a [u8], usize)>, ErrorKind> {
+    use crate::engine::skip::{item_len, rest_len};
+
     let head = key.head_len()?;
     let Some(start) = input.at.checked_sub(head) else {
         return Ok(None);

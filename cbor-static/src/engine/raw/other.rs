@@ -143,7 +143,7 @@ pub(super) mod captured {
     use heapless::{LenType, Vec};
 
     use super::super::RawCbor;
-    use super::{RawEntry, distinct, whole};
+    use super::RawEntry;
     use crate::engine::{ENCODE_ENTRIES, Item, Next, drop_fn, view, write_default};
     use crate::error::ErrorKind;
     use crate::schema::{DecKind, EncKind, Encode, Order, Other, Payload, sealed};
@@ -213,6 +213,8 @@ pub(super) mod captured {
         dst: *mut u8,
         item: &Item<'_>,
     ) -> Result<Next, ErrorKind> {
+        use super::{distinct, whole};
+
         let (entry, len) = unsafe { whole(item) }?;
         let captured = unsafe { &mut *dst.cast::<Vec<RawEntry<'_>, N, L>>() };
         distinct(captured, entry.key)?;
@@ -227,8 +229,8 @@ pub(super) mod allocated {
     use alloc::vec::Vec;
 
     use super::super::RawCbor;
-    use super::{RawEntry, distinct, whole};
-    use crate::engine::{ENCODE_ENTRIES, Item, Next, drop_fn, new_in, push_heap, view_heap};
+    use super::RawEntry;
+    use crate::engine::{ENCODE_ENTRIES, Item, Next, drop_fn, new_in, view_heap};
     use crate::error::ErrorKind;
     use crate::schema::{DecKind, EncKind, Encode, Order, Other, Payload, sealed};
     use crate::stack::Level;
@@ -288,6 +290,9 @@ pub(super) mod allocated {
         dst: *mut u8,
         item: &Item<'_>,
     ) -> Result<Next, ErrorKind> {
+        use super::{distinct, whole};
+        use crate::engine::push_heap;
+
         let (entry, len) = unsafe { whole(item) }?;
         let captured = unsafe { &mut *dst.cast::<Vec<RawEntry<'_>, A>>() };
         distinct(captured, entry.key)?;
@@ -298,17 +303,15 @@ pub(super) mod allocated {
 
 #[cfg(test)]
 mod tests {
-    use super::{Skipped, count};
-    use crate::engine::Item;
-    use crate::wire::{Header, Major};
-
     #[cfg(any(feature = "heapless", feature = "alloc"))]
     mod keys {
-        use super::super::{RawCbor, RawEntry, distinct, distinct_from};
+        use super::super::RawCbor;
         use crate::error::ErrorKind;
 
         #[test]
         fn a_key_is_refused_only_when_held() {
+            use super::super::{RawEntry, distinct};
+
             let held = [RawEntry {
                 key: RawCbor { bytes: b"\x20" },
                 value: RawCbor { bytes: b"\x01" },
@@ -341,6 +344,8 @@ mod tests {
 
         #[test]
         fn a_key_is_refused_only_when_claimed() {
+            use super::super::distinct_from;
+
             let key = RawCbor { bytes: b"\x01" };
             assert_eq!(
                 (
@@ -359,6 +364,10 @@ mod tests {
 
     #[test]
     fn the_count_saturates_at_its_most() {
+        use super::{Skipped, count};
+        use crate::engine::Item;
+        use crate::wire::{Header, Major};
+
         let mut skipped = Skipped(u32::MAX - 1);
         let item = Item {
             header: Header {

@@ -3,7 +3,6 @@
 //! skipped by the engine's own skip, or refused under `deny_unknown_fields`.
 
 use super::read::{Field, Items, Reader, Track};
-use crate::engine::{Skip, bit, item_index};
 use crate::error::ErrorKind;
 use crate::schema::{Decode, Layout};
 use crate::wire::{Header, Major};
@@ -61,6 +60,8 @@ impl<'de> Reader<'de> {
     /// Skips `items` whole items, the first of which `header` may have begun, as the engine's skip
     /// takes them from one chunk.
     fn skip(&mut self, items: u64, header: Option<Header>) -> Result<(), ErrorKind> {
+        use crate::engine::Skip;
+
         let mut skip = Skip::started(items);
         if let Some(header) = header {
             skip.on_header(header)?;
@@ -91,6 +92,8 @@ impl Entries {
         reader: &mut Reader,
         layout: Option<&Layout>,
     ) -> Result<Option<u8>, ErrorKind> {
+        use crate::engine::{bit, item_index};
+
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
         while self.items.next(reader)? {
             let key = reader.item()?;

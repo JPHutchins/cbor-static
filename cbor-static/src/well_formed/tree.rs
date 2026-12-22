@@ -3,7 +3,6 @@
 
 use std::boxed::Box;
 use std::string::String;
-use std::vec;
 use std::vec::Vec;
 
 use proptest::collection::vec as many;
@@ -214,6 +213,8 @@ fn close(out: &mut Vec<u8>, indefinite: bool) {
 }
 
 pub(crate) fn encoded(tree: &Tree) -> Vec<u8> {
+    use std::vec;
+
     let mut out = vec![];
     encode(tree, &mut out);
     out

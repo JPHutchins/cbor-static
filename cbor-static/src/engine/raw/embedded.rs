@@ -3,14 +3,11 @@
 //! The item is taken whole, as a raw item is.
 
 use core::marker::PhantomData;
-use core::mem::MaybeUninit;
 
-use super::after_head;
-use super::codec::borrowed;
-use crate::engine::{DECODE_RAW as RAW, Decoder, Fed, Input, Item, drop_fn};
+use crate::engine::{DECODE_RAW as RAW, Item, drop_fn};
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode};
-use crate::wire::{ENCODED_CBOR, Major, length};
+use crate::wire::Major;
 
 /// The descriptor of an embedded `T`, which `Embedded<T>` holds alone.
 pub struct EmbeddedDecoding<'de, T>(PhantomData<(&'de (), T)>);
@@ -51,6 +48,10 @@ pub(super) unsafe fn decoded<'de, T: Decode<'de>>(
     contents: &[u8],
     item: &Item<'_>,
 ) -> Result<(), ErrorKind> {
+    use super::codec::borrowed;
+    use crate::engine::{Decoder, Fed};
+    use core::mem::MaybeUninit;
+
     let contents = unsafe { borrowed(contents) };
     let mut decoder = Decoder::under(unsafe { &mut *dst.cast::<MaybeUninit<T>>() }, item.strict);
     match decoder.feed(contents).map_err(|error| error.kind)? {
@@ -64,6 +65,9 @@ pub(super) unsafe fn decoded<'de, T: Decode<'de>>(
 
 /// The contents of the definite byte string tag 24 wraps.
 fn contents<'a>(item: &Item<'a>) -> Result<&'a [u8], ErrorKind> {
+    use super::after_head;
+    use crate::wire::ENCODED_CBOR;
+
     match (item.header.major, item.header.arg) {
         (Major::Tag, ENCODED_CBOR) => byte_string(after_head(item.payload)),
         (Major::Tag, _) => Err(ErrorKind::UnexpectedTag),
@@ -73,6 +77,9 @@ fn contents<'a>(item: &Item<'a>) -> Result<&'a [u8], ErrorKind> {
 
 /// The contents of the definite byte string `encoded` starts with.
 pub(super) fn byte_string(encoded: &[u8]) -> Result<&[u8], ErrorKind> {
+    use crate::engine::Input;
+    use crate::wire::length;
+
     let mut input = Input::new(encoded);
     let header = input.take_head()?.ok_or(ErrorKind::UnexpectedEnd)?;
     match (header.major, header.indefinite()) {

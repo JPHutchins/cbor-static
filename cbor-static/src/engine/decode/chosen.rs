@@ -4,10 +4,10 @@
 //!
 //! The kind for an `Option` of the enum is an option kind around that one.
 
-use super::map::{defaulted, ops};
+use super::map::ops;
 use super::option::holding_nothing;
 use super::owned::never_a_parent;
-use super::{After, Begin, DecOps, State, Stepped, at, desc, expect, top};
+use super::{After, Begin, DecOps, State, Stepped, at, desc};
 use crate::engine::bit;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
@@ -71,7 +71,7 @@ const fn variant(kind: &'static DecKind) -> Option<(u32, &'static DecVariant)> {
 /// Decodes the variant the map's current entry keys, unless another of its enum's is already in:
 /// the payload goes into its place in the enum, and the map builds the variant once it is whole.
 fn chosen(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
-    use super::offset_by;
+    use super::{expect, offset_by, top};
 
     let map = top(state.depth, frames)?;
     let DecKind::Struct { layout, kinds, .. } = desc(map) else {
@@ -140,6 +140,8 @@ fn chosen_done(frame: &mut Frame) -> Result<After, ErrorKind> {
 /// Writes the default of every field the map did not contain, and of every enum none of whose
 /// variants it contained, once; an enum without one is missing at its first variant's entry.
 fn chosen_close(frame: &mut Frame) -> Result<(), ErrorKind> {
+    use super::map::defaulted;
+
     defaulted(frame, |layout, kinds, field| {
         bit(field) | siblings(layout, kinds, field)
     })

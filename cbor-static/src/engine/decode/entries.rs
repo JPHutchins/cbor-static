@@ -1,6 +1,6 @@
 //! Counting a frame's container entries against its length or its break.
 
-use super::{State, Stepped, top};
+use super::{State, Stepped};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::stack::Frames;
@@ -19,6 +19,8 @@ pub(super) fn next_entry(
     frames: &mut Frames,
     input: &mut Input,
 ) -> Result<Entry, ErrorKind> {
+    use super::top;
+
     if top(state.depth, frames)?.remaining == 0 {
         return Ok(Entry::End);
     }

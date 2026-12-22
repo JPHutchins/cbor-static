@@ -11,11 +11,10 @@ use crate::engine::{
     DECODE_MAP_INT_CHOICE, DECODE_MAP_INT_DENY, DECODE_MAP_INT_DENY_CHOICE, DECODE_MAP_INT_OTHER,
     DECODE_MAP_INT_OTHER_CHOICE, DECODE_MAP_MIXED, DECODE_MAP_MIXED_CHOICE, DECODE_MAP_MIXED_DENY,
     DECODE_MAP_MIXED_DENY_CHOICE, DECODE_MAP_MIXED_OTHER, DECODE_MAP_MIXED_OTHER_CHOICE,
-    DECODE_MAP_OTHER, DECODE_MAP_OTHER_CHOICE, DecOps, ENCODE_MAP, ENCODE_MAP_OTHER, EncOps,
-    filled, get, holds_choice, offset, set,
+    DECODE_MAP_OTHER, DECODE_MAP_OTHER_CHOICE, DecOps, EncOps, get, offset, set,
 };
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, FieldLayout, Layout, Storage, head_before};
+use crate::schema::{DecKind, FieldLayout, Layout, Storage};
 use crate::wire::{Head, Major};
 
 /// An entry's identifier on the wire.
@@ -86,6 +85,8 @@ pub const fn field(keys: &[Key], index: usize, at: usize, omit_if_absent: bool) 
 /// encodings first (§4.2.3). Entries that encode alike keep their order.
 #[must_use]
 pub const fn sorted<S: Storage<u8>>(names: &[u8], fields: &[FieldLayout], length_first: bool) -> S {
+    use crate::engine::filled;
+
     let mut order: S = filled(0);
     let mut at = 0;
     while at < fields.len() {
@@ -144,6 +145,8 @@ pub const fn distinct(layout: &Layout) -> bool {
 }
 
 pub(crate) const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
+    use crate::schema::head_before;
+
     let name_at = place.name_at as usize;
     names
         .split_at(name_at + place.name_len as usize)
@@ -191,6 +194,8 @@ pub const fn flat_map_ops(
     kinds: &[&'static DecKind],
     deny: bool,
 ) -> &'static DecOps {
+    use crate::engine::holds_choice;
+
     of_maps(
         if holds_choice(kinds) {
             &CHOICE_MAPS
@@ -267,6 +272,8 @@ const fn of_maps(maps: &Maps, layout: &Layout, deny: bool) -> &'static DecOps {
 /// At compile time, for more than one `other` field.
 #[must_use]
 pub const fn encode_ops(layout: &Layout) -> &'static EncOps {
+    use crate::engine::{ENCODE_MAP, ENCODE_MAP_OTHER};
+
     if other(layout) {
         &ENCODE_MAP_OTHER
     } else {
@@ -438,11 +445,7 @@ pub(crate) const fn copied<const N: usize>(blob: [u8; N], at: usize, bytes: &[u8
 
 #[cfg(test)]
 mod tests {
-    use super::{Key, field, map_ops, names, names_len, permuted, sorted};
-    use crate::engine::{
-        DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT, DECODE_MAP_INT_DENY, DECODE_MAP_MIXED,
-        DECODE_MAP_MIXED_DENY, DecOps,
-    };
+    use super::{Key, field, names, names_len, sorted};
     use crate::lead::Lead;
     use crate::schema::Layout;
 
@@ -549,6 +552,8 @@ mod tests {
 
     #[test]
     fn items_take_the_order_given() {
+        use super::permuted;
+
         assert_eq!(permuted(['a', 'b', 'c'], &[2, 0, 1]), ['c', 'a', 'b']);
     }
 
@@ -572,6 +577,12 @@ mod tests {
 
     #[test]
     fn a_map_links_only_the_key_matching_its_names_need() {
+        use super::map_ops;
+        use crate::engine::{
+            DECODE_MAP, DECODE_MAP_DENY, DECODE_MAP_INT, DECODE_MAP_INT_DENY, DECODE_MAP_MIXED,
+            DECODE_MAP_MIXED_DENY, DecOps,
+        };
+
         let cases: [(Layout, [&DecOps; 2]); 5] = [
             (
                 layout_of!(Key::Text("a"), Key::Skipped),

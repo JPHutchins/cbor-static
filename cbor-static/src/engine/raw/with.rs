@@ -3,7 +3,6 @@
 
 use core::marker::PhantomData;
 
-use super::codec::borrowed;
 use crate::engine::{DECODE_RAW as RAW, Item, drop_fn};
 use crate::error::{Error, ErrorKind};
 use crate::schema::DecKind;
@@ -31,6 +30,8 @@ impl<'de, M: WithDecode<'de>> WithDecoding<'de, M> {
 
 /// Writes what the module reads from the item's tokens, once it has read every one of them.
 unsafe fn store<'de, M: WithDecode<'de>>(dst: *mut u8, item: &Item<'_>) -> Result<(), ErrorKind> {
+    use super::codec::borrowed;
+
     let mut tokens = Tokens::under(unsafe { borrowed(item.payload) }, item.strict);
     let value = M::decode(&mut tokens).map_err(|error| error.kind)?;
     if tokens.next().is_some() {

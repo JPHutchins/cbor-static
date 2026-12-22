@@ -1,12 +1,10 @@
 //! A decode that fails, or is abandoned, at any item drops exactly the `Drop` fields
 //! decoded before it, under either profile.
 
-use core::cell::Cell;
-use core::mem::MaybeUninit;
 use std::vec::Vec;
 
-use super::{DROPS, Tracked};
-use crate::engine::{Chunks, Decoder};
+use super::Tracked;
+use crate::engine::Chunks;
 use crate::error::ErrorKind;
 use crate::schema::Decode;
 
@@ -75,6 +73,11 @@ type Outcome = (Option<ErrorKind>, usize);
 
 /// The [`Outcome`] of decoding `bytes` fed in `chunk`-byte pieces.
 fn outcome<'de, T: Decode<'de>>(profile: Profile, bytes: &'de [u8], chunk: usize) -> Outcome {
+    use super::DROPS;
+    use crate::engine::Decoder;
+    use core::cell::Cell;
+    use core::mem::MaybeUninit;
+
     DROPS.with(|drops| drops.set(0));
     let mut slot = MaybeUninit::<T>::uninit();
     let mut decoder = match profile {
@@ -328,9 +331,8 @@ fn a_chunked_string_drops_what_came_before_it_or_with_it() {
 /// exactly as decoded, whichever way the decode stops.
 #[cfg(feature = "heapless")]
 mod captured {
-    use super::{Profile, Tracked, outcome};
+    use super::Tracked;
     use crate::engine::RawEntry;
-    use crate::error::ErrorKind;
 
     #[derive(crate::Decode)]
     struct Holding<'a> {
@@ -342,6 +344,9 @@ mod captured {
 
     #[test]
     fn a_decode_that_stops_around_captured_entries_drops_what_came_before() {
+        use super::{Profile, outcome};
+        use crate::error::ErrorKind;
+
         let cases: [(&[u8], usize, Option<ErrorKind>); 5] = [
             (b"\xa3\x61a\x01\x61z\x02\x61g\x03", usize::MAX, None),
             (
@@ -384,7 +389,7 @@ mod allocated {
     use std::string::String;
     use std::vec::Vec;
 
-    use super::{Entry, Profile, Tracked, cut_anywhere, map, mismatch_anywhere, outcome};
+    use super::{Entry, Profile, Tracked};
     use crate::error::ErrorKind;
 
     #[derive(crate::Decode)]
@@ -449,11 +454,15 @@ mod allocated {
 
     #[test]
     fn a_mismatch_at_any_item_drops_what_came_before() {
+        use super::mismatch_anywhere;
+
         mismatch_anywhere::<Holding>(&HOLDING);
     }
 
     #[test]
     fn input_cut_anywhere_drops_what_was_complete() {
+        use super::cut_anywhere;
+
         cut_anywhere::<Holding>(&HOLDING);
     }
 
@@ -520,6 +529,8 @@ mod allocated {
 
     #[test]
     fn a_failure_inside_a_partial_element_drops_what_came_before() {
+        use super::{map, outcome};
+
         let entries: Vec<&Entry> = HOLDING.iter().collect();
         for partial in PARTIAL {
             for chunk in super::CHUNKS {

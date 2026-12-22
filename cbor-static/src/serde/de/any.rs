@@ -5,11 +5,13 @@
 use serde_core::de::Visitor;
 
 use super::Deserializer;
-use super::read::{Any, Entries, Value};
+use super::read::Value;
 use crate::serde::Error;
 
 impl<'de> Deserializer<'de> {
     pub(super) fn any<V: Visitor<'de>>(&mut self, visitor: V) -> Result<V::Value, Error> {
+        use super::read::{Any, Entries};
+
         match self.next_any()? {
             Any::Unsigned(n) => visitor.visit_u64(n),
             Any::Signed(n) => visitor.visit_i64(n),

@@ -2,11 +2,9 @@
 //! `{tag: name, content: payload}` with no content for a unit variant. The layout holds the
 //! variant names, then the tag key, then the content key.
 
-use super::enums::{next as payload_next, payload_at};
-use super::map::present_count;
-use super::{BEFORE_FIRST, Child, EncOps, Opened, Part, State, desc, opened};
+use super::enums::payload_at;
+use super::{Child, EncOps, Opened, Part, State, desc, opened};
 use crate::engine::pending::Pending;
-use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
 use crate::stack::{Frame, Frames, Phase};
@@ -23,6 +21,8 @@ pub static ADJACENT: EncOps = EncOps {
 };
 
 fn internal(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
+    use super::map::present_count;
+
     let EncKind::Enum {
         layout,
         payloads,
@@ -61,6 +61,8 @@ fn internal(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -
 /// After the variant name, the frame becomes the payload struct's map frame, whose fields follow
 /// in the same map.
 fn internal_next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::BEFORE_FIRST;
+
     let EncKind::Enum {
         layout,
         payloads,
@@ -112,6 +114,8 @@ fn adjacent(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -
 
 /// The variant name, then the content key, then the payload as the external form writes it.
 fn adjacent_next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::enums::next as payload_next;
+
     let EncKind::Enum {
         layout, payloads, ..
     } = desc(frame)
@@ -144,6 +148,8 @@ fn open_tagged(
     at: *const u8,
     variant: u8,
 ) -> Opened {
+    use crate::engine::push;
+
     let EncKind::Enum {
         layout, payloads, ..
     } = kind

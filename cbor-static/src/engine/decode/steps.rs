@@ -3,15 +3,14 @@
 
 use super::{Flow, Scratch, State, Stepped, desc, ops, top};
 use crate::engine::input::Input;
-use crate::engine::skip::Skip;
-use crate::engine::text::KeyMatch;
-use crate::error::ErrorKind;
 use crate::schema::Layout;
 use crate::stack::Frames;
 use crate::wire::Header;
 
 /// Continues matching a text key or name, then hands the match to the top frame's form.
 pub(super) fn name(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use crate::error::ErrorKind;
+
     let kind = desc(top(state.depth, frames)?);
     let layout = kind.layout().ok_or(ErrorKind::Unsupported)?;
     let key = unsafe { &mut state.scratch.assume_init_mut().key };
@@ -44,6 +43,8 @@ fn skip(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
 
 /// Matches a text item of `len` bytes against `layout`'s names, chunk by chunk.
 pub(super) fn start_name(state: &mut State, layout: &Layout, len: u64) -> Flow {
+    use crate::engine::text::KeyMatch;
+
     state.scratch.write(Scratch {
         key: KeyMatch::start(layout, len),
     });
@@ -67,6 +68,8 @@ pub(super) fn skip_unknown(
 
 /// Skips `items` whole items, the first of which may already have begun with `header`.
 pub(super) fn start_skip(state: &mut State, items: u64, header: Option<Header>) -> Stepped {
+    use crate::engine::skip::Skip;
+
     let skipping = unsafe {
         &mut state
             .scratch

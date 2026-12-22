@@ -3,20 +3,19 @@
 //! own, and the shadow becomes the map when the map closes. The frame's `seen` counts whole
 //! entries; its phase says whether entry `seen`'s key or value comes next.
 
-use super::array::{Element, element};
-use super::seq::{commit, index, slot};
-use super::{
-    After, Begin, DecOps, Flow, State, Stepped, desc, end, entries, expect, open, top, unnamed,
-};
+use super::seq::index;
+use super::{After, DecOps, State, Stepped, desc};
 use crate::engine::input::Input;
 use crate::engine::limited::Bound;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, MapGlue};
 use crate::stack::{Frame, Frames, Phase};
-use crate::wire::{Header, Major};
+use crate::wire::Header;
 
 /// A map of `MIN` to `MAX` entries, whose slots are reserved as they are needed when `HEAP`.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
+    use super::{Begin, unnamed};
+
     DecOps {
         value: Begin::Header(value::<MAX>),
         entry: entry_within::<HEAP, MIN, MAX>,
@@ -43,7 +42,9 @@ fn value<MAX: Bound>(
     _: &mut Input,
     header: Header,
 ) -> Stepped {
+    use super::{entries, open};
     use crate::engine::limited::fits;
+    use crate::wire::Major;
 
     fits::<MAX>(header, Major::Map)?;
     let DecKind::Map { glue, .. } = state.target.kind else {
@@ -61,6 +62,10 @@ fn value<MAX: Bound>(
 /// A key, counted against the map's length; or, once that key is complete and differs from every
 /// earlier one, its value.
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::array::{Element, element};
+    use super::seq::slot;
+    use super::{Flow, end, expect, top};
+
     if top(state.depth, frames)?.phase == Phase::Value {
         let frame = top(state.depth, frames)?;
         let (base, seen) = (frame.base, frame.seen);
@@ -114,6 +119,8 @@ fn distinct(
 }
 
 fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
+    use super::seq::commit;
+
     let DecKind::Map { glue, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };

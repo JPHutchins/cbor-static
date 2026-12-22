@@ -3,13 +3,14 @@
 use super::{Child, EncOps, OnOpen, Opened, Part, State};
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
-use crate::schema::EncKind;
 use crate::stack::{Frame, Frames};
-use crate::wire::{Major, NULL};
 
 pub static OPTION: EncOps = frameless(open);
 
 fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
+    use crate::schema::EncKind;
+    use crate::wire::{Major, NULL};
+
     let EncKind::Option { some, some_ptr, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };

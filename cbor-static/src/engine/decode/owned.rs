@@ -2,7 +2,7 @@
 //! definite or an indefinite string. The form opens no frame: its progress lives in the
 //! decoder's scratch, which nothing else holds while a payload is copied.
 
-use super::{After, Begin, DecOps, Flow, Scratch, State, Stepped, complete};
+use super::{After, DecOps, Flow, State, Stepped};
 use crate::engine::StrictOps;
 use crate::engine::input::Input;
 use crate::engine::limited::{Bound, Unbounded};
@@ -10,7 +10,7 @@ use crate::engine::text::Utf8;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 use crate::stack::{Frame, Frames};
-use crate::wire::{Header, Major, length};
+use crate::wire::{Header, Major};
 
 /// Writes the empty value into the target.
 pub type BeginFn = unsafe fn(*mut u8);
@@ -25,6 +25,7 @@ pub static BYTES: DecOps = ops::<false, Unbounded>();
 
 /// A string of at most `MAX` bytes: text when `TEXT`.
 pub const fn ops<const TEXT: bool, MAX: Bound>() -> DecOps {
+    use super::Begin;
     use super::option::holding_nothing;
 
     holding_nothing(Begin::Header(value::<TEXT, MAX>), never_a_parent)
@@ -55,6 +56,8 @@ pub(super) fn value<const TEXT: bool, MAX: Bound>(
 }
 
 fn begin(state: &mut State, header: Header, major: Major) -> Stepped {
+    use super::Scratch;
+
     let DecKind::Owned { begin, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -78,6 +81,8 @@ fn begin(state: &mut State, header: Header, major: Major) -> Stepped {
 
 /// Copies the payload as it arrives, then each chunk of an indefinite string up to its break.
 fn copy(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::complete;
+
     let DecKind::Owned { append, finish, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -126,6 +131,8 @@ fn declared_end(copying: &Copying) -> usize {
 
 /// A definite chunk's length, which must also fit `usize`.
 fn chunk(header: Header) -> Result<u64, ErrorKind> {
+    use crate::wire::length;
+
     if header.indefinite() {
         return Err(ErrorKind::NotWellFormed);
     }

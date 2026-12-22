@@ -3,7 +3,6 @@
 
 use std::io::{self, BufRead, Write};
 
-use crate::engine::{Encoder, IndefiniteEncoder};
 use crate::schema::{Decode, Encode};
 use crate::streams::{Buffered, IoError, Resume};
 
@@ -26,6 +25,8 @@ pub fn to_writer<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
 ) -> Result<usize, IoError<io::Error>> {
+    use crate::engine::Encoder;
+
     let mut encoder = Encoder::new(value);
     written(&mut |out| encoder.resume(out), writer)
 }
@@ -46,6 +47,8 @@ pub fn to_writer_indefinite<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
 ) -> Result<usize, IoError<io::Error>> {
+    use crate::engine::IndefiniteEncoder;
+
     let mut encoder = IndefiniteEncoder::new(value);
     written(&mut |out| encoder.resume(out), writer)
 }

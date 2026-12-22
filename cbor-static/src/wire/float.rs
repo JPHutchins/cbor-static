@@ -188,7 +188,7 @@ mod tests;
 
 #[cfg(kani)]
 mod proofs {
-    use super::{BINARY16, BINARY32, shortest, value};
+    use super::{BINARY16, BINARY32};
 
     #[kani::proof]
     fn every_binary16_round_trips() {
@@ -221,6 +221,8 @@ mod proofs {
 
     #[kani::proof]
     fn the_shortest_encoding_decodes_to_the_same_bits() {
+        use super::{shortest, value};
+
         let bits: u64 = kani::any();
         let (info, arg) = shortest(bits);
         assert_eq!(value(info, arg), Some(bits));

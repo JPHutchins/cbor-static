@@ -5,7 +5,7 @@ use core::mem::{offset_of, size_of};
 
 use crate::engine::{
     BYTES_OWNED, DECODE_ARRAY, DECODE_ELEMENTS, ENCODE_ARRAY, ENCODE_ELEMENTS, drop_fn, enc_view,
-    exactly, nothing, offset, within,
+    exactly, nothing, within,
 };
 use crate::lead::Lead;
 use crate::schema::{
@@ -16,6 +16,8 @@ use crate::stack::{Level, Widest, deeper};
 
 /// A tuple element `at` bytes in: positional, so it has no name and is never omitted.
 const fn element(at: usize) -> FieldLayout {
+    use crate::engine::offset;
+
     FieldLayout {
         offset: offset(at),
         name_at: 0,

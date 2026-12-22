@@ -1,8 +1,6 @@
 //! RFC 8949 well-formedness written the obvious way: recursion-free, with an explicit stack of
 //! open items. A reference for the skip state, not an implementation of it.
 
-use std::vec::Vec;
-
 use super::Class;
 
 enum Open {
@@ -13,6 +11,8 @@ enum Open {
 
 /// The length of the first item of `bytes`.
 pub fn item(bytes: &[u8]) -> Result<usize, Class> {
+    use std::vec::Vec;
+
     let mut stack = Vec::new();
     let mut at = 0;
     loop {

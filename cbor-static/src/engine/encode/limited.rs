@@ -3,7 +3,6 @@
 //! type without such fields links none of this. A refused value stops the encoding.
 
 use super::option::frameless;
-use super::stopped::stop;
 use super::{Child, EncOps, Opened, State};
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
@@ -28,6 +27,8 @@ fn checked(
     at: *const u8,
     refused: &'static ErrorKind,
 ) -> Opened {
+    use super::stopped::stop;
+
     let EncKind::Option { some, some_ptr, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };

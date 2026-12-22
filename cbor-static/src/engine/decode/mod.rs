@@ -33,7 +33,6 @@ mod tagged;
 mod untagged;
 
 use core::mem::MaybeUninit;
-use core::ptr;
 
 pub use any_tag::AnyTagDecoding;
 pub use array::ARRAY;
@@ -78,11 +77,11 @@ pub(super) use untagged::{starts_narrow, starts_wide};
 use super::input::{Carry, Input};
 use super::skip::Skip;
 use super::text::KeyMatch;
-use super::{Fed, STRICT, StrictOps, frame_mut, push, top_field};
+use super::{Fed, StrictOps};
 use crate::error::{Error, ErrorKind};
 use crate::schema::{DecKind, Layout};
 use crate::stack::{Depth, Frame, Frames, Phase};
-use crate::wire::{Header, Major, length};
+use crate::wire::Header;
 pub(crate) use entries::entries;
 use entries::{Entry, next_entry, unnamed};
 pub(crate) use map::{item_index, variant_at};
@@ -192,6 +191,8 @@ impl State {
 
     #[inline(never)]
     pub(crate) const fn strict(kind: &'static DecKind, dst: *mut u8) -> Self {
+        use super::STRICT;
+
         Self::under(kind, dst, Some(&STRICT))
     }
 
@@ -217,6 +218,8 @@ impl State {
 
 #[inline(never)]
 pub fn feed(state: &mut State, frames: &mut Frames, chunk: &[u8]) -> Result<Fed, Error> {
+    use super::top_field;
+
     if let Status::Failed(error) = state.status {
         return Err(error);
     }
@@ -273,6 +276,7 @@ fn run(state: &mut State, frames: &mut Frames, input: &mut Input) -> Result<Fed,
 /// Decodes the next item into the current target.
 fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use crate::schema::Payload;
+    use crate::wire::{Major, length};
 
     if let Ok(DecOps {
         value: Begin::Peek(peek),
@@ -357,6 +361,9 @@ fn expect(state: &mut State, kind: &'static DecKind, dst: *mut u8) -> Flow {
 
 /// Pushes a frame for the current target's container and continues with its entries.
 fn open(state: &mut State, frames: &mut Frames, phase: Phase, remaining: u64) -> Stepped {
+    use super::push;
+    use core::ptr;
+
     let Target { kind, dst } = state.target;
     push(
         frames,
@@ -418,6 +425,8 @@ fn drop_initialized(state: &mut State, frames: &Frames) {
 }
 
 fn top(depth: Depth, frames: &mut Frames) -> Result<&mut Frame, ErrorKind> {
+    use super::frame_mut;
+
     frame_mut(frames, depth.checked_sub(1).ok_or(ErrorKind::Unsupported)?)
 }
 
