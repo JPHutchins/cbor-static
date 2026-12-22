@@ -31,8 +31,7 @@ pub(super) fn next_entry(
     match (frame.remaining, header.is_break()) {
         (UNTIL_BREAK, true) => Ok(Entry::End),
         (UNTIL_BREAK, false) => Ok(Entry::Item(header)),
-        #[cfg(not(feature = "lean-errors"))]
-        (_, true) => Err(ErrorKind::NotWellFormed),
+        (_, _) if header.misplaced_break() => Err(ErrorKind::NotWellFormed),
         (_, _) => {
             frame.remaining -= 1;
             Ok(Entry::Item(header))

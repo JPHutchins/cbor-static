@@ -74,6 +74,11 @@ impl Header {
         matches!(self.major, Major::Simple) && self.indefinite()
     }
 
+    /// No item starts with a break; where this lets one pass, what reads the item refuses it.
+    pub const fn misplaced_break(self) -> bool {
+        cfg!(not(feature = "lean-errors")) && self.is_break()
+    }
+
     /// The initial byte of the head it was read from.
     pub const fn initial(self) -> u8 {
         (self.major as u8) << 5 | self.info
@@ -239,6 +244,20 @@ mod tests {
         assert_eq!(initial, byte);
         assert_eq!(header_len(initial), Ok(1));
         assert_eq!(parse(&[initial]).map(Header::is_break), Ok(is_break));
+    }
+
+    #[rstest]
+    #[case::a_break(BREAK, cfg!(not(feature = "lean-errors")))]
+    #[case::null(NULL_INITIAL, false)]
+    #[case::an_indefinite_array(0x9f, false)]
+    fn only_a_break_is_misplaced_and_never_under_lean_errors(
+        #[case] initial: u8,
+        #[case] misplaced: bool,
+    ) {
+        assert_eq!(
+            parse(&[initial]).map(Header::misplaced_break),
+            Ok(misplaced)
+        );
     }
 
     #[test]

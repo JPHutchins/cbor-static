@@ -76,17 +76,11 @@ impl<'de> Reader<'de> {
         }
     }
 
-    #[cfg(not(feature = "lean-errors"))]
     pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        match self.header()? {
-            header if header.is_break() => Err(ErrorKind::NotWellFormed),
-            header => Ok(header),
+        match self.header() {
+            Ok(header) if header.misplaced_break() => Err(ErrorKind::NotWellFormed),
+            header => header,
         }
-    }
-
-    #[cfg(feature = "lean-errors")]
-    pub(super) fn item(&mut self) -> Result<Header, ErrorKind> {
-        self.header()
     }
 
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
