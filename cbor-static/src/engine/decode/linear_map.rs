@@ -23,33 +23,13 @@ pub static BTREE_MAP: DecOps = ops::<true, 0, Unbounded>();
 /// A map of `MIN` to `MAX` entries, whose slots are reserved as they are needed when `HEAP`.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
     DecOps {
-        value: Begin::Header(if MAX::MOST.is_none() {
-            value
-        } else {
-            value_within::<MAX>
-        }),
-        entry: if !HEAP && MIN == 0 && MAX::MOST.is_none() {
-            entry
-        } else {
-            entry_within::<HEAP, MIN, MAX>
-        },
+        value: Begin::Header(value::<MAX>),
+        entry: entry_within::<HEAP, MIN, MAX>,
         named: unnamed,
         child_done,
         close: close::<HEAP>,
         drop,
     }
-}
-
-fn value_within<MAX: Bound>(
-    state: &mut State,
-    frames: &mut Frames,
-    input: &mut Input,
-    header: Header,
-) -> Stepped {
-    use crate::engine::limited::fits;
-
-    fits::<MAX>(header, Major::Map)?;
-    value(state, frames, input, header)
 }
 
 fn entry_within<const HEAP: bool, const MIN: usize, MAX: Bound>(
@@ -62,7 +42,15 @@ fn entry_within<const HEAP: bool, const MIN: usize, MAX: Bound>(
     bounded::<HEAP, MIN, MAX>(state, frames, input, entry)
 }
 
-fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+fn value<MAX: Bound>(
+    state: &mut State,
+    frames: &mut Frames,
+    _: &mut Input,
+    header: Header,
+) -> Stepped {
+    use crate::engine::limited::fits;
+
+    fits::<MAX>(header, Major::Map)?;
     let DecKind::Map { glue, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
