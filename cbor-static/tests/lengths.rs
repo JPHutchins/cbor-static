@@ -3,8 +3,7 @@
 
 mod common;
 
-use cbor_static::to_slice;
-use common::{beyond_16_bits, chunked_decode, decode};
+use common::{beyond_16_bits, decode};
 
 const LIMIT: usize = u16::MAX as usize;
 
@@ -46,6 +45,8 @@ fn strings_one_past_the_16_bit_limit_exceed_it_only_under_usize16() {
 
 #[test]
 fn streaming_skips_pass_any_length() {
+    use common::chunked_decode;
+
     let input = [
         b"\xa1\x61x".as_slice(),
         &encoded(&vec![0; LIMIT + 1].as_slice()),
@@ -76,6 +77,8 @@ fn contiguous_scans_convert_every_length() {
 }
 
 fn encoded<T: cbor_static::Encode>(value: &T) -> Vec<u8> {
+    use cbor_static::to_slice;
+
     let mut out = vec![0; 2 * LIMIT + 16];
     let len = to_slice(value, &mut out).expect("encodes");
     out.truncate(len);

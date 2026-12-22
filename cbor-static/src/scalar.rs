@@ -127,7 +127,7 @@ impl Scalar for f64 {
     }
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
-        floating(item).map(f64::from_bits)
+        floating(item).map(Self::from_bits)
     }
 }
 
@@ -140,7 +140,7 @@ impl Scalar for f32 {
 
     fn decode(item: &Item<'_>) -> Result<Self, ErrorKind> {
         float::to_single(floating(item)?)
-            .map(f32::from_bits)
+            .map(Self::from_bits)
             .ok_or(ErrorKind::OutOfRange)
     }
 }
@@ -218,17 +218,25 @@ pub(crate) use scalar;
 
 /// Any other leaf's `Option` decodes through one frame.
 macro_rules! leaf {
-    ($ty:ty, $lead:expr, $encode:expr, $decode:expr) => {
+    ($ty:ty, $lead:expr, $encode:ident, $decode:ident) => {
         #[allow(unsafe_code)]
         unsafe impl Encode for $ty {
-            const ENCODE: &'static EncKind = $encode;
+            const ENCODE: &'static EncKind = &EncKind::Leaf {
+                encode: $encode,
+                absent: None,
+            };
             type Stack = ();
             const MAX_DEPTH: usize = 0;
         }
 
         #[allow(unsafe_code)]
         unsafe impl<'de> Decode<'de> for $ty {
-            const DECODE: &'static DecKind = $decode;
+            const DECODE: &'static DecKind = &DecKind::Leaf {
+                decode: $decode,
+                default: None,
+                drop: None,
+                payload: Payload::Refused,
+            };
             type Stack = ();
             const MAX_DEPTH: usize = 0;
             type OptionStack = Level<()>;
@@ -243,33 +251,12 @@ scalar!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize);
 scalar!((), bool, f32, f64, F16);
 #[cfg(feature = "nightly")]
 scalar!(f16);
-leaf!(
-    u128,
-    Lead::UINT.union(Lead::TAG),
-    &EncKind::Leaf {
-        encode: enc_u128,
-        absent: None
-    },
-    &DecKind::Leaf {
-        decode: dec_u128,
-        default: None,
-        drop: None,
-        payload: Payload::Refused,
-    }
-);
+leaf!(u128, Lead::UINT.union(Lead::TAG), enc_u128, dec_u128);
 leaf!(
     i128,
     Lead::UINT.union(Lead::NINT).union(Lead::TAG),
-    &EncKind::Leaf {
-        encode: enc_i128,
-        absent: None
-    },
-    &DecKind::Leaf {
-        decode: dec_i128,
-        default: None,
-        drop: None,
-        payload: Payload::Refused,
-    }
+    enc_i128,
+    dec_i128
 );
 
 #[allow(unsafe_code)]

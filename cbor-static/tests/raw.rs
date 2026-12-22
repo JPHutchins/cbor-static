@@ -5,7 +5,7 @@ mod common;
 
 use core::mem::MaybeUninit;
 
-use cbor_static::{ArrayRef, Cbor, Decoder, ErrorKind, Fed, MapRef, RawCbor};
+use cbor_static::{ArrayRef, Cbor, ErrorKind, MapRef, RawCbor};
 use common::encode;
 
 #[derive(Cbor, Debug, PartialEq)]
@@ -55,6 +55,8 @@ fn a_raw_item_is_any_whole_item_kept_and_written_verbatim() {
 
 #[test]
 fn a_raw_item_must_be_well_formed_and_whole_in_one_chunk() {
+    use cbor_static::{Decoder, Fed};
+
     for (bytes, error) in [
         (b"\x9f\x01\x82\x02\xff".as_slice(), ErrorKind::NotWellFormed),
         (b"\x62\xc3\x28", ErrorKind::InvalidUtf8),

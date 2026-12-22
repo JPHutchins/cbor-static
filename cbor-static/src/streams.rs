@@ -7,8 +7,8 @@
 use core::ops::Range;
 
 use crate::engine::{Fed, Progress};
-use crate::error::{Error, ErrorKind};
-use crate::schema::{Decode, Encode};
+use crate::error::Error;
+use crate::schema::Decode;
 
 /// A failure of the reader or writer, or of the encoding or decoding itself.
 ///
@@ -30,37 +30,13 @@ type WriteAll<'w, E> = dyn FnMut(&[u8], usize) -> Result<(), IoError<E>> + 'w;
 /// Fills the scratch buffer from the reader, returning how much it filled.
 #[cfg(feature = "embedded-io")]
 type Fill<'r, E> = dyn FnMut(&mut [u8]) -> Result<usize, E> + 'r;
-type Resume<'v> = dyn FnMut(&mut [u8]) -> Result<Progress, Error> + 'v;
+pub(crate) type Resume<'v> = dyn FnMut(&mut [u8]) -> Result<Progress, Error> + 'v;
 type Feed<'v> = dyn FnMut(&[u8]) -> Result<Fed, Error> + 'v;
 
-/// Encodes `value` through `buf`, handing each filled part to `write_all` with the count written
-/// before it, and returns the total.
-pub(crate) fn encoded<T: Encode, E>(
-    value: &T,
-    buf: &mut [u8],
-    write_all: &mut WriteAll<'_, E>,
-) -> Result<usize, IoError<E>> {
-    use crate::engine::Encoder;
-
-    let mut encoder = Encoder::new(value);
-    drained(&mut |out| encoder.resume(out), buf, write_all)
-}
-
-/// [`encoded`] in the indefinite-length form of [`crate::to_slice_indefinite`].
-pub(crate) fn encoded_indefinite<T: Encode, E>(
-    value: &T,
-    buf: &mut [u8],
-    write_all: &mut WriteAll<'_, E>,
-) -> Result<usize, IoError<E>> {
-    use crate::engine::IndefiniteEncoder;
-
-    let mut encoder = IndefiniteEncoder::new(value);
-    drained(&mut |out| encoder.resume(out), buf, write_all)
-}
-
-/// `encoded`'s loop, which no value type reaches but through `resume`.
+/// Encodes through `buf` with `resume`, handing each filled part to `write_all` with the count
+/// written before it, and returns the total. No value type reaches it but through `resume`.
 #[inline(never)]
-fn drained<E>(
+pub(crate) fn drained<E>(
     resume: &mut Resume<'_>,
     buf: &mut [u8],
     write_all: &mut WriteAll<'_, E>,
@@ -181,5 +157,7 @@ fn consumed<E>(feed: &mut Feed<'_>, reader: &mut dyn Buffered<E>) -> Result<(), 
 
 /// An empty scratch buffer, or a writer that took none of a non-empty part `written` bytes in.
 pub(crate) fn too_small<E>(written: usize) -> IoError<E> {
+    use crate::error::ErrorKind;
+
     IoError::Cbor(Error::new(ErrorKind::BufferTooSmall, 0, written))
 }

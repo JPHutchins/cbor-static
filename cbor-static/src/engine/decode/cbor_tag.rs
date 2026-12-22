@@ -2,18 +2,22 @@
 //! number picks the variant, whose payload is the tagged item.
 
 use super::enums::assembled;
-use super::map::item_index;
 use super::option::holding_nothing;
-use super::{Begin, DecOps, State, Stepped, at, expect, open, top};
+use super::{Begin, DecOps, State, Stepped};
 use crate::engine::input::Input;
-use crate::error::ErrorKind;
-use crate::schema::DecKind;
-use crate::stack::{Frames, Phase};
-use crate::wire::{Header, Major};
+use crate::stack::Frames;
+use crate::wire::Header;
 
 pub static CBOR_TAG: DecOps = holding_nothing(Begin::Header(value), assembled);
 
 fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+    use super::map::item_index;
+    use super::{at, expect, open, top};
+    use crate::error::ErrorKind;
+    use crate::schema::DecKind;
+    use crate::stack::Phase;
+    use crate::wire::Major;
+
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind

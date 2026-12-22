@@ -4,7 +4,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, Nullable};
-use common::{decode, decode_strict, encode, golden};
+use common::{decode, encode, golden};
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
 #[cbor(array)]
@@ -143,6 +143,8 @@ fn no_nullable_bytes_decode_from_null() {
 
 #[test]
 fn a_nullable_value_is_checked_under_strict() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<Nullable<u8>>(b"\x18\x01"),
         Err(ErrorKind::NotDeterministic)

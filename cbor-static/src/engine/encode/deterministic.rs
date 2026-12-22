@@ -13,7 +13,7 @@ use crate::error::ErrorKind;
 use crate::schema::EncKind;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 use crate::stack::Frames;
-use crate::wire::{Head, float};
+use crate::wire::float;
 
 pub struct DeterministicOps {
     /// Writes a float's shortest head, with every NaN as [`float::CANONICAL_NAN`].
@@ -53,6 +53,8 @@ pub static LENGTH_FIRST: DeterministicOps = DeterministicOps {
 };
 
 fn canonical(out: &mut Pending, shortest: (u8, u64)) {
+    use crate::wire::Head;
+
     out.bytes(
         Head::float(if float::nan_head(shortest) {
             (float::HALF, float::CANONICAL_NAN)

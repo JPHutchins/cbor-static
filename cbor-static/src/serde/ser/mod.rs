@@ -7,7 +7,6 @@ use serde_core::ser::{self, Serialize};
 
 pub use compound::Compound;
 
-use crate::ErrorKind;
 use crate::serde::Error;
 use crate::wire::{Head, Major, float};
 
@@ -254,6 +253,8 @@ impl<'a> Serializer<'a> {
     /// the error is at the end of the buffer, where the native encoder stops.
     #[inline(never)]
     fn put(&mut self, head: &[u8], payload: &[u8]) -> Result<(), Error> {
+        use crate::ErrorKind;
+
         let len = head.len() + payload.len();
         let room = match &mut self.sink {
             #[cfg(feature = "alloc")]

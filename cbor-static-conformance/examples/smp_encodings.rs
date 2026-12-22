@@ -4,7 +4,7 @@
 //! encoding of the firmware's shapes no fixture holds, built here.
 
 use cbor_static::Encode;
-use cbor_static_conformance::smp::{ErrorV1, ErrorV2, Outcome, image, os, smp_only};
+use cbor_static_conformance::smp::{ErrorV1, ErrorV2, image, os, smp_only};
 use serde::{Deserialize, Serialize};
 
 const VECTORS: &str = env!("SMP_VECTORS");
@@ -111,6 +111,7 @@ fn lines(case: &Case) -> Vec<Line<'_>> {
 /// only difference; the repeated task names are spliced from cbor-static's encodings, as no
 /// cbor-static type writes them. Their bytes are cbor-static's, not a device's.
 fn built() -> [Line<'static>; 6] {
+    use cbor_static_conformance::smp::Outcome;
     use cbor_static_conformance::smp::image::{ImageEraseResponse, ImageSlotInfoReadResponse};
     use cbor_static_conformance::smp::os::{
         MEMORY_POOLS, MemoryPoolStatistics, MemoryPoolStatisticsReadResponse, ResetWriteRequest,

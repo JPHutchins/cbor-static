@@ -2,12 +2,12 @@
 //! Bounds on a type's encoding, and the encode whose buffer the compiler sizes from
 //! them.
 
-use crate::engine::{Encoder, Progress, Skipped};
-use crate::error::{Error, ErrorKind};
+use crate::engine::{Progress, Skipped};
+use crate::error::Error;
 use crate::half::F16;
 use crate::schema::Encode;
 use crate::tags::{Embedded, SelfDescribed, Tagged};
-use crate::wire::{ENCODED_CBOR, Head, Major, SELF_DESCRIBE};
+use crate::wire::{ENCODED_CBOR, SELF_DESCRIBE};
 use crate::wrapped::Wrapped;
 
 /// The most bytes a value of this type encodes to: the longest of its preferred encodings
@@ -91,6 +91,8 @@ pub fn encode_into<T: Encode + MaxEncodedLen, const N: usize>(
 /// # Errors
 /// As [`crate::to_slice`].
 pub fn encoded_len<T: Encode>(value: &T) -> Result<usize, Error> {
+    use crate::engine::Encoder;
+
     let mut encoder = Encoder::new(value);
     counted(|out| encoder.resume(out))
 }
@@ -102,6 +104,8 @@ pub(crate) const SCRATCH: usize = 64;
 pub(crate) fn counted(
     mut resume: impl FnMut(&mut [u8]) -> Result<Progress, Error>,
 ) -> Result<usize, Error> {
+    use crate::error::ErrorKind;
+
     let mut scratch = [0u8; SCRATCH];
     let mut counted = 0;
     loop {
@@ -119,6 +123,8 @@ pub(crate) fn counted(
 #[doc(hidden)]
 #[must_use]
 pub const fn head_len(arg: u64) -> usize {
+    use crate::wire::{Head, Major};
+
     Head::new(Major::Uint, arg).as_bytes().len()
 }
 
@@ -168,7 +174,7 @@ impl MaxEncodedLen for i128 {
 }
 
 impl MaxEncodedLen for char {
-    const MAX_ENCODED_LEN: usize = container_len(char::MAX.len_utf8(), 1);
+    const MAX_ENCODED_LEN: usize = container_len(Self::MAX.len_utf8(), 1);
 }
 
 impl<T: MaxEncodedLen> MaxEncodedLen for Option<T> {

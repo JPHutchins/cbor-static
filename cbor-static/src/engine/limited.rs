@@ -1,9 +1,8 @@
-//! The per-type side of `#[cbor(max_len = N)]`: the length check encoding runs before a
-//! value, and the decoders and copies that stop at `N`.
+//! A value's bounds, chiefly the per-type side of `#[cbor(max_len = N)]`: the checks encoding runs
+//! before a value, and the decoders and copies that stop at `N`, a borrowed string's with its
+//! `min_len` too.
 
-use core::ptr;
-
-use super::{DecodeFn, Item, Next, leaf};
+use super::{Item, Next};
 use crate::error::ErrorKind;
 use crate::limits::Limit;
 use crate::wire::{Header, Major};
@@ -13,11 +12,14 @@ use crate::wire::{Header, Major};
 /// # Safety
 /// `at` points to a valid `T`.
 pub unsafe fn limited<T: Limit, const N: usize>(at: *const u8) -> *const u8 {
-    if unsafe { &*at.cast::<T>() }.length() <= N {
-        at
-    } else {
-        ptr::null()
-    }
+    passing(at, unsafe { &*at.cast::<T>() }.length() <= N)
+}
+
+/// `at`, or null unless the value there `passes`.
+pub(super) const fn passing(at: *const u8, passes: bool) -> *const u8 {
+    use core::ptr;
+
+    if passes { at } else { ptr::null() }
 }
 
 /// Whether a `major` item's declared length is within `MAX`. An indefinite one declares none, and
@@ -54,81 +56,32 @@ impl<const N: usize> Bound for AtMost<N> {
     const MOST: Option<usize> = Some(N);
 }
 
-/// A borrowed text string of at most `N` bytes.
-pub const fn str_limited<const N: usize>() -> DecodeFn {
-    dec_limited::<N, true>
-}
-
-/// A borrowed byte string of at most `N` bytes.
-pub const fn bytes_limited<const N: usize>() -> DecodeFn {
-    dec_limited::<N, false>
-}
-
-unsafe fn dec_limited<const N: usize, const TEXT: bool>(
+/// Decodes a borrowed string of `MIN` to `MAX` bytes: text when `TEXT`.
+///
+/// # Safety
+/// `dst` is valid for writes of a `&str` when `TEXT`, or else of a `&[u8]`.
+pub unsafe fn dec_within<const TEXT: bool, const MIN: usize, MAX: Bound>(
     dst: *mut u8,
     item: &Item<'_>,
 ) -> Result<Next, ErrorKind> {
-    fits::<AtMost<N>>(item.header, if TEXT { Major::Text } else { Major::Bytes })?;
+    use super::leaf;
+    use super::least::reached;
+
+    fits::<MAX>(item.header, if TEXT { Major::Text } else { Major::Bytes })?;
     if TEXT {
         unsafe { leaf::dec_str(dst, item) }
     } else {
         unsafe { leaf::dec_bytes(dst, item) }
     }
+    .and_then(|next| reached::<MIN>(item.payload.len()).map(|()| next))
 }
 
-/// Whether a segment `at` bytes into a string keeps it within `N` bytes.
+/// Whether a segment `at` bytes into a string keeps it within `MAX` bytes.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(super) fn within<const N: usize>(at: usize, segment: &[u8]) -> Result<(), ErrorKind> {
-    match at.checked_add(segment.len()) {
-        Some(end) if end <= N => Ok(()),
-        _ => Err(ErrorKind::LimitExceeded),
-    }
-}
-
-#[cfg(feature = "heapless")]
-pub use bounded::{append_string_limited, append_vec_limited, at_limited};
-
-#[cfg(feature = "heapless")]
-mod bounded {
-    use core::ptr;
-
-    use heapless::LenType;
-
-    use super::within;
-    use crate::engine::{append_string, append_vec, at};
-    use crate::error::ErrorKind;
-
-    /// # Safety
-    /// As [`append_string`].
-    pub unsafe fn append_string_limited<const CAP: usize, L: LenType, const N: usize>(
-        dst: *mut u8,
-        at: usize,
-        segment: &[u8],
-    ) -> Result<(), ErrorKind> {
-        within::<N>(at, segment)?;
-        unsafe { append_string::<CAP, L>(dst, at, segment) }
-    }
-
-    /// # Safety
-    /// As [`append_vec`].
-    pub unsafe fn append_vec_limited<const CAP: usize, L: LenType, const N: usize>(
-        dst: *mut u8,
-        at: usize,
-        segment: &[u8],
-    ) -> Result<(), ErrorKind> {
-        within::<N>(at, segment)?;
-        unsafe { append_vec::<CAP, L>(dst, at, segment) }
-    }
-
-    /// [`at`], with no slot past element `N`.
-    ///
-    /// # Safety
-    /// As [`at`].
-    pub unsafe fn at_limited<T, const CAP: usize, L: LenType, const N: usize>(
-        vec: *mut u8,
-        len: usize,
-    ) -> *mut u8 {
-        let slot = unsafe { at::<T, CAP, L>(vec, len) };
-        if len < N { slot } else { ptr::null_mut() }
+pub(super) fn within<MAX: Bound>(at: usize, segment: &[u8]) -> Result<(), ErrorKind> {
+    if MAX::MOST.is_none_or(|most| at.checked_add(segment.len()).is_some_and(|end| end <= most)) {
+        Ok(())
+    } else {
+        Err(ErrorKind::LimitExceeded)
     }
 }

@@ -51,7 +51,7 @@ impl Keyed<'_> {
             quote!(#index => #slot = ::core::option::Option::Some(__reader.value::<#ty>()?),)
         });
         let values = self.fields.iter().map(|(index, field)| {
-            let value = if let Key::Skipped = field.key {
+            let value = if matches!(field.key, Key::Skipped) {
                 skipped(field)
             } else {
                 let slot = slot(index);

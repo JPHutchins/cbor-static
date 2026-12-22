@@ -5,8 +5,8 @@ mod common;
 
 use core::mem::MaybeUninit;
 
-use cbor_static::{Cbor, DateTime, Epoch, ErrorKind, SelfDescribed, Tagged};
-use common::{chunked_decode, chunked_encode, decode, decode_strict, encode, golden};
+use cbor_static::{Cbor, ErrorKind, SelfDescribed, Tagged};
+use common::{chunked_decode, decode, encode, golden};
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
 struct Point {
@@ -38,6 +38,8 @@ fn a_tag_wraps_any_value() {
 
 #[test]
 fn a_tag_is_written_before_its_value_so_any_value_fits_under_any_tags() {
+    use common::chunked_encode;
+
     golden(
         &SelfDescribed(Tagged::<0x1_0000_0000, u64>(u64::MAX)),
         b"\xd9\xd9\xf7\xdb\x00\x00\x00\x01\x00\x00\x00\x00\x1b\xff\xff\xff\xff\xff\xff\xff\xff",
@@ -72,6 +74,8 @@ fn only_the_tag_itself_is_accepted() {
 
 #[test]
 fn the_date_time_tags_take_rfc_8949_appendix_a() {
+    use cbor_static::{DateTime, Epoch};
+
     let mut slot = MaybeUninit::uninit();
     let at: &mut DateTime =
         cbor_static::decode_into(b"\xc0\x742013-03-21T20:04:00Z", &mut slot).expect("decodes");
@@ -139,6 +143,8 @@ fn self_description_nests() {
 
 #[test]
 fn strict_takes_only_the_preferred_self_describe_tag() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<SelfDescribed<u32>>(b"\xd9\xd9\xf7\x07"),
         Ok(SelfDescribed(7))

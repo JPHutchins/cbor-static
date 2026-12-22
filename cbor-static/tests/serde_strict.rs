@@ -4,7 +4,6 @@
 //! map keys out of order as `NotDeterministic`, and an entry no field claims as `UnknownField`.
 
 use core::fmt::Debug;
-use core::mem::MaybeUninit;
 
 use cbor_static::ErrorKind;
 use cbor_static::serde::Deserializer;
@@ -21,6 +20,8 @@ fn alike<'de, T>(bytes: &'de [u8], outcome: Result<(), ErrorKind>)
 where
     T: Deserialize<'de> + cbor_static::Decode<'de> + Debug,
 {
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::uninit();
     let native = cbor_static::decode_strict_into::<T>(bytes, &mut slot)
         .map(|_| ())
@@ -243,10 +244,7 @@ fn a_serde_struct_declared_out_of_bytewise_order_refuses_its_own_bytes() {
 
 #[cfg(feature = "alloc")]
 mod buffered {
-    use cbor_static::ErrorKind;
     use serde::Deserialize;
-
-    use super::serde_strict;
 
     #[derive(Deserialize, Debug, PartialEq)]
     struct Inner {
@@ -264,6 +262,9 @@ mod buffered {
     /// every head and key order while serde buffers them, but an entry no field claims passes.
     #[test]
     fn inside_serde_s_buffered_forms_only_unknown_fields_pass() {
+        use super::serde_strict;
+        use cbor_static::ErrorKind;
+
         assert_eq!(
             serde_strict::<Outer>(b"\xa3\x61a\x01\x61x\x02\x61y\x03"),
             Ok(Outer {

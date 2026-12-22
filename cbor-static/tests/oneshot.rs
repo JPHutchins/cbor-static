@@ -3,16 +3,17 @@
 //! once or not at all.
 #![cfg(feature = "heapless")]
 
-use core::mem::MaybeUninit;
-
 use cbor_static::{Cbor, ErrorKind};
-use heapless::{LinearMap, String};
+use heapless::String;
 use rstest::rstest;
 
 /// Strict compares `LinearMap` keys by their encodings a byte at a time, even when a key's head and
 /// payload are pending together.
 #[test]
 fn strict_compares_multi_byte_keys_of_a_linear_map() {
+    use core::mem::MaybeUninit;
+    use heapless::LinearMap;
+
     type Texts = LinearMap<String<4>, u8, 4>;
     for (bytes, expected) in [
         (b"\xa2\x61b\x01\x62aa\x02".as_slice(), Ok(())),

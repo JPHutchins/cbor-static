@@ -4,7 +4,7 @@
 
 use core::fmt;
 
-use super::{Data, SHORT_BIGNUM, cbor2, python, readers};
+use super::{Data, cbor2, readers};
 
 macro_rules! rows {
     ($($(#[doc = $doc:literal])* $row:ident,)*) => {
@@ -129,6 +129,8 @@ pub fn minicbor(bytes: &[u8], ours: &Data) -> Vec<Row> {
 /// cbor2's re-encoding, read back by `Tokens`, against `ours` as the dict cbor2 builds.
 #[track_caller]
 pub fn cbor2(bytes: &[u8], ours: &Data) -> Vec<Row> {
+    use super::python;
+
     let theirs = match cbor2::reply(bytes) {
         cbor2::Reply::Reencoded { cbor } => readers::tokens(&cbor)
             .unwrap_or_else(|error| panic!("Tokens refuses cbor2's {cbor:02x?}: {error}"))
@@ -149,6 +151,8 @@ pub fn cbor2(bytes: &[u8], ours: &Data) -> Vec<Row> {
 /// `ours` as ciborium's `Value` holds it, or why ciborium must refuse it: the first refusal in
 /// reading order, as ciborium stops at it.
 pub fn for_ciborium(ours: Data) -> Result<Data, Refusal> {
+    use super::SHORT_BIGNUM;
+
     match ours {
         Data::Undefined => Ok(Data::Null),
         Data::Simple(_) => Err(Refusal::UnassignedSimple),

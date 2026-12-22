@@ -7,9 +7,8 @@ mod strict;
 
 use serde_core::de::{self, Deserialize, Visitor};
 
-use access::{Map, Seq, Variant};
 use any::{visit_bytes, visit_text};
-use read::{Entries, Keys};
+use read::Entries;
 
 use crate::serde::Error;
 use crate::token::Tokens;
@@ -198,6 +197,8 @@ impl<'de> Deserializer<'de> {
     }
 
     fn seq<V: Visitor<'de>>(&mut self, visitor: V) -> Result<V::Value, Error> {
+        use access::Seq;
+
         let mut seq = Seq {
             remaining: self.open_array()?,
             deserializer: self,
@@ -208,6 +209,9 @@ impl<'de> Deserializer<'de> {
     }
 
     fn map<V: Visitor<'de>>(&mut self, entries: Entries, visitor: V) -> Result<V::Value, Error> {
+        use access::Map;
+        use read::Keys;
+
         let mut map = Map {
             keys: Keys {
                 remaining: self.open_map()?,
@@ -366,6 +370,8 @@ impl<'de> de::Deserializer<'de> for &mut Deserializer<'de> {
         _: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
+        use access::Variant;
+
         if self.unit_variant_next() {
             return visitor.visit_enum(Variant {
                 deserializer: self,

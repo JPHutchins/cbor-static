@@ -12,18 +12,20 @@ mod common;
 use std::cell::Cell;
 use std::mem::MaybeUninit;
 
-use cbor_static::{Cbor, Decode, Decoder, Encode, Encoder, ErrorKind};
-use common::{decode, decode_strict, encode, golden_contiguous};
+use cbor_static::{Cbor, Decode, Encode, Encoder, ErrorKind};
+use common::{decode, encode, golden_contiguous};
 
 /// A pair of bytes, written as one byte string.
 mod pair {
-    use cbor_static::{Error, ErrorKind, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, Token, TokenWriter, Tokens};
 
     pub fn encode(value: &(u8, u8), writer: &mut TokenWriter<'_>) -> Result<(), Error> {
         writer.write(Token::Bytes(&[value.0, value.1])).map(|_| ())
     }
 
     pub fn decode(tokens: &mut Tokens<'_>) -> Result<(u8, u8), Error> {
+        use cbor_static::ErrorKind;
+
         match tokens.next() {
             Some(Ok(Token::Bytes(&[a, b]))) => Ok((a, b)),
             Some(Err(error)) => Err(error),
@@ -126,9 +128,11 @@ fn a_with_field_is_one_frame_to_encode_and_none_to_decode() {
 
 /// Writes nothing, two items, or an array missing an element, as `HOW` says.
 mod wrong {
-    use cbor_static::{Error, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, TokenWriter, Tokens};
 
     pub fn encode(how: &u8, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+        use cbor_static::Token;
+
         match how {
             0 => Ok(()),
             3 => Err(cbor_static::ErrorKind::OutOfRange.into()),
@@ -151,9 +155,11 @@ mod wrong {
 
 /// Writes its value, and reads nothing.
 mod idle {
-    use cbor_static::{Error, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, TokenWriter, Tokens};
 
     pub fn encode(value: &u8, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+        use cbor_static::Token;
+
         writer.write(Token::Unsigned((*value).into())).map(|_| ())
     }
 
@@ -251,9 +257,11 @@ fn a_long_item_streams_into_any_chunk() {
 
 /// A byte string whose length grows by one each run, as no module should.
 mod shifting {
-    use cbor_static::{Error, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, TokenWriter, Tokens};
 
     pub fn encode(_: &u8, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+        use cbor_static::Token;
+
         let shift = super::SHIFT.get();
         super::SHIFT.set(shift + 1);
         writer
@@ -292,8 +300,6 @@ struct Inner {
 
 /// An `Inner`, decoded through `Tokens::decode_into`, and encoded through `TokenWriter::encode`.
 mod typed {
-    use core::mem::MaybeUninit;
-
     use cbor_static::{Error, TokenWriter, Tokens};
 
     pub fn encode(value: &super::Inner, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
@@ -301,6 +307,8 @@ mod typed {
     }
 
     pub fn decode(tokens: &mut Tokens<'_>) -> Result<super::Inner, Error> {
+        use core::mem::MaybeUninit;
+
         tokens
             .decode_into(&mut MaybeUninit::uninit())
             .map(|inner| *inner)
@@ -315,6 +323,8 @@ struct Outer {
 
 #[test]
 fn a_module_decodes_its_typed_items_under_the_decoders_profile() {
+    use common::decode_strict;
+
     let known = b"\xa1\x65inner\xa1\x61x\x01";
     let unknown = b"\xa1\x65inner\xa2\x61x\x01\x61y\x02";
     assert_eq!(
@@ -439,6 +449,8 @@ struct Holder {
 }
 
 fn drops(input: &[u8]) -> (Result<(), ErrorKind>, usize) {
+    use cbor_static::Decoder;
+
     DROPS.set(0);
     let mut slot = MaybeUninit::<Holder>::uninit();
     let decoded = {
@@ -507,9 +519,11 @@ struct Name<'a> {
 
 /// Tries to encode a name, past `long` bytes of text, and writes 7 in its place when it fails.
 mod fallback {
-    use cbor_static::{Error, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, TokenWriter, Tokens};
 
     pub fn encode(long: &usize, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+        use cbor_static::Token;
+
         let text = "x".repeat(*long);
         match writer.encode(&(text.as_str(), super::Name { name: "abc" })) {
             Ok(_) => Ok(()),
@@ -561,13 +575,15 @@ fn a_with_newtype_payload_is_written_in_every_enum_form_that_takes_one_as_it_is(
 
 /// A text borrowed from the input.
 mod borrowed {
-    use cbor_static::{Error, ErrorKind, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, Token, TokenWriter, Tokens};
 
     pub fn encode(value: &&str, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
         writer.write(Token::Text(value)).map(|_| ())
     }
 
     pub fn decode<'de>(tokens: &mut Tokens<'de>) -> Result<&'de str, Error> {
+        use cbor_static::ErrorKind;
+
         match tokens.next() {
             Some(Ok(Token::Text(text))) => Ok(text),
             _ => Err(ErrorKind::TypeMismatch.into()),
@@ -593,8 +609,6 @@ fn a_module_may_borrow_from_the_input() {
 
 /// Any typed value, handed to and from the engine.
 mod generic {
-    use core::mem::MaybeUninit;
-
     use cbor_static::{Decode, Encode, Error, TokenWriter, Tokens};
 
     pub fn encode<T: Encode>(value: &T, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
@@ -602,6 +616,8 @@ mod generic {
     }
 
     pub fn decode<'de, T: Decode<'de> + Copy>(tokens: &mut Tokens<'de>) -> Result<T, Error> {
+        use core::mem::MaybeUninit;
+
         tokens
             .decode_into(&mut MaybeUninit::uninit())
             .map(|value| *value)

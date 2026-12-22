@@ -5,7 +5,7 @@ mod common;
 use core::fmt::Debug;
 
 use cbor_static::{Decode, Encode, ErrorKind};
-use common::{chunked_decode, chunked_decode_strict, decode, decode_strict, encode};
+use common::{chunked_decode, decode, encode};
 
 #[test]
 fn integer_fields_reject_floats_and_float_fields_reject_integers() {
@@ -201,6 +201,8 @@ fn bignums_take_their_whole_range_and_no_more() {
 
 #[test]
 fn leading_zeros_and_small_bignums_are_accepted_but_not_strictly() {
+    use common::decode_strict;
+
     for (bytes, value) in [
         (b"\xc2\x43\0\0\x01".as_slice(), 1),
         (b"\xc2\x41\x01", 1),
@@ -288,6 +290,8 @@ fn seventeen_significant_digits_are_out_of_range_in_any_chunks() {
 /// chunks, and nothing else.
 #[test]
 fn strict_bignums_are_checked_in_any_chunks() {
+    use common::chunked_decode_strict;
+
     let cases: [(&[u8], Result<u128, ErrorKind>); 5] = [
         (b"\xc2\x49\x01\0\0\0\0\0\0\0\0", Ok(1 << 64)),
         (

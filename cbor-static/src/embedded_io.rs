@@ -5,7 +5,7 @@
 use ::embedded_io::{BufRead, Read, Write};
 
 use crate::schema::{Decode, Encode};
-use crate::streams::{Buffered, IoError};
+use crate::streams::{Buffered, IoError, drained};
 
 /// Encodes `value` to `writer` through the scratch `buf`, returning the bytes written. Nothing is
 /// flushed.
@@ -30,9 +30,10 @@ pub fn to_writer<T: Encode, W: Write>(
     writer: &mut W,
     buf: &mut [u8],
 ) -> Result<usize, IoError<W::Error>> {
-    use crate::streams::encoded;
+    use crate::engine::Encoder;
 
-    encoded(value, buf, &mut written_to(writer))
+    let mut encoder = Encoder::new(value);
+    drained(&mut |out| encoder.resume(out), buf, &mut written_to(writer))
 }
 
 /// [`to_writer`] in the indefinite-length form of [`crate::to_slice_indefinite`], every map and
@@ -56,9 +57,10 @@ pub fn to_writer_indefinite<T: Encode, W: Write>(
     writer: &mut W,
     buf: &mut [u8],
 ) -> Result<usize, IoError<W::Error>> {
-    use crate::streams::encoded_indefinite;
+    use crate::engine::IndefiniteEncoder;
 
-    encoded_indefinite(value, buf, &mut written_to(writer))
+    let mut encoder = IndefiniteEncoder::new(value);
+    drained(&mut |out| encoder.resume(out), buf, &mut written_to(writer))
 }
 
 /// Writes each part whole to `writer`, given the bytes written before it, looping over `write`

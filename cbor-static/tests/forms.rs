@@ -5,7 +5,7 @@
 mod common;
 
 use cbor_static::{Cbor, Tagged};
-use common::{chunked_decode, chunked_encode, decode, encode};
+use common::{decode, encode};
 use proptest::prelude::*;
 
 fn config() -> ProptestConfig {
@@ -97,6 +97,8 @@ where
         + PartialEq
         + core::fmt::Debug,
 {
+    use common::{chunked_decode, chunked_encode};
+
     let bytes = encode(&value);
     assert_eq!(chunked_encode(&value, chunk), bytes);
     assert_eq!(decode::<T>(&bytes), Ok(value));

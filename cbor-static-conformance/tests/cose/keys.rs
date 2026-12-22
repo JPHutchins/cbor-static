@@ -4,12 +4,13 @@
 
 use cbor_static_conformance::cose::{Key, KeySet, Label};
 
-use crate::common::vectors::{COSE_WG, Kind, Vector, vector};
-use crate::common::{encode, reencode};
-use crate::decoded::{intact, layers};
+use crate::common::encode;
+use crate::common::vectors::{Kind, Vector, vector};
 
 /// The keys in an example's headers, as written; none where the generator broke the tag.
 pub fn keys(vector: &Vector<Kind>) -> Vec<(String, &'static [u8])> {
+    use crate::decoded::{intact, layers};
+
     intact(vector).map_or_else(Vec::new, |decoded| {
         layers(&decoded)
             .into_iter()
@@ -64,10 +65,10 @@ pub fn key_set(keys: &[(String, &'static [u8])]) -> KeySet<'static> {
 }
 
 fn same_entries(at: &str, bytes: &[u8]) {
-    use std::collections::BTreeMap;
-
+    use crate::common::reencode;
     use cbor_static::RawCbor;
     use heapless::LinearMap;
+    use std::collections::BTreeMap;
 
     let written: LinearMap<Label, RawCbor, 8> = cbor_static::from_slice(bytes).expect("a map");
     let key: Key = cbor_static::from_slice(bytes).unwrap_or_else(|e| panic!("{at}: {e:?}"));
@@ -127,6 +128,8 @@ include!(concat!(env!("COSE_WG_VECTORS"), "/cases.rs"));
 
 #[test]
 fn the_examples_carry_ephemeral_and_static_keys() {
+    use crate::common::vectors::COSE_WG;
+
     let labels = COSE_WG
         .iter()
         .flat_map(keys)

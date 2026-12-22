@@ -2,55 +2,28 @@
 //! committed to the sequence's length as it completes, so the sequence's own drop drops exactly
 //! what was decoded. The frame's `seen` counts the elements decoded.
 
-use super::array::{Element, element};
-use super::option::done;
-use super::{
-    After, Begin, DecOps, Flow, State, Step, Stepped, desc, end, entries, expect, open, top,
-    unnamed,
-};
+use super::{After, DecOps, State, Step, Stepped, desc, top};
 use crate::engine::AtFn;
 use crate::engine::input::Input;
-use crate::engine::limited::{Bound, Unbounded};
+use crate::engine::limited::Bound;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 use crate::stack::{Frame, Frames, Phase};
-use crate::wire::{Header, Major};
-
-#[cfg(feature = "heapless")]
-pub static SEQ: DecOps = ops::<false, 0, Unbounded>();
-#[cfg(feature = "alloc")]
-pub static SEQ_HEAP: DecOps = ops::<true, 0, Unbounded>();
+use crate::wire::Header;
 
 /// A sequence of `MIN` to `MAX` elements, whose slots are reserved as they are needed when `HEAP`.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
+    use super::option::done;
+    use super::{Begin, unnamed};
+
     DecOps {
-        value: Begin::Header(if MAX::MOST.is_none() {
-            value
-        } else {
-            value_within::<MAX>
-        }),
-        entry: if !HEAP && MIN == 0 && MAX::MOST.is_none() {
-            entry
-        } else {
-            entry_within::<HEAP, MIN, MAX>
-        },
+        value: Begin::Header(value::<MAX>),
+        entry: entry_within::<HEAP, MIN, MAX>,
         named: unnamed,
         child_done,
         close: done,
         drop,
     }
-}
-
-fn value_within<MAX: Bound>(
-    state: &mut State,
-    frames: &mut Frames,
-    input: &mut Input,
-    header: Header,
-) -> Stepped {
-    use crate::engine::limited::fits;
-
-    fits::<MAX>(header, Major::Array)?;
-    value(state, frames, input, header)
 }
 
 fn entry_within<const HEAP: bool, const MIN: usize, MAX: Bound>(
@@ -61,7 +34,17 @@ fn entry_within<const HEAP: bool, const MIN: usize, MAX: Bound>(
     bounded::<HEAP, MIN, MAX>(state, frames, input, entry)
 }
 
-fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+fn value<MAX: Bound>(
+    state: &mut State,
+    frames: &mut Frames,
+    _: &mut Input,
+    header: Header,
+) -> Stepped {
+    use super::{entries, open};
+    use crate::engine::limited::fits;
+    use crate::wire::Major;
+
+    fits::<MAX>(header, Major::Array)?;
     let DecKind::Seq { begin, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -75,6 +58,9 @@ fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) 
 }
 
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::array::{Element, element};
+    use super::{Flow, end, expect};
+
     match element(state, frames, input)? {
         Element::Wait => return Ok(Flow::NeedInput),
         Element::End => return end(state, frames),

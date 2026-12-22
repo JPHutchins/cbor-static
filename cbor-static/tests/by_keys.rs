@@ -5,7 +5,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, Tagged, from_slice, to_slice};
-use common::{chunked_decode, decode, decode_strict, golden_contiguous};
+use common::{chunked_decode, decode, golden_contiguous};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
@@ -405,6 +405,8 @@ fn an_open_variant_accepts_any_other_key() {
 
 #[test]
 fn strict_decoding_still_refuses_the_open_variants_unknown_key() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<OpenFirst>(b"\xa2\x61o\x01\x61z\x02"),
         Err(ErrorKind::UnknownField)

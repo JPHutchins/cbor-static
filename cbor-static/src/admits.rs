@@ -5,9 +5,7 @@
 
 use core::marker::PhantomData;
 
-use crate::engine::{
-    DECODE_OPTION, admitted, dec_admitted, dec_some_admitted, drop_fn, none, some,
-};
+use crate::engine::{DECODE_OPTION, dec_admitted, dec_some_admitted, drop_fn, none, some};
 use crate::int::Int;
 use crate::schema::{DecKind, Decode, EncKind};
 use crate::simple::Simple;
@@ -87,6 +85,8 @@ pub trait AdmittedDecode<'de> {
 /// `inner`, a `T` field's own kind, behind `M`'s check of its value.
 #[must_use]
 pub const fn encode_admitted<T, M: Admits<T>>(inner: &'static EncKind) -> EncKind {
+    use crate::engine::admitted;
+
     EncKind::admitted(inner, admitted::<T, M>)
 }
 

@@ -1,10 +1,9 @@
 //! Every example of RFC 8949 Appendix F.1, grouped as the RFC groups them, and every
 //! reserved two-byte simple value `f8 00..1f`.
 
-use std::vec;
 use std::vec::Vec;
 
-use super::{Class, oracle, skipped, streamed, tokens};
+use super::Class;
 
 const HEAD_CUT_SHORT: [&[u8]; 18] = [
     b"\x18",
@@ -101,6 +100,8 @@ const BREAK_IN_VALUE_POSITION: [&[u8]; 2] = [b"\xbf\x00\xff", b"\xbf\x00\x00\x00
 const INDEFINITE_INTEGER_OR_TAG: [&[u8]; 3] = [b"\x1f", b"\x3f", b"\xdf"];
 
 fn vectors() -> Vec<(Vec<u8>, Class)> {
+    use std::vec;
+
     [
         (&HEAD_CUT_SHORT[..], Class::Truncated),
         (&STRING_CUT_SHORT[..], Class::Truncated),
@@ -125,6 +126,8 @@ fn vectors() -> Vec<(Vec<u8>, Class)> {
 
 #[test]
 fn every_appendix_f_example_fails_with_its_kind_in_every_walker() {
+    use super::{oracle, skipped, streamed, tokens};
+
     for (bytes, class) in vectors() {
         assert_eq!(oracle::item(&bytes), Err(class), "reference {bytes:02x?}");
         assert_eq!(tokens(&bytes), Err(class), "tokens {bytes:02x?}");

@@ -8,7 +8,7 @@ use super::{Encoder, Progress, bit};
 use crate::error::{Error, ErrorKind};
 use crate::schema::Encode;
 use crate::sizes::SCRATCH;
-use crate::wire::{INDEFINITE, Major, UNTIL_BREAK};
+use crate::wire::{Major, UNTIL_BREAK};
 
 /// A resumable encoder of the indefinite-length form, whose definite source is an [`Encoder`].
 pub(crate) struct IndefiniteEncoder<'v, T: Encode> {
@@ -203,6 +203,8 @@ impl Transcoder {
 
     /// Takes one byte of the definite encoding, returning the byte it writes in its place, if any.
     fn step(&mut self, byte: u8, open: &mut [MaybeUninit<u64>]) -> Result<Option<u8>, ErrorKind> {
+        use crate::wire::INDEFINITE;
+
         if self.string > 0 {
             self.string -= 1;
             if self.string == 0 {
@@ -384,7 +386,7 @@ const fn container(major: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::RAW_NESTING;
-    use crate::engine::skip::{MAX_INDEFINITE, MAX_SAVED};
+    use crate::engine::skip::MAX_SAVED;
     use crate::error::ErrorKind;
     use crate::{RawCbor, to_slice_indefinite};
 
@@ -512,6 +514,8 @@ mod tests {
 
     #[test]
     fn no_more_levels_open_than_a_skip_walks() {
+        use crate::engine::skip::MAX_INDEFINITE;
+
         let mut open = std::vec![core::mem::MaybeUninit::uninit(); 2 * usize::from(MAX_INDEFINITE)];
         let mut transcoder = super::Transcoder::new();
         assert!((0..MAX_INDEFINITE).all(|_| transcoder.push(super::ARRAY, 1, &mut open).is_ok()));

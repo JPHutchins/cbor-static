@@ -2,13 +2,9 @@
 //! checked at and one past 64 open indefinite levels and 8 saved counts. Misplaced breaks and every
 //! short sequence over a small alphabet of heads are checked against the reference.
 
-use core::iter::successors;
-use std::vec;
 use std::vec::Vec;
 
-use super::{Class, agree, chunk_sizes, oracle, skipped, streamed, tokens};
-use crate::Tokens;
-use crate::engine::item_len;
+use super::{agree, oracle, streamed};
 use crate::error::ErrorKind;
 
 const ALPHABET: [u8; 12] = [
@@ -22,6 +18,9 @@ fn nested(open: &[u8], depth: usize, inner: &[u8], close: &[u8]) -> Vec<u8> {
 
 /// Every walker's verdict on `bytes`: the error kind when it fails.
 fn kinds(bytes: &[u8]) -> [Result<usize, ErrorKind>; 3] {
+    use crate::Tokens;
+    use crate::engine::item_len;
+
     [
         item_len(bytes),
         Tokens::new(bytes)
@@ -73,6 +72,8 @@ fn saved_counts_up_to_8_and_one_past() {
 
 #[test]
 fn definite_nesting_has_no_limit() {
+    use super::{skipped, tokens};
+
     let depth = if cfg!(miri) { 300 } else { 100_000 };
     for (open, inner) in [
         (b"\x81".as_slice(), b"\x00".as_slice()),
@@ -87,6 +88,8 @@ fn definite_nesting_has_no_limit() {
 
 #[test]
 fn misplaced_breaks_agree_with_the_reference() {
+    use super::chunk_sizes;
+
     for well_formed in [
         b"\x82\x9f\x01\xff\x02".as_slice(),
         b"\xa2\x61a\x9f\x01\x02\xff\x61b\xbf\x01\x82\x03\x04\xff",
@@ -110,6 +113,9 @@ fn misplaced_breaks_agree_with_the_reference() {
 
 #[test]
 fn every_short_sequence_of_heads_agrees_with_the_reference() {
+    use core::iter::successors;
+    use std::vec;
+
     let longest = if cfg!(miri) { 2 } else { 5 };
     let sequences: Vec<Vec<u8>> = successors(Some(vec![Vec::new()]), |shorter| {
         Some(
@@ -138,6 +144,8 @@ fn every_short_sequence_of_heads_agrees_with_the_reference() {
 
 #[test]
 fn the_reference_classifies_like_the_rfc() {
+    use super::Class;
+
     assert_eq!(oracle::item(b"\xbf\x00\xff"), Err(Class::Malformed));
     assert_eq!(oracle::item(b"\x62\xc3\x28"), Err(Class::InvalidUtf8));
     assert_eq!(oracle::item(b"\x9f\x01"), Err(Class::Truncated));

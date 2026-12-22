@@ -2,8 +2,8 @@
 //! What a `by_keys` untagged enum's derive builds and checks at compile time: each variant's
 //! [`MapKeys`] after its decoder's leads, and the variants a decoder could never reach.
 
-use crate::engine::{MapKeys, holds_choice};
-use crate::keys::{holds, identifier, reserved};
+use crate::engine::MapKeys;
+use crate::keys::identifier;
 use crate::lead::Lead;
 use crate::schema::{DecKind, Layout};
 
@@ -122,6 +122,8 @@ pub const fn map_variants(variants: &[Variant<'_>]) -> usize {
 /// Whether a map variant's payload flattens a keyed enum, whose keys are one of a group.
 #[must_use]
 pub const fn holds_chosen(variant: Variant<'_>) -> bool {
+    use crate::engine::holds_choice;
+
     match keys(variant) {
         Some(Keys { kinds, .. }) => holds_choice(kinds),
         None => false,
@@ -157,6 +159,8 @@ const fn within(some: Keys, all: Keys, required: bool) -> bool {
 }
 
 const fn names(keys: Keys, name: &[u8], required: bool) -> bool {
+    use crate::keys::holds;
+
     let mut field = 0;
     while field < keys.layout.fields.len() {
         let other = identifier(keys.layout.names, keys.layout.fields[field]);
@@ -170,6 +174,8 @@ const fn names(keys: Keys, name: &[u8], required: bool) -> bool {
 
 /// Whether entry `field` is a key, and, if `required`, one with no default.
 const fn counts(keys: Keys, field: usize, required: bool) -> bool {
+    use crate::keys::reserved;
+
     !reserved(identifier(keys.layout.names, keys.layout.fields[field]))
         && (!required || keys.kinds[field].default_fn().is_none())
 }

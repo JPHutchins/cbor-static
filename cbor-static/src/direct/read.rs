@@ -1,11 +1,11 @@
 //! Reading one item at a time from the whole input, as the engine reads it from one chunk: an
 //! error is where the reader stands, which for the input ending is its end, under no field.
 
-use crate::engine::{Input, Item, entries, utf8};
+use crate::engine::Input;
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, Layout};
-use crate::wire::{Header, Major, UNTIL_BREAK, length};
+use crate::wire::{Header, Major, UNTIL_BREAK};
 
 /// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
@@ -86,6 +86,8 @@ impl<'de> Reader<'de> {
     /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
     /// before its decoder looks at the head, is taken whichever string it is.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
+        use crate::wire::length;
+
         let header = self.item()?;
         let indefinite = header.indefinite();
         let payload = match (header.major, indefinite) {
@@ -105,6 +107,8 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's leaf decoder for `T`.
     pub fn scalar<T: Scalar>(&mut self) -> Result<T, ErrorKind> {
+        use crate::engine::Item;
+
         let header = self.item()?;
         T::decode(&Item {
             header,
@@ -116,6 +120,8 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As the engine's borrowed text leaf.
     pub fn str(&mut self) -> Result<&'de str, ErrorKind> {
+        use crate::engine::utf8;
+
         utf8(self.taken(Major::Text)?)
     }
 
@@ -204,6 +210,8 @@ impl Items {
     /// The items `header` counts, an array's elements or a map's entries, under the container's
     /// own fields from the first.
     pub(super) fn of(header: Header, reader: &mut Reader) -> Result<Self, ErrorKind> {
+        use crate::engine::entries;
+
         Ok(Self {
             remaining: entries(header)?,
             outer: core::mem::replace(&mut reader.field, Field::at(0)),

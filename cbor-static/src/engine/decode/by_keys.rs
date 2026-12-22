@@ -4,8 +4,8 @@
 //! every required key, and, unless it accepts any key, every key present, decodes the map from its
 //! head. After the leads, the layout's names hold each variant's [`MapKeys`] byte.
 
-use super::untagged::{UNTAGGED, decoded, dispatched, starts_narrow, starts_wide};
-use super::{Begin, DecOps, State, Stepped, entries};
+use super::untagged::{UNTAGGED, value};
+use super::{Begin, DecOps, State, Stepped};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
@@ -13,12 +13,12 @@ use crate::stack::Frames;
 use crate::wire::{Header, Major};
 
 pub static UNTAGGED_KEYS: DecOps = DecOps {
-    value: Begin::Header(value),
+    value: Begin::Header(keyed::<true>),
     ..UNTAGGED
 };
 
 pub static UNTAGGED_KEYS_TAGS: DecOps = DecOps {
-    value: Begin::Header(by_tags),
+    value: Begin::Header(keyed::<false>),
     ..UNTAGGED
 };
 
@@ -34,21 +34,15 @@ pub enum MapKeys {
     Closed,
 }
 
-fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    keyed::<true>(state, frames, input, header)
-}
-
-/// [`value`] for a layout of whole leads.
-fn by_tags(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    keyed::<false>(state, frames, input, header)
-}
-
 fn keyed<const NARROW: bool>(
     state: &mut State,
     frames: &mut Frames,
     input: &mut Input,
     header: Header,
 ) -> Stepped {
+    use super::entries;
+    use super::untagged::decoded;
+
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -71,8 +65,7 @@ fn keyed<const NARROW: bool>(
                 )?,
             ),
         ),
-        _ if NARROW => dispatched(state, frames, input, header, starts_narrow),
-        _ => dispatched(state, frames, input, header, starts_wide),
+        _ => value::<NARROW>(state, frames, input, header),
     }
 }
 
@@ -97,7 +90,7 @@ pub(in crate::engine) fn fitting(
         .filter_map(|index| u8::try_from(index).ok())
         .filter_map(|variant| {
             key_set((layout, variants, stride), variant)
-                .map(|set| fits(set, count, bytes).map(|fit| fit.then_some(variant)))
+                .map(|set| holds(set, || keys(count, bytes)).map(|fit| fit.then_some(variant)))
         })
         .find_map(Result::transpose)
         .unwrap_or(Err(ErrorKind::TypeMismatch))
@@ -132,12 +125,6 @@ pub(in crate::engine) fn key_set(
         }),
         _ => None,
     }
-}
-
-/// Whether the map of `count` entries in `bytes` holds every key `set` requires, and no key it
-/// does not accept.
-fn fits(set: KeySet, count: u64, bytes: &[u8]) -> Result<bool, ErrorKind> {
-    holds(set, || keys(count, bytes))
 }
 
 /// Whether the keys `keys` yields, each time it is called, are every key `set` requires and none
@@ -259,11 +246,11 @@ mod tests {
     use std::vec;
     use std::vec::Vec;
 
-    use super::keys;
     use crate::error::ErrorKind;
-    use crate::wire::UNTIL_BREAK;
 
     fn walked(count: u64, bytes: &[u8]) -> Result<Vec<&[u8]>, ErrorKind> {
+        use super::keys;
+
         keys(count, bytes).collect()
     }
 
@@ -277,6 +264,8 @@ mod tests {
 
     #[test]
     fn an_indefinite_maps_keys_end_at_its_break() {
+        use crate::wire::UNTIL_BREAK;
+
         assert_eq!(
             walked(UNTIL_BREAK, b"\x61a\x01\xff\x61b\x02"),
             Ok(vec![&b"\x61a"[..]])

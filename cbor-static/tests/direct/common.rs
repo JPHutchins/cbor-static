@@ -4,7 +4,7 @@
 use core::fmt::Debug;
 use core::mem::MaybeUninit;
 
-use cbor_static::{Decode, Encode, Encoder, Error, ErrorKind, Progress};
+use cbor_static::{Decode, Encode, Error, ErrorKind};
 
 pub type Outcome<T> = Result<T, (ErrorKind, u16, u32)>;
 
@@ -13,6 +13,8 @@ pub fn parts(error: Error) -> (ErrorKind, u16, u32) {
 }
 
 pub fn engine_encode<T: Encode>(value: &T, out: &mut [u8]) -> Outcome<usize> {
+    use cbor_static::{Encoder, Progress};
+
     match Encoder::new(value).resume(out).map_err(parts)? {
         Progress::Done(written) => Ok(written),
         Progress::NeedSpace(written) => Err((

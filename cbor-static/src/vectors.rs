@@ -4,10 +4,9 @@
 use alloc::alloc::{Allocator, Global};
 use alloc::vec::Vec;
 
-use crate::engine::{SequenceEncode, zeroed};
+use crate::engine::SequenceEncode;
 use crate::error::Error;
 use crate::schema::Encode;
-use crate::sizes::encoded_len;
 
 /// `value`'s encoding, in a vector of exactly its length.
 ///
@@ -58,6 +57,8 @@ pub fn to_vec<T: Encode>(value: &T) -> Result<Vec<u8>, Error> {
 /// [`crate::ErrorKind::OutOfMemory`] when `alloc` refuses the vector, and otherwise as
 /// [`crate::to_slice`], but for a buffer too small.
 pub fn to_vec_in<T: Encode, A: Allocator>(value: &T, alloc: A) -> Result<Vec<u8, A>, Error> {
+    use crate::sizes::encoded_len;
+
     sized_in(encoded_len(value)?, alloc, |out| {
         crate::to_slice(value, out)
     })
@@ -159,6 +160,8 @@ fn sized_in<A: Allocator>(
     alloc: A,
     write: impl FnOnce(&mut [u8]) -> Result<usize, Error>,
 ) -> Result<Vec<u8, A>, Error> {
+    use crate::engine::zeroed;
+
     let mut out = Vec::new_in(alloc);
     let written = write(zeroed(&mut out, len).map_err(|kind| Error::new(kind, 0, 0))?)?;
     out.truncate(written);

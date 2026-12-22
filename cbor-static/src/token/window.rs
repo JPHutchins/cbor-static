@@ -2,7 +2,6 @@
 //! field's module runs again for it. A writer reaches it only through [`WindowOps`], which
 //! only a `with` field's ops make.
 
-use super::writer::encoding;
 use super::{Token, TokenWriter};
 use crate::error::{Error, ErrorKind};
 
@@ -52,12 +51,14 @@ fn write<'w, 'a>(
     writer: &'w mut TokenWriter<'a>,
     token: Token<'_>,
 ) -> Result<&'w mut TokenWriter<'a>, Error> {
+    use super::writer::encoding;
+
     let at = writer.at;
     let (head, payload) = encoding(token).map_err(|kind| Error::new(kind, 0, at))?;
     let window = writer
         .item
         .as_deref_mut()
-        .ok_or(Error::new(ErrorKind::Unsupported, 0, at))?;
+        .ok_or_else(|| Error::new(ErrorKind::Unsupported, 0, at))?;
     owe(window, token).map_err(|kind| Error::new(kind, 0, at))?;
     put(window, writer.out, at, head.as_bytes());
     put(window, writer.out, at + head.as_bytes().len(), payload);

@@ -4,9 +4,7 @@
 
 use core::mem::MaybeUninit;
 
-use crate::engine::{
-    SequenceDecode, SequenceEncode, Sequenced, no_items, sequenced, sequenced_slot,
-};
+use crate::engine::{SequenceDecode, SequenceEncode, Sequenced, sequenced};
 use crate::error::Error;
 
 /// Encodes `value`'s fields into `out` as consecutive items, returning the bytes written.
@@ -110,13 +108,7 @@ pub fn from_sequence<'de, T: SequenceDecode<'de>>(input: &'de [u8]) -> Result<T,
 pub fn from_sequence_partial<'de, T: SequenceDecode<'de>>(
     input: &'de [u8],
 ) -> Result<(T, &'de [u8]), Error> {
-    held_by_nothing(input).map_or_else(
-        || {
-            crate::from_slice_partial::<Sequenced<T>>(input)
-                .map(|(Sequenced(value), rest)| (value, rest))
-        },
-        |value| Ok((value, input)),
-    )
+    partial(input, crate::from_slice_partial)
 }
 
 /// [`from_sequence_partial`] under the `Strict` profile: each item is checked on its own.
@@ -140,13 +132,7 @@ pub fn from_sequence_partial<'de, T: SequenceDecode<'de>>(
 pub fn from_sequence_partial_strict<'de, T: SequenceDecode<'de>>(
     input: &'de [u8],
 ) -> Result<(T, &'de [u8]), Error> {
-    held_by_nothing(input).map_or_else(
-        || {
-            crate::from_slice_partial_strict::<Sequenced<T>>(input)
-                .map(|(Sequenced(value), rest)| (value, rest))
-        },
-        |value| Ok((value, input)),
-    )
+    partial(input, crate::from_slice_partial_strict)
 }
 
 /// Decodes the sequence spanning all of `input` into `slot`, as [`from_sequence`] does.
@@ -170,10 +156,7 @@ pub fn decode_sequence_into<'de, 's, T: SequenceDecode<'de>>(
     input: &'de [u8],
     slot: &'s mut MaybeUninit<T>,
 ) -> Result<&'s mut T, Error> {
-    match held_by_nothing(input) {
-        Some(value) => Ok(slot.write(value)),
-        None => crate::decode_into(input, sequenced_slot(slot)).map(|sequenced| &mut sequenced.0),
-    }
+    into(input, slot, crate::decode_into)
 }
 
 /// [`decode_sequence_into`] under the `Strict` profile, which RFC 9528 §9.8 lets an EDHOC receiver
@@ -202,15 +185,38 @@ pub fn decode_sequence_strict_into<'de, 's, T: SequenceDecode<'de>>(
     input: &'de [u8],
     slot: &'s mut MaybeUninit<T>,
 ) -> Result<&'s mut T, Error> {
+    into(input, slot, crate::decode_strict_into)
+}
+
+fn partial<'de, T: SequenceDecode<'de>>(
+    input: &'de [u8],
+    decode: impl FnOnce(&'de [u8]) -> Result<(Sequenced<T>, &'de [u8]), Error>,
+) -> Result<(T, &'de [u8]), Error> {
+    held_by_nothing(input).map_or_else(
+        || decode(input).map(|(Sequenced(value), rest)| (value, rest)),
+        |value| Ok((value, input)),
+    )
+}
+
+fn into<'de, 's, T: SequenceDecode<'de>>(
+    input: &'de [u8],
+    slot: &'s mut MaybeUninit<T>,
+    decode: impl FnOnce(
+        &'de [u8],
+        &'s mut MaybeUninit<Sequenced<T>>,
+    ) -> Result<&'s mut Sequenced<T>, Error>,
+) -> Result<&'s mut T, Error> {
+    use crate::engine::sequenced_slot;
+
     match held_by_nothing(input) {
         Some(value) => Ok(slot.write(value)),
-        None => {
-            crate::decode_strict_into(input, sequenced_slot(slot)).map(|sequenced| &mut sequenced.0)
-        }
+        None => decode(input, sequenced_slot(slot)).map(|sequenced| &mut sequenced.0),
     }
 }
 
 /// The sequence an empty `input` holds, when every field of `T` may be absent.
 fn held_by_nothing<'de, T: SequenceDecode<'de>>(input: &[u8]) -> Option<T> {
+    use crate::engine::no_items;
+
     input.is_empty().then(no_items::<T>).flatten()
 }

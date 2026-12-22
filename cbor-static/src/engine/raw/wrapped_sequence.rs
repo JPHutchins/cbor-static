@@ -3,8 +3,7 @@
 
 use core::marker::PhantomData;
 
-use super::embedded::{byte_string, decoded};
-use crate::engine::{DECODE_RAW as RAW, Item, SequenceDecode, Sequenced, drop_fn, no_items};
+use crate::engine::{DECODE_RAW as RAW, Item, SequenceDecode, Sequenced, drop_fn};
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 
@@ -23,6 +22,9 @@ unsafe fn store<'de, T: SequenceDecode<'de>>(
     dst: *mut u8,
     item: &Item<'_>,
 ) -> Result<(), ErrorKind> {
+    use super::embedded::{byte_string, decoded};
+    use crate::engine::no_items;
+
     match byte_string(item.payload)? {
         [] => unsafe {
             dst.cast::<T>()

@@ -7,7 +7,7 @@ use core::mem::MaybeUninit;
 use core::ptr;
 
 use crate::lead::Lead;
-use crate::schema::{DecKind, Decode, EncKind, Encode, Order, holds_written};
+use crate::schema::{DecKind, Decode, EncKind, Encode, Order};
 use crate::stack::Level;
 
 use super::DeterministicOps;
@@ -129,6 +129,8 @@ unsafe impl<'de, T: SequenceDecode<'de>> Decode<'de> for Sequenced<T> {
 
 /// Whether a sequence described by `kind` may hold no items: every field it has may be absent.
 const fn may_be_empty(kind: &DecKind) -> bool {
+    use crate::schema::holds_written;
+
     match kind {
         DecKind::Struct { layout, .. } => !holds_written(layout),
         _ => false,

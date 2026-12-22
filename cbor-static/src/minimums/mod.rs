@@ -5,10 +5,9 @@
 
 use core::marker::PhantomData;
 
-use crate::engine::{DECODE_OPTION, at_least, bytes_at_least, bytes_between, drop_fn, none, some};
-use crate::engine::{str_at_least, str_between};
-use crate::limits::{Limit, Limited, allowed, encode_limited};
-use crate::schema::{DecKind, Decode, EncKind, Payload};
+use crate::engine::{AtMost, Unbounded, at_least, dec_within};
+use crate::limits::{Limit, Limited, borrowed, optional};
+use crate::schema::{DecKind, Decode, EncKind};
 
 /// The kinds of a `T` field under `min_len = M`; `T` is `Limited<U, N>` when `max_len = N` bounds
 /// it too.
@@ -39,6 +38,8 @@ pub const fn encode_at_least<T: Limit, const M: usize>(inner: &'static EncKind) 
 pub const fn encode_between<T: Limit, const M: usize, const N: usize>(
     at_least: &'static EncKind,
 ) -> EncKind {
+    use crate::limits::encode_limited;
+
     between::<T, M, N>();
     encode_limited::<T, N>(at_least)
 }
@@ -52,6 +53,8 @@ const fn reachable<T: Limit, const M: usize>() {
 }
 
 const fn between<T: Limit, const M: usize, const N: usize>() {
+    use crate::limits::allowed;
+
     reachable::<T, M>();
     assert!(M <= N, "cbor-static: `min_len` is above `max_len`");
     allowed::<T, N>();
@@ -60,14 +63,14 @@ const fn between<T: Limit, const M: usize, const N: usize>() {
 impl<'de: 'a, 'a, const M: usize> AtLeastDecode<'de> for AtLeast<&'a str, M> {
     const DECODE: &'static DecKind = &{
         reachable::<&str, M>();
-        borrowed(str_at_least::<M>())
+        borrowed(dec_within::<true, M, Unbounded>)
     };
 }
 
 impl<'de: 'a, 'a, const M: usize> AtLeastDecode<'de> for AtLeast<&'a [u8], M> {
     const DECODE: &'static DecKind = &{
         reachable::<&[u8], M>();
-        borrowed(bytes_at_least::<M>())
+        borrowed(dec_within::<false, M, Unbounded>)
     };
 }
 
@@ -76,7 +79,7 @@ impl<'de: 'a, 'a, const M: usize, const N: usize> AtLeastDecode<'de>
 {
     const DECODE: &'static DecKind = &{
         between::<&str, M, N>();
-        borrowed(str_between::<M, N>())
+        borrowed(dec_within::<true, M, AtMost<N>>)
     };
 }
 
@@ -85,7 +88,7 @@ impl<'de: 'a, 'a, const M: usize, const N: usize> AtLeastDecode<'de>
 {
     const DECODE: &'static DecKind = &{
         between::<&[u8], M, N>();
-        borrowed(bytes_between::<M, N>())
+        borrowed(dec_within::<false, M, AtMost<N>>)
     };
 }
 
@@ -104,25 +107,6 @@ where
 {
     const DECODE: &'static DecKind =
         &optional::<T>(<AtLeast<Limited<T, N>, M> as AtLeastDecode<'de>>::DECODE);
-}
-
-const fn borrowed(decode: crate::engine::DecodeFn) -> DecKind {
-    DecKind::Leaf {
-        decode,
-        default: None,
-        drop: None,
-        payload: Payload::Taken,
-    }
-}
-
-const fn optional<'de, T: Decode<'de>>(bounded: &'static DecKind) -> DecKind {
-    DecKind::Option {
-        ops: &DECODE_OPTION,
-        default: Some(none::<T>),
-        drop: drop_fn::<Option<T>>(),
-        some: bounded,
-        assemble: some::<T>,
-    }
 }
 
 #[cfg(feature = "heapless")]

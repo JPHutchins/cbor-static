@@ -3,8 +3,8 @@
 mod common;
 
 use cbor_static::__private::holds_any_tag;
-use cbor_static::{AnyTag, Cbor, Encode, ErrorKind, Tagged};
-use common::{decode, golden};
+use cbor_static::{AnyTag, Cbor, Encode, Tagged};
+use common::golden;
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 enum Message {
@@ -33,6 +33,9 @@ fn the_largest_tag_number_is_recorded() {
 
 #[test]
 fn a_bare_value_is_a_type_mismatch() {
+    use cbor_static::ErrorKind;
+    use common::decode;
+
     assert_eq!(decode::<AnyTag<u8>>(b"\x07"), Err(ErrorKind::TypeMismatch));
 }
 

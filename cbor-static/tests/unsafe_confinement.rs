@@ -3,11 +3,9 @@
 //! mutable static.
 
 use std::fs;
-use std::iter::once;
 use std::path::{Path, PathBuf};
 
-use proc_macro2::{Delimiter, TokenStream, TokenTree};
-use quote::ToTokens;
+use proc_macro2::{TokenStream, TokenTree};
 
 const CODEC_TRAITS: [&str; 2] = ["Encode", "Decode"];
 
@@ -147,6 +145,8 @@ fn static_mut_thread_marker_impls_and_sync_cells_are_shared_mutable() {
 }
 
 fn parsed(source: &str) -> TokenStream {
+    use quote::ToTokens;
+
     syn::parse_file(source).expect("parses").into_token_stream()
 }
 
@@ -239,6 +239,8 @@ fn classify(after: &[TokenTree]) -> Unsafe {
 /// The trait's last path segment in `impl<generics> path::Trait<args> for Type {`: the last
 /// identifier outside angle brackets before `for`.
 fn trait_name(header: &[TokenTree]) -> Option<String> {
+    use proc_macro2::Delimiter;
+
     let outside: Vec<&TokenTree> = header
         .split(|tree| matches!(tree, TokenTree::Group(g) if g.delimiter() == Delimiter::Brace))
         .next()
@@ -274,6 +276,8 @@ fn self_type_name(header: &[TokenTree]) -> Option<String> {
 
 /// The angle-bracket depth before each token. The `>` of `->` closes nothing.
 fn depths(trees: &[TokenTree]) -> impl Iterator<Item = i32> + '_ {
+    use std::iter::once;
+
     trees
         .iter()
         .zip(once(None).chain(trees.iter().map(Some)))

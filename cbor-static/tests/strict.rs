@@ -4,8 +4,8 @@ mod common;
 
 use core::fmt::Debug;
 
-use cbor_static::{Cbor, Decode, ErrorKind, Tagged};
-use common::{chunked_decode, chunked_decode_strict, decode, decode_strict, encode};
+use cbor_static::{Cbor, Decode, ErrorKind};
+use common::{chunked_decode_strict, decode, decode_strict};
 
 /// Under `Strict`, `bytes` decodes to `expected`, and by default to `lenient`: whole, and at every
 /// chunk size, where a borrowed payload split across chunks is `NeedContiguous` instead.
@@ -14,6 +14,8 @@ fn strictly<'de, T: Decode<'de> + Copy + PartialEq + Debug>(
     expected: Result<T, ErrorKind>,
     lenient: Result<T, ErrorKind>,
 ) {
+    use common::chunked_decode;
+
     assert_eq!(
         (decode_strict::<T>(bytes), decode::<T>(bytes)),
         (expected, lenient),
@@ -49,6 +51,8 @@ struct One {
 
 #[test]
 fn non_preferred_heads_are_not_deterministic() {
+    use cbor_static::Tagged;
+
     accepted::<u32>(b"\x17", 23);
     accepted::<u32>(b"\x18\x18", 24);
     accepted::<u32>(b"\x19\x01\x00", 256);
@@ -324,6 +328,8 @@ fn by_bits(sorted: Result<Sorted<'_>, ErrorKind>) -> Result<(u64, Sorted<'_>), E
 
 #[test]
 fn what_the_encoder_writes_in_sorted_order_is_deterministic() {
+    use common::encode;
+
     for value in [
         Sorted {
             a: 24,

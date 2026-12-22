@@ -43,14 +43,9 @@ fn by_leads<const NARROW: bool>(
     frames: &mut Frames,
     input: &mut Input,
 ) -> Stepped {
-    use super::untagged::{starts_narrow, starts_wide};
+    use super::untagged::starts;
 
-    headed_entry(
-        state,
-        frames,
-        input,
-        if NARROW { starts_narrow } else { starts_wide },
-    )
+    headed_entry(state, frames, input, starts::<NARROW>())
 }
 
 /// Reads the next item into the first field from the current one that is required or whose lead

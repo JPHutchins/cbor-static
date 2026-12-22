@@ -4,8 +4,8 @@
 
 mod common;
 
-use cbor_static::{Cbor, Encode, ErrorKind, F16};
-use common::{decode_strict, encode, golden};
+use cbor_static::{Cbor, F16};
+use common::{encode, golden};
 
 /// RFC 8949's example keys that a struct can have, declared out of order.
 macro_rules! keyed {
@@ -59,6 +59,9 @@ fn struct_keys_sort_at_compile_time_as_rfc_8949_lists_them() {
 
 #[test]
 fn a_bytewise_encoding_passes_strict_and_a_declared_one_does_not() {
+    use cbor_static::ErrorKind;
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<Bytewise>(&encode(&Bytewise::VALUE)),
         Ok(Bytewise::VALUE)
@@ -193,6 +196,8 @@ fn struct_variants_sort_their_fields_with_glue_and_with_tables() {
 
 #[test]
 fn only_a_deterministic_root_selects_the_ops() {
+    use cbor_static::Encode;
+
     assert!(<Bytewise as Encode>::DETERMINISTIC.is_some());
     assert!(<Declared as Encode>::DETERMINISTIC.is_none());
 }

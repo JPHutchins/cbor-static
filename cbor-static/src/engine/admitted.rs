@@ -11,13 +11,9 @@ use crate::schema::Decode;
 /// # Safety
 /// `at` points to a valid `T`.
 pub unsafe fn admitted<T, M: Admits<T>>(at: *const u8) -> *const u8 {
-    use core::ptr;
+    use super::limited::passing;
 
-    if M::admits(unsafe { &*at.cast::<T>() }) {
-        at
-    } else {
-        ptr::null()
-    }
+    passing(at, M::admits(unsafe { &*at.cast::<T>() }))
 }
 
 /// `T`'s own leaf decoding, then `M`'s check of the `T` it wrote.

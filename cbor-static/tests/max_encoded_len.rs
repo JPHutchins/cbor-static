@@ -1,10 +1,12 @@
 //! `#[cbor(max_encoded_len)]` derives `MaxEncodedLen`, which each form's widest value
 //! reaches and every value stays within.
 
-use cbor_static::{Encode, MaxEncodedLen, encode_into, encoded_len, to_slice};
+use cbor_static::{Encode, MaxEncodedLen};
 
 /// The length `to_slice` writes, which `encoded_len` agrees with and the type bounds.
 fn bounded<T: Encode + MaxEncodedLen>(value: &T) -> usize {
+    use cbor_static::{encoded_len, to_slice};
+
     let mut out = vec![0u8; T::MAX_ENCODED_LEN];
     let written = to_slice(value, &mut out).expect("within MAX_ENCODED_LEN");
     assert_eq!(encoded_len(value), Ok(written));
@@ -362,6 +364,8 @@ fn either_derive_order_implements_it_once() {
 
 #[test]
 fn encode_into_takes_a_buffer_of_the_bound() {
+    use cbor_static::encode_into;
+
     let mut out = [0u8; TextKeys::MAX_ENCODED_LEN];
     let value = TextKeys {
         id: 7,
@@ -376,8 +380,6 @@ fn encode_into_takes_a_buffer_of_the_bound() {
 #[cfg(feature = "heapless")]
 mod bounded {
     use heapless::{LinearMap, String, Vec};
-
-    use super::widest;
 
     #[derive(cbor_static::Encode)]
     #[cbor(max_encoded_len)]
@@ -394,6 +396,8 @@ mod bounded {
 
     #[test]
     fn heapless_fields_count_their_capacity_or_limit() {
+        use super::widest;
+
         widest(&Owned {
             name: String::try_from("x".repeat(30).as_str()).expect("fits"),
             raw: Vec::from_slice(&[0; 300]).expect("fits"),

@@ -2,11 +2,10 @@
 //! present only while `E` holds variant `V`, and holding that variant's payload.
 
 use core::marker::PhantomData;
-use core::ptr;
 
 use super::decode::CHOSEN;
-use super::encode::{OPTION, payload_at};
-use super::glue::{drop_fn, some, some_ptr};
+use super::encode::OPTION;
+use super::glue::{drop_fn, some};
 use super::leaf::none;
 use crate::schema::{DecKind, DecVariant, Decode, EncKind, Encode};
 
@@ -71,6 +70,8 @@ const fn variant(kind: &'static DecKind, variant: u8) -> &'static DecVariant {
 
 /// The enum at `at`, or null for an `Option` of it that is `None`.
 unsafe fn enum_at<E, const OPTIONAL: bool>(at: *const u8) -> *const u8 {
+    use super::glue::some_ptr;
+
     if OPTIONAL {
         unsafe { some_ptr::<E>(at) }
     } else {
@@ -93,6 +94,9 @@ unsafe fn absent_unless<E: Encode, const V: u8, const OPTIONAL: bool>(at: *const
 /// # Safety
 /// As [`absent_unless`], which is false.
 unsafe fn payload_of<E: Encode, const V: u8, const OPTIONAL: bool>(at: *const u8) -> *const u8 {
+    use super::encode::payload_at;
+    use core::ptr;
+
     let EncKind::Enum {
         layout,
         payloads,

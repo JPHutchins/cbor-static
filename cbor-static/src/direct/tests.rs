@@ -1,20 +1,20 @@
 //! Each rule the direct path repeats from the engine, rather than calling it, against the engine.
 
 use core::fmt::Debug;
-use core::mem::MaybeUninit;
 
 use rstest::rstest;
 
-use super::{Reader, Writer, from_slice, to_slice};
+use super::{Reader, Writer};
 use crate::engine::Input;
 use crate::error::{Error, ErrorKind};
 use crate::lean::field;
-use crate::scalar::Heads;
 use crate::schema::{Decode, Encode};
-use crate::wire::{Head, Major};
-use crate::{Encoder, Progress};
+use crate::wire::Major;
 
 fn decoded<'de, T: Decode<'de> + Debug + PartialEq>(input: &'de [u8], expected: &Result<T, Error>) {
+    use super::from_slice;
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::uninit();
     let engine = crate::decode_into::<T>(input, &mut slot).map(|value| &*value);
     assert_eq!(engine, expected.as_ref().map_err(|e| *e));
@@ -22,6 +22,9 @@ fn decoded<'de, T: Decode<'de> + Debug + PartialEq>(input: &'de [u8], expected: 
 }
 
 fn encoded<T: Encode>(value: &T, len: usize, expected: (Result<usize, Error>, &[u8])) {
+    use super::to_slice;
+    use crate::{Encoder, Progress};
+
     let (mut engine_out, mut direct_out) = ([0xaa; 16], [0xaa; 16]);
     let (engine, direct) = (&mut engine_out[..len], &mut direct_out[..len]);
     let engine_result = match Encoder::new(value).resume(engine) {
@@ -93,6 +96,9 @@ fn a_head_is_the_engines_for_every_major_at_every_argument_width(
     #[case] arg: u64,
     #[case] argument: &[u8],
 ) {
+    use crate::scalar::Heads;
+    use crate::wire::Head;
+
     let mut out = [0xaa; 9];
     let mut writer = Writer::new(&mut out);
     let len = usize::try_from(arg).expect("a 64-bit host");

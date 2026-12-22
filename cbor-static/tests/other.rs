@@ -6,7 +6,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, Skipped};
-use common::{chunked_decode, decode, decode_strict, encode};
+use common::{chunked_decode, decode, encode};
 
 /// `id`, an integer key, `seq`, an array key and a text key: three entries no field claims.
 const UNKNOWN: &[u8] = b"\xa5\x62id\x01\x05\x06\x63seq\x02\x81\x01\x61v\x61x\xf5";
@@ -93,6 +93,8 @@ fn skipped_and_other_fields_share_no_key() {
 
 #[test]
 fn strict_rejects_an_unknown_entry_though_other_would_take_it() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<Counting>(b"\xa3\x61z\x03\x62id\x01\x63seq\x02"),
         Err(ErrorKind::UnknownField)
@@ -135,11 +137,11 @@ fn integer_keyed_and_mixed_maps_take_unknown_entries_too() {
 mod captured {
     use core::mem::MaybeUninit;
 
-    use cbor_static::{Cbor, Decoder, ErrorKind, RawEntry, decode_into};
+    use cbor_static::{Cbor, ErrorKind, RawEntry, decode_into};
     use heapless::Vec;
 
     use super::UNKNOWN;
-    use super::common::{chunked_encode, encode};
+    use super::common::encode;
 
     #[derive(Cbor, Debug, PartialEq)]
     struct Header<'a> {
@@ -159,6 +161,8 @@ mod captured {
 
     #[test]
     fn captured_entries_keep_their_bytes_and_are_written_in_their_fields_place() {
+        use super::common::chunked_encode;
+
         let mut slot = MaybeUninit::uninit();
         let header: &mut Header = decode_into(UNKNOWN, &mut slot).expect("decodes");
         assert_eq!((header.id, header.seq), (1, 2));
@@ -185,6 +189,8 @@ mod captured {
 
     #[test]
     fn a_captured_entry_split_across_chunks_needs_contiguous_input() {
+        use cbor_static::Decoder;
+
         let mut slot = MaybeUninit::<Header>::uninit();
         let mut decoder = Decoder::new(&mut slot);
         assert_eq!(
@@ -292,7 +298,7 @@ mod captured {
 mod repeated {
     use core::mem::MaybeUninit;
 
-    use cbor_static::{Cbor, Decoder, ErrorKind, Fed, RawEntry, decode_into, decode_strict_into};
+    use cbor_static::{Cbor, Decoder, ErrorKind, RawEntry, decode_into};
     use heapless::Vec;
 
     /// An integer-keyed map, whose text keys are unknown entries too.
@@ -330,6 +336,8 @@ mod repeated {
 
     /// `bytes` fed one piece per `cut`, each entry whole in its piece.
     fn labels_in_pieces(bytes: &[u8], cuts: &[usize]) -> Result<usize, (ErrorKind, u16, u32)> {
+        use cbor_static::Fed;
+
         let mut slot = MaybeUninit::<Labels>::uninit();
         let mut decoder = Decoder::new(&mut slot);
         [0].iter()
@@ -428,11 +436,13 @@ mod repeated {
 
     /// Strict refuses the first unknown entry before any can repeat.
     mod strict {
-        use super::{Decoder, ErrorKind, Labels, MaybeUninit, decode_strict_into};
+        use super::{ErrorKind, Labels, MaybeUninit};
 
         /// Its key's head is all of the entry this chunk holds.
         #[test]
         fn a_text_key_whose_value_is_still_to_come() {
+            use super::Decoder;
+
             let mut slot = MaybeUninit::<Labels>::uninit();
             assert_eq!(
                 Decoder::new_strict(&mut slot)
@@ -444,6 +454,8 @@ mod repeated {
         }
 
         fn strict(bytes: &[u8]) -> Result<usize, (ErrorKind, u32)> {
+            use cbor_static::decode_strict_into;
+
             let mut slot = MaybeUninit::uninit();
             decode_strict_into::<Labels>(bytes, &mut slot)
                 .map(|labels| labels.rest.len())
@@ -460,12 +472,10 @@ mod repeated {
 
 #[cfg(feature = "alloc")]
 mod allocated {
-    use core::mem::MaybeUninit;
-
-    use cbor_static::{Cbor, Decode, Decoder, ErrorKind, RawEntry, from_slice};
+    use cbor_static::{Cbor, ErrorKind, RawEntry, from_slice};
 
     use super::UNKNOWN;
-    use super::common::{chunked_encode, encode};
+    use super::common::encode;
 
     #[derive(Cbor, Debug, PartialEq)]
     struct Header<'a> {
@@ -491,6 +501,8 @@ mod allocated {
 
     #[test]
     fn every_unknown_entry_is_captured_and_written_in_its_fields_place() {
+        use super::common::chunked_encode;
+
         let header: Header = from_slice(UNKNOWN).expect("decodes");
         assert_eq!(
             header
@@ -519,6 +531,9 @@ mod allocated {
 
     #[test]
     fn a_captured_entry_split_across_chunks_needs_contiguous_input() {
+        use cbor_static::{Decode, Decoder};
+        use core::mem::MaybeUninit;
+
         const { assert!(<Header<'_> as Decode<'_>>::CONTIGUOUS) };
         let mut slot = MaybeUninit::<Header>::uninit();
         let mut decoder = Decoder::new(&mut slot);

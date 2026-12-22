@@ -58,15 +58,10 @@ pub use decode::{
     UNTAGGED_KEYS_TAGS as DECODE_UNTAGGED_KEYS_TAGS, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
 #[cfg(feature = "alloc")]
-pub(crate) use decode::{
-    BOXED as DECODE_BOXED, BTREE_MAP as DECODE_BTREE_MAP, BYTES_HEAP, SEQ_HEAP, SPLICED_HEAP,
-    TEXT_HEAP, string_heap,
-};
-#[cfg(feature = "heapless")]
-pub(crate) use decode::{
-    LINEAR_MAP as DECODE_LINEAR_MAP, SEQ as DECODE_SEQ, SPLICED as DECODE_SPLICED, string_bounded,
-};
+pub(crate) use decode::{BOXED as DECODE_BOXED, SPLICED_HEAP, string_heap};
 pub use decode::{MapKeys, holds_choice};
+#[cfg(feature = "heapless")]
+pub(crate) use decode::{SPLICED as DECODE_SPLICED, string_bounded};
 pub(crate) use decode::{entries, item_index, variant_at};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{map_bounded, sequence_bounded};
@@ -115,9 +110,8 @@ pub(crate) use heap::{
 };
 #[cfg(feature = "alloc")]
 pub(crate) use heap::{
-    allocate, append_bytes, append_bytes_limited, append_text, append_text_limited, at as at_heap,
-    at_limited as at_heap_limited, new_in, push as push_heap, release, unboxed, view as view_heap,
-    zeroed,
+    allocate, append_bytes, append_text, at as at_heap, new_in, push as push_heap, release,
+    unboxed, view as view_heap, zeroed,
 };
 pub(crate) use indefinite::IndefiniteEncoder;
 pub(crate) use input::Input;
@@ -127,14 +121,13 @@ pub(crate) use leaf::{
     dec_i128, dec_option, dec_scalar, dec_skipped, dec_tagged, dec_u128, enc_i128, enc_option,
     enc_scalar, enc_u128, none,
 };
+pub(crate) use least::at_least;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use least::finish_at_least;
-pub(crate) use least::{at_least, bytes_at_least, bytes_between, str_at_least, str_between};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use limited::{AtMost, Unbounded};
-#[cfg(feature = "heapless")]
-pub use limited::{append_string_limited, append_vec_limited, at_limited};
-pub use limited::{bytes_limited, limited, str_limited};
+pub(crate) use limited::Bound;
+pub use limited::limited;
+pub(crate) use limited::{AtMost, Unbounded, dec_within};
 pub use pending::Pending;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,
@@ -154,11 +147,11 @@ pub(crate) use skip::item_len;
 pub use storage::{as_slice, filled, gathered, get, set};
 use strict::STRICT;
 pub(crate) use strict::StrictOps;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use strings::empty;
 #[cfg(feature = "alloc")]
 pub(crate) use strings::enc_text;
 pub(crate) use strings::{DEC_CHAR, ENC_CHAR, enc_view, exactly, nothing, within};
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use strings::{any_length, empty};
 #[cfg(feature = "heapless")]
 pub(crate) use strings::{append_string, append_vec, enc_string};
 pub(crate) use text::utf8;

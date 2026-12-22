@@ -2,7 +2,6 @@
 //! Indefinite-length encoding (RFC 8949 §3.2.2), as Zephyr's zcbor writes it: the engine's definite
 //! encoding, re-formed on its way out, by a code path no other encoding links.
 
-use crate::engine::{IndefiniteEncoder, Progress};
 use crate::error::{Error, ErrorKind};
 use crate::schema::Encode;
 use crate::sizes::MaxEncodedLen;
@@ -75,6 +74,8 @@ use crate::sizes::MaxEncodedLen;
 /// encoder moves an item whole, [`ErrorKind::BufferTooSmall`] also for an item longer than the 64
 /// bytes the definite encoding is re-formed through at a time, as for a `Wrapped` value's (#122).
 pub fn to_slice_indefinite<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
+    use crate::engine::{IndefiniteEncoder, Progress};
+
     match IndefiniteEncoder::new(value).resume(out)? {
         Progress::Done(written) => Ok(written),
         Progress::NeedSpace(written) => Err(Error::new(ErrorKind::BufferTooSmall, 0, written)),

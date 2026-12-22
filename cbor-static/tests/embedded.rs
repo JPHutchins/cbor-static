@@ -6,8 +6,8 @@ mod common;
 use std::cell::Cell;
 use std::mem::MaybeUninit;
 
-use cbor_static::{Cbor, Decode, Decoder, Embedded, Encoder, ErrorKind};
-use common::{decode, decode_strict, encode, golden_contiguous};
+use cbor_static::{Cbor, Embedded, ErrorKind};
+use common::decode;
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
 struct Claims {
@@ -24,6 +24,8 @@ struct Signed {
 
 #[test]
 fn an_embedded_value_is_its_encoding_in_a_tagged_byte_string() {
+    use common::golden_contiguous;
+
     golden_contiguous(
         &Embedded(Claims {
             sub: 7,
@@ -87,6 +89,8 @@ fn only_tag_24_over_a_definite_byte_string_is_embedded() {
 
 #[test]
 fn strict_reaches_the_embedded_value() {
+    use common::decode_strict;
+
     let preferred = b"\xd8\x18\x41\x01";
     let wide = b"\xd8\x18\x42\x18\x01";
     let unknown = b"\xd8\x18\x50\xa3\x63sub\x07\x65admin\xf4\x61z\x00";
@@ -124,6 +128,8 @@ struct Root {
 /// away, so the byte string's head holds the length actually written.
 #[test]
 fn an_embedded_value_is_counted_as_its_root_writes_it() {
+    use common::encode;
+
     let nan = f64::from_bits(0x7ff8_0000_0000_0001);
     assert_eq!(
         encode(&Root {
@@ -145,6 +151,8 @@ struct Name<'a> {
 
 #[test]
 fn an_embedded_value_that_fails_to_count_stops_the_encoder() {
+    use cbor_static::Encoder;
+
     let embedded = Embedded(Name { name: "abc" });
     let mut encoder = Encoder::new(&embedded);
     for _ in 0..2 {
@@ -159,6 +167,8 @@ fn an_embedded_value_that_fails_to_count_stops_the_encoder() {
 
 #[test]
 fn an_embedded_value_takes_contiguous_input_and_no_frame_to_decode() {
+    use cbor_static::Decode;
+
     const { assert!(<Embedded<u8> as Decode>::CONTIGUOUS) };
     const { assert!(<Embedded<Claims> as Decode>::MAX_DEPTH == 0) };
     const { assert!(<Embedded<Claims> as cbor_static::Encode>::MAX_DEPTH == 2) };
@@ -193,6 +203,8 @@ struct Holder {
 
 /// Decodes a `Holder` and drops what it decoded, returning the outcome and the drops counted.
 fn drops(input: &[u8]) -> (Result<(), ErrorKind>, usize) {
+    use cbor_static::Decoder;
+
     DROPS.set(0);
     let mut slot = MaybeUninit::<Holder>::uninit();
     let decoded = {

@@ -7,9 +7,7 @@ mod common;
 use std::mem::MaybeUninit;
 use std::sync::Mutex;
 
-use cbor_static::{
-    Cbor, Decoder, Encoder, ErrorKind, Progress, Token, TokenWriter, Tokens, to_slice,
-};
+use cbor_static::{Cbor, Encoder, ErrorKind, Token, TokenWriter, Tokens};
 use common::lean::break_where;
 use proptest::prelude::*;
 
@@ -41,6 +39,8 @@ fn decoded<'de, T: cbor_static::Decode<'de> + Copy>(
 }
 
 fn sequence(points: &[Point]) -> Vec<u8> {
+    use cbor_static::to_slice;
+
     points
         .iter()
         .flat_map(|point| {
@@ -255,6 +255,8 @@ fn send(_: impl Send) {}
 
 #[test]
 fn encoders_and_decoders_of_thread_safe_values_are_send() {
+    use cbor_static::Decoder;
+
     send(Encoder::new(&Point { x: 1, y: 2 }));
     send(Decoder::new(&mut MaybeUninit::<Point>::uninit()));
     send(Decoder::new(&mut MaybeUninit::<&str>::uninit()));
@@ -265,6 +267,8 @@ static ENCODER: Mutex<Option<Encoder<'static, Point>>> = Mutex::new(None);
 
 #[test]
 fn a_static_encoder_resumes_on_another_thread() {
+    use cbor_static::Progress;
+
     let mut first = [0u8; 4];
     {
         let mut guard = ENCODER.lock().expect("unpoisoned");

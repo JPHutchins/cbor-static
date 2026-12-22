@@ -4,8 +4,8 @@
 
 use core::marker::PhantomData;
 
-use crate::engine::{DECODE_OPTION, drop_fn, limited, none, some};
-use crate::schema::{DecKind, Decode, EncKind, Payload};
+use crate::engine::{AtMost, DecodeFn, dec_within};
+use crate::schema::{DecKind, Decode, EncKind};
 use crate::sizes::{MaxEncodedLen, container_len, larger};
 
 /// A type whose `len()` a field's `max_len` bounds: bytes for strings, elements for sequences,
@@ -57,6 +57,8 @@ pub trait LimitedOther: crate::schema::sealed::LimitedOther {
 /// `max_len = N`.
 #[must_use]
 pub const fn encode_limited<T: Limit, const N: usize>(inner: &'static EncKind) -> EncKind {
+    use crate::engine::limited;
+
     allowed::<T, N>();
     EncKind::limited(inner, limited::<T, N>)
 }
@@ -89,35 +91,18 @@ impl<T: Limit> Limit for Option<T> {
 }
 
 impl<'de: 'a, 'a, const N: usize> LimitedDecode<'de> for Limited<&'a str, N> {
-    const DECODE: &'static DecKind = &DecKind::Leaf {
-        decode: crate::engine::str_limited::<N>(),
-        default: None,
-        drop: None,
-        payload: Payload::Taken,
-    };
+    const DECODE: &'static DecKind = &borrowed(dec_within::<true, 0, AtMost<N>>);
 }
 
 impl<'de: 'a, 'a, const N: usize> LimitedDecode<'de> for Limited<&'a [u8], N> {
-    const DECODE: &'static DecKind = &DecKind::Leaf {
-        decode: crate::engine::bytes_limited::<N>(),
-        default: None,
-        drop: None,
-        payload: Payload::Taken,
-    };
+    const DECODE: &'static DecKind = &borrowed(dec_within::<false, 0, AtMost<N>>);
 }
 
-/// `T`'s `Option`, as [`Decode::OPTION_DECODE`] gives it, around the limited `T`.
 impl<'de, T: Decode<'de>, const N: usize> LimitedDecode<'de> for Limited<Option<T>, N>
 where
     Limited<T, N>: LimitedDecode<'de>,
 {
-    const DECODE: &'static DecKind = &DecKind::Option {
-        ops: &DECODE_OPTION,
-        default: Some(none::<T>),
-        drop: drop_fn::<Option<T>>(),
-        some: <Limited<T, N> as LimitedDecode<'de>>::DECODE,
-        assemble: some::<T>,
-    };
+    const DECODE: &'static DecKind = &optional::<T>(<Limited<T, N> as LimitedDecode<'de>>::DECODE);
 }
 
 impl<const N: usize> MaxEncodedLen for Limited<&str, N> {
@@ -138,6 +123,31 @@ where
     );
 }
 
+/// A borrowed string's kind, which `decode` bounds.
+pub(crate) const fn borrowed(decode: DecodeFn) -> DecKind {
+    use crate::schema::Payload;
+
+    DecKind::Leaf {
+        decode,
+        default: None,
+        drop: None,
+        payload: Payload::Taken,
+    }
+}
+
+/// `T`'s `Option`, as [`Decode::OPTION_DECODE`] gives it, around the `bounded` `T`.
+pub(crate) const fn optional<'de, T: Decode<'de>>(bounded: &'static DecKind) -> DecKind {
+    use crate::engine::{DECODE_OPTION, drop_fn, none, some};
+
+    DecKind::Option {
+        ops: &DECODE_OPTION,
+        default: Some(none::<T>),
+        drop: drop_fn::<Option<T>>(),
+        some: bounded,
+        assemble: some::<T>,
+    }
+}
+
 /// The decoding of `#[cbor(bytes)]` under `max_len = N`.
 pub trait LimitedBytes {
     const DECODE_BYTES: &'static DecKind;
@@ -155,11 +165,8 @@ mod bounded {
     use heapless::{LenType, LinearMap, String, Vec};
 
     use super::{Limited, LimitedBytes, LimitedDecode, allowed};
-    use crate::bounded::glue;
-    use crate::engine::{
-        AtMost, any_length, append_string_limited, append_vec_limited, at_limited, drop_fn, empty,
-        map_bounded, sequence_bounded, string_bounded,
-    };
+    use crate::bounded::{bytes, map, sequence, text};
+    use crate::engine::AtMost;
     use crate::schema::{DecKind, Decode, Encode};
     use crate::sizes::{MaxEncodedLen, container_len};
 
@@ -174,13 +181,7 @@ mod bounded {
     {
         const DECODE: &'static DecKind = &{
             allowed::<String<CAP, L>, N>();
-            DecKind::Owned {
-                ops: &string_bounded::<true, AtMost<N>>(),
-                begin: empty::<String<CAP, L>>,
-                drop: drop_fn::<String<CAP, L>>(),
-                append: append_string_limited::<CAP, L, N>,
-                finish: any_length,
-            }
+            text::<CAP, L, 0, AtMost<N>>()
         };
     }
 
@@ -189,13 +190,7 @@ mod bounded {
     {
         const DECODE: &'static DecKind = &{
             allowed::<Vec<T, CAP, L>, N>();
-            DecKind::Seq {
-                ops: &sequence_bounded::<false, 0, AtMost<N>>(),
-                begin: empty::<Vec<T, CAP, L>>,
-                drop: drop_fn::<Vec<T, CAP, L>>(),
-                elem: T::DECODE,
-                at: at_limited::<T, CAP, L, N>,
-            }
+            sequence::<T, CAP, L, 0, AtMost<N>>()
         };
     }
 
@@ -208,26 +203,14 @@ mod bounded {
     {
         const DECODE: &'static DecKind = &{
             allowed::<LinearMap<K, V, CAP>, N>();
-            DecKind::Map {
-                ops: &map_bounded::<false, 0, AtMost<N>>(),
-                key: <K as Decode<'de>>::DECODE,
-                drop: drop_fn::<LinearMap<K, V, CAP>>(),
-                value: V::DECODE,
-                glue: &glue::<K, V, CAP>(at_limited::<(K, V), CAP, usize, N>),
-            }
+            map::<K, V, CAP, 0, AtMost<N>>()
         };
     }
 
     impl<const CAP: usize, L: LenType, const N: usize> LimitedBytes for Limited<Vec<u8, CAP, L>, N> {
         const DECODE_BYTES: &'static DecKind = &{
             allowed::<Vec<u8, CAP, L>, N>();
-            DecKind::Owned {
-                ops: &string_bounded::<false, AtMost<N>>(),
-                begin: empty::<Vec<u8, CAP, L>>,
-                drop: drop_fn::<Vec<u8, CAP, L>>(),
-                append: append_vec_limited::<CAP, L, N>,
-                finish: any_length,
-            }
+            bytes::<CAP, L, 0, AtMost<N>>()
         };
     }
 
@@ -250,17 +233,14 @@ mod bounded {
 
 #[cfg(feature = "alloc")]
 mod allocated {
-    use alloc::alloc::{Allocator, Global};
+    use alloc::alloc::Allocator;
     use alloc::collections::BTreeMap;
     use alloc::string::String;
     use alloc::vec::Vec;
 
     use super::{Limited, LimitedBytes, LimitedDecode};
-    use crate::allocated::glue;
-    use crate::engine::{
-        AtMost, any_length, append_bytes_limited, append_text_limited, at_heap_limited, drop_fn,
-        empty, map_bounded, new_in, sequence_bounded, string_heap,
-    };
+    use crate::allocated::{bytes, map, sequence, text};
+    use crate::engine::AtMost;
     use crate::schema::{DecKind, Decode, Encode};
     use crate::sizes::{MaxEncodedLen, container_len};
 
@@ -271,35 +251,17 @@ mod allocated {
     );
 
     impl<const N: usize> LimitedDecode<'_> for Limited<String, N> {
-        const DECODE: &'static DecKind = &DecKind::Owned {
-            ops: &string_heap::<true, AtMost<N>>(),
-            begin: empty::<String>,
-            drop: drop_fn::<String>(),
-            append: append_text_limited::<N>,
-            finish: any_length,
-        };
+        const DECODE: &'static DecKind = &text::<0, AtMost<N>>();
     }
 
     impl<'de, T: Decode<'de>, A: Allocator + Default, const N: usize> LimitedDecode<'de>
         for Limited<Vec<T, A>, N>
     {
-        const DECODE: &'static DecKind = &DecKind::Seq {
-            ops: &sequence_bounded::<true, 0, AtMost<N>>(),
-            begin: new_in::<T, A>,
-            drop: drop_fn::<Vec<T, A>>(),
-            elem: T::DECODE,
-            at: at_heap_limited::<T, A, N>,
-        };
+        const DECODE: &'static DecKind = &sequence::<T, A, 0, AtMost<N>>();
     }
 
     impl<A: Allocator + Default, const N: usize> LimitedBytes for Limited<Vec<u8, A>, N> {
-        const DECODE_BYTES: &'static DecKind = &DecKind::Owned {
-            ops: &string_heap::<false, AtMost<N>>(),
-            begin: new_in::<u8, A>,
-            drop: drop_fn::<Vec<u8, A>>(),
-            append: append_bytes_limited::<A, N>,
-            finish: any_length,
-        };
+        const DECODE_BYTES: &'static DecKind = &bytes::<A, 0, AtMost<N>>();
     }
 
     impl<'de, K, V, const N: usize> LimitedDecode<'de> for Limited<BTreeMap<K, V>, N>
@@ -308,13 +270,7 @@ mod allocated {
         K: Decode<'de> + Encode + Ord,
         V: Decode<'de>,
     {
-        const DECODE: &'static DecKind = &DecKind::Map {
-            ops: &map_bounded::<true, 0, AtMost<N>>(),
-            key: <K as Decode<'de>>::DECODE,
-            drop: drop_fn::<BTreeMap<K, V>>(),
-            value: V::DECODE,
-            glue: &glue::<K, V>(at_heap_limited::<(K, V), Global, N>),
-        };
+        const DECODE: &'static DecKind = &map::<K, V, 0, AtMost<N>>();
     }
 
     impl<const N: usize> MaxEncodedLen for Limited<String, N> {

@@ -10,13 +10,14 @@ mod write;
 pub use read::{Items, Reader, Variant};
 pub use write::Writer;
 
-use crate::engine::Input;
 use crate::error::Error;
 use crate::schema::{Decode, Encode};
 
 /// # Errors
 /// As [`crate::from_slice`].
 pub fn from_slice<'de, T: Decode<'de>>(input: &'de [u8]) -> Result<T, Error> {
+    use crate::engine::Input;
+
     let mut reader = Reader::new(Input::new(input));
     T::direct_read(&mut reader)
         .and_then(|value| reader.whole().map(|()| value))

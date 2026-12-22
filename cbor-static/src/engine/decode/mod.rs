@@ -33,7 +33,6 @@ mod tagged;
 mod untagged;
 
 use core::mem::MaybeUninit;
-use core::ptr;
 
 pub use any_tag::AnyTagDecoding;
 pub use array::ARRAY;
@@ -51,14 +50,8 @@ pub use described::SELF_DESCRIBED;
 pub use elements::ELEMENTS;
 pub use enums::EXTERNAL;
 #[cfg(feature = "alloc")]
-pub use heap::{
-    BOXED, BYTES as BYTES_HEAP, SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP, string as string_heap,
-};
+pub use heap::{BOXED, SPLICED as SPLICED_HEAP, string as string_heap};
 pub use index::{INDEX, INDEX_POSITIONAL};
-#[cfg(feature = "alloc")]
-pub use linear_map::BTREE_MAP;
-#[cfg(feature = "heapless")]
-pub use linear_map::LINEAR_MAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use linear_map::ops as map_bounded;
 pub use map::{
@@ -71,10 +64,6 @@ pub use option::OPTION;
 pub use owned::ops as string_bounded;
 pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_OWNED};
 pub use raw::{RAW, StoreFn};
-#[cfg(feature = "heapless")]
-pub use seq::SEQ;
-#[cfg(feature = "alloc")]
-pub use seq::SEQ_HEAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use seq::ops as sequence_bounded;
 pub use sequence::{SEQUENCE, SEQUENCE_HEADED, SEQUENCE_HEADED_NARROW};
@@ -88,11 +77,11 @@ pub(super) use untagged::{starts_narrow, starts_wide};
 use super::input::{Carry, Input};
 use super::skip::Skip;
 use super::text::KeyMatch;
-use super::{Fed, STRICT, StrictOps, frame_mut, push, top_field};
+use super::{Fed, StrictOps};
 use crate::error::{Error, ErrorKind};
 use crate::schema::{DecKind, Layout};
 use crate::stack::{Depth, Frame, Frames, Phase};
-use crate::wire::{Header, Major, length};
+use crate::wire::Header;
 pub(crate) use entries::entries;
 use entries::{Entry, next_entry, unnamed};
 pub(crate) use map::{item_index, variant_at};
@@ -202,6 +191,8 @@ impl State {
 
     #[inline(never)]
     pub(crate) const fn strict(kind: &'static DecKind, dst: *mut u8) -> Self {
+        use super::STRICT;
+
         Self::under(kind, dst, Some(&STRICT))
     }
 
@@ -227,6 +218,8 @@ impl State {
 
 #[inline(never)]
 pub fn feed(state: &mut State, frames: &mut Frames, chunk: &[u8]) -> Result<Fed, Error> {
+    use super::top_field;
+
     if let Status::Failed(error) = state.status {
         return Err(error);
     }
@@ -254,7 +247,7 @@ pub fn take(state: &mut State) -> Result<*mut u8, Error> {
     }
 }
 
-pub fn abandon(state: &mut State, frames: &mut Frames) {
+pub fn abandon(state: &mut State, frames: &Frames) {
     match state.status {
         Status::Done => {
             if let Some(drop) = state.root.kind.drop_fn() {
@@ -274,7 +267,7 @@ fn run(state: &mut State, frames: &mut Frames, input: &mut Input) -> Result<Fed,
             Status::Done => return Ok(Fed::Done(input.at)),
             Status::Taken | Status::Failed(_) => return Err(ErrorKind::Unsupported),
         }
-        if let Flow::NeedInput = (state.step)(state, frames, input)? {
+        if matches!((state.step)(state, frames, input)?, Flow::NeedInput) {
             return Ok(Fed::NeedInput);
         }
     }
@@ -283,6 +276,7 @@ fn run(state: &mut State, frames: &mut Frames, input: &mut Input) -> Result<Fed,
 /// Decodes the next item into the current target.
 fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use crate::schema::Payload;
+    use crate::wire::{Major, length};
 
     if let Ok(DecOps {
         value: Begin::Peek(peek),
@@ -367,6 +361,9 @@ fn expect(state: &mut State, kind: &'static DecKind, dst: *mut u8) -> Flow {
 
 /// Pushes a frame for the current target's container and continues with its entries.
 fn open(state: &mut State, frames: &mut Frames, phase: Phase, remaining: u64) -> Stepped {
+    use super::push;
+    use core::ptr;
+
     let Target { kind, dst } = state.target;
     push(
         frames,
@@ -413,7 +410,7 @@ fn complete(state: &mut State, frames: &mut Frames) -> Result<(), ErrorKind> {
 }
 
 #[inline(never)]
-fn drop_initialized(state: &mut State, frames: &mut Frames) {
+fn drop_initialized(state: &mut State, frames: &Frames) {
     frames
         .iter()
         .take(usize::from(state.depth))
@@ -428,6 +425,8 @@ fn drop_initialized(state: &mut State, frames: &mut Frames) {
 }
 
 fn top(depth: Depth, frames: &mut Frames) -> Result<&mut Frame, ErrorKind> {
+    use super::frame_mut;
+
     frame_mut(frames, depth.checked_sub(1).ok_or(ErrorKind::Unsupported)?)
 }
 

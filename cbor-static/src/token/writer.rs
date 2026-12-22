@@ -1,9 +1,9 @@
 use super::Token;
-use super::window::{WHOLE_ITEM, Window};
+use super::window::Window;
 use crate::engine::{Encoder, Progress};
 use crate::error::{Error, ErrorKind};
 use crate::schema::Encode;
-use crate::wire::{FALSE, Head, Major, NULL, TRUE, UNDEFINED, float};
+use crate::wire::Head;
 
 /// Writes tokens in preferred serialization (RFC 8949 §4.1), with definite lengths only.
 ///
@@ -87,7 +87,7 @@ impl<'a> TokenWriter<'a> {
         self.out
             .get_mut(self.at..)
             .and_then(|rest| rest.get_mut(..len))
-            .ok_or(Error::new(ErrorKind::BufferTooSmall, 0, self.at))?
+            .ok_or_else(|| Error::new(ErrorKind::BufferTooSmall, 0, self.at))?
             .iter_mut()
             .zip(head.as_bytes().iter().chain(payload))
             .for_each(|(slot, byte)| *slot = *byte);
@@ -159,6 +159,8 @@ fn streamed<T: Encode>(
     out: &mut [u8],
     at: usize,
 ) -> Result<usize, Error> {
+    use super::window::WHOLE_ITEM;
+
     (window.ops.owe)(window, WHOLE_ITEM).map_err(|kind| Error::new(kind, 0, at))?;
     let mut encoder = Encoder::new(value);
     let mut scratch = [0u8; 64];
@@ -181,6 +183,8 @@ fn streamed<T: Encode>(
 }
 
 pub(super) fn encoding(token: Token<'_>) -> Result<(Head, &[u8]), ErrorKind> {
+    use crate::wire::{FALSE, Major, NULL, TRUE, UNDEFINED, float};
+
     match token {
         Token::Unsigned(n) => Ok((Head::new(Major::Uint, n), &[])),
         Token::Negative(n) => Ok((Head::new(Major::Nint, n), &[])),

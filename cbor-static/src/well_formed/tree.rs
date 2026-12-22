@@ -3,7 +3,6 @@
 
 use std::boxed::Box;
 use std::string::String;
-use std::vec;
 use std::vec::Vec;
 
 use proptest::collection::vec as many;
@@ -34,19 +33,19 @@ pub(crate) enum Tree {
         bits: u64,
     },
     Array {
-        items: Vec<Tree>,
+        items: Vec<Self>,
         indefinite: bool,
         width: u8,
     },
     Map {
-        entries: Vec<(Tree, Tree)>,
+        entries: Vec<(Self, Self)>,
         indefinite: bool,
         width: u8,
     },
     Tag {
         number: u64,
         width: u8,
-        content: Box<Tree>,
+        content: Box<Self>,
     },
 }
 
@@ -214,6 +213,8 @@ fn close(out: &mut Vec<u8>, indefinite: bool) {
 }
 
 pub(crate) fn encoded(tree: &Tree) -> Vec<u8> {
+    use std::vec;
+
     let mut out = vec![];
     encode(tree, &mut out);
     out

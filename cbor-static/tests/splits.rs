@@ -9,7 +9,7 @@ mod common;
 use core::fmt::Debug;
 use core::mem::MaybeUninit;
 
-use cbor_static::{Decode, Decoder, ErrorKind, Fed};
+use cbor_static::{Decode, Decoder, ErrorKind};
 use proptest::prelude::*;
 
 type Outcome<T> = Result<T, (ErrorKind, u16)>;
@@ -84,6 +84,8 @@ fn fed_by<'a, T: for<'de> Decode<'de> + Default, E>(
     pieces: impl IntoIterator<Item = &'a [u8]>,
     refusal: impl Fn(ErrorKind, u16, u32) -> E,
 ) -> Result<T, E> {
+    use cbor_static::Fed;
+
     let mut slot = MaybeUninit::uninit();
     let mut decoder = Decoder::<T>::new(&mut slot);
     let mut used = 0;

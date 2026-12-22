@@ -2,8 +2,8 @@
 
 mod common;
 
-use cbor_static::{Cbor, Chunks, ErrorKind, Tagged};
-use common::{chunked_decode, chunked_encode, decode, decode_strict, encode};
+use cbor_static::{Cbor, Chunks, ErrorKind};
+use common::{chunked_decode, decode, encode};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 struct Note<'a> {
@@ -40,6 +40,8 @@ fn definite_and_chunked_strings_decode_to_their_chunks() {
 
 #[test]
 fn chunks_encode_as_one_definite_string_at_every_output_size() {
+    use common::chunked_encode;
+
     for bytes in NOTES {
         let note = decode::<Note>(bytes).expect("decodes");
         assert_eq!(encode(&note), NOTES[0], "{bytes:x?}");
@@ -116,6 +118,8 @@ fn a_borrowed_string_rejects_an_indefinite_one() {
 
 #[test]
 fn other_fields_reject_an_indefinite_string_by_its_type() {
+    use cbor_static::Tagged;
+
     for bytes in [b"\x7f\x61a\xff".as_slice(), b"\x5f\x41a\xff"] {
         assert_eq!(
             decode::<u32>(bytes),
@@ -142,6 +146,8 @@ fn other_fields_reject_an_indefinite_string_by_its_type() {
 
 #[test]
 fn strict_takes_only_definite_chunks() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<Note>(b"\xa2\x64data\x42\x01\x02\x64text\x63abc"),
         decode::<Note>(NOTES[0])

@@ -2,10 +2,8 @@
 //! the generator broke the tag.
 
 use cbor_static::ErrorKind;
-use cbor_static_conformance::cose::Message;
 
-use crate::common::vectors::{COSE_WG, Failure, vector};
-use crate::decoded::{kind, message, reencoded};
+use crate::common::vectors::{Failure, vector};
 
 /// The examples whose tag the generator changed, and how the typed layer rejects each: an
 /// unassigned tag, or a Mac-shaped array under `COSE_Mac0`'s tag.
@@ -21,6 +19,9 @@ const CHANGED_TAG: [(&str, ErrorKind); 6] = [
 /// The example re-encodes byte for byte as the message type its input names, untagged only where
 /// the generator removed the tag; or, where it changed the tag, is rejected.
 fn reencodes_or_is_rejected(name: &str) {
+    use crate::decoded::{kind, message, reencoded};
+    use cbor_static_conformance::cose::Message;
+
     let vector = vector(name);
     let ops = vector.expect.ops();
     if let Some(&(_, error)) = CHANGED_TAG.iter().find(|&&(changed, _)| changed == name) {
@@ -55,7 +56,7 @@ include!(concat!(env!("COSE_WG_VECTORS"), "/cases.rs"));
 
 #[test]
 fn the_examples_split_into_passes_failures_and_broken_tags() {
-    use crate::common::vectors::Expect;
+    use crate::common::vectors::{COSE_WG, Expect};
 
     let failing = COSE_WG
         .iter()

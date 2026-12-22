@@ -2,11 +2,11 @@
 //! decoder cannot read back, each from an input the daily fuzz run found.
 
 use cbor_static::ErrorKind;
-use cbor_static_conformance::cose::GenericHeaders;
-
-use crate::common::encode_indefinite;
 
 fn reformed(input: &[u8]) -> Result<Vec<u8>, ErrorKind> {
+    use crate::common::encode_indefinite;
+    use cbor_static_conformance::cose::GenericHeaders;
+
     encode_indefinite(&cbor_static::from_slice::<GenericHeaders>(input).expect("decodes"))
         .map_err(|error| error.kind)
 }

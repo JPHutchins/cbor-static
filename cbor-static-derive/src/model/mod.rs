@@ -11,6 +11,7 @@ use syn::{
     Path, Type,
 };
 
+pub use attrs::ungrouped;
 use attrs::{Positional, StructAttrs};
 use enums::enumeration;
 use fields::{bare, fields_of, holds, lone, positional};

@@ -6,7 +6,7 @@
 
 use core::marker::PhantomData;
 
-use super::{ArrayRef, MapRef, RawCbor, after_head};
+use super::{ArrayRef, MapRef, RawCbor};
 use crate::engine::{DECODE_RAW as RAW, Item, Pending, StrictOps};
 use crate::error::ErrorKind;
 use crate::lead::Lead;
@@ -69,6 +69,8 @@ fn entries(
     major: Major,
     mut entry: impl FnMut(&[u8]) -> Result<usize, ErrorKind>,
 ) -> Result<usize, ErrorKind> {
+    use super::after_head;
+
     if item.header.major != major {
         return Err(ErrorKind::TypeMismatch);
     }

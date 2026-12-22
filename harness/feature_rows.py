@@ -200,8 +200,8 @@ FEATURES: Final = (
 		"strings",
 		(
 			f"{ENCODE}::limited::LIMITED",
-			"cbor_static::engine::limited::dec_limited::<4, true>",
-			"cbor_static::engine::limited::dec_limited::<4, false>",
+			f"{BOUND}::dec_within::<true, 0, {BOUND}::AtMost<4>>",
+			f"{BOUND}::dec_within::<false, 0, {BOUND}::AtMost<4>>",
 		),
 	),
 	Feature(
@@ -211,8 +211,8 @@ FEATURES: Final = (
 		(
 			f"{ENCODE}::limited::ADMITTED",
 			f"{LEAST}::at_least::<",
-			f"{LEAST}::dec_at_least::<2, true>",
-			f"{LEAST}::dec_at_least::<1, false>",
+			f"{BOUND}::dec_within::<true, 2, {BOUND}::Unbounded>",
+			f"{BOUND}::dec_within::<false, 1, {BOUND}::Unbounded>",
 		),
 	),
 	Feature(
@@ -382,14 +382,17 @@ FEATURES: Final = (
 		"heapless `String`",
 		"heapless_string",
 		"struct",
-		(f"{DECODE}::owned::TEXT", f"{STRINGS}::bounded::enc_string::<8, u8>"),
+		(f"{DECODE}::owned::value::<true, {BOUND}::Unbounded>", f"{STRINGS}::bounded::enc_string::<8, u8>"),
 		cargo_features=(HEAPLESS,),
 	),
 	Feature(
 		"heapless `Vec<u8>` under `#[cbor(bytes)]`",
 		"heapless_bytes",
 		"struct",
-		(f"{DECODE}::owned::BYTES", f"{STRINGS}::bounded::append_vec::<8, u8>"),
+		(
+			f"{DECODE}::owned::value::<false, {BOUND}::Unbounded>",
+			f"{STRINGS}::bounded::append_vec::<8, u8, {BOUND}::Unbounded>",
+		),
 		cargo_features=(HEAPLESS,),
 	),
 	Feature(
@@ -515,14 +518,17 @@ FEATURES: Final = (
 		"heapless `Vec`",
 		"heapless_vec",
 		"struct",
-		(f"{DECODE}::seq::SEQ", f"{ENCODE}::seq::SEQ"),
+		(f"{DECODE}::seq::entry_within::<false, 0, {BOUND}::Unbounded>", f"{ENCODE}::seq::SEQ"),
 		cargo_features=(HEAPLESS,),
 	),
 	Feature(
 		"heapless `LinearMap`",
 		"heapless_map",
 		"struct",
-		(f"{DECODE}::linear_map::LINEAR_MAP", f"{ENCODE}::linear_map::LINEAR_MAP"),
+		(
+			f"{DECODE}::linear_map::entry_within::<false, 0, {BOUND}::Unbounded>",
+			f"{ENCODE}::linear_map::LINEAR_MAP",
+		),
 		cargo_features=(HEAPLESS,),
 	),
 	Feature(
@@ -541,14 +547,21 @@ FEATURES: Final = (
 		"alloc `Vec`",
 		"alloc_vec",
 		"struct",
-		(f"{DECODE}::seq::SEQ_HEAP", f"{ENCODE}::seq::SEQ", f"{HEAP}::at::<u32, {GLOBAL}>"),
+		(
+			f"{DECODE}::seq::entry_within::<true, 0, {BOUND}::Unbounded>",
+			f"{ENCODE}::seq::SEQ",
+			f"{HEAP}::at::<u32, {GLOBAL}, {BOUND}::Unbounded>",
+		),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
 		"alloc `String`",
 		"alloc_string",
 		"struct",
-		(f"{DECODE}::heap::TEXT", f"{STRINGS}::enc_text::<alloc::string::String>"),
+		(
+			f"{DECODE}::heap::held::<true, {BOUND}::Unbounded>",
+			f"{STRINGS}::enc_text::<alloc::string::String>",
+		),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
@@ -556,9 +569,8 @@ FEATURES: Final = (
 		"alloc_bytes",
 		"struct",
 		(
-			f"{DECODE}::heap::BYTES",
+			f"{DECODE}::heap::held::<false, {BOUND}::Unbounded>",
 			f"{STRINGS}::enc_view::<alloc::vec::Vec<u8>>",
-			f"{HEAP}::append_bytes::<{GLOBAL}>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -579,7 +591,7 @@ FEATURES: Final = (
 		(
 			f"{ENCODE}::limited::LIMITED",
 			f"{DECODE}::heap::held::<true, {BOUND}::AtMost<8>>",
-			f"{HEAP}::append_text_limited::<8>",
+			f"{HEAP}::append_text::<{BOUND}::AtMost<8>>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -590,8 +602,8 @@ FEATURES: Final = (
 		(
 			f"{DECODE}::seq::entry_within::<true, 0, {BOUND}::AtMost<4>>",
 			f"{DECODE}::heap::held::<false, {BOUND}::AtMost<4>>",
-			f"{HEAP}::at_limited::<u32, {GLOBAL}, 4>",
-			f"{HEAP}::append_bytes_limited::<{GLOBAL}, 4>",
+			f"{HEAP}::at::<u32, {GLOBAL}, {BOUND}::AtMost<4>>",
+			f"{HEAP}::append_bytes::<{GLOBAL}, {BOUND}::AtMost<4>>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -626,7 +638,7 @@ FEATURES: Final = (
 		"btree_map",
 		"struct",
 		(
-			f"{DECODE}::linear_map::BTREE_MAP",
+			f"{DECODE}::linear_map::entry_within::<true, 0, {BOUND}::Unbounded>",
 			f"{ENCODE}::btree::BTREE_MAP",
 			*(f"{HEAP}::{name}::<u8, u32>" for name in ("settle", "after", "entry", "len_of", "assemble")),
 		),
@@ -636,7 +648,7 @@ FEATURES: Final = (
 		"alloc `BTreeMap`, decode-only",
 		"btree_map_decode",
 		"struct_decode",
-		(f"{DECODE}::linear_map::BTREE_MAP",),
+		(f"{DECODE}::linear_map::entry_within::<true, 0, {BOUND}::Unbounded>",),
 		DECODE_ONLY,
 		(ALLOC,),
 	),
@@ -646,7 +658,7 @@ FEATURES: Final = (
 		"struct",
 		(
 			f"{DECODE}::linear_map::entry_within::<true, 0, {BOUND}::AtMost<4>>",
-			f"{HEAP}::at_limited::<(u8, u32), {GLOBAL}, 4>",
+			f"{HEAP}::at::<(u8, u32), {GLOBAL}, {BOUND}::AtMost<4>>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -696,7 +708,7 @@ FEATURES: Final = (
 		"heapless `LinearMap`, decode-only",
 		"heapless_map_decode",
 		"struct_decode",
-		(f"{DECODE}::linear_map::LINEAR_MAP",),
+		(f"{DECODE}::linear_map::entry_within::<false, 0, {BOUND}::Unbounded>",),
 		DECODE_ONLY,
 		(HEAPLESS,),
 	),

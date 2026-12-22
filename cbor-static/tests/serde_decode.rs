@@ -390,7 +390,7 @@ fn trailing_and_partial_input() {
 }
 
 #[derive(Deserialize, Debug, PartialEq)]
-struct Nest(Vec<Nest>);
+struct Nest(Vec<Self>);
 
 /// `depth` arrays, each holding the next, the innermost empty.
 fn nested(depth: usize) -> Vec<u8> {

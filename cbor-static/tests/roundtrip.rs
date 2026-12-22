@@ -3,7 +3,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, Tagged};
-use common::{chunked_decode, chunked_encode, decode, encode};
+use common::{chunked_decode, decode, encode};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 enum Glue {
@@ -126,6 +126,8 @@ fn borrowed_nested_struct_round_trips() {
 
 #[test]
 fn chunked_encoding_matches_one_shot_for_every_chunk_size() {
+    use common::chunked_encode;
+
     let value = Outer {
         kind: Glue::B(70_000),
         inner: Inner {

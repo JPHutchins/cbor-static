@@ -1,15 +1,11 @@
 //! Structs as positional arrays (`#[cbor(array)]`) and tuples: element `i` is field `i`, and
 //! fields after the last element take their defaults.
 
-use super::{
-    After, Begin, DecOps, Flow, State, Step, Stepped, at, desc, end, entries, expect, open, top,
-};
-use crate::engine::bit;
+use super::{After, Begin, DecOps, State, Step, Stepped, expect, top};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::schema::DecKind;
-use crate::stack::{Frame, Frames, Phase};
-use crate::wire::{Header, Major};
+use crate::stack::{Frame, Frames};
+use crate::wire::Header;
 
 pub static ARRAY: DecOps = ops::<false>();
 
@@ -37,7 +33,9 @@ fn value<const OMITS: bool>(
     _: &mut Input,
     header: Header,
 ) -> Stepped {
-    use crate::wire::UNTIL_BREAK;
+    use super::{entries, open};
+    use crate::stack::Phase;
+    use crate::wire::{Major, UNTIL_BREAK};
 
     match header.major {
         Major::Array => match entries(header)? {
@@ -53,6 +51,9 @@ pub(super) fn entry<const OMITS: bool>(
     frames: &mut Frames,
     input: &mut Input,
 ) -> Stepped {
+    use super::{Flow, at, desc, end};
+    use crate::schema::DecKind;
+
     match element(state, frames, input)? {
         Element::Wait => return Ok(Flow::NeedInput),
         Element::End => return end(state, frames),
@@ -83,6 +84,8 @@ pub(super) fn entry<const OMITS: bool>(
 
 #[expect(clippy::unnecessary_wraps, reason = "DecOps::child_done can fail")]
 fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
+    use crate::engine::bit;
+
     frame.seen |= bit(frame.field);
     frame.field += 1;
     Ok(After::Entry)

@@ -4,7 +4,7 @@
 
 mod common;
 
-use cbor_static::{Cbor, ErrorKind, MaxEncodedLen};
+use cbor_static::{Cbor, ErrorKind};
 use common::{decode, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -187,6 +187,8 @@ fn a_flattened_struct_keeps_its_nested_fields() {
 
 #[test]
 fn a_spliced_bound_counts_the_spliced_elements_under_one_head() {
+    use cbor_static::MaxEncodedLen;
+
     assert_eq!(
         <Spliced as MaxEncodedLen>::MAX_ENCODED_LEN,
         1 + 2 + 3 + 2 + 2

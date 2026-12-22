@@ -108,24 +108,17 @@ pub unsafe fn empty<T: Default>(dst: *mut u8) {
     unsafe { dst.cast::<T>().write(T::default()) };
 }
 
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-#[expect(clippy::unnecessary_wraps, reason = "a FinishFn can fail")]
-pub const fn any_length(
-    _: *mut u8,
-    _: usize,
-    _: Option<&'static StrictOps>,
-) -> Result<(), ErrorKind> {
-    Ok(())
-}
-
 #[cfg(feature = "heapless")]
 mod bounded {
     use heapless::{LenType, String, Vec};
 
-    use super::{Major, Pending, write};
+    use super::Pending;
+    use crate::engine::limited::{Bound, within};
     use crate::error::ErrorKind;
 
     pub unsafe fn enc_string<const N: usize, L: LenType>(src: *const u8, out: &mut Pending) {
+        use super::{Major, write};
+
         write(
             out,
             Major::Text,
@@ -133,46 +126,53 @@ mod bounded {
         );
     }
 
-    /// Copies the next segment of text, which may end inside a character until the copy form
-    /// finishes: nothing reads the `String` before then.
-    pub unsafe fn append_string<const N: usize, L: LenType>(
+    /// Copies the next segment of a text of at most `MAX` bytes, which may end inside a character
+    /// until the copy form finishes: nothing reads the `String` before then.
+    pub unsafe fn append_string<const N: usize, L: LenType, MAX: Bound>(
         dst: *mut u8,
         at: usize,
         segment: &[u8],
     ) -> Result<(), ErrorKind> {
-        room::<N>(at)?;
-        unsafe { (*dst.cast::<String<N, L>>()).as_mut_vec() }
-            .extend_from_slice(segment)
-            .map_err(|_| ErrorKind::OutOfRange)
+        within::<MAX>(at, segment)?;
+        extend(
+            unsafe { (*dst.cast::<String<N, L>>()).as_mut_vec() },
+            at,
+            segment,
+        )
     }
 
-    pub unsafe fn append_vec<const N: usize, L: LenType>(
+    /// Copies the next segment of a byte string of at most `MAX` bytes.
+    pub unsafe fn append_vec<const N: usize, L: LenType, MAX: Bound>(
         dst: *mut u8,
         at: usize,
         segment: &[u8],
     ) -> Result<(), ErrorKind> {
-        room::<N>(at)?;
-        unsafe { &mut *dst.cast::<Vec<u8, N, L>>() }
-            .extend_from_slice(segment)
-            .map_err(|_| ErrorKind::OutOfRange)
+        within::<MAX>(at, segment)?;
+        extend(unsafe { &mut *dst.cast::<Vec<u8, N, L>>() }, at, segment)
     }
 
-    const fn room<const N: usize>(at: usize) -> Result<(), ErrorKind> {
-        if at <= N {
-            Ok(())
-        } else {
-            Err(ErrorKind::OutOfRange)
+    fn extend<const N: usize, L: LenType>(
+        vec: &mut Vec<u8, N, L>,
+        at: usize,
+        segment: &[u8],
+    ) -> Result<(), ErrorKind> {
+        if at > N {
+            return Err(ErrorKind::OutOfRange);
         }
+        vec.extend_from_slice(segment)
+            .map_err(|_| ErrorKind::OutOfRange)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{exactly, one_char, within};
+    use super::within;
     use crate::error::ErrorKind;
 
     #[test]
     fn within_copies_at_its_offset_only_what_fits() {
+        use super::exactly;
+
         let mut buffer = [0u8; 4];
         let dst = buffer.as_mut_ptr();
         assert_eq!(unsafe { within::<4>(dst, 0, b"ab") }, Ok(()));
@@ -192,6 +192,8 @@ mod tests {
 
     #[test]
     fn one_char_takes_exactly_one_character() {
+        use super::one_char;
+
         for (utf8, expected) in [
             ("é".as_bytes(), Ok('é')),
             (b"", Err(ErrorKind::TypeMismatch)),

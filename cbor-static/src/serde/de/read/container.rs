@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 //! The reads of arrays, maps and variants.
 
-use super::token::{STRINGS_AND_ARRAYS, STRINGS_AND_MAPS};
-use super::{Entries, Keys, Remaining};
+use super::token::STRINGS_AND_ARRAYS;
+use super::{Keys, Remaining};
 use crate::ErrorKind;
 use crate::serde::{Deserializer, Error};
 use crate::token::Token;
@@ -32,6 +32,8 @@ impl<'de> Deserializer<'de> {
     /// first head.
     #[inline(never)]
     pub(in crate::serde::de) fn next_key(&mut self, keys: &mut Keys<'de>) -> Result<bool, Error> {
+        use super::Entries;
+
         if !self.more(&mut keys.remaining)? {
             return Ok(false);
         }
@@ -40,7 +42,7 @@ impl<'de> Deserializer<'de> {
             let key = (strict.order)(keys.previous, self.tokens.rest());
             self.unordered = self
                 .unordered
-                .or((!key.rises).then_some(at + key.encoding.len()));
+                .or_else(|| (!key.rises).then_some(at + key.encoding.len()));
             keys.previous = key.encoding;
         }
         match (keys.entries, self.tokens.initial().map(Major::of)) {
@@ -88,6 +90,8 @@ impl<'de> Deserializer<'de> {
     /// The head of an array, entered one level deeper.
     #[inline(never)]
     pub(in crate::serde::de) fn open_array(&mut self) -> Result<Remaining, Error> {
+        use super::token::STRINGS_AND_MAPS;
+
         match self.token_not(STRINGS_AND_MAPS)? {
             (Token::Array(len), at) => self.enter(at, len),
             (_, at) => Err(self.refused(at)),
@@ -118,7 +122,7 @@ impl<'de> Deserializer<'de> {
         self.depth = self
             .depth
             .checked_sub(1)
-            .ok_or(Error::new(ErrorKind::LimitExceeded, at))?;
+            .ok_or_else(|| Error::new(ErrorKind::LimitExceeded, at))?;
         Ok(len.map_or(Remaining::UntilBreak, Remaining::Count))
     }
 

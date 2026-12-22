@@ -4,11 +4,11 @@
 
 mod common;
 
-use core::mem::MaybeUninit;
-
-use cbor_static::{ErrorKind, MapRef, RawCbor};
+use cbor_static::{ErrorKind, RawCbor};
 
 fn strict<'de, T: cbor_static::Decode<'de>>(bytes: &'de [u8]) -> Result<(), ErrorKind> {
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::<T>::uninit();
     cbor_static::decode_strict_into(bytes, &mut slot)
         .map(|_| ())
@@ -76,6 +76,8 @@ fn a_raw_item_nests_to_any_depth_under_strict_and_its_deepest_keys_still_rise() 
 
 #[test]
 fn a_map_ref_needs_rising_keys_under_strict() {
+    use cbor_static::MapRef;
+
     assert_eq!(
         strict::<MapRef<&str, u8>>(b"\xa2\x61a\x01\x61b\x02"),
         Ok(())
@@ -88,16 +90,16 @@ fn a_map_ref_needs_rising_keys_under_strict() {
 
 #[cfg(feature = "heapless")]
 mod linear_map {
-    use cbor_static::{Decoder, ErrorKind};
-    use heapless::{LinearMap, String};
-
-    use super::strict;
+    use cbor_static::ErrorKind;
+    use heapless::LinearMap;
 
     /// Whether `bytes` decode strictly as `T` in input chunks of every size.
     fn strict_in_any_chunks<T>(bytes: &[u8]) -> Result<(), ErrorKind>
     where
         T: for<'de> cbor_static::Decode<'de>,
     {
+        use cbor_static::Decoder;
+
         (1..=bytes.len()).try_for_each(|chunk| {
             let mut slot = core::mem::MaybeUninit::<T>::uninit();
             let mut decoder = Decoder::new_strict(&mut slot);
@@ -111,6 +113,8 @@ mod linear_map {
 
     #[test]
     fn its_keys_rise_by_their_encoding_in_any_chunks() {
+        use heapless::String;
+
         type Ints = LinearMap<i32, bool, 4>;
         type Texts = LinearMap<String<4>, u8, 4>;
         for (bytes, expected) in [
@@ -132,6 +136,8 @@ mod linear_map {
 
     #[test]
     fn a_key_with_nesting_is_compared_on_the_map_own_spare_frames() {
+        use super::strict;
+
         type Pairs = LinearMap<(u8, u8), u8, 4>;
         assert_eq!(
             strict::<Pairs>(b"\xa2\x82\x01\x02\x00\x82\x01\x03\x00"),

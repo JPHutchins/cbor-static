@@ -3,16 +3,19 @@
 //! example and item.
 
 use crate::common::differential::typed::round_trip;
-use crate::common::reencode;
-use crate::examples::{Section, claims_payload, message, reencoded};
+use crate::examples::Section;
 
 fn example_round_trips(section: Section, input: &[u8]) {
+    use crate::examples::reencoded;
+
     round_trip(&reencoded(section, input).expect("re-encodes"), |bytes| {
         reencoded(section, bytes)
     });
 }
 
 fn claims_round_trip(section: Section, input: &[u8]) {
+    use crate::common::reencode;
+    use crate::examples::{claims_payload, message};
     use cbor_static_conformance::cwt::Claims;
 
     if let Some(payload) = message(section, input).as_ref().and_then(claims_payload) {

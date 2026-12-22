@@ -6,9 +6,8 @@ mod common;
 use core::mem::MaybeUninit;
 
 use cbor_static::{
-    Cbor, ErrorKind, MaxEncodedLen, Nullable, RawCbor, Wrapped, decode_sequence_into,
-    decode_sequence_strict_into, from_sequence, from_sequence_partial,
-    from_sequence_partial_strict, to_sequence,
+    Cbor, ErrorKind, Nullable, RawCbor, Wrapped, decode_sequence_strict_into, from_sequence,
+    from_sequence_partial,
 };
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -111,6 +110,8 @@ const INFO: Info = Info {
 
 /// `value`'s items, which a vector holds in exactly their length.
 fn written<T: cbor_static::SequenceEncode>(value: &T) -> Vec<u8> {
+    use cbor_static::to_sequence;
+
     let mut out = [0u8; 64];
     let len = to_sequence(value, &mut out).expect("encodes");
     #[cfg(feature = "alloc")]
@@ -446,6 +447,8 @@ fn a_partial_sequence_leaves_the_items_after_its_last_field() {
 
 #[test]
 fn a_strict_partial_sequence_checks_each_item() {
+    use cbor_static::from_sequence_partial_strict;
+
     assert_eq!(
         from_sequence_partial_strict::<Info>(b"\x0a\x40\x19\x00\x20")
             .map_err(|e| (e.kind, e.offset)),
@@ -464,6 +467,8 @@ fn a_strict_sequence_takes_deterministic_items() {
 
 #[test]
 fn a_sequence_decodes_into_a_slot() {
+    use cbor_static::decode_sequence_into;
+
     let mut slot = MaybeUninit::uninit();
     assert_eq!(
         decode_sequence_into::<Info>(b"\x0a\x40\x18\x20", &mut slot).copied(),
@@ -510,5 +515,7 @@ fn a_wrapped_sequence_ends_its_trailing_options_at_its_byte_string() {
 
 #[test]
 fn a_sequence_bound_has_no_head() {
+    use cbor_static::MaxEncodedLen;
+
     assert_eq!(<Bounded as MaxEncodedLen>::MAX_ENCODED_LEN, 2 + 3);
 }

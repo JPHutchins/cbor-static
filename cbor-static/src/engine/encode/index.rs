@@ -4,11 +4,10 @@
 
 use super::array::{Head, ops};
 use super::enums::{named, next};
-use super::{Child, EncOps, Opened, State, desc, opened};
-use crate::engine::{frame_mut, push};
+use super::{Child, EncOps, Opened, State};
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Depth, Frames, Phase};
+use crate::stack::{Depth, Frames};
 use crate::wire::Major;
 
 pub static INDEX: EncOps = EncOps { open, next };
@@ -29,6 +28,10 @@ pub static INDEXED: EncOps = ops::<IndexHead, false>();
 pub static INDEXED_COUNTED: EncOps = ops::<IndexHead, true>();
 
 fn positional(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
+    use super::opened;
+    use crate::engine::push;
+    use crate::stack::Phase;
+
     let EncKind::Enum { layout, index, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -59,6 +62,9 @@ impl Head for IndexHead {
 }
 
 fn discriminant(frames: &mut Frames, depth: Depth) -> Result<&'static [u8], ErrorKind> {
+    use super::desc;
+    use crate::engine::frame_mut;
+
     let frame = frame_mut(frames, depth.checked_sub(1).ok_or(ErrorKind::Unsupported)?)?;
     let EncKind::Enum { layout, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);

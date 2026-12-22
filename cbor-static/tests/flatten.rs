@@ -5,7 +5,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind};
-use common::{decode, decode_strict, encode, golden};
+use common::{decode, encode, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 struct Meta {
@@ -213,6 +213,8 @@ struct Sorted {
 
 #[test]
 fn a_deterministic_parent_sorts_its_childs_keys_among_its_own() {
+    use common::decode_strict;
+
     let sorted = Sorted {
         d: 4,
         inner: Inner { c: 3, a: 1 },

@@ -1,11 +1,10 @@
 //! Every CDDL construct RFC 9052 and RFC 9053 use, one test each: how the COSE types express it,
 //! or, where the derive cannot yet, the nearest form and the check it needs after decoding.
 
-use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, RawEntry, TooDeep, Wrapped};
+use cbor_static::{Cbor, ErrorKind, Nullable, RawCbor, TooDeep, Wrapped};
 use cbor_static_conformance::cose::{
-    ContentType, EncContext, Encrypt, GenericHeaders, HeaderMap, Iv, Key, KeySet, Label, Mac,
-    Message, Nonce, Protected, Recipient, Recipients, SigStructure, Sign, Sign1, Signature,
-    SuppPubInfo,
+    GenericHeaders, HeaderMap, Key, KeySet, Label, Message, Protected, Recipient, Recipients,
+    SigStructure, Sign, Sign1,
 };
 
 use crate::common::{encode, reencode};
@@ -71,6 +70,8 @@ fn an_untagged_message_is_decoded_as_the_type_its_context_names() {
 /// start with different major types are an untagged enum.
 #[test]
 fn a_type_choice_by_major_type_is_an_untagged_enum() {
+    use cbor_static_conformance::cose::{ContentType, Nonce};
+
     assert_eq!(
         [b"\x20".as_slice(), b"\x61a"].map(cbor_static::from_slice::<Label>),
         [Ok(Label::int(-1)), Ok(Label::Text("a"))]
@@ -86,6 +87,8 @@ fn a_type_choice_by_major_type_is_an_untagged_enum() {
 /// written as their names.
 #[test]
 fn a_choice_of_text_values_is_an_enum_of_names() {
+    use cbor_static_conformance::cose::EncContext;
+
     let structure = SigStructure {
         context: cbor_static_conformance::cose::SigContext::Signature1,
         body_protected: cbor_static::from_slice(b"\x40").expect("decodes"),
@@ -118,6 +121,8 @@ fn an_array_of_named_entries_is_an_array_struct() {
 /// message's array: one array struct, `Headers`, which each message flattens.
 #[test]
 fn a_group_spliced_into_an_array_is_flattened() {
+    use cbor_static_conformance::cose::Signature;
+
     let signature: Signature =
         cbor_static::from_slice(b"\x83\x40\xa1\x04\x41\x31\x40").expect("decodes");
     let sign1: Sign1 =
@@ -133,6 +138,8 @@ fn a_group_spliced_into_an_array_is_flattened() {
 /// when `None`.
 #[test]
 fn an_optional_last_element_is_an_option() {
+    use cbor_static_conformance::cose::SuppPubInfo;
+
     let info: SuppPubInfo = cbor_static::from_slice(b"\x82\x18\x80\x40").expect("decodes");
     assert_eq!(info.other, None);
     assert_eq!(encode(&info).expect("encodes"), b"\x82\x18\x80\x40");
@@ -293,6 +300,8 @@ fn an_empty_signature_array_is_out_of_range() {
 /// `[+ COSE_recipient]` in `COSE_Encrypt`.
 #[test]
 fn an_empty_recipient_array_is_out_of_range() {
+    use cbor_static_conformance::cose::Encrypt;
+
     assert_eq!(
         cbor_static::from_slice::<Encrypt>(b"\x84\x40\xa0\xf6\x80").map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)
@@ -302,6 +311,8 @@ fn an_empty_recipient_array_is_out_of_range() {
 /// `[+ COSE_recipient]` in `COSE_Mac`.
 #[test]
 fn an_empty_mac_recipient_array_is_out_of_range() {
+    use cbor_static_conformance::cose::Mac;
+
     assert_eq!(
         cbor_static::from_slice::<Mac>(b"\x85\x40\xa0\xf6\x40\x80").map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)
@@ -370,6 +381,8 @@ fn encoding_an_empty_signature_array_is_out_of_range() {
 /// keys, and the wildcard is `other`; or the whole map is an order-keeping map of raw values.
 #[test]
 fn a_map_with_known_and_wildcard_entries_is_fields_and_other() {
+    use cbor_static::RawEntry;
+
     let written = b"\xa2\x01\x26\x20\x01";
     let typed: GenericHeaders = cbor_static::from_slice(written).expect("decodes");
     assert_eq!(typed.alg, Some(Label::int(-7)));
@@ -418,6 +431,8 @@ fn a_group_spliced_into_a_map_is_a_flattened_struct() {
 /// enum, whose variants' keys are entries of the header map.
 #[test]
 fn a_group_choice_is_a_flattened_enum() {
+    use cbor_static_conformance::cose::Iv;
+
     assert_eq!(
         cbor_static::from_slice::<GenericHeaders>(b"\xa1\x05\x41\x00").map(|headers| headers.iv),
         Ok(Some(Iv::Full(b"\x00")))

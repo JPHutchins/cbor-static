@@ -227,11 +227,11 @@ const fn name(kind: ErrorKind) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{Error, UNPLACED, unplaced};
-    use crate::error::ErrorKind;
-
     #[test]
     fn placing_fills_only_an_unplaced_offset() {
+        use super::{Error, UNPLACED, unplaced};
+        use crate::error::ErrorKind;
+
         assert_eq!(unplaced(ErrorKind::Custom).offset, UNPLACED);
         assert_eq!(unplaced(ErrorKind::Custom).placed(5).offset, 5);
         assert_eq!(unplaced(ErrorKind::Custom).placed(5).placed(9).offset, 5);

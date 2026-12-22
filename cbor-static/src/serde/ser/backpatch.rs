@@ -106,7 +106,7 @@ impl Serializer<'_> {
                 let end = out.len();
                 let moved = out
                     .get_mut(start..self.at + grown)
-                    .ok_or(Error::new(ErrorKind::BufferTooSmall, end))?;
+                    .ok_or_else(|| Error::new(ErrorKind::BufferTooSmall, end))?;
                 if let Some(contents) = moved.len().checked_sub(grown) {
                     moved.copy_within(..contents, grown);
                 }

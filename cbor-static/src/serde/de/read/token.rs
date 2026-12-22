@@ -4,7 +4,7 @@
 use crate::ErrorKind;
 use crate::serde::{Deserializer, Error};
 use crate::token::Token;
-use crate::wire::{Major, header_len};
+use crate::wire::Major;
 
 /// The strings' majors and an array's: a map or a variant's name refuses each at its head.
 pub(super) const STRINGS_AND_ARRAYS: &[Major] = &[Major::Bytes, Major::Text, Major::Array];
@@ -29,6 +29,8 @@ impl<'de> Deserializer<'de> {
     /// is a type mismatch just past it, whatever its payload holds or its count would owe, and
     /// however much of it arrived. A head cut short is still the end of the input.
     pub(super) fn token_not(&mut self, refused: &[Major]) -> Result<(Token<'de>, usize), Error> {
+        use crate::wire::header_len;
+
         let at = self.ready()?;
         match self.tokens.initial() {
             Some(initial)

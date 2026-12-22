@@ -3,53 +3,27 @@
 //! own, and the shadow becomes the map when the map closes. The frame's `seen` counts whole
 //! entries; its phase says whether entry `seen`'s key or value comes next.
 
-use super::array::{Element, element};
-use super::seq::{commit, index, slot};
-use super::{
-    After, Begin, DecOps, Flow, State, Stepped, desc, end, entries, expect, open, top, unnamed,
-};
+use super::seq::index;
+use super::{After, DecOps, State, Stepped, desc};
 use crate::engine::input::Input;
-use crate::engine::limited::{Bound, Unbounded};
+use crate::engine::limited::Bound;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, MapGlue};
 use crate::stack::{Frame, Frames, Phase};
-use crate::wire::{Header, Major};
-
-#[cfg(feature = "heapless")]
-pub static LINEAR_MAP: DecOps = ops::<false, 0, Unbounded>();
-#[cfg(feature = "alloc")]
-pub static BTREE_MAP: DecOps = ops::<true, 0, Unbounded>();
+use crate::wire::Header;
 
 /// A map of `MIN` to `MAX` entries, whose slots are reserved as they are needed when `HEAP`.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
+    use super::{Begin, unnamed};
+
     DecOps {
-        value: Begin::Header(if MAX::MOST.is_none() {
-            value
-        } else {
-            value_within::<MAX>
-        }),
-        entry: if !HEAP && MIN == 0 && MAX::MOST.is_none() {
-            entry
-        } else {
-            entry_within::<HEAP, MIN, MAX>
-        },
+        value: Begin::Header(value::<MAX>),
+        entry: entry_within::<HEAP, MIN, MAX>,
         named: unnamed,
         child_done,
         close: close::<HEAP>,
         drop,
     }
-}
-
-fn value_within<MAX: Bound>(
-    state: &mut State,
-    frames: &mut Frames,
-    input: &mut Input,
-    header: Header,
-) -> Stepped {
-    use crate::engine::limited::fits;
-
-    fits::<MAX>(header, Major::Map)?;
-    value(state, frames, input, header)
 }
 
 fn entry_within<const HEAP: bool, const MIN: usize, MAX: Bound>(
@@ -62,7 +36,17 @@ fn entry_within<const HEAP: bool, const MIN: usize, MAX: Bound>(
     bounded::<HEAP, MIN, MAX>(state, frames, input, entry)
 }
 
-fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+fn value<MAX: Bound>(
+    state: &mut State,
+    frames: &mut Frames,
+    _: &mut Input,
+    header: Header,
+) -> Stepped {
+    use super::{entries, open};
+    use crate::engine::limited::fits;
+    use crate::wire::Major;
+
+    fits::<MAX>(header, Major::Map)?;
     let DecKind::Map { glue, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -78,6 +62,10 @@ fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) 
 /// A key, counted against the map's length; or, once that key is complete and differs from every
 /// earlier one, its value.
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::array::{Element, element};
+    use super::seq::slot;
+    use super::{Flow, end, expect, top};
+
     if top(state.depth, frames)?.phase == Phase::Value {
         let frame = top(state.depth, frames)?;
         let (base, seen) = (frame.base, frame.seen);
@@ -131,6 +119,8 @@ fn distinct(
 }
 
 fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
+    use super::seq::commit;
+
     let DecKind::Map { glue, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };

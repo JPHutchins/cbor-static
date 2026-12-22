@@ -2,8 +2,7 @@
 
 mod common;
 
-use cbor_static::{Cbor, ErrorKind};
-use common::{decode, golden};
+use cbor_static::Cbor;
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 struct Coord {
@@ -35,6 +34,8 @@ const FEATURE: Feature = Feature {
 
 #[test]
 fn a_nested_option_is_null_or_its_payload() {
+    use common::golden;
+
     golden(
         &FEATURE,
         &[
@@ -71,6 +72,9 @@ fn a_nested_option_is_null_or_its_payload() {
 
 #[test]
 fn a_missing_nested_option_decodes_as_none() {
+    use cbor_static::ErrorKind;
+    use common::decode;
+
     assert_eq!(
         decode::<Feature>(b"\xa1\x62at\xa2\x61x\x01\x61y\x20"),
         Ok(Feature {

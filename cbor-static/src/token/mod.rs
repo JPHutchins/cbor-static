@@ -13,10 +13,10 @@ use core::mem::MaybeUninit;
 pub(crate) use window::Window;
 pub use writer::TokenWriter;
 
-use crate::engine::{Decoder, Fed, Input, Skip, StrictOps, utf8};
+use crate::engine::{Input, Skip, StrictOps};
 use crate::error::{Error, ErrorKind};
 use crate::schema::Decode;
-use crate::wire::{FALSE, Header, INDEFINITE, Major, NULL, TRUE, UNDEFINED, float, length};
+use crate::wire::{Header, Major};
 
 /// One head, with the payload of a definite string. `Negative(n)` is `-1 - n`, and `None` is an
 /// indefinite length. Floats compare by their bits.
@@ -179,6 +179,8 @@ impl<'de> Tokens<'de> {
         &mut self,
         out: &'s mut MaybeUninit<T>,
     ) -> Result<&'s mut T, Error> {
+        use crate::engine::{Decoder, Fed};
+
         let at = self.input.at;
         let mut skip = self.skip;
         skip.on_header(WHOLE_ITEM)
@@ -206,6 +208,8 @@ impl<'de> Tokens<'de> {
     }
 
     fn token(&mut self) -> Result<Token<'de>, ErrorKind> {
+        use crate::engine::utf8;
+
         let header = self.input.take_head()?.ok_or(ErrorKind::UnexpectedEnd)?;
         self.skip.on_header(header)?;
         match (header.major, header.indefinite()) {
@@ -223,6 +227,8 @@ impl<'de> Tokens<'de> {
     }
 
     fn payload(&mut self, len: u64) -> Result<&'de [u8], ErrorKind> {
+        use crate::wire::length;
+
         let payload = self
             .input
             .take_exact(length(len)?)
@@ -252,6 +258,8 @@ impl<'de> Iterator for Tokens<'de> {
 impl FusedIterator for Tokens<'_> {}
 
 fn simple(header: Header) -> Result<Token<'static>, ErrorKind> {
+    use crate::wire::{FALSE, INDEFINITE, NULL, TRUE, UNDEFINED, float};
+
     match header.info {
         FALSE => Ok(Token::Bool(false)),
         TRUE => Ok(Token::Bool(true)),

@@ -84,28 +84,18 @@ impl PartialOrd for Int {
     }
 }
 
-macro_rules! from_unsigned {
-    ($($ty:ty),+) => {$(
+macro_rules! from {
+    ($constructor:ident: $($ty:ty),+) => {$(
         impl From<$ty> for Int {
             fn from(value: $ty) -> Self {
-                Self::Unsigned(value.into())
+                Self::$constructor(value.into())
             }
         }
     )+};
 }
 
-macro_rules! from_signed {
-    ($($ty:ty),+) => {$(
-        impl From<$ty> for Int {
-            fn from(value: $ty) -> Self {
-                Self::new(value.into())
-            }
-        }
-    )+};
-}
-
-from_unsigned!(u8, u16, u32, u64);
-from_signed!(i8, i16, i32, i64);
+from!(Unsigned: u8, u16, u32, u64);
+from!(new: i8, i16, i32, i64);
 
 /// ```
 /// use cbor_static::Int;

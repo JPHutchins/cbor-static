@@ -1,18 +1,16 @@
 #![deny(unsafe_code)]
 //! Containers that allocate, behind feature `alloc`.
 
-use alloc::alloc::{Allocator, Global};
+use alloc::alloc::Allocator;
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::mem::offset_of;
 
 use crate::engine::{
-    AtFn, BYTES_HEAP, DECODE_BOXED, DECODE_BTREE_MAP, ENCODE_BTREE_MAP, ENCODE_OPTION, ENCODE_SEQ,
-    ENCODE_SPLICED, SEQ_HEAP, SPLICED_HEAP, TEXT_HEAP, after, allocate, any_length, append_bytes,
-    append_text, assemble_btree, at_heap, deferred, drop_fn, empty, enc_text, enc_view,
-    entry_btree, len_btree, new_in, release, settle, shadow_fits_btree, unboxed, view_heap,
+    AtFn, Bound, DECODE_BOXED, ENCODE_BTREE_MAP, ENCODE_OPTION, ENCODE_SEQ, ENCODE_SPLICED,
+    SPLICED_HEAP, Unbounded, after, allocate, at_heap, drop_fn, empty, enc_text, enc_view,
+    entry_btree, finish_at_least, len_btree, new_in, release, string_heap, unboxed, view_heap,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -60,19 +58,13 @@ unsafe impl<T: Encode, A: Allocator> Encode for Vec<T, A> {
 /// ```
 #[allow(unsafe_code)]
 unsafe impl<'de, T: Decode<'de>, A: Allocator + Default> Decode<'de> for Vec<T, A> {
-    const DECODE: &'static DecKind = &DecKind::Seq {
-        ops: &SEQ_HEAP,
-        begin: new_in::<T, A>,
-        drop: drop_fn::<Self>(),
-        elem: T::DECODE,
-        at: at_heap::<T, A>,
-    };
+    const DECODE: &'static DecKind = &sequence::<T, A, 0, Unbounded>();
     const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
         ops: &SPLICED_HEAP,
         begin: new_in::<T, A>,
         drop: drop_fn::<Self>(),
         elem: T::GROUP_DECODE,
-        at: at_heap::<T, A>,
+        at: at_heap::<T, A, Unbounded>,
     };
     type Stack = Level<T::Stack>;
     const MAX_DEPTH: usize = 1 + T::MAX_DEPTH;
@@ -110,13 +102,7 @@ unsafe impl Encode for String {
 /// ```
 #[allow(unsafe_code)]
 unsafe impl Decode<'_> for String {
-    const DECODE: &'static DecKind = &DecKind::Owned {
-        ops: &TEXT_HEAP,
-        begin: empty::<Self>,
-        drop: drop_fn::<Self>(),
-        append: append_text,
-        finish: any_length,
-    };
+    const DECODE: &'static DecKind = &text::<0, Unbounded>();
     type Stack = Level<()>;
     const MAX_DEPTH: usize = 1;
     type OptionStack = Level<Self::Stack>;
@@ -160,13 +146,7 @@ impl<A: Allocator + Default> ByteString for Vec<u8, A> {
         encode: enc_view::<Self>,
         absent: None,
     };
-    const DECODE_BYTES: &'static DecKind = &DecKind::Owned {
-        ops: &BYTES_HEAP,
-        begin: new_in::<u8, A>,
-        drop: drop_fn::<Self>(),
-        append: append_bytes::<A>,
-        finish: any_length,
-    };
+    const DECODE_BYTES: &'static DecKind = &bytes::<A, 0, Unbounded>();
     type Stack = Level<()>;
     const MAX_DEPTH: usize = 1;
 }
@@ -281,13 +261,7 @@ unsafe impl<K: Encode + Ord, V: Encode> Encode for BTreeMap<K, V> {
 /// ```
 #[allow(unsafe_code)]
 unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for BTreeMap<K, V> {
-    const DECODE: &'static DecKind = &DecKind::Map {
-        ops: &DECODE_BTREE_MAP,
-        key: <K as Decode<'de>>::DECODE,
-        drop: drop_fn::<Self>(),
-        value: V::DECODE,
-        glue: &glue::<K, V>(at_heap::<(K, V), Global>),
-    };
+    const DECODE: &'static DecKind = &map::<K, V, 0, Unbounded>();
     type Stack =
         Level<Widest<Widest<<K as Decode<'de>>::Stack, V::Stack>, Twice<<K as Encode>::Stack>>>;
     const MAX_DEPTH: usize = 1 + deeper(
@@ -300,8 +274,76 @@ unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for 
     const NESTED_DECODERS: usize = deeper(<K as Decode<'de>>::NESTED_DECODERS, V::NESTED_DECODERS);
 }
 
+/// A text of `MIN` to `MAX` bytes.
+pub(crate) const fn text<const MIN: usize, MAX: Bound>() -> DecKind {
+    use crate::engine::append_text;
+
+    DecKind::Owned {
+        ops: const { &string_heap::<true, MAX>() },
+        begin: empty::<String>,
+        drop: drop_fn::<String>(),
+        append: append_text::<MAX>,
+        finish: finish_at_least::<MIN>,
+    }
+}
+
+/// A byte string of `MIN` to `MAX` bytes.
+pub(crate) const fn bytes<A: Allocator + Default, const MIN: usize, MAX: Bound>() -> DecKind {
+    use crate::engine::append_bytes;
+
+    DecKind::Owned {
+        ops: const { &string_heap::<false, MAX>() },
+        begin: new_in::<u8, A>,
+        drop: drop_fn::<Vec<u8, A>>(),
+        append: append_bytes::<A, MAX>,
+        finish: finish_at_least::<MIN>,
+    }
+}
+
+/// An array of `MIN` to `MAX` elements.
+pub(crate) const fn sequence<
+    'de,
+    T: Decode<'de>,
+    A: Allocator + Default,
+    const MIN: usize,
+    MAX: Bound,
+>() -> DecKind {
+    use crate::engine::sequence_bounded;
+
+    DecKind::Seq {
+        ops: const { &sequence_bounded::<true, MIN, MAX>() },
+        begin: new_in::<T, A>,
+        drop: drop_fn::<Vec<T, A>>(),
+        elem: T::DECODE,
+        at: at_heap::<T, A, MAX>,
+    }
+}
+
+/// A map of `MIN` to `MAX` entries.
+pub(crate) const fn map<
+    'de,
+    K: Decode<'de> + Encode + Ord,
+    V: Decode<'de>,
+    const MIN: usize,
+    MAX: Bound,
+>() -> DecKind {
+    use crate::engine::map_bounded;
+    use alloc::alloc::Global;
+
+    DecKind::Map {
+        ops: const { &map_bounded::<true, MIN, MAX>() },
+        key: <K as Decode<'de>>::DECODE,
+        drop: drop_fn::<BTreeMap<K, V>>(),
+        value: V::DECODE,
+        glue: const { &glue::<K, V>(at_heap::<(K, V), Global, MAX>) },
+    }
+}
+
 /// How a `BTreeMap<K, V>`'s entries decode into its shadow, whose slots `at` gives.
-pub(crate) const fn glue<K: Encode + Ord, V>(at: AtFn) -> MapGlue {
+const fn glue<K: Encode + Ord, V>(at: AtFn) -> MapGlue {
+    use crate::engine::{assemble_btree, deferred, settle, shadow_fits_btree};
+    use core::mem::offset_of;
+
     assert!(
         shadow_fits_btree::<K, V>(),
         "cbor-static: a BTreeMap's slot cannot hold its entries"

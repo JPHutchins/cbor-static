@@ -6,15 +6,12 @@
 
 use super::option::frameless;
 use super::sequence::SEQUENCE_HEADED;
-use super::stopped::stop;
-use super::{Child, EncOps, Opened, Part, State, field_addr, present, write};
-use crate::engine::decode::{starts_narrow, starts_wide};
-use crate::engine::frame_mut;
+use super::{Child, EncOps, Opened, Part, State};
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Layout};
 use crate::stack::{Frame, Frames};
-use crate::wire::{Header, Major, header_len, parse};
+use crate::wire::Header;
 
 pub static UNTAGGED_CLAIMED: EncOps = frameless(untagged::<false>);
 
@@ -41,6 +38,8 @@ static UNCLAIMED_FIELD_NARROW: EncKind = EncKind::Select {
 };
 
 fn starts<const NARROW: bool>(layout: &Layout, index: u8, header: Header) -> bool {
+    use crate::engine::decode::{starts_narrow, starts_wide};
+
     if NARROW {
         starts_narrow(layout, index, header)
     } else {
@@ -82,6 +81,9 @@ fn field<const NARROW: bool>(pending: &mut Pending, frame: &mut Frame) -> Result
 /// Opens the field the sequence's frame, on top, stands at: claimed by the absent omissible fields
 /// right before it, which a decoder reaches first.
 fn unclaimed_field<const NARROW: bool>(state: &mut State, frames: &mut Frames, _: Child) -> Opened {
+    use super::{field_addr, present};
+    use crate::engine::frame_mut;
+
     let sequence = *frame_mut(frames, state.depth.wrapping_sub(1))?;
     let EncKind::Struct {
         layout,
@@ -121,6 +123,10 @@ fn unclaimed(
     child: Child,
     claimed: impl Fn(Header) -> bool,
 ) -> Opened {
+    use super::stopped::stop;
+    use super::write;
+    use crate::wire::{Major, header_len, parse};
+
     let (mark, depth) = (state.pending.written(), state.depth);
     write(state, frames, child)?;
     match Some(state.pending.since(mark))

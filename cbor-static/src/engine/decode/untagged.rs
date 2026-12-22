@@ -6,39 +6,40 @@
 
 use super::enums::assembled;
 use super::option::holding_nothing;
-use super::{Begin, DecOps, State, Stepped, at, expect, open, top};
-use crate::engine::NULL_ITEM;
+use super::{Begin, DecOps, State, Stepped};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::{Frames, Phase};
+use crate::schema::{DecVariant, Layout};
+use crate::stack::Frames;
 use crate::wire::Header;
 
-pub static UNTAGGED: DecOps = holding_nothing(Begin::Header(value), assembled);
+pub static UNTAGGED: DecOps = holding_nothing(Begin::Header(value::<true>), assembled);
 
 pub static UNTAGGED_TAGS: DecOps = DecOps {
-    value: Begin::Header(by_tags),
+    value: Begin::Header(value::<false>),
     ..UNTAGGED
 };
 
-fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    dispatched(state, frames, input, header, starts_narrow)
-}
-
-/// [`value`] for a layout of whole leads.
-fn by_tags(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    dispatched(state, frames, input, header, starts_wide)
+pub(super) fn value<const NARROW: bool>(
+    state: &mut State,
+    frames: &mut Frames,
+    input: &mut Input,
+    header: Header,
+) -> Stepped {
+    dispatched(state, frames, input, header, starts::<NARROW>())
 }
 
 /// Decodes from the head given back the payload of the first variant whose lead `starts` it.
-pub(super) fn dispatched(
+fn dispatched(
     state: &mut State,
     frames: &mut Frames,
     input: &mut Input,
     header: Header,
     starts: fn(&Layout, u8, Header) -> bool,
 ) -> Stepped {
+    use crate::schema::DecKind;
+
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -61,6 +62,9 @@ pub(super) fn decoded(
     (layout, variants, variant): (&Layout, &[DecVariant], u8),
 ) -> Stepped {
     use super::described::give_back;
+    use super::{at, expect, open, top};
+    use crate::engine::NULL_ITEM;
+    use crate::stack::Phase;
 
     give_back(state, input, header)?;
     let dst = state.target.dst;
@@ -75,6 +79,11 @@ pub(super) fn decoded(
             .unwrap_or(&NULL_ITEM),
         at(dst, layout, variant),
     ))
+}
+
+/// Whether an item starts an entry, in a layout of [`Narrow`] leads or of whole ones.
+pub(super) const fn starts<const NARROW: bool>() -> fn(&Layout, u8, Header) -> bool {
+    if NARROW { starts_narrow } else { starts_wide }
 }
 
 /// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its

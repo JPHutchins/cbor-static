@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Engine stack storage derived from the type: one [`Frame`] per nesting level.
 
-use core::mem::{ManuallyDrop, MaybeUninit, align_of, size_of};
+use core::mem::{ManuallyDrop, MaybeUninit, size_of};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -203,6 +203,8 @@ pub(crate) const fn depth_of<S>() -> usize {
 }
 
 pub(crate) const fn fits<S>(depth: usize) -> bool {
+    use core::mem::align_of;
+
     depth <= MAX_FRAMES
         && size_of::<S>() == depth * size_of::<Frame>()
         && (depth == 0 || align_of::<S>() == align_of::<Frame>())
@@ -210,7 +212,7 @@ pub(crate) const fn fits<S>(depth: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Frame, Level, Widest, deeper, fits};
+    use super::{Frame, Level, Widest, fits};
 
     type Leaf = Level<Widest<(), ()>>;
     type Mid = Level<Widest<Leaf, ()>>;
@@ -218,6 +220,8 @@ mod tests {
 
     #[test]
     fn stack_size_is_depth_times_frame() {
+        use super::deeper;
+
         assert!(fits::<()>(0));
         assert!(fits::<Leaf>(1));
         assert!(fits::<Mid>(2));

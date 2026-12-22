@@ -3,10 +3,9 @@
 
 mod common;
 
-use core::mem::MaybeUninit;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use cbor_static::{Cbor, Decoder, ErrorKind, Fed};
+use cbor_static::{Cbor, ErrorKind};
 use common::{decode, encode, golden};
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
@@ -124,6 +123,9 @@ struct Guarded {
 /// A newtype reuses its field's descriptor but still drops as itself, with its own `Drop`.
 #[test]
 fn a_decoded_newtype_drops_as_itself() {
+    use cbor_static::{Decoder, Fed};
+    use core::mem::MaybeUninit;
+
     DROPPED.store(0, Ordering::SeqCst);
     let mut slot = MaybeUninit::<Guarded>::uninit();
     assert_eq!(

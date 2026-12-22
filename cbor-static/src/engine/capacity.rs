@@ -5,13 +5,15 @@ use core::ptr;
 
 use heapless::{LenType, LinearMap, Vec};
 
-pub unsafe fn at<T, const N: usize, L: LenType>(vec: *mut u8, len: usize) -> *mut u8 {
+use super::limited::Bound;
+
+pub unsafe fn at<T, const N: usize, L: LenType, MAX: Bound>(vec: *mut u8, len: usize) -> *mut u8 {
     if len > N {
         return ptr::null_mut();
     }
     let vec = unsafe { &mut *vec.cast::<Vec<T, N, L>>() };
     unsafe { vec.set_len(len) };
-    if len < N {
+    if len < N && MAX::MOST.is_none_or(|most| len < most) {
         unsafe { vec.as_mut_ptr().add(len) }.cast()
     } else {
         ptr::null_mut()

@@ -4,7 +4,7 @@
 
 mod common;
 
-use cbor_static::{Cbor, ErrorKind, MaxEncodedLen, Skipped, from_slice};
+use cbor_static::{Cbor, ErrorKind, Skipped, from_slice};
 use common::lean::field;
 use common::{decode, decode_strict, encode, golden};
 
@@ -214,6 +214,8 @@ struct BoundedSlot {
 
 #[test]
 fn a_parent_bounds_its_choice_by_its_largest_variant_not_their_sum() {
+    use cbor_static::MaxEncodedLen;
+
     let head = 1;
     let slot = 5 + 2;
     let size = 5 + 9;
@@ -324,9 +326,7 @@ fn a_choice_flattened_twice_is_missing_without_its_keys() {
 mod heap {
     use core::mem::MaybeUninit;
 
-    use cbor_static::{Cbor, Decoder, ErrorKind, Fed, from_slice};
-
-    use super::common::golden_released;
+    use cbor_static::Cbor;
 
     #[derive(Cbor, Debug, PartialEq)]
     enum Owner {
@@ -346,6 +346,8 @@ mod heap {
     #[allow(unsafe_code)]
     #[test]
     fn a_heap_variant_round_trips_and_drops_once() {
+        use super::common::golden_released;
+
         golden_released(
             &Holder {
                 id: 1,
@@ -358,6 +360,8 @@ mod heap {
 
     #[test]
     fn a_heap_variant_cut_mid_payload_drops_what_it_decoded() {
+        use cbor_static::{Decoder, Fed};
+
         let mut slot = MaybeUninit::<Holder>::uninit();
         assert_eq!(
             Decoder::new(&mut slot)
@@ -369,6 +373,8 @@ mod heap {
 
     #[test]
     fn a_second_variant_after_a_heap_one_drops_the_first_once() {
+        use cbor_static::{ErrorKind, from_slice};
+
         assert_eq!(
             from_slice::<Holder>(b"\xa3\x62id\x01\x64name\x61n\x64tags\x80").map_err(|e| e.kind),
             Err(ErrorKind::DuplicateKey)

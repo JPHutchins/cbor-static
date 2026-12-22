@@ -4,8 +4,8 @@
 
 mod common;
 
-use cbor_static::{Encode, Encoder, ErrorKind, Progress, to_slice};
-use common::{chunked_decode, decode, encode};
+use cbor_static::{Encode, Encoder, ErrorKind};
+use common::{chunked_decode, decode};
 
 #[derive(cbor_static::Cbor, Clone, Copy, Debug, PartialEq)]
 struct Borrowed<'a> {
@@ -19,11 +19,15 @@ struct Borrowed<'a> {
 }
 
 fn encode_kind<T: Encode>(value: &T) -> Result<usize, ErrorKind> {
+    use cbor_static::to_slice;
+
     to_slice(value, &mut [0u8; 64]).map_err(|e| e.kind)
 }
 
 #[test]
 fn borrowed_strings_at_their_limit_round_trip() {
+    use common::encode;
+
     let value = Borrowed {
         name: "abcd",
         raw: &[1, 2],
@@ -82,6 +86,8 @@ fn encoding_past_the_limit_fails() {
 
 /// The error encoding `value` in `chunk`-byte pieces stops at, if any.
 fn chunked_encode_kind<T: Encode>(value: &T, chunk: usize) -> Option<ErrorKind> {
+    use cbor_static::Progress;
+
     let mut encoder = Encoder::new(value);
     let mut out = vec![0u8; chunk];
     core::iter::repeat_with(|| encoder.resume(&mut out))
@@ -194,9 +200,7 @@ mod bounded {
     use cbor_static::ErrorKind;
     use heapless::{LinearMap, String, Vec};
 
-    use core::mem::MaybeUninit;
-
-    use cbor_static::{Decode, Decoder, Fed};
+    use cbor_static::Decode;
 
     use super::encode_kind;
     use crate::common::golden_in_place;
@@ -207,6 +211,9 @@ mod bounded {
         bytes: &'de [u8],
         chunk: usize,
     ) -> Option<(usize, ErrorKind)> {
+        use cbor_static::{Decoder, Fed};
+        use core::mem::MaybeUninit;
+
         let mut slot = MaybeUninit::<T>::uninit();
         let mut decoder = Decoder::new(&mut slot);
         bytes

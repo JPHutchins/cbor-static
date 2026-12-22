@@ -1,16 +1,19 @@
 //! `[T; N]`: an array of its `N` elements. The frame's `seen` counts the elements written.
 
-use super::{Child, EncOps, Opened, Part, State, desc, opened};
+use super::{Child, EncOps, Opened, Part, State};
 use crate::engine::pending::Pending;
-use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Frames, Phase};
-use crate::wire::Major;
+use crate::stack::{Frame, Frames};
 
 pub static ELEMENTS: EncOps = EncOps { open, next };
 
 fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
+    use super::opened;
+    use crate::engine::push;
+    use crate::stack::Phase;
+    use crate::wire::Major;
+
     let EncKind::Array { len, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -21,6 +24,8 @@ fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Op
 }
 
 fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::desc;
+
     let EncKind::Array {
         elem, len, stride, ..
     } = desc(frame)

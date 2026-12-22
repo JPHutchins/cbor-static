@@ -1,6 +1,6 @@
 //! Lowercase hex: the oracle child's wire form of an item, and the tests' way of writing one.
 
-use serde::{Deserialize, Deserializer, Serializer};
+use serde::{Deserializer, Serializer};
 
 pub fn encoded(bytes: &[u8]) -> String {
     use std::fmt::Write;
@@ -26,6 +26,8 @@ pub fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S:
 }
 
 pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
+    use serde::Deserialize;
+
     let text = <&str>::deserialize(deserializer)?;
     decoded(text).ok_or_else(|| serde::de::Error::custom(format!("not hex: {text:?}")))
 }

@@ -5,14 +5,11 @@
 
 use core::marker::PhantomData;
 
-use super::stopped::{promoted, stop};
-use super::{Child, EncOps, Opened, Part, State, desc, opened};
+use super::{Child, EncOps, Opened, Part, State};
 use crate::engine::pending::Pending;
-use crate::engine::{Encoder, push};
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Encode};
-use crate::sizes::counted;
-use crate::stack::{Frame, Frames, Phase};
+use crate::stack::{Frame, Frames};
 use crate::wire::{ENCODED_CBOR, Major};
 
 /// The descriptor of an embedded `T`.
@@ -50,6 +47,12 @@ pub(super) fn counted_open<T: Encode, const TAGGED: bool>(
     frames: &mut Frames,
     Child { kind, at }: Child,
 ) -> Opened {
+    use super::opened;
+    use super::stopped::{promoted, stop};
+    use crate::engine::{Encoder, push};
+    use crate::sizes::counted;
+    use crate::stack::Phase;
+
     let mut encoder = Encoder::under(unsafe { &*at.cast::<T>() }, state.pending.deterministic());
     match counted(|out| encoder.resume(out)) {
         Ok(len) => {
@@ -71,6 +74,8 @@ pub(super) fn counted_open<T: Encode, const TAGGED: bool>(
 }
 
 pub(super) fn next(out: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use super::desc;
+
     let EncKind::Tagged { inner, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };

@@ -1,10 +1,8 @@
 //! Every CBOR item of both traces, one case each: it decodes as the type its caption names and
 //! re-encodes byte for byte.
 
-use core::mem::MaybeUninit;
-
 use cbor_static::{Cbor, Decode, Encode, Error, SequenceDecode, SequenceEncode};
-use cbor_static_conformance::edhoc::{Ead, Profile, TranscriptInput};
+use cbor_static_conformance::edhoc::{Ead, Profile};
 
 /// An RFC 9529 caption, camel-cased by `nix/rfc-vectors.nix`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +76,8 @@ pub fn transcribed<'a, Plaintext: SequenceDecode<'a> + SequenceEncode>(
     input: &'a [u8],
     profile: Profile,
 ) -> Result<Vec<u8>, Error> {
+    use cbor_static_conformance::edhoc::TranscriptInput;
+
     let mut out = vec![0u8; 4096];
     TranscriptInput::<Plaintext>::from_sequence_under(input, profile)
         .and_then(|transcript| transcript.to_sequence(&mut out))
@@ -89,6 +89,8 @@ pub fn sequenced<'a, Group: SequenceDecode<'a> + SequenceEncode>(
     input: &'a [u8],
     profile: Profile,
 ) -> Result<Vec<u8>, Error> {
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::uninit();
     let mut out = vec![0u8; 4096];
     match profile {

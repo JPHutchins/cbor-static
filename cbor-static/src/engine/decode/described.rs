@@ -5,16 +5,19 @@
 
 use super::option::holding_nothing;
 use super::owned::never_a_parent;
-use super::{Begin, DecOps, State, Stepped, expect};
+use super::{Begin, DecOps, State, Stepped};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::schema::DecKind;
 use crate::stack::Frames;
-use crate::wire::{Header, Major, SELF_DESCRIBE};
+use crate::wire::Header;
 
 pub static SELF_DESCRIBED: DecOps = holding_nothing(Begin::Header(value), never_a_parent);
 
 fn value(state: &mut State, _: &mut Frames, input: &mut Input, header: Header) -> Stepped {
+    use super::expect;
+    use crate::schema::DecKind;
+    use crate::wire::{Major, SELF_DESCRIBE};
+
     let DecKind::Described { inner, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };

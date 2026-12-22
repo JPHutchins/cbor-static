@@ -1,9 +1,7 @@
-use cbor_static::{Cbor, Error, ErrorKind, SequenceDecode, SequenceEncode};
+use cbor_static::{Cbor, Error, SequenceDecode, SequenceEncode};
 
 use super::identifier::{ConnectionId, Cred, IdCred};
-use super::sequence::{
-    EAD_ITEMS, Ead, Profile, item, last_item, placed, put, put_sequence, sequence,
-};
+use super::sequence::{EAD_ITEMS, Ead, Profile, sequence};
 
 /// RFC 9528 §4.1.2's `info`, the input of `EDHOC_Expand`.
 ///
@@ -156,6 +154,9 @@ impl<'a, Plaintext: SequenceDecode<'a> + SequenceEncode> TranscriptInput<'a, Pla
     ///
     /// As [`TranscriptInput::from_sequence`].
     pub fn from_sequence_under(input: &'a [u8], profile: Profile) -> Result<Self, Error> {
+        use super::sequence::{item, last_item, placed};
+        use cbor_static::ErrorKind;
+
         let (th, rest) = item(profile, input, input)?;
         let (plaintext_items, cred_item) = rest.split_at(rest.len() - last_item(rest).len());
         let plaintext = sequence(profile, plaintext_items).map_err(|e| placed(e, input, rest))?;
@@ -177,6 +178,8 @@ impl<'a, Plaintext: SequenceDecode<'a> + SequenceEncode> TranscriptInput<'a, Pla
     ///
     /// When `out` is too small.
     pub fn to_sequence(&self, out: &mut [u8]) -> Result<usize, Error> {
+        use super::sequence::{put, put_sequence};
+
         put(&self.th, out, 0)
             .and_then(|at| put_sequence(&self.plaintext, out, at))
             .and_then(|at| put(&self.cred, out, at))

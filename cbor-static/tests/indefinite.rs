@@ -1,7 +1,7 @@
 //! The indefinite-length twins: every map and array the output holds is indefinite-length, the
 //! value decodes back, and byte strings' contents are left as they are.
 
-use cbor_static::{ArrayRef, ErrorKind, MapRef, RawCbor, Wrapped};
+use cbor_static::ErrorKind;
 
 /// `value`'s indefinite-length encoding, which decodes back to `value`, and which a vector holds
 /// in exactly its length.
@@ -166,6 +166,8 @@ fn vecs_of_vecs() {
 
 #[test]
 fn a_raw_items_arrays_are_re_formed() {
+    use cbor_static::RawCbor;
+
     let raw: RawCbor = cbor_static::from_slice(b"\x82\x01\x81\x02").expect("decodes");
     let mut out = [0u8; 16];
     let len = cbor_static::to_slice_indefinite(&raw, &mut out).expect("encodes");
@@ -174,6 +176,8 @@ fn a_raw_items_arrays_are_re_formed() {
 
 #[test]
 fn an_array_views_array_is_re_formed() {
+    use cbor_static::ArrayRef;
+
     let view: ArrayRef<u8> = cbor_static::from_slice(b"\x82\x01\x02").expect("decodes");
     let mut out = [0u8; 16];
     let len = cbor_static::to_slice_indefinite(&view, &mut out).expect("encodes");
@@ -182,6 +186,8 @@ fn an_array_views_array_is_re_formed() {
 
 #[test]
 fn a_map_views_map_is_re_formed() {
+    use cbor_static::MapRef;
+
     let view: MapRef<u8, u8> = cbor_static::from_slice(b"\xa1\x01\x02").expect("decodes");
     let mut out = [0u8; 16];
     let len = cbor_static::to_slice_indefinite(&view, &mut out).expect("encodes");
@@ -206,6 +212,8 @@ fn a_raw_entrys_value_is_re_formed() {
 
 #[test]
 fn a_wrapped_values_bytes_stay_definite() {
+    use cbor_static::Wrapped;
+
     assert_eq!(
         indefinite(&(Wrapped([1u8, 2]), [3u8])),
         b"\x9f\x43\x82\x01\x02\x9f\x03\xff\xff"

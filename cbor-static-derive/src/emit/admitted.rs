@@ -6,6 +6,7 @@ use quote::{ToTokens, quote};
 use syn::Expr;
 
 use super::Trait;
+use crate::model::ungrouped;
 
 /// The check of a `ty` field's `value` under `range`.
 pub fn ranged(ty: &impl ToTokens, range: &Expr) -> TokenStream {
@@ -33,7 +34,7 @@ fn occupied(ty: &impl ToTokens, range: &Expr) -> Option<TokenStream> {
     else {
         return None;
     };
-    let (start, end) = (start.as_deref().map(bare), bare(end));
+    let (start, end) = (start.as_deref().map(ungrouped), ungrouped(end));
     let bounds = || start.into_iter().chain([end]);
     if !bounds().any(is_integer) || !bounds().all(|bound| is_integer(bound) || is_name(bound)) {
         return None;
@@ -57,15 +58,6 @@ fn occupied(ty: &impl ToTokens, range: &Expr) -> Option<TokenStream> {
     })
 }
 
-/// `expr` out of its parentheses, which a lint would refuse around a constant's whole value.
-fn bare(expr: &Expr) -> &Expr {
-    match expr {
-        Expr::Paren(paren) => bare(&paren.expr),
-        Expr::Group(group) => bare(&group.expr),
-        other => other,
-    }
-}
-
 fn is_integer(expr: &Expr) -> bool {
     use syn::{ExprLit, ExprUnary, Lit, UnOp};
 
@@ -78,7 +70,7 @@ fn is_integer(expr: &Expr) -> bool {
             op: UnOp::Neg(_),
             expr,
             ..
-        }) => is_integer(bare(expr)),
+        }) => is_integer(ungrouped(expr)),
         _ => false,
     }
 }

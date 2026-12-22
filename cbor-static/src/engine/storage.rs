@@ -83,13 +83,15 @@ const fn len<X, S: Storage<X>>() -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{as_slice, filled, gathered, get, set};
+    use super::gathered;
     use crate::schema::Concat;
 
     type Five = Concat<[u16; 2], Concat<[u16; 0], [u16; 3]>>;
 
     #[test]
     fn a_storage_of_storages_reads_as_one_array() {
+        use super::{as_slice, filled, get, set};
+
         let mut five: Five = gathered(&[&[1, 2], &[], &[3, 4, 5]]);
         assert_eq!(as_slice(&five), [1, 2, 3, 4, 5]);
         set(&mut five, 3, 9);

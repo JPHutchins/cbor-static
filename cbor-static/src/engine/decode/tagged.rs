@@ -8,13 +8,9 @@ use core::ops::Range;
 use super::enums::{assembled, child_done, drop};
 use super::map::MAP;
 use super::option::holding_nothing;
-use super::{
-    Begin, DecOps, Entry, Flow, State, Stepped, Target, at, desc, end, entries, expect, next_entry,
-    open, skip_unknown, start_name, start_skip, top,
-};
+use super::{Begin, DecOps, Flow, State, Stepped, at, desc, entries, open, skip_unknown, top};
 use crate::engine::StrictOps;
 use crate::engine::input::Input;
-use crate::engine::skip::item_len;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Layout};
 use crate::stack::{Depth, Frame, Frames, Phase};
@@ -47,6 +43,8 @@ static NOTHING: DecKind = DecKind::Struct {
 /// derive checks at compile time that the payload is a map-form struct; a descriptor that is not
 /// one anyway is Unsupported.
 fn internal(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
+    use super::Target;
+
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -85,6 +83,8 @@ fn adjacent(state: &mut State, frames: &mut Frames, input: &mut Input, header: H
 }
 
 fn adjacent_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
+    use super::{Entry, end, next_entry, start_name};
+
     match next_entry(state, frames, input)? {
         Entry::Wait => Ok(Flow::NeedInput),
         Entry::End => end(state, frames),
@@ -104,6 +104,8 @@ fn adjacent_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> 
 /// The content key starts the named variant's payload; the tag, already read, and any other key
 /// are skipped.
 fn adjacent_named(state: &mut State, frames: &mut Frames, matched: Option<u8>) -> Stepped {
+    use super::{expect, start_skip};
+
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..
@@ -169,6 +171,7 @@ fn tagged_map(
 /// The variant the map in `bytes`, of `count` entries, names under its tag key: the layout entry
 /// after the `variants` names. The whole map is walked, so a second tag key is a duplicate.
 fn tagged(layout: &Layout, variants: usize, count: u64, bytes: &[u8]) -> Result<u8, ErrorKind> {
+    use crate::engine::skip::item_len;
     use crate::wire::UNTIL_BREAK;
 
     let tag = variants..variants + 1;
@@ -294,7 +297,6 @@ fn named(layout: &Layout, entries: Range<usize>, name: &[u8]) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::tagged;
     use crate::error::ErrorKind;
     use crate::keys::{Key, field, names, names_len};
     use crate::schema::Layout;
@@ -312,6 +314,8 @@ mod tests {
 
     /// `bytes` is a map's entries after its header, which says `count` (or indefinite).
     fn scan(count: u64, bytes: &[u8]) -> Result<u8, ErrorKind> {
+        use super::tagged;
+
         tagged(&LAYOUT, 2, count, bytes)
     }
 

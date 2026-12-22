@@ -1,9 +1,8 @@
 //! A device answers each command with an `Outcome`: an error of either SMP version, picked by the
 //! keys its map holds before the command's own response.
 
-use cbor_static::ErrorKind;
 use cbor_static_conformance::smp::image::{ImageEraseResponse, ImageUploadWriteResponse};
-use cbor_static_conformance::smp::{ErrorV1, ErrorV2, Outcome, error};
+use cbor_static_conformance::smp::{ErrorV1, Outcome};
 
 #[test]
 fn an_empty_erase_response_is_the_response() {
@@ -53,6 +52,8 @@ fn an_upload_error_is_a_v1_status() {
 
 #[test]
 fn a_group_error_is_a_v2_error() {
+    use cbor_static_conformance::smp::{ErrorV2, error};
+
     assert_eq!(
         cbor_static::from_slice::<Outcome<ImageUploadWriteResponse>>(
             b"\xa1\x63err\xa2\x62rc\x03\x65group\x01"
@@ -65,6 +66,8 @@ fn a_group_error_is_a_v2_error() {
 
 #[test]
 fn an_upload_response_of_only_rc_is_refused_before_it_is_written() {
+    use cbor_static::ErrorKind;
+
     let mut out = [0xaa; 16];
     assert_eq!(
         cbor_static::to_slice(
