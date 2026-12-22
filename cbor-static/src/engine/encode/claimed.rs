@@ -5,6 +5,7 @@
 //! whose names hold those leads.
 
 use super::option::frameless;
+use super::sequence::SEQUENCE_HEADED;
 use super::stopped::stop;
 use super::{Child, EncOps, Opened, Part, State, field_addr, present, write};
 use crate::engine::decode::{starts_narrow, starts_wide};
@@ -26,12 +27,12 @@ pub static UNTAGGED_CLAIMED_NARROW: EncOps = EncOps {
 };
 
 pub static SEQUENCE_HEADED_CLAIMED: EncOps = EncOps {
-    open: super::sequence::headed,
+    open: SEQUENCE_HEADED.open,
     next: field::<false>,
 };
 
 pub static SEQUENCE_HEADED_CLAIMED_NARROW: EncOps = EncOps {
-    open: super::sequence::headed,
+    open: SEQUENCE_HEADED.open,
     next: field::<true>,
 };
 

@@ -3,44 +3,21 @@
 //! omissible fields are present, taken as the first ones, so a value with an absent omissible
 //! field before a present one is refused rather than written as another value.
 
-use super::{BEFORE_FIRST, Child, EncOps, Opened, Part, State, desc, field_addr, opened, present};
+use super::array::{ArrayHead, ops};
+use super::{Child, EncOps, Part, desc, field_addr, present};
 use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
-use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Layout};
-use crate::stack::{Frame, Frames, Phase};
-use crate::wire::Major;
+use crate::stack::Frame;
 
-pub static COUNTED: EncOps = EncOps { open, next };
-
-/// Opens the struct's frame after its array head.
-fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
-    let EncKind::Struct {
-        layout,
-        kinds,
-        field_ptr,
-        ..
-    } = kind
-    else {
-        return Err(ErrorKind::Unsupported);
-    };
-    state
-        .pending
-        .head(Major::Array, written(layout, kinds, *field_ptr, at)?);
-    push(
-        frames,
-        &mut state.depth,
-        opened(kind, at, BEFORE_FIRST, Phase::Value),
-    )
-    .map(|()| None)
-}
+pub static COUNTED: EncOps = ops::<ArrayHead, true>();
 
 /// How many elements the struct at `at` writes: every field but its absent omissible ones, which
 /// must all follow its present ones.
 #[expect(
     clippy::inline_always,
-    reason = "a caller besides open must not move open in .text"
+    reason = "each open counts its own fields without a call"
 )]
 #[inline(always)]
 pub(super) fn written(
