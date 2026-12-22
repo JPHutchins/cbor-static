@@ -1,21 +1,14 @@
 //! `Option<T>` of a nested `T`: an untagged choice between null (`None`) and `T`, made on the
 //! initial byte. `T` decodes into the slot, then moves into `Some`; frame `field` 0 is `None`.
 
-use super::{After, Begin, DecOps, State, Stepped, desc, expect, open, top, unnamed};
+use super::{After, Begin, DecOps, OnChildDone, State, Stepped, desc, expect, open, top, unnamed};
 use crate::engine::NULL_ITEM;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 use crate::stack::{Frame, Frames, Phase};
 
-pub static OPTION: DecOps = DecOps {
-    value: Begin::Peek(value),
-    entry: payload_only,
-    named: unnamed,
-    child_done,
-    close: done,
-    drop: holds_nothing,
-};
+pub static OPTION: DecOps = holding_nothing(Begin::Peek(value), child_done);
 
 fn value(state: &mut State, frames: &mut Frames, initial: u8) -> Stepped {
     use crate::wire::NULL_INITIAL;
@@ -32,6 +25,19 @@ fn value(state: &mut State, frames: &mut Frames, initial: u8) -> Stepped {
         if some_follows { some } else { &NULL_ITEM },
         dst,
     ))
+}
+
+/// The ops of a form whose one payload, which `value` begins, is all it holds: `child_done` finishes
+/// it, and a frame still pending has nothing to drop.
+pub(super) const fn holding_nothing(value: Begin, child_done: OnChildDone) -> DecOps {
+    DecOps {
+        value,
+        entry: payload_only,
+        named: unnamed,
+        child_done,
+        close: done,
+        drop: holds_nothing,
+    }
 }
 
 /// The frame never takes an entry of its own: its payload completes it.
@@ -61,4 +67,4 @@ pub(super) const fn done(_: &mut Frame) -> Result<(), ErrorKind> {
 }
 
 /// The value is written whole when its payload completes, so a pending frame holds nothing.
-pub(super) const fn holds_nothing(_: &Frame) {}
+const fn holds_nothing(_: &Frame) {}

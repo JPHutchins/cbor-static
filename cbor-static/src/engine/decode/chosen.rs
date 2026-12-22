@@ -7,21 +7,14 @@
 
 use super::enums::child_done;
 use super::map::ops;
-use super::option::{done, holds_nothing, payload_only};
-use super::{After, Begin, DecOps, State, Stepped, at, desc, expect, top, unnamed};
+use super::option::holding_nothing;
+use super::{After, Begin, DecOps, State, Stepped, at, desc, expect, top};
 use crate::engine::bit;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
 use crate::stack::{Frame, Frames};
 
-pub static CHOSEN: DecOps = DecOps {
-    value: Begin::Peek(chosen),
-    entry: payload_only,
-    named: unnamed,
-    child_done,
-    close: done,
-    drop: holds_nothing,
-};
+pub static CHOSEN: DecOps = holding_nothing(Begin::Peek(chosen), child_done);
 
 pub static MAP_CHOICE: DecOps = choice(ops::<true, false, false, false>());
 pub static MAP_INT_CHOICE: DecOps = choice(ops::<false, true, false, false>());

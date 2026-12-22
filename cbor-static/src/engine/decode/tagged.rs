@@ -7,10 +7,10 @@ use core::ops::Range;
 
 use super::enums::{assembled, child_done, drop};
 use super::map::MAP;
-use super::option::{done, holds_nothing, payload_only};
+use super::option::holding_nothing;
 use super::{
     Begin, DecOps, Entry, Flow, State, Stepped, Target, at, desc, end, entries, expect, next_entry,
-    open, skip_unknown, start_name, start_skip, top, unnamed,
+    open, skip_unknown, start_name, start_skip, top,
 };
 use crate::engine::StrictOps;
 use crate::engine::input::Input;
@@ -20,14 +20,7 @@ use crate::schema::{DecKind, Layout};
 use crate::stack::{Depth, Frame, Frames, Phase};
 use crate::wire::{Header, Major, length};
 
-pub static INTERNAL: DecOps = DecOps {
-    value: Begin::Header(internal),
-    entry: payload_only,
-    named: unnamed,
-    child_done: assembled,
-    close: done,
-    drop: holds_nothing,
-};
+pub static INTERNAL: DecOps = holding_nothing(Begin::Header(internal), assembled);
 
 pub static ADJACENT: DecOps = DecOps {
     value: Begin::Header(adjacent),

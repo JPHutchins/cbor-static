@@ -2,8 +2,7 @@
 //! definite or an indefinite string. The form opens no frame: its progress lives in the
 //! decoder's scratch, which nothing else holds while a payload is copied.
 
-use super::option::{done, holds_nothing, payload_only};
-use super::{After, Begin, DecOps, Flow, Scratch, State, Stepped, complete, unnamed};
+use super::{After, Begin, DecOps, Flow, Scratch, State, Stepped, complete};
 use crate::engine::StrictOps;
 use crate::engine::input::Input;
 use crate::engine::limited::{Bound, Unbounded};
@@ -26,14 +25,9 @@ pub static BYTES: DecOps = ops::<false, Unbounded>();
 
 /// A string of at most `MAX` bytes: text when `TEXT`.
 pub const fn ops<const TEXT: bool, MAX: Bound>() -> DecOps {
-    DecOps {
-        value: Begin::Header(value::<TEXT, MAX>),
-        entry: payload_only,
-        named: unnamed,
-        child_done: never_a_parent,
-        close: done,
-        drop: holds_nothing,
-    }
+    use super::option::holding_nothing;
+
+    holding_nothing(Begin::Header(value::<TEXT, MAX>), never_a_parent)
 }
 
 /// The string being copied: the payload the current chunk still owes, the bytes copied so far,

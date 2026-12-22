@@ -120,6 +120,7 @@ type Step = fn(&mut State, &mut Frames, &mut Input) -> Stepped;
 type OnHeader = fn(&mut State, &mut Frames, &mut Input, Header) -> Stepped;
 type OnPeek = fn(&mut State, &mut Frames, u8) -> Stepped;
 type OnName = fn(&mut State, &mut Frames, Option<u8>) -> Stepped;
+type OnChildDone = fn(&mut Frame) -> Result<After, ErrorKind>;
 
 /// One structural form's decode handlers.
 pub struct DecOps {
@@ -130,7 +131,7 @@ pub struct DecOps {
     /// A text key or variant name in the top frame matched this entry, or none.
     named: OnName,
     /// The value of the top frame's current entry is complete.
-    child_done: fn(&mut Frame) -> Result<After, ErrorKind>,
+    child_done: OnChildDone,
     /// The top frame's container ended.
     close: fn(&mut Frame) -> Result<(), ErrorKind>,
     /// Drops what the frame initialized.

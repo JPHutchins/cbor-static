@@ -447,7 +447,7 @@ FEATURES: Final = (
 		"struct",
 		(
 			f"{DECODE}::raw::RAW",
-			f"{ENCODE}::embedded::open::<u32>",
+			f"{ENCODE}::embedded::counted_open::<u32, true>",
 			f"{ENCODE}::embedded::next",
 			"cbor_static::engine::raw::embedded::store::<u32>",
 		),
@@ -458,7 +458,7 @@ FEATURES: Final = (
 		"struct",
 		(
 			f"{DECODE}::raw::RAW",
-			f"{ENCODE}::embedded::open_wrapped::<u32>",
+			f"{ENCODE}::embedded::counted_open::<u32, false>",
 			f"{ENCODE}::embedded::next",
 			"cbor_static::engine::raw::embedded::store_wrapped::<u32>",
 		),

@@ -5,8 +5,8 @@
 //! its own; the payload decodes into the slot, then `assemble` builds the variant.
 
 use super::enums::assembled;
-use super::option::{done, holds_nothing, payload_only};
-use super::{Begin, DecOps, State, Stepped, at, expect, open, top, unnamed};
+use super::option::holding_nothing;
+use super::{Begin, DecOps, State, Stepped, at, expect, open, top};
 use crate::engine::NULL_ITEM;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
@@ -15,14 +15,7 @@ use crate::schema::{DecKind, DecVariant, Layout};
 use crate::stack::{Frames, Phase};
 use crate::wire::Header;
 
-pub static UNTAGGED: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry: payload_only,
-    named: unnamed,
-    child_done: assembled,
-    close: done,
-    drop: holds_nothing,
-};
+pub static UNTAGGED: DecOps = holding_nothing(Begin::Header(value), assembled);
 
 pub static UNTAGGED_TAGS: DecOps = DecOps {
     value: Begin::Header(by_tags),

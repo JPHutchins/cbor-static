@@ -21,7 +21,7 @@ pub struct EmbeddedEncoding<T>(PhantomData<T>);
 impl<T: Encode> EmbeddedEncoding<T> {
     pub const ENCODE: &'static EncKind = &EncKind::Tagged {
         ops: &EncOps {
-            open: open::<T>,
+            open: counted_open::<T, true>,
             next,
         },
         inner: T::ENCODE,
@@ -35,24 +35,12 @@ pub struct WrappedEncoding<T>(PhantomData<T>);
 impl<T: Encode> WrappedEncoding<T> {
     pub const ENCODE: &'static EncKind = &EncKind::Tagged {
         ops: &EncOps {
-            open: open_wrapped::<T>,
+            open: counted_open::<T, false>,
             next,
         },
         inner: T::ENCODE,
         tag: &ENCODED_CBOR,
     };
-}
-
-fn open<T: Encode>(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
-    counted_open::<T, true>(state, frames, Child { kind, at })
-}
-
-fn open_wrapped<T: Encode>(
-    state: &mut State,
-    frames: &mut Frames,
-    Child { kind, at }: Child,
-) -> Opened {
-    counted_open::<T, false>(state, frames, Child { kind, at })
 }
 
 /// Writes the tag when `TAGGED`, and opens a frame whose `remaining` is the value's length and whose
