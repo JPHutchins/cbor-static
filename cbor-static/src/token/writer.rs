@@ -87,7 +87,7 @@ impl<'a> TokenWriter<'a> {
         self.out
             .get_mut(self.at..)
             .and_then(|rest| rest.get_mut(..len))
-            .ok_or(Error::new(ErrorKind::BufferTooSmall, 0, self.at))?
+            .ok_or_else(|| Error::new(ErrorKind::BufferTooSmall, 0, self.at))?
             .iter_mut()
             .zip(head.as_bytes().iter().chain(payload))
             .for_each(|(slot, byte)| *slot = *byte);

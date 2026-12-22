@@ -40,7 +40,7 @@ impl<'de> Deserializer<'de> {
             let key = (strict.order)(keys.previous, self.tokens.rest());
             self.unordered = self
                 .unordered
-                .or((!key.rises).then_some(at + key.encoding.len()));
+                .or_else(|| (!key.rises).then_some(at + key.encoding.len()));
             keys.previous = key.encoding;
         }
         match (keys.entries, self.tokens.initial().map(Major::of)) {
@@ -118,7 +118,7 @@ impl<'de> Deserializer<'de> {
         self.depth = self
             .depth
             .checked_sub(1)
-            .ok_or(Error::new(ErrorKind::LimitExceeded, at))?;
+            .ok_or_else(|| Error::new(ErrorKind::LimitExceeded, at))?;
         Ok(len.map_or(Remaining::UntilBreak, Remaining::Count))
     }
 

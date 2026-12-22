@@ -127,7 +127,7 @@ impl<'de> Deserializer<'de> {
     pub(in crate::serde::de) fn single(&mut self) -> Result<u32, Error> {
         let at = self.tokens.offset();
         crate::wire::float::to_single(self.double()?)
-            .ok_or(self.past_head(ErrorKind::OutOfRange, at))
+            .ok_or_else(|| self.past_head(ErrorKind::OutOfRange, at))
     }
 
     /// Text, borrowed, or with `alloc` assembled from chunks.

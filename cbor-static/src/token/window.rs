@@ -57,7 +57,7 @@ fn write<'w, 'a>(
     let window = writer
         .item
         .as_deref_mut()
-        .ok_or(Error::new(ErrorKind::Unsupported, 0, at))?;
+        .ok_or_else(|| Error::new(ErrorKind::Unsupported, 0, at))?;
     owe(window, token).map_err(|kind| Error::new(kind, 0, at))?;
     put(window, writer.out, at, head.as_bytes());
     put(window, writer.out, at + head.as_bytes().len(), payload);
