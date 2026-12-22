@@ -14,8 +14,8 @@ use super::{
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::{Frame, INDEFINITE, Phase};
-use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major};
+use crate::stack::{Frame, Phase};
+use crate::wire::{Header, Major};
 
 pub static INDEX: DecOps = DecOps {
     value: Begin::Header(value),
@@ -209,13 +209,11 @@ fn spliced(
 }
 
 const fn rest_head(rest: u64) -> Header {
+    use crate::wire::{INDEFINITE, UNTIL_BREAK};
+
     Header {
         major: Major::Array,
-        info: if rest == INDEFINITE {
-            INDEFINITE_INFO
-        } else {
-            27
-        },
+        info: if rest == UNTIL_BREAK { INDEFINITE } else { 27 },
         arg: rest,
     }
 }
@@ -225,7 +223,7 @@ mod tests {
     use super::{entries, rest_head};
     use crate::keys::{Key, field};
     use crate::schema::Layout;
-    use crate::stack::INDEFINITE;
+    use crate::wire::UNTIL_BREAK;
 
     #[test]
     fn the_rest_of_a_definite_array_is_as_many_elements() {
@@ -235,8 +233,8 @@ mod tests {
 
     #[test]
     fn the_rest_of_an_indefinite_array_is_indefinite() {
-        assert!(rest_head(INDEFINITE).indefinite());
-        assert_eq!(entries(rest_head(INDEFINITE)), Ok(INDEFINITE));
+        assert!(rest_head(UNTIL_BREAK).indefinite());
+        assert_eq!(entries(rest_head(UNTIL_BREAK)), Ok(UNTIL_BREAK));
     }
 
     #[test]

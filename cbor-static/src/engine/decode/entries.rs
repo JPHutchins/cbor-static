@@ -5,8 +5,8 @@ use core::mem::MaybeUninit;
 use super::{Flow, State, top};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::stack::{Frame, INDEFINITE};
-use crate::wire::Header;
+use crate::stack::Frame;
+use crate::wire::{Header, UNTIL_BREAK};
 
 /// The next item of a frame's container: a header, the container's end, or not yet available.
 pub(super) enum Entry {
@@ -29,8 +29,8 @@ pub(super) fn next_entry(
     };
     let frame = top(state.depth, frames)?;
     match (frame.remaining, header.is_break()) {
-        (INDEFINITE, true) => Ok(Entry::End),
-        (INDEFINITE, false) => Ok(Entry::Item(header)),
+        (UNTIL_BREAK, true) => Ok(Entry::End),
+        (UNTIL_BREAK, false) => Ok(Entry::Item(header)),
         #[cfg(not(feature = "lean-errors"))]
         (_, true) => Err(ErrorKind::NotWellFormed),
         (_, _) => {
@@ -51,8 +51,8 @@ pub(super) fn unnamed(
 
 pub(crate) fn entries(header: Header) -> Result<u64, ErrorKind> {
     match (header.indefinite(), header.arg) {
-        (true, _) => Ok(INDEFINITE),
-        (false, INDEFINITE) => Err(ErrorKind::LimitExceeded),
+        (true, _) => Ok(UNTIL_BREAK),
+        (false, UNTIL_BREAK) => Err(ErrorKind::LimitExceeded),
         (false, arg) => Ok(arg),
     }
 }

@@ -5,11 +5,7 @@ use crate::engine::{Input, Item, entries, item_index, utf8};
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, Layout};
-use crate::stack::INDEFINITE;
-use crate::wire::{Header, INDEFINITE as INDEFINITE_INFO, Major, NULL, length};
-
-const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE_INFO;
-const NULL_INITIAL: u8 = (Major::Simple as u8) << 5 | NULL;
+use crate::wire::{Header, Major, UNTIL_BREAK, length};
 
 /// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
@@ -24,7 +20,7 @@ pub enum Variant {
     Payload(u8, Items),
 }
 
-/// An array's elements or a map's entries left, or [`INDEFINITE`] until its break, and the field
+/// An array's elements or a map's entries left, or [`UNTIL_BREAK`], and the field
 /// of the container around it.
 pub struct Items {
     remaining: u64,
@@ -140,6 +136,8 @@ impl<'de> Reader<'de> {
     /// # Errors
     /// As `T`'s.
     pub fn option<T: Decode<'de>>(&mut self) -> Result<Option<T>, ErrorKind> {
+        use crate::wire::NULL_INITIAL;
+
         if self.input.rest().first() == Some(&NULL_INITIAL) {
             self.input.take_exact(1);
             Ok(None)
@@ -225,15 +223,17 @@ impl Items {
 
     /// Whether another item follows, taking the break that ends an indefinite container.
     pub(super) fn next(&mut self, reader: &mut Reader) -> Result<bool, ErrorKind> {
+        use crate::wire::BREAK;
+
         match (self.remaining, reader.input.rest().first()) {
             (0, _) => Ok(false),
-            (INDEFINITE, Some(&BREAK)) => {
+            (UNTIL_BREAK, Some(&BREAK)) => {
                 reader.input.take_exact(1);
                 self.remaining = 0;
                 Ok(false)
             }
-            (INDEFINITE, None) => Err(reader.ended()),
-            (INDEFINITE, Some(_)) => Ok(true),
+            (UNTIL_BREAK, None) => Err(reader.ended()),
+            (UNTIL_BREAK, Some(_)) => Ok(true),
             (_, _) => {
                 self.remaining -= 1;
                 Ok(true)

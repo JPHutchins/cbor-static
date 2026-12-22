@@ -27,12 +27,12 @@ fn value(
     _: &mut Input,
     header: Header,
 ) -> Result<Flow, ErrorKind> {
-    use crate::stack::{INDEFINITE, Phase};
-    use crate::wire::Major;
+    use crate::stack::Phase;
+    use crate::wire::{Major, UNTIL_BREAK};
 
     match header.major {
         Major::Array => match entries(header)? {
-            INDEFINITE => Err(ErrorKind::Unsupported),
+            UNTIL_BREAK => Err(ErrorKind::Unsupported),
             count => open(state, frames, Phase::Value, count),
         },
         _ => Err(ErrorKind::TypeMismatch),

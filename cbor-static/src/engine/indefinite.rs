@@ -8,7 +8,7 @@ use super::{Encoder, Progress, bit};
 use crate::error::{Error, ErrorKind};
 use crate::schema::Encode;
 use crate::sizes::SCRATCH;
-use crate::wire::{INDEFINITE, Major};
+use crate::wire::{INDEFINITE, Major, UNTIL_BREAK};
 
 /// A resumable encoder of the indefinite-length form, whose definite source is an [`Encoder`].
 pub(crate) struct IndefiniteEncoder<'v, T: Encode> {
@@ -62,9 +62,6 @@ fn counters<S>(room: &mut Room<S>, count: usize) -> &mut [MaybeUninit<u64>] {
     unsafe { core::slice::from_raw_parts_mut(core::ptr::from_mut(room).cast(), count) }
 }
 
-const BREAK: u8 = (Major::Simple as u8) << 5 | INDEFINITE;
-/// A counter that no item ends: an indefinite-length item's, closed by its own break.
-const UNCOUNTED: u64 = u64::MAX;
 const ARRAY: u8 = Major::Array as u8;
 const MAP: u8 = Major::Map as u8;
 const BYTES: u8 = Major::Bytes as u8;
@@ -135,6 +132,8 @@ impl Transcoder {
         open: &mut [MaybeUninit<u64>],
         out: &mut [u8],
     ) -> Result<Progress, Error> {
+        use crate::wire::BREAK;
+
         let mut written = 0;
         loop {
             if self.breaks == 0 && self.at == self.len {
@@ -241,7 +240,7 @@ impl Transcoder {
                         self.pop();
                         self.ended_item(open);
                     }
-                    INDEFINITE => self.push(major, UNCOUNTED, open)?,
+                    INDEFINITE => self.push(major, UNTIL_BREAK, open)?,
                     _ => return Err(ErrorKind::NotWellFormed),
                 }
                 Ok(Some(if container(major) {
@@ -345,7 +344,7 @@ impl Transcoder {
                     .get(top)
                     .map(|counter| unsafe { counter.assume_init_read() })
                     .is_some_and(|left| match left {
-                        UNCOUNTED => self.values & level == 0,
+                        UNTIL_BREAK => self.values & level == 0,
                         left => left % 2 == 0,
                     })
         })
@@ -361,7 +360,7 @@ impl Transcoder {
                 return;
             };
             match *left {
-                UNCOUNTED => {
+                UNTIL_BREAK => {
                     self.values ^= self.maps & u8::try_from(top).map_or(0, bit);
                     return;
                 }

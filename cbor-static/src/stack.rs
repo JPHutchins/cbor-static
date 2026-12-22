@@ -27,8 +27,6 @@ pub struct Frame {
     pub(crate) phase: Phase,
 }
 
-pub(crate) const INDEFINITE: u64 = u64::MAX;
-
 pub(crate) type Depth = u8;
 
 pub(crate) const MAX_FRAMES: usize = Depth::MAX as usize;
