@@ -16,4 +16,5 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(cbor_static_oneshot)", "cf
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
+needless_pass_by_ref_mut = "warn"
 use_self = "warn"

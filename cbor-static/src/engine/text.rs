@@ -130,7 +130,7 @@ impl KeyMatch {
         self.left
     }
 
-    pub fn finish(&mut self) -> Result<Option<u8>, ErrorKind> {
+    pub fn finish(&self) -> Result<Option<u8>, ErrorKind> {
         self.utf8.finish()?;
         Ok((self.candidates != 0)
             .then(|| u8::try_from(self.candidates.trailing_zeros()).unwrap_or(u8::MAX)))

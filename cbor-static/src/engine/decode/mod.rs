@@ -254,7 +254,7 @@ pub fn take(state: &mut State) -> Result<*mut u8, Error> {
     }
 }
 
-pub fn abandon(state: &mut State, frames: &mut Frames) {
+pub fn abandon(state: &mut State, frames: &Frames) {
     match state.status {
         Status::Done => {
             if let Some(drop) = state.root.kind.drop_fn() {
@@ -413,7 +413,7 @@ fn complete(state: &mut State, frames: &mut Frames) -> Result<(), ErrorKind> {
 }
 
 #[inline(never)]
-fn drop_initialized(state: &mut State, frames: &mut Frames) {
+fn drop_initialized(state: &mut State, frames: &Frames) {
     frames
         .iter()
         .take(usize::from(state.depth))

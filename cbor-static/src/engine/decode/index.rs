@@ -90,7 +90,7 @@ fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
 }
 
 /// Takes the discriminant that opens the array, which only a variant with a payload has.
-fn select(state: &mut State, frames: &mut Frames, header: Header) -> Stepped {
+fn select(state: &State, frames: &mut Frames, header: Header) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..
