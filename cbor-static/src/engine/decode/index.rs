@@ -7,8 +7,8 @@ use super::array::{Element, element};
 use super::enums::{child_done, close, drop};
 use super::map::variant_at;
 use super::{
-    Begin, DecOps, Entry, Flow, State, Stepped, at, desc, end, entries, expect, next_entry, open,
-    ops, top, unnamed,
+    Begin, DecOps, Entry, Flow, State, Step, Stepped, at, desc, end, entries, expect, next_entry,
+    open, ops, top, unnamed,
 };
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
@@ -16,14 +16,18 @@ use crate::schema::{DecKind, DecVariant};
 use crate::stack::{Frames, Phase};
 use crate::wire::{Header, Major};
 
-pub static INDEX: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry,
-    named: unnamed,
-    child_done,
-    close,
-    drop,
-};
+pub static INDEX: DecOps = ops_with(entry);
+
+const fn ops_with(entry: Step) -> DecOps {
+    DecOps {
+        value: Begin::Header(value),
+        entry,
+        named: unnamed,
+        child_done,
+        close,
+        drop,
+    }
+}
 
 fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     match header.major {
@@ -127,14 +131,7 @@ fn payload(state: &mut State, frames: &mut Frames) -> Stepped {
     ))
 }
 
-pub static INDEX_POSITIONAL: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry: positional_entry,
-    named: unnamed,
-    child_done,
-    close,
-    drop,
-};
+pub static INDEX_POSITIONAL: DecOps = ops_with(positional_entry);
 
 /// The index entry step, save that a positional variant's payload takes the rest of the array.
 fn positional_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {

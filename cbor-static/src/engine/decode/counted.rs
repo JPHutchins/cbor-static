@@ -2,62 +2,11 @@
 //! element count says how many of them are present, the first ones in declaration order, and the
 //! rest take their defaults. An indefinite array's count is unknown at its head, so it is refused.
 
-use super::array::{Element, child_done, element};
-use super::{
-    Begin, DecOps, Flow, State, Stepped, at, desc, end, entries, expect, open, top, unnamed,
-};
-use crate::engine::input::Input;
-use crate::error::ErrorKind;
-use crate::schema::{DecKind, Layout};
-use crate::stack::Frames;
-use crate::wire::Header;
+use super::DecOps;
+use super::array::ops;
+use crate::schema::Layout;
 
-pub static COUNTED: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry,
-    named: unnamed,
-    child_done,
-    close: super::map::close,
-    drop: super::map::drop,
-};
-
-fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
-    use crate::stack::Phase;
-    use crate::wire::{Major, UNTIL_BREAK};
-
-    match header.major {
-        Major::Array => match entries(header)? {
-            UNTIL_BREAK => Err(ErrorKind::Unsupported),
-            count => open(state, frames, Phase::Value, count),
-        },
-        _ => Err(ErrorKind::TypeMismatch),
-    }
-}
-
-fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
-    match element(state, frames, input)? {
-        Element::Wait => return Ok(Flow::NeedInput),
-        Element::End => return end(state, frames),
-        Element::Next => {}
-    }
-    let frame = top(state.depth, frames)?;
-    let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
-        return Err(ErrorKind::Unsupported);
-    };
-    frame.field = next_present(
-        layout,
-        frame.field,
-        frame.remaining + u64::from(frame.seen.count_ones()) + 1,
-    )
-    .ok_or(ErrorKind::TypeMismatch)?;
-    Ok(expect(
-        state,
-        kinds
-            .get(usize::from(frame.field))
-            .ok_or(ErrorKind::TypeMismatch)?,
-        at(frame.base, layout, frame.field),
-    ))
-}
+pub static COUNTED: DecOps = ops::<true>();
 
 /// The first field from `from` that an array of `elements` holds: a field always present, or an
 /// omissible one within the surplus of elements over the fields always present.
