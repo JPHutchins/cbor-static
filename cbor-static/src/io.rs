@@ -3,8 +3,9 @@
 
 use std::io::{self, BufRead, Write};
 
+use crate::engine::{Encoder, IndefiniteEncoder};
 use crate::schema::{Decode, Encode};
-use crate::streams::{Buffered, IoError};
+use crate::streams::{Buffered, IoError, Resume};
 
 /// Encodes `value` to `writer`, returning the bytes written. Nothing is flushed.
 ///
@@ -25,11 +26,8 @@ pub fn to_writer<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
 ) -> Result<usize, IoError<io::Error>> {
-    use crate::streams::encoded;
-
-    encoded(value, &mut [0; SCRATCH], &mut |part, _| {
-        writer.write_all(part).map_err(IoError::Io)
-    })
+    let mut encoder = Encoder::new(value);
+    written(&mut |out| encoder.resume(out), writer)
 }
 
 /// [`to_writer`] in the indefinite-length form of [`crate::to_slice_indefinite`], every map and
@@ -48,9 +46,14 @@ pub fn to_writer_indefinite<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
 ) -> Result<usize, IoError<io::Error>> {
-    use crate::streams::encoded_indefinite;
+    let mut encoder = IndefiniteEncoder::new(value);
+    written(&mut |out| encoder.resume(out), writer)
+}
 
-    encoded_indefinite(value, &mut [0; SCRATCH], &mut |part, _| {
+fn written<W: Write>(resume: &mut Resume<'_>, writer: &mut W) -> Result<usize, IoError<io::Error>> {
+    use crate::streams::drained;
+
+    drained(resume, &mut [0; SCRATCH], &mut |part, _| {
         writer.write_all(part).map_err(IoError::Io)
     })
 }
