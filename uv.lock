@@ -79,9 +79,9 @@ wheels = [
 
 [[package]]
 name = "camas"
-version = "0.1.33"
+version = "0.1.34"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f3/b4/834b931befc542e3f78e4c98ab6918c83c5c74e29aab4a037fb8cd86949b/camas-0.1.33.tar.gz", hash = "sha256:f7e234538c50505d42426169eed1c7fe79bd127dc3e367c9e356712b7291580f", size = 278813, upload-time = "2026-12-17T06:59:08.258Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a0/75/1aa4f71a3e596b8dac212f32d072be17f60d63167e842f1a0beba3a05176/camas-0.1.34.tar.gz", hash = "sha256:cdf1af71d6e9da90141093a6b5ed75a3ec79bab80b41c73c09ae647bbb383990", size = 298893, upload-time = "2026-12-22T07:20:43.944Z" }
 
 [package.optional-dependencies]
 mcp = [
@@ -113,7 +113,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "camas", extras = ["mcp"], specifier = "==0.1.33" },
+    { name = "camas", extras = ["mcp"], specifier = "==0.1.34" },
     { name = "cbor2", specifier = ">=6.1.4" },
     { name = "cyclopts", specifier = ">=5.5.2" },
     { name = "mypy" },
