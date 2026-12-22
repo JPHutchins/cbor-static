@@ -1,7 +1,8 @@
 //! An ordered map (alloc `BTreeMap`): a map of its entries in its keys' order, each found from the
 //! key before it, or under a deterministic root, in the order of their keys' encodings, as a
 //! `LinearMap`'s. The frame's `seen` counts whole entries, its `remaining` holds the address of the
-//! last key written, and its phase says whether the next entry's key or value is next.
+//! last key written, 0 before the first, and its phase says whether the next entry's key or value is
+//! next.
 
 use super::{Child, EncOps, Opened, Part, State, desc, linear_map, opened};
 use crate::engine::pending::Pending;
@@ -26,6 +27,8 @@ fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Op
 }
 
 fn next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+    use core::ptr;
+
     if pending.deterministic().is_some() {
         return linear_map::next(pending, frame);
     }
@@ -35,7 +38,14 @@ fn next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     else {
         return Err(ErrorKind::Unsupported);
     };
-    let (at_key, at_value) = unsafe { after(frame.base, last(frame.remaining)?) };
+    let (at_key, at_value) = unsafe {
+        after(
+            frame.base,
+            usize::try_from(frame.remaining)
+                .map(ptr::with_exposed_provenance)
+                .map_err(|_| ErrorKind::Unsupported)?,
+        )
+    };
     if at_key.is_null() {
         return Ok(Part::Finished);
     }
@@ -55,13 +65,4 @@ fn next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
         kind: key,
         at: at_key,
     }))
-}
-
-/// The last key written, from its address, or null before the first.
-fn last(address: u64) -> Result<*const u8, ErrorKind> {
-    use core::ptr;
-
-    usize::try_from(address)
-        .map(ptr::with_exposed_provenance)
-        .map_err(|_| ErrorKind::Unsupported)
 }

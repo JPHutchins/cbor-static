@@ -87,7 +87,7 @@ pub(in crate::engine) fn fitting(
         .filter_map(|index| u8::try_from(index).ok())
         .filter_map(|variant| {
             key_set((layout, variants, stride), variant)
-                .map(|set| fits(set, count, bytes).map(|fit| fit.then_some(variant)))
+                .map(|set| holds(set, || keys(count, bytes)).map(|fit| fit.then_some(variant)))
         })
         .find_map(Result::transpose)
         .unwrap_or(Err(ErrorKind::TypeMismatch))
@@ -122,12 +122,6 @@ pub(in crate::engine) fn key_set(
         }),
         _ => None,
     }
-}
-
-/// Whether the map of `count` entries in `bytes` holds every key `set` requires, and no key it
-/// does not accept.
-fn fits(set: KeySet, count: u64, bytes: &[u8]) -> Result<bool, ErrorKind> {
-    holds(set, || keys(count, bytes))
 }
 
 /// Whether the keys `keys` yields, each time it is called, are every key `set` requires and none
