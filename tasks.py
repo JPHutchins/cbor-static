@@ -149,6 +149,10 @@ miri = Parallel(
 	matrix={"SHARD": MIRI_SHARDS},
 )
 miri_doc = nightly_miri(f"cargo miri test {MIRI_PACKAGE} --doc", help="nextest runs no doctests")
+miri_32_bit = nightly_miri(
+	f"cargo miri test {MIRI_PACKAGE} --target i686-unknown-linux-gnu --test widest_limit",
+	help="heads that declare more than a 32-bit target can address",
+)
 differential_generated = Task(
 	"uv run python -m harness.differential",
 	help="ciborium, minicbor and cbor2 against the generated messages, and ciborium's serde bytes",
@@ -222,7 +226,7 @@ lines = Task(
 )
 properties = test | usize16 | serde_bare | oneshot | lean_tests
 kani = Task("cargo kani -p cbor-static --features heapless", env={"CARGO_TARGET_DIR": f"{TARGET_DIR}/kani"})
-ci_jobs = (check - unit) | test | build | miri_doc | f32 | diagnostics | kani | flake | stack
+ci_jobs = (check - unit) | test | build | miri_doc | miri_32_bit | f32 | diagnostics | kani | flake | stack
 ci = ci_jobs | miri
 daily_properties = Task(
 	f"uv run python -m harness.daily seeded properties --axis {SEED} --out {shlex.quote(f'{TARGET_DIR}/daily')}",
