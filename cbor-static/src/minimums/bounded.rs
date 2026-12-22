@@ -3,9 +3,9 @@ use heapless::{LenType, LinearMap, String, Vec};
 use super::{AtLeast, AtLeastBytes, AtLeastDecode, between, reachable};
 use crate::bounded::glue;
 use crate::engine::{
-    AtLeastForms, BYTES_OWNED, BetweenForms, DecodeLimited, TEXT_OWNED, append_string,
-    append_string_limited, append_vec, append_vec_limited, at, at_limited, drop_fn, empty,
-    finish_at_least, shadow_fits,
+    AtMost, BYTES_OWNED, TEXT_OWNED, Unbounded, append_string, append_string_limited, append_vec,
+    append_vec_limited, at, at_limited, drop_fn, empty, finish_at_least, map_bounded,
+    sequence_bounded, shadow_fits, string_bounded,
 };
 use crate::limits::Limited;
 use crate::schema::{DecKind, Decode, Encode};
@@ -31,7 +31,7 @@ impl<const CAP: usize, L: LenType, const M: usize, const N: usize> AtLeastDecode
     const DECODE: &'static DecKind = &{
         between::<String<CAP, L>, M, N>();
         DecKind::Owned {
-            ops: &DecodeLimited::<N>::TEXT,
+            ops: &string_bounded::<true, AtMost<N>>(),
             begin: empty::<String<CAP, L>>,
             drop: drop_fn::<String<CAP, L>>(),
             append: append_string_limited::<CAP, L, N>,
@@ -46,7 +46,7 @@ impl<'de, T: Decode<'de>, const CAP: usize, L: LenType, const M: usize> AtLeastD
     const DECODE: &'static DecKind = &{
         reachable::<Vec<T, CAP, L>, M>();
         DecKind::Seq {
-            ops: &AtLeastForms::<M>::SEQ,
+            ops: &sequence_bounded::<false, M, Unbounded>(),
             begin: empty::<Vec<T, CAP, L>>,
             drop: drop_fn::<Vec<T, CAP, L>>(),
             elem: T::DECODE,
@@ -61,7 +61,7 @@ impl<'de, T: Decode<'de>, const CAP: usize, L: LenType, const M: usize, const N:
     const DECODE: &'static DecKind = &{
         between::<Vec<T, CAP, L>, M, N>();
         DecKind::Seq {
-            ops: &BetweenForms::<M, N>::SEQ,
+            ops: &sequence_bounded::<false, M, AtMost<N>>(),
             begin: empty::<Vec<T, CAP, L>>,
             drop: drop_fn::<Vec<T, CAP, L>>(),
             elem: T::DECODE,
@@ -84,7 +84,7 @@ where
             "cbor-static: a LinearMap's slot cannot hold its entries"
         );
         DecKind::Map {
-            ops: &AtLeastForms::<M>::LINEAR_MAP,
+            ops: &map_bounded::<false, M, Unbounded>(),
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<LinearMap<K, V, CAP>>(),
             value: V::DECODE,
@@ -107,7 +107,7 @@ where
             "cbor-static: a LinearMap's slot cannot hold its entries"
         );
         DecKind::Map {
-            ops: &BetweenForms::<M, N>::LINEAR_MAP,
+            ops: &map_bounded::<false, M, AtMost<N>>(),
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<LinearMap<K, V, CAP>>(),
             value: V::DECODE,
@@ -135,7 +135,7 @@ impl<const CAP: usize, L: LenType, const M: usize, const N: usize> AtLeastBytes
     const DECODE_BYTES: &'static DecKind = &{
         between::<Vec<u8, CAP, L>, M, N>();
         DecKind::Owned {
-            ops: &DecodeLimited::<N>::BYTES,
+            ops: &string_bounded::<false, AtMost<N>>(),
             begin: empty::<Vec<u8, CAP, L>>,
             drop: drop_fn::<Vec<u8, CAP, L>>(),
             append: append_vec_limited::<CAP, L, N>,

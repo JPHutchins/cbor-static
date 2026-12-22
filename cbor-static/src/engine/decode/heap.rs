@@ -1,43 +1,40 @@
-//! Containers that allocate (feature `alloc`): strings copied as their payload arrives, under a
-//! frame whose drop frees what the copy had grown when decoding fails partway, sequences
-//! whose every slot is reserved as its element begins, boxes, and ordered maps, whose
-//! entries decode in place into a shadow sequence that the map's close sorts and checks for
-//! duplicate keys, so a duplicate is reported at the map's end.
+//! Forms of types that allocate (feature `alloc`): strings copied as their payload arrives, under
+//! a frame whose drop frees what the copy had grown when decoding fails partway, a `Vec`'s spliced
+//! sequences, and boxes.
 
-use super::limited::{bytes as bytes_within, map, past, sequence, text as text_within};
 use super::option::{done, payload_only};
 use super::{
-    After, Begin, DecOps, Flow, State, Stepped, desc, expect, linear_map, owned, seq, spliced, top,
-    unnamed,
+    After, Begin, DecOps, Flow, State, Stepped, desc, expect, owned, seq, spliced, top, unnamed,
 };
 use crate::engine::input::Input;
+use crate::engine::limited::{Bound, Unbounded};
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 use crate::stack::{Frame, Frames};
 use crate::wire::Header;
 
-pub static TEXT: DecOps = DecOps {
-    value: Begin::Header(text),
-    entry: payload_only,
-    named: unnamed,
-    child_done: copied,
-    close: done,
-    drop,
-};
+pub static TEXT: DecOps = string::<true, Unbounded>();
+pub static BYTES: DecOps = string::<false, Unbounded>();
 
-pub static BYTES: DecOps = DecOps {
-    value: Begin::Header(bytes),
-    ..TEXT
-};
+/// [`owned::ops`], its string held under a frame whose drop frees what the copy had grown.
+pub const fn string<const TEXT: bool, MAX: Bound>() -> DecOps {
+    DecOps {
+        value: Begin::Header(held::<TEXT, MAX>),
+        child_done: copied,
+        drop,
+        ..owned::ops::<TEXT, MAX>()
+    }
+}
 
-pub static SEQ: DecOps = DecOps {
-    value: Begin::Header(seq::value),
-    entry: element,
-    named: unnamed,
-    child_done: seq::child_done,
-    close: done,
-    drop: seq::drop,
-};
+fn held<const TEXT: bool, MAX: Bound>(
+    state: &mut State,
+    frames: &mut Frames,
+    input: &mut Input,
+    header: Header,
+) -> Stepped {
+    owned::value::<TEXT, MAX>(state, frames, input, header)?;
+    hold(state, frames).map(|()| Flow::Continue)
+}
 
 /// [`spliced::SPLICED`] for an alloc `Vec`.
 pub static SPLICED: DecOps = DecOps {
@@ -58,44 +55,6 @@ pub static BOXED: DecOps = DecOps {
     close: done,
     drop: release,
 };
-
-pub static BTREE_MAP: DecOps = DecOps {
-    value: Begin::Header(linear_map::value),
-    entry: map_entry,
-    named: unnamed,
-    child_done: linear_map::child_done,
-    close: settle,
-    drop: linear_map::drop,
-};
-
-/// The forms, each bounded to `N` bytes or elements.
-pub struct Limited<const N: usize>;
-
-impl<const N: usize> Limited<N> {
-    pub const TEXT: DecOps = DecOps {
-        value: Begin::Header(text_limited::<N>),
-        ..TEXT
-    };
-    pub const BYTES: DecOps = DecOps {
-        value: Begin::Header(bytes_limited::<N>),
-        ..TEXT
-    };
-    pub const SEQ: DecOps = DecOps {
-        value: Begin::Header(sequence::<N>),
-        entry: element_limited::<N>,
-        ..seq::SEQ
-    };
-    pub const BTREE_MAP: DecOps = DecOps {
-        value: Begin::Header(map::<N>),
-        entry: map_entry_limited::<N>,
-        ..BTREE_MAP
-    };
-}
-
-fn text(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    owned::text(state, frames, input, header)?;
-    framed(state, frames)
-}
 
 fn boxed(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     let DecKind::Boxed {
@@ -118,36 +77,6 @@ fn release(frame: &Frame) {
     if let (DecKind::Boxed { release, .. }, 1) = (desc(frame), frame.seen) {
         unsafe { release(frame.base) };
     }
-}
-
-fn bytes(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    owned::bytes(state, frames, input, header)?;
-    framed(state, frames)
-}
-
-fn text_limited<const N: usize>(
-    state: &mut State,
-    frames: &mut Frames,
-    input: &mut Input,
-    header: Header,
-) -> Stepped {
-    text_within::<N>(state, frames, input, header)?;
-    framed(state, frames)
-}
-
-fn bytes_limited<const N: usize>(
-    state: &mut State,
-    frames: &mut Frames,
-    input: &mut Input,
-    header: Header,
-) -> Stepped {
-    bytes_within::<N>(state, frames, input, header)?;
-    framed(state, frames)
-}
-
-/// Holds the string the copy has just begun under a frame of its own.
-fn framed(state: &mut State, frames: &mut Frames) -> Stepped {
-    hold(state, frames).map(|()| Flow::Continue)
 }
 
 /// Pushes a frame for the current target, which errors still report as the enclosing field.
@@ -187,63 +116,9 @@ fn drop(frame: &Frame) {
     }
 }
 
-/// [`seq::entry`], whose slot is refused only when it cannot be reserved.
-fn element(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
-    unreserved(seq::entry(state, frames, input))
-}
-
 /// [`spliced::entry`], whose slot is refused only when it cannot be reserved.
 fn spliced_element(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     unreserved(spliced::entry(state, frames, input))
-}
-
-/// [`seq::entry`], whose element `N` is over the limit, and any earlier slot refused is one that
-/// cannot be reserved.
-fn element_limited<const N: usize>(
-    state: &mut State,
-    frames: &mut Frames,
-    input: &mut Input,
-) -> Stepped {
-    unreserved(past::<N>(seq::entry(state, frames, input), state, frames))
-}
-
-/// [`linear_map::entry`], whose shadow slot is refused only when it cannot be reserved.
-fn map_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
-    unreserved(linear_map::entry(state, frames, input))
-}
-
-/// [`map_entry`], whose entry `N` is over the limit.
-fn map_entry_limited<const N: usize>(
-    state: &mut State,
-    frames: &mut Frames,
-    input: &mut Input,
-) -> Stepped {
-    unreserved(past::<N>(
-        linear_map::entry(state, frames, input),
-        state,
-        frames,
-    ))
-}
-
-/// Builds the map from its shadow, unless two keys are equal.
-fn settle(frame: &mut Frame) -> Result<(), ErrorKind> {
-    use crate::schema::MapGlue;
-
-    let DecKind::Map {
-        glue:
-            MapGlue {
-                settle: Some(settle),
-                assemble,
-                ..
-            },
-        ..
-    } = desc(frame)
-    else {
-        return Err(ErrorKind::Unsupported);
-    };
-    unsafe { settle(frame.base) }?;
-    unsafe { assemble(frame.base) };
-    Ok(())
 }
 
 fn unreserved(step: Stepped) -> Stepped {

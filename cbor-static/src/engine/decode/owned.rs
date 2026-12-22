@@ -6,6 +6,7 @@ use super::option::{done, holds_nothing, payload_only};
 use super::{After, Begin, DecOps, Flow, Scratch, State, Stepped, complete, unnamed};
 use crate::engine::StrictOps;
 use crate::engine::input::Input;
+use crate::engine::limited::{Bound, Unbounded};
 use crate::engine::text::Utf8;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
@@ -20,19 +21,20 @@ pub type AppendFn = unsafe fn(*mut u8, usize, &[u8]) -> Result<(), ErrorKind>;
 /// Checks, and completes, a value of this many bytes, under the profile `Strict` names.
 pub type FinishFn = unsafe fn(*mut u8, usize, Option<&'static StrictOps>) -> Result<(), ErrorKind>;
 
-pub static TEXT: DecOps = DecOps {
-    value: Begin::Header(text),
-    entry: payload_only,
-    named: unnamed,
-    child_done: never_a_parent,
-    close: done,
-    drop: holds_nothing,
-};
+pub static TEXT: DecOps = ops::<true, Unbounded>();
+pub static BYTES: DecOps = ops::<false, Unbounded>();
 
-pub static BYTES: DecOps = DecOps {
-    value: Begin::Header(bytes),
-    ..TEXT
-};
+/// A string of at most `MAX` bytes: text when `TEXT`.
+pub const fn ops<const TEXT: bool, MAX: Bound>() -> DecOps {
+    DecOps {
+        value: Begin::Header(value::<TEXT, MAX>),
+        entry: payload_only,
+        named: unnamed,
+        child_done: never_a_parent,
+        close: done,
+        drop: holds_nothing,
+    }
+}
 
 /// The string being copied: the payload the current chunk still owes, the bytes copied so far,
 /// whether chunks follow until a break, and for text, the UTF-8 state across segments.
@@ -45,12 +47,17 @@ pub struct Copying {
     utf8: Utf8,
 }
 
-pub(super) fn text(state: &mut State, _: &mut Frames, _: &mut Input, header: Header) -> Stepped {
-    begin(state, header, Major::Text)
-}
+pub(super) fn value<const TEXT: bool, MAX: Bound>(
+    state: &mut State,
+    _: &mut Frames,
+    _: &mut Input,
+    header: Header,
+) -> Stepped {
+    use crate::engine::limited::fits;
 
-pub(super) fn bytes(state: &mut State, _: &mut Frames, _: &mut Input, header: Header) -> Stepped {
-    begin(state, header, Major::Bytes)
+    let major = if TEXT { Major::Text } else { Major::Bytes };
+    fits::<MAX>(header, major)?;
+    begin(state, header, major)
 }
 
 fn begin(state: &mut State, header: Header, major: Major) -> Stepped {

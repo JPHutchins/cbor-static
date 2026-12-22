@@ -20,6 +20,7 @@ ALLOC: Final = "alloc"
 EMBEDDED_IO: Final = "embedded-io"
 HEAP: Final = "cbor_static::engine::heap"
 GLOBAL: Final = "alloc::alloc::Global"
+BOUND: Final = "cbor_static::engine::limited"
 DECODE_ONLY: Final = "decode_only"
 ROUNDTRIP_SEQUENCE: Final = "roundtrip_sequence"
 
@@ -528,14 +529,19 @@ FEATURES: Final = (
 		"`min_len` beside `max_len` on heapless `Vec` and `LinearMap`",
 		"heapless_min_len",
 		"heapless_max_len",
-		(f"{ENCODE}::limited::ADMITTED", f"{LEAST}::at_least::<", f"{DECODE}::least::short_of::<1>"),
+		(
+			f"{ENCODE}::limited::ADMITTED",
+			f"{LEAST}::at_least::<",
+			f"{DECODE}::seq::entry_within::<false, 1, {BOUND}::AtMost<4>>",
+			f"{DECODE}::linear_map::entry_within::<false, 1, {BOUND}::AtMost<4>>",
+		),
 		cargo_features=(HEAPLESS,),
 	),
 	Feature(
 		"alloc `Vec`",
 		"alloc_vec",
 		"struct",
-		(f"{DECODE}::heap::SEQ", f"{ENCODE}::seq::SEQ", f"{HEAP}::at::<u32, {GLOBAL}>"),
+		(f"{DECODE}::seq::SEQ_HEAP", f"{ENCODE}::seq::SEQ", f"{HEAP}::at::<u32, {GLOBAL}>"),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
@@ -572,7 +578,7 @@ FEATURES: Final = (
 		"struct",
 		(
 			f"{ENCODE}::limited::LIMITED",
-			f"{DECODE}::heap::text_limited::<8>",
+			f"{DECODE}::heap::held::<true, {BOUND}::AtMost<8>>",
 			f"{HEAP}::append_text_limited::<8>",
 		),
 		cargo_features=(ALLOC,),
@@ -582,8 +588,8 @@ FEATURES: Final = (
 		"alloc_max_len",
 		"struct",
 		(
-			f"{DECODE}::heap::element_limited::<4>",
-			f"{DECODE}::heap::bytes_limited::<4>",
+			f"{DECODE}::seq::entry_within::<true, 0, {BOUND}::AtMost<4>>",
+			f"{DECODE}::heap::held::<false, {BOUND}::AtMost<4>>",
 			f"{HEAP}::at_limited::<u32, {GLOBAL}, 4>",
 			f"{HEAP}::append_bytes_limited::<{GLOBAL}, 4>",
 		),
@@ -620,7 +626,7 @@ FEATURES: Final = (
 		"btree_map",
 		"struct",
 		(
-			f"{DECODE}::heap::BTREE_MAP",
+			f"{DECODE}::linear_map::BTREE_MAP",
 			f"{ENCODE}::btree::BTREE_MAP",
 			*(f"{HEAP}::{name}::<u8, u32>" for name in ("settle", "after", "entry", "len_of", "assemble")),
 		),
@@ -630,7 +636,7 @@ FEATURES: Final = (
 		"alloc `BTreeMap`, decode-only",
 		"btree_map_decode",
 		"struct_decode",
-		(f"{DECODE}::heap::BTREE_MAP",),
+		(f"{DECODE}::linear_map::BTREE_MAP",),
 		DECODE_ONLY,
 		(ALLOC,),
 	),
@@ -638,7 +644,10 @@ FEATURES: Final = (
 		"`max_len` on alloc `BTreeMap`",
 		"btree_max_len",
 		"struct",
-		(f"{DECODE}::heap::map_entry_limited::<4>", f"{HEAP}::at_limited::<(u8, u32), {GLOBAL}, 4>"),
+		(
+			f"{DECODE}::linear_map::entry_within::<true, 0, {BOUND}::AtMost<4>>",
+			f"{HEAP}::at_limited::<(u8, u32), {GLOBAL}, 4>",
+		),
 		cargo_features=(ALLOC,),
 	),
 	Feature(
@@ -649,7 +658,7 @@ FEATURES: Final = (
 			f"{ENCODE}::limited::ADMITTED",
 			f"{LEAST}::at_least::<",
 			f"{LEAST}::finish_at_least::<1>",
-			f"{DECODE}::least::short_of::<1>",
+			f"{DECODE}::seq::entry_within::<true, 1, {BOUND}::Unbounded>",
 		),
 		cargo_features=(ALLOC,),
 	),
@@ -657,7 +666,7 @@ FEATURES: Final = (
 		"`min_len` on alloc `BTreeMap`",
 		"btree_min_len",
 		"btree_map",
-		(f"{LEAST}::at_least::<", f"{DECODE}::least::short_of::<1>"),
+		(f"{LEAST}::at_least::<", f"{DECODE}::linear_map::entry_within::<true, 1, {BOUND}::Unbounded>"),
 		cargo_features=(ALLOC,),
 	),
 	Feature(

@@ -16,10 +16,6 @@ mod enums;
 mod heap;
 mod index;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
-mod least;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-mod limited;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
 mod linear_map;
 mod map;
 mod nullable;
@@ -56,26 +52,31 @@ pub use elements::ELEMENTS;
 pub use enums::EXTERNAL;
 #[cfg(feature = "alloc")]
 pub use heap::{
-    BOXED, BTREE_MAP, BYTES as BYTES_HEAP, Limited as HeapLimited, SEQ as SEQ_HEAP,
-    SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP,
+    BOXED, BYTES as BYTES_HEAP, SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP, string as string_heap,
 };
 pub use index::{INDEX, INDEX_POSITIONAL};
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub use least::{AtLeast, Between};
-#[cfg(feature = "heapless")]
-pub use limited::Limited;
+#[cfg(feature = "alloc")]
+pub use linear_map::BTREE_MAP;
 #[cfg(feature = "heapless")]
 pub use linear_map::LINEAR_MAP;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use linear_map::ops as map_bounded;
 pub use map::{
     MAP, MAP_DENY, MAP_INT, MAP_INT_DENY, MAP_INT_OTHER, MAP_MIXED, MAP_MIXED_DENY,
     MAP_MIXED_OTHER, MAP_OTHER,
 };
 pub use nullable::NULLABLE;
 pub use option::OPTION;
+#[cfg(feature = "heapless")]
+pub use owned::ops as string_bounded;
 pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_OWNED};
 pub use raw::{RAW, StoreFn};
 #[cfg(feature = "heapless")]
 pub use seq::SEQ;
+#[cfg(feature = "alloc")]
+pub use seq::SEQ_HEAP;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use seq::ops as sequence_bounded;
 pub use sequence::{SEQUENCE, SEQUENCE_HEADED, SEQUENCE_HEADED_NARROW};
 #[cfg(feature = "heapless")]
 pub use spliced::SPLICED;

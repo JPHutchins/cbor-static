@@ -57,20 +57,19 @@ pub use decode::{
     UNTAGGED as DECODE_UNTAGGED, UNTAGGED_KEYS as DECODE_UNTAGGED_KEYS,
     UNTAGGED_KEYS_TAGS as DECODE_UNTAGGED_KEYS_TAGS, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use decode::{AtLeast as AtLeastForms, Between as BetweenForms};
 #[cfg(feature = "alloc")]
 pub(crate) use decode::{
-    BOXED as DECODE_BOXED, BTREE_MAP as DECODE_BTREE_MAP, BYTES_HEAP, HeapLimited, SEQ_HEAP,
-    SPLICED_HEAP, TEXT_HEAP,
+    BOXED as DECODE_BOXED, BTREE_MAP as DECODE_BTREE_MAP, BYTES_HEAP, SEQ_HEAP, SPLICED_HEAP,
+    TEXT_HEAP, string_heap,
 };
 #[cfg(feature = "heapless")]
 pub(crate) use decode::{
-    LINEAR_MAP as DECODE_LINEAR_MAP, Limited as DecodeLimited, SEQ as DECODE_SEQ,
-    SPLICED as DECODE_SPLICED,
+    LINEAR_MAP as DECODE_LINEAR_MAP, SEQ as DECODE_SEQ, SPLICED as DECODE_SPLICED, string_bounded,
 };
 pub use decode::{MapKeys, holds_choice};
 pub(crate) use decode::{entries, item_index, variant_at};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use decode::{map_bounded, sequence_bounded};
 #[cfg(feature = "alloc")]
 pub(crate) use encode::BTREE_MAP as ENCODE_BTREE_MAP;
 pub use encode::KeysEncoding;
@@ -131,6 +130,8 @@ pub(crate) use leaf::{
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use least::finish_at_least;
 pub(crate) use least::{at_least, bytes_at_least, bytes_between, str_at_least, str_between};
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use limited::{AtMost, Unbounded};
 #[cfg(feature = "heapless")]
 pub use limited::{append_string_limited, append_vec_limited, at_limited};
 pub use limited::{bytes_limited, limited, str_limited};
