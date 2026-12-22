@@ -413,7 +413,7 @@
 "<cbor_static::direct::read::Reader>::array" = 32
 "<cbor_static::direct::read::Reader>::ended" = 8
 "<cbor_static::direct::read::Reader>::item" = 48
-"<cbor_static::direct::read::Reader>::taken" = 48
+"<cbor_static::direct::read::Reader>::taken" = 40
 "<cbor_static::direct::read::Reader>::variant" = 88
 "<cbor_static::direct::write::Writer>::array" = 16
 "<cbor_static::direct::write::Writer>::head" = 56
@@ -559,7 +559,7 @@
 "<cbor_static::direct::read::Reader>::item" = 16
 "<cbor_static::direct::read::Reader>::map" = 32
 "<cbor_static::direct::read::Reader>::skip" = 192
-"<cbor_static::direct::read::Reader>::taken" = 48
+"<cbor_static::direct::read::Reader>::taken" = 40
 "<cbor_static::direct::read::Reader>::value::<&[u8]>" = 8
 "<cbor_static::direct::read::Reader>::value::<&str>" = 40
 "<cbor_static::direct::read::Reader>::value::<bool>" = 24
