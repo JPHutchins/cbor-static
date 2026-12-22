@@ -4,7 +4,7 @@
 //!
 //! The kind for an `Option` of the enum is an option kind around that one.
 
-use super::map::ops;
+use super::map::{defaulted, ops};
 use super::option::holding_nothing;
 use super::owned::never_a_parent;
 use super::{After, Begin, DecOps, State, Stepped, at, desc, expect, top};
@@ -140,22 +140,7 @@ fn chosen_done(frame: &mut Frame) -> Result<After, ErrorKind> {
 /// Writes the default of every field the map did not contain, and of every enum none of whose
 /// variants it contained, once; an enum without one is missing at its first variant's entry.
 fn chosen_close(frame: &mut Frame) -> Result<(), ErrorKind> {
-    let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
-        return Err(ErrorKind::Unsupported);
-    };
-    (0..kinds.len())
-        .filter_map(|f| u8::try_from(f).ok())
-        .try_for_each(|field| {
-            if frame.seen & (bit(field) | siblings(layout, kinds, field)) != 0 {
-                return Ok(());
-            }
-            frame.field = field;
-            let write = kinds
-                .get(usize::from(field))
-                .and_then(|kind| kind.default_fn())
-                .ok_or(ErrorKind::MissingField)?;
-            unsafe { write(at(frame.base, layout, field)) };
-            frame.seen |= bit(field);
-            Ok(())
-        })
+    defaulted(frame, |layout, kinds, field| {
+        bit(field) | siblings(layout, kinds, field)
+    })
 }

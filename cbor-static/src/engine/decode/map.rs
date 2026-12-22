@@ -208,13 +208,22 @@ fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
 
 /// Writes the default of every field the map did not contain.
 pub(super) fn close(frame: &mut Frame) -> Result<(), ErrorKind> {
+    defaulted(frame, |_, _, field| bit(field))
+}
+
+/// Writes the default of every field that the map contained none of the `alternatives` for: the
+/// entries that would fill it, its own among them.
+pub(super) fn defaulted(
+    frame: &mut Frame,
+    alternatives: impl Fn(&Layout, &[&'static DecKind], u8) -> u64,
+) -> Result<(), ErrorKind> {
     let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };
     (0..kinds.len())
         .filter_map(|f| u8::try_from(f).ok())
         .try_for_each(|field| {
-            if frame.seen & bit(field) != 0 {
+            if frame.seen & alternatives(layout, kinds, field) != 0 {
                 return Ok(());
             }
             frame.field = field;
