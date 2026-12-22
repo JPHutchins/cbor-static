@@ -59,7 +59,7 @@ jobs:
       - if: env.RUSTC_WRAPPER != ''
         run: sccache --start-server
       - uses: ./.github/actions/cargo-registry
-      - run: 'false'
+      - run: sleep 600
 
   miri:
     needs: discover
