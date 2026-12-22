@@ -1,4 +1,5 @@
 import os
+import subprocess
 lazy from pathlib import Path
 
 import pytest
@@ -266,9 +267,28 @@ def test_a_replay_past_its_time_is_killed_with_what_it_started(camas: Path) -> N
 	assert not running(int((camas / "child.pid").read_text()))
 
 
+def test_a_process_reaped_between_the_open_and_the_read_is_not_running(
+	monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	def reaped_once_open(cmdline: Path) -> bytes:
+		with cmdline.open("rb") as opened:
+			process.kill()
+			process.wait()
+			return opened.read()
+
+	with subprocess.Popen(("sleep", "60")) as process:
+		monkeypatch.setattr(Path, "read_bytes", reaped_once_open)
+		try:
+			assert not running(process.pid)
+		finally:
+			process.kill()
+
+
 def running(pid: int) -> bool:
-	"""Whether `pid` is a live process: a reaped one has no /proc entry, a zombie an empty cmdline."""
+	"""Whether `pid` is a live process: a reaped one has no /proc entry, or one that can't be read, and a
+	zombie an empty cmdline.
+	"""
 	try:
 		return bool(Path(f"/proc/{pid}/cmdline").read_bytes())
-	except FileNotFoundError:
+	except FileNotFoundError, ProcessLookupError:
 		return False
