@@ -9,13 +9,9 @@ use crate::error::ErrorKind;
 /// # Safety
 /// `at` points to a valid `T`.
 pub unsafe fn at_least<T: crate::limits::Limit, const M: usize>(at: *const u8) -> *const u8 {
-    use core::ptr;
+    use super::limited::passing;
 
-    if unsafe { &*at.cast::<T>() }.reaches(M) {
-        at
-    } else {
-        ptr::null()
-    }
+    passing(at, unsafe { &*at.cast::<T>() }.reaches(M))
 }
 
 /// An owned string's [`FinishFn`](super::FinishFn): its payload has ended `total` bytes long.

@@ -14,11 +14,12 @@ use crate::wire::{Header, Major};
 /// # Safety
 /// `at` points to a valid `T`.
 pub unsafe fn limited<T: Limit, const N: usize>(at: *const u8) -> *const u8 {
-    if unsafe { &*at.cast::<T>() }.length() <= N {
-        at
-    } else {
-        ptr::null()
-    }
+    passing(at, unsafe { &*at.cast::<T>() }.length() <= N)
+}
+
+/// `at`, or null unless the value there `passes`.
+pub(super) const fn passing(at: *const u8, passes: bool) -> *const u8 {
+    if passes { at } else { ptr::null() }
 }
 
 /// Whether a `major` item's declared length is within `MAX`. An indefinite one declares none, and
