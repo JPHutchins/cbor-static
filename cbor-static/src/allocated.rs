@@ -10,9 +10,9 @@ use core::mem::offset_of;
 
 use crate::engine::{
     AtFn, BYTES_HEAP, DECODE_BOXED, DECODE_BTREE_MAP, ENCODE_BTREE_MAP, ENCODE_OPTION, ENCODE_SEQ,
-    ENCODE_SPLICED, SEQ_HEAP, SPLICED_HEAP, TEXT_HEAP, Unbounded, after, allocate, any_length,
-    append_bytes, append_text, assemble_btree, at_heap, deferred, drop_fn, empty, enc_text,
-    enc_view, entry_btree, len_btree, new_in, release, settle, shadow_fits_btree, unboxed,
+    ENCODE_SPLICED, SEQ_HEAP, SPLICED_HEAP, TEXT_HEAP, Unbounded, after, allocate, append_bytes,
+    append_text, assemble_btree, at_heap, deferred, drop_fn, empty, enc_text, enc_view,
+    entry_btree, finish_at_least, len_btree, new_in, release, settle, shadow_fits_btree, unboxed,
     view_heap,
 };
 use crate::lead::Lead;
@@ -116,7 +116,7 @@ unsafe impl Decode<'_> for String {
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
         append: append_text::<Unbounded>,
-        finish: any_length,
+        finish: finish_at_least::<0>,
     };
     type Stack = Level<()>;
     const MAX_DEPTH: usize = 1;
@@ -166,7 +166,7 @@ impl<A: Allocator + Default> ByteString for Vec<u8, A> {
         begin: new_in::<u8, A>,
         drop: drop_fn::<Self>(),
         append: append_bytes::<A, Unbounded>,
-        finish: any_length,
+        finish: finish_at_least::<0>,
     };
     type Stack = Level<()>;
     const MAX_DEPTH: usize = 1;

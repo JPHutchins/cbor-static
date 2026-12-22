@@ -150,11 +150,11 @@ pub(crate) use skip::item_len;
 pub use storage::{as_slice, filled, gathered, get, set};
 use strict::STRICT;
 pub(crate) use strict::StrictOps;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use strings::empty;
 #[cfg(feature = "alloc")]
 pub(crate) use strings::enc_text;
 pub(crate) use strings::{DEC_CHAR, ENC_CHAR, enc_view, exactly, nothing, within};
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use strings::{any_length, empty};
 #[cfg(feature = "heapless")]
 pub(crate) use strings::{append_string, append_vec, enc_string};
 pub(crate) use text::utf8;

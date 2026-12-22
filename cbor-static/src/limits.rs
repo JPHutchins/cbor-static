@@ -161,7 +161,7 @@ mod bounded {
     use super::{Limited, LimitedBytes, LimitedDecode, allowed};
     use crate::bounded::glue;
     use crate::engine::{
-        AtMost, any_length, append_string, append_vec, at, drop_fn, empty, map_bounded,
+        AtMost, append_string, append_vec, at, drop_fn, empty, finish_at_least, map_bounded,
         sequence_bounded, string_bounded,
     };
     use crate::schema::{DecKind, Decode, Encode};
@@ -183,7 +183,7 @@ mod bounded {
                 begin: empty::<String<CAP, L>>,
                 drop: drop_fn::<String<CAP, L>>(),
                 append: append_string::<CAP, L, AtMost<N>>,
-                finish: any_length,
+                finish: finish_at_least::<0>,
             }
         };
     }
@@ -230,7 +230,7 @@ mod bounded {
                 begin: empty::<Vec<u8, CAP, L>>,
                 drop: drop_fn::<Vec<u8, CAP, L>>(),
                 append: append_vec::<CAP, L, AtMost<N>>,
-                finish: any_length,
+                finish: finish_at_least::<0>,
             }
         };
     }
@@ -262,7 +262,7 @@ mod allocated {
     use super::{Limited, LimitedBytes, LimitedDecode};
     use crate::allocated::glue;
     use crate::engine::{
-        AtMost, any_length, append_bytes, append_text, at_heap, drop_fn, empty, map_bounded,
+        AtMost, append_bytes, append_text, at_heap, drop_fn, empty, finish_at_least, map_bounded,
         new_in, sequence_bounded, string_heap,
     };
     use crate::schema::{DecKind, Decode, Encode};
@@ -280,7 +280,7 @@ mod allocated {
             begin: empty::<String>,
             drop: drop_fn::<String>(),
             append: append_text::<AtMost<N>>,
-            finish: any_length,
+            finish: finish_at_least::<0>,
         };
     }
 
@@ -302,7 +302,7 @@ mod allocated {
             begin: new_in::<u8, A>,
             drop: drop_fn::<Vec<u8, A>>(),
             append: append_bytes::<A, AtMost<N>>,
-            finish: any_length,
+            finish: finish_at_least::<0>,
         };
     }
 

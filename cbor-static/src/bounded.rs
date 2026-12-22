@@ -7,9 +7,8 @@ use heapless::{LenType, LinearMap, String, Vec};
 
 use crate::engine::{
     AtFn, BYTES_OWNED, DECODE_LINEAR_MAP, DECODE_SEQ, DECODE_SPLICED, ENCODE_LINEAR_MAP,
-    ENCODE_SEQ, ENCODE_SPLICED, TEXT_OWNED, Unbounded, any_length, append_string, append_vec,
-    assemble_map, at, drop_fn, empty, enc_string, enc_view, entry, fresh, len_of, shadow_fits,
-    view,
+    ENCODE_SEQ, ENCODE_SPLICED, TEXT_OWNED, Unbounded, append_string, append_vec, assemble_map, at,
+    drop_fn, empty, enc_string, enc_view, entry, finish_at_least, fresh, len_of, shadow_fits, view,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -236,7 +235,7 @@ unsafe impl<const N: usize, L: LenType> Decode<'_> for String<N, L> {
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
         append: append_string::<N, L, Unbounded>,
-        finish: any_length,
+        finish: finish_at_least::<0>,
     };
     type Stack = ();
     const MAX_DEPTH: usize = 0;
@@ -276,7 +275,7 @@ impl<const N: usize, L: LenType> ByteString for Vec<u8, N, L> {
         begin: empty::<Self>,
         drop: drop_fn::<Self>(),
         append: append_vec::<N, L, Unbounded>,
-        finish: any_length,
+        finish: finish_at_least::<0>,
     };
     type Stack = ();
     const MAX_DEPTH: usize = 0;

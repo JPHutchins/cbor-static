@@ -108,16 +108,6 @@ pub unsafe fn empty<T: Default>(dst: *mut u8) {
     unsafe { dst.cast::<T>().write(T::default()) };
 }
 
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-#[expect(clippy::unnecessary_wraps, reason = "a FinishFn can fail")]
-pub const fn any_length(
-    _: *mut u8,
-    _: usize,
-    _: Option<&'static StrictOps>,
-) -> Result<(), ErrorKind> {
-    Ok(())
-}
-
 #[cfg(feature = "heapless")]
 mod bounded {
     use heapless::{LenType, String, Vec};
