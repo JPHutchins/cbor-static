@@ -4,7 +4,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind};
-use common::{chunked_decode, decode, golden};
+use common::{decode, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy, Default)]
 struct Inner {
@@ -97,6 +97,8 @@ const ONLY_ID: Config = Config {
 
 #[test]
 fn a_missing_field_takes_its_default_or_its_path() {
+    use common::chunked_decode;
+
     let only_id = b"\xa1\x62id\x01";
     assert_eq!(decode::<Config>(only_id), Ok(ONLY_ID));
     for chunk in 1..=only_id.len() {

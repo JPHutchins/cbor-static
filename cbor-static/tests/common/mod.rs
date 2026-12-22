@@ -5,10 +5,7 @@ pub mod lean;
 use core::fmt::Debug;
 use core::mem::MaybeUninit;
 
-use cbor_static::{
-    Decode, Decoder, Encode, Encoder, ErrorKind, Fed, Progress, decode_into, decode_strict_into,
-    to_slice,
-};
+use cbor_static::{Decode, Decoder, Encode, ErrorKind, Fed};
 
 /// What a correct owned type does: `value` encodes to exactly `bytes`, whole and
 /// in every output chunk size up to 64, and `bytes` decodes to `value`, whole and in every input
@@ -160,12 +157,16 @@ where
 }
 
 pub fn encode<T: Encode>(value: &T) -> Vec<u8> {
+    use cbor_static::to_slice;
+
     let mut out = [0u8; 512];
     let len = to_slice(value, &mut out).expect("encodes");
     out[..len].to_vec()
 }
 
 pub fn decode<'de, T: Decode<'de> + Copy>(bytes: &'de [u8]) -> Result<T, ErrorKind> {
+    use cbor_static::decode_into;
+
     let mut slot = MaybeUninit::uninit();
     decode_into(bytes, &mut slot)
         .map(|value| *value)
@@ -181,6 +182,8 @@ pub fn beyond_16_bits<T>(decoded: T) -> Result<T, ErrorKind> {
 }
 
 pub fn decode_strict<'de, T: Decode<'de> + Copy>(bytes: &'de [u8]) -> Result<T, ErrorKind> {
+    use cbor_static::decode_strict_into;
+
     let mut slot = MaybeUninit::uninit();
     decode_strict_into(bytes, &mut slot)
         .map(|value| *value)
@@ -188,6 +191,8 @@ pub fn decode_strict<'de, T: Decode<'de> + Copy>(bytes: &'de [u8]) -> Result<T, 
 }
 
 pub fn chunked_encode<T: Encode>(value: &T, chunk: usize) -> Vec<u8> {
+    use cbor_static::{Encoder, Progress};
+
     let mut encoder = Encoder::new(value);
     let mut buffer = vec![0u8; chunk];
     let mut out = Vec::new();

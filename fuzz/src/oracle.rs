@@ -3,7 +3,7 @@
 
 use cbor_static::{Token, Tokens};
 
-use crate::oracles::{Data, SHORT_BIGNUM, legs, readers};
+use crate::oracles::{Data, legs};
 
 /// How deep ciborium's `Value` nests, by [`depth`]: an item nested deeper is refused as
 /// `RecursionLimitExceeded`.
@@ -39,6 +39,8 @@ pub fn agree(input: &[u8]) {
 }
 
 fn agree_at(input: &[u8], depth: usize) {
+    use crate::oracles::readers;
+
     let ours = readers::tokens(input).expect("Tokens reads the item it walked");
     let rewritten = (!ours.has_indefinite()).then(|| rewritten(input));
     if let Some(rewritten) = &rewritten {
@@ -157,6 +159,8 @@ impl Walk {
     /// The level `token` reaches: the open arrays, maps and tags around it, and itself if it opens
     /// an array or map, but not the tag 2 or 3 around a short byte string.
     fn level(&self, token: &Token<'_>) -> usize {
+        use crate::oracles::SHORT_BIGNUM;
+
         let around = self.levels_open;
         match (token, self.open.last()) {
             (Token::Array(_) | Token::Map(_), _) => around + 1,

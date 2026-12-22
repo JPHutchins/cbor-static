@@ -5,7 +5,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind};
-use common::{chunked_decode, chunked_decode_strict, decode, decode_strict, golden};
+use common::{decode, golden};
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
 struct Key {
@@ -109,6 +109,8 @@ fn a_char_is_a_text_string_of_one_character_of_any_width() {
 
 #[test]
 fn a_char_may_arrive_as_chunks_each_whole_characters() {
+    use common::chunked_decode;
+
     for chunk in 1..=6 {
         assert_eq!(
             chunked_decode::<char>(b"\x7f\x62\xc3\xa9\xff", chunk),
@@ -167,6 +169,8 @@ fn chunks_must_be_definite_strings_of_the_same_type() {
 
 #[test]
 fn strict_takes_owned_strings_only_definite() {
+    use common::{chunked_decode_strict, decode_strict};
+
     assert_eq!(decode_strict::<char>(b"\x61a"), Ok('a'));
     assert_eq!(
         decode_strict::<char>(b"\x7f\x61a\xff"),
@@ -188,8 +192,6 @@ fn strict_takes_owned_strings_only_definite() {
 mod bounded {
     use cbor_static::{Cbor, ErrorKind};
     use heapless::{String, Vec};
-
-    use super::common::golden_in_place;
 
     #[derive(Cbor, Debug, PartialEq)]
     struct Note {
@@ -221,6 +223,8 @@ mod bounded {
 
     #[test]
     fn a_string_and_a_byte_vec_fill_up_to_their_capacity() {
+        use super::common::golden_in_place;
+
         golden_in_place(
             &note("é€😀", &[1, 2]),
             b"\xa2\x65title\x69\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80\x64body\x42\x01\x02",

@@ -8,8 +8,7 @@ mod common;
 use std::borrow::Cow;
 use std::ops::Deref;
 
-use cbor_static::{Cbor, ErrorKind, Int};
-use common::encode;
+use cbor_static::{Cbor, Int};
 use rstest::rstest;
 
 /// A type of the user's own that a `u8` field may be compared with.
@@ -115,6 +114,8 @@ struct Ranges {
 
 #[test]
 fn ranges_that_hold_a_value_compile_and_admit_it() {
+    use common::encode;
+
     let ranges = Ranges {
         between_bytes: b'a',
         users_own_type: 5,
@@ -149,6 +150,8 @@ fn ranges_that_hold_a_value_compile_and_admit_it() {
 #[case::level(b"\xa3\x65level\x00\x68optional\x05\x64name\x61a")]
 #[case::optional(b"\xa3\x65level\x01\x68optional\x06\x64name\x61a")]
 fn a_type_spelled_with_a_lifetime_keeps_its_range(#[case] bytes: &[u8]) {
+    use cbor_static::ErrorKind;
+
     assert_eq!(
         cbor_static::from_slice::<Borrowing<'_>>(bytes).map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)

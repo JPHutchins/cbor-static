@@ -4,10 +4,12 @@
 
 mod common;
 
-use cbor_static::{Encode, ErrorKind, to_slice};
-use common::{decode, encode};
+use cbor_static::{Encode, ErrorKind};
+use common::decode;
 
 fn encode_kind<T: Encode>(value: &T) -> Result<usize, ErrorKind> {
+    use cbor_static::to_slice;
+
     to_slice(value, &mut [0u8; 64]).map_err(|e| e.kind)
 }
 
@@ -50,6 +52,8 @@ const SHORTEST: Borrowed = Borrowed {
 
 #[test]
 fn the_shortest_values_round_trip() {
+    use common::encode;
+
     assert_eq!(encode(&SHORTEST), b"\x82\x62ab\x41\x01");
     assert_eq!(decode::<Borrowed>(b"\x82\x62ab\x41\x01"), Ok(SHORTEST));
 }
@@ -120,11 +124,10 @@ fn a_short_value_counts_as_written_until_refused() {
 
 #[cfg(feature = "heapless")]
 mod bounded {
-    use cbor_static::{Decoder, ErrorKind};
+    use cbor_static::ErrorKind;
     use heapless::{LinearMap, String, Vec};
 
     use super::encode_kind;
-    use crate::common::golden_in_place;
 
     #[derive(cbor_static::Cbor, Debug, PartialEq)]
     #[cbor(array)]
@@ -152,11 +155,15 @@ mod bounded {
 
     #[test]
     fn the_shortest_containers_round_trip_in_chunks() {
+        use crate::common::golden_in_place;
+
         golden_in_place(&shortest(), SHORTEST);
     }
 
     /// The first error feeding `bytes` in `chunk`-byte pieces.
     fn refusal(bytes: &[u8], chunk: usize) -> Option<ErrorKind> {
+        use cbor_static::Decoder;
+
         let mut slot = core::mem::MaybeUninit::<Owned>::uninit();
         let mut decoder = Decoder::new(&mut slot);
         bytes

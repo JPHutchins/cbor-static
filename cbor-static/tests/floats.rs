@@ -5,8 +5,7 @@
 
 mod common;
 
-use cbor_static::ErrorKind;
-use common::{float_bits, float_encoded, halves, ieee_binary16};
+use common::{float_bits, float_encoded, ieee_binary16};
 
 /// Every binary16 pattern, or every 257th under Miri.
 fn halves_to_check() -> impl Iterator<Item = u16> {
@@ -78,6 +77,8 @@ fn every_half_round_trips_through_an_f16_field_from_any_exact_width() {
 
 #[test]
 fn an_f16_field_takes_only_floats_binary16_holds() {
+    use cbor_static::ErrorKind;
+
     for (inexact, error) in [
         (b"\xfa\x3d\xcc\xcc\xcd".as_slice(), ErrorKind::OutOfRange),
         (b"\xfa\x47\x80\x00\x00", ErrorKind::OutOfRange),
@@ -123,6 +124,7 @@ fn the_f16_primitive_encodes_and_decodes_as_its_bits() {
 #[test]
 #[ignore = "all 2^32 binary32 patterns: `camas f32` runs it in release"]
 fn every_single_decodes_to_its_ieee_value_and_reencodes_at_its_narrowest() {
+    use common::halves;
     use std::num::NonZero;
     use std::thread;
 

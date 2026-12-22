@@ -144,7 +144,7 @@ fn the_items_split_into_51_groups_15_items_and_43_without_a_rule() {
 }
 
 mod invalid {
-    use super::{Check, Item, as_array, check, validated};
+    use super::Item;
 
     /// The invalid items Appendix C.2 itself rejects: an array for a sequence, a suites array of
     /// one, a text `G_X`, and a second item in `message_2`. The rest break rules its CDDL does not
@@ -152,6 +152,8 @@ mod invalid {
     const REJECTED_BY_THE_CDDL: [&str; 4] = ["4.1.1", "4.1.3", "4.1.4", "4.1.5"];
 
     fn verdict(section: &str, item: Item, input: &[u8]) {
+        use super::{Check, as_array, check, validated};
+
         let Check::Group(rule) = check(item, input) else {
             panic!("{item:?} is not a group")
         };

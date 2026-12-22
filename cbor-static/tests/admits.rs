@@ -5,7 +5,7 @@ mod common;
 
 use std::fmt::Debug;
 
-use cbor_static::{Cbor, Decode, Encode, ErrorKind, Int, MaxEncodedLen};
+use cbor_static::{Cbor, Decode, Encode, ErrorKind, Int};
 use common::{decode, encode, golden};
 
 /// `value` encodes to exactly `bytes`, which decode to it: a borrowing type's `golden`.
@@ -289,6 +289,8 @@ struct Version {
 
 #[test]
 fn a_literal_leaves_the_maximum_encoded_length_the_types() {
+    use cbor_static::MaxEncodedLen;
+
     assert_eq!(Version::MAX_ENCODED_LEN, 11);
 }
 

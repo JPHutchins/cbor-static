@@ -9,9 +9,9 @@ use core::fmt::Debug;
 use core::mem::MaybeUninit;
 use std::collections::BTreeMap;
 
-use cbor_static::{Bounded, Cbor, Decode, Encode, ErrorKind, MaxEncodedLen, from_slice};
+use cbor_static::{Bounded, Cbor, Decode, Encode, ErrorKind, from_slice};
+use common::encode;
 use common::lean::field;
-use common::{encode, golden_released};
 use proptest::prelude::*;
 
 /// `golden_in_place`, dropping each value decoded, which Miri checks frees all it allocated.
@@ -20,6 +20,8 @@ fn golden<T>(value: &T, bytes: &[u8])
 where
     T: Encode + for<'de> Decode<'de> + PartialEq + Debug,
 {
+    use common::golden_released;
+
     golden_released(value, bytes, |slot: &mut MaybeUninit<T>| unsafe {
         slot.assume_init_drop();
     });
@@ -244,6 +246,8 @@ fn names(items: &[&str]) -> Names {
 
 #[test]
 fn bounded_limits_nest_where_max_len_cannot() {
+    use cbor_static::MaxEncodedLen;
+
     golden(
         &Tagged {
             names: names(&["abc", ""]),

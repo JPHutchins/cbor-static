@@ -6,12 +6,7 @@
 
 mod common;
 
-use core::mem::MaybeUninit;
-
-use cbor_static::{
-    Cbor, Decode, Encoder, Error, ErrorKind, RawCbor, Simple, Tagged, Token, TokenWriter, Tokens,
-    Verbatim,
-};
+use cbor_static::{Cbor, Decode, ErrorKind, RawCbor, Simple, Tagged, Verbatim};
 use common::lean::{break_where, field};
 use rstest::rstest;
 
@@ -21,6 +16,8 @@ type Decoding = fn(&'static [u8]) -> Refused;
 
 /// How `input` is refused as `T`, the same through `from_slice` as through `decode_into`.
 fn refused<T: Decode<'static>>(input: &'static [u8]) -> Refused {
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::<T>::uninit();
     let streamed = cbor_static::decode_into(input, &mut slot)
         .map(|_| ())
@@ -116,13 +113,16 @@ enum Adjacent {
 
 /// Reads one token, whatever it is, and writes one, or refuses as `OutOfRange` a value past 7.
 mod any_token {
-    use super::{Error, ErrorKind, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, TokenWriter, Tokens};
 
     #[expect(
         clippy::trivially_copy_pass_by_ref,
         reason = "a `with` module's `encode` takes its value by reference"
     )]
     pub fn encode(value: &u8, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+        use super::ErrorKind;
+        use cbor_static::Token;
+
         if *value > 7 {
             return Err(ErrorKind::OutOfRange.into());
         }
@@ -158,6 +158,8 @@ fn a_decode_error_names_its_field_but_under_lean_errors(
 
 #[test]
 fn an_encode_error_names_its_field_but_under_lean_errors() {
+    use cbor_static::Encoder;
+
     let value = WithModule { id: 1, how: 8 };
     let streamed = Encoder::new(&value).resume(&mut [0; 16]).unwrap_err();
     assert_eq!(cbor_static::to_slice(&value, &mut [0; 16]), Err(streamed));

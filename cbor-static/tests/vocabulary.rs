@@ -6,24 +6,24 @@
 mod common;
 
 use core::fmt::Debug;
-use core::mem::MaybeUninit;
 
-use cbor_static::{
-    ArrayRef, Cbor, Chunks, DateTime, Decode, Encode, Epoch, F16, MapRef, RawCbor, SelfDescribed,
-    Tagged,
-};
-use common::{encode, golden_in_place};
+use cbor_static::{Cbor, Decode, Encode};
+use common::encode;
 
 /// An owned value: compared where it was decoded, whole and in every chunk size.
 fn owned<T>(value: &T)
 where
     T: Encode + for<'de> Decode<'de> + PartialEq + Debug,
 {
+    use common::golden_in_place;
+
     golden_in_place(value, &encode(value));
 }
 
 /// A borrowing value, which needs contiguous input: decoded whole, it encodes to the same bytes.
 fn borrowed<'de, T: Encode + Decode<'de>>(bytes: &'de [u8]) {
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::<T>::uninit();
     let decoded = cbor_static::decode_into(bytes, &mut slot).expect("decodes");
     assert_eq!(encode(&*decoded), bytes, "{bytes:x?}");
@@ -64,6 +64,8 @@ fn every_integer_width() {
 
 #[test]
 fn every_other_scalar() {
+    use cbor_static::F16;
+
     owned(&true);
     owned(&1.5f32);
     owned(&-0.0f64);
@@ -88,6 +90,8 @@ fn every_struct_shape() {
 
 #[test]
 fn containers_and_tags() {
+    use cbor_static::{Epoch, SelfDescribed, Tagged};
+
     owned(&Some(Newtype(1)));
     owned(&[1u16, 2, 3]);
     owned(&(1u8, true, 'x'));
@@ -99,6 +103,8 @@ fn containers_and_tags() {
 
 #[test]
 fn borrowed_views() {
+    use cbor_static::{ArrayRef, Chunks, DateTime, MapRef, RawCbor};
+
     borrowed::<&str>(b"\x63abc");
     borrowed::<&[u8]>(b"\x42\x01\x02");
     borrowed::<Chunks<str>>(b"\x63abc");

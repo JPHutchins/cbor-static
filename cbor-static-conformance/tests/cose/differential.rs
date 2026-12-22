@@ -3,21 +3,19 @@
 //! structure the types build, one case each.
 
 use cbor_static::Error;
-use cbor_static_conformance::cose::{
-    Encrypt, Encrypt0, HeaderMap, Key, KeySet, Mac, Mac0, Message, Recipients, Sign, Sign1,
-    Signature,
-};
+use cbor_static_conformance::cose::{Encrypt, Mac, Message};
 
 use crate::common::differential::typed::round_trip;
-use crate::common::vectors::{Failure, Kind, Role, Vector, intermediate, vector};
+use crate::common::vectors::{Kind, Role, Vector, vector};
 use crate::common::{encode, reencode};
-use crate::decoded::{intact, reencoded};
-use crate::headers::maps;
-use crate::intermediates::{NOT_ENC_STRUCTURES, structure_reencoded};
-use crate::keys::{key_set, keys};
+use crate::decoded::intact;
+use crate::keys::keys;
 
 /// The message as its form reads it back: tagged, or as the bare struct the generator left.
 fn message_read_back(vector: &'static Vector<Kind>) -> impl Fn(&[u8]) -> Result<Vec<u8>, Error> {
+    use crate::common::vectors::Failure;
+    use cbor_static_conformance::cose::{Encrypt0, Mac0, Sign, Sign1};
+
     move |bytes| match (
         vector.expect.ops().contains(&Failure::RemoveCborTag),
         vector.kind,
@@ -33,6 +31,8 @@ fn message_read_back(vector: &'static Vector<Kind>) -> impl Fn(&[u8]) -> Result<
 }
 
 fn message(name: &str) {
+    use crate::decoded::reencoded;
+
     let vector = vector(name);
     if intact(vector).is_some() {
         round_trip(
@@ -43,12 +43,17 @@ fn message(name: &str) {
 }
 
 fn headers(name: &str) {
+    use crate::headers::maps;
+    use cbor_static_conformance::cose::HeaderMap;
+
     for (_, map) in maps(vector(name)) {
         round_trip(&map, |bytes| reencode::<HeaderMap>(bytes));
     }
 }
 
 fn layers(name: &str) {
+    use cbor_static_conformance::cose::{Recipients, Signature};
+
     let Some(decoded) = intact(vector(name)) else {
         return;
     };
@@ -70,6 +75,9 @@ fn layers(name: &str) {
 }
 
 fn keys_and_sets(name: &str) {
+    use crate::keys::key_set;
+    use cbor_static_conformance::cose::{Key, KeySet};
+
     let keys = keys(vector(name));
     for (_, raw) in &keys {
         round_trip(&reencode::<Key>(raw).expect("re-encodes"), |bytes| {
@@ -86,6 +94,9 @@ fn keys_and_sets(name: &str) {
 /// The intermediate as its structure's type writes it; the types refuse the AADs whose context RFC
 /// 9052 §5.3 does not allow.
 fn intermediate_round_trips(name: &str, at: &str, role: Role) {
+    use crate::common::vectors::intermediate;
+    use crate::intermediates::{NOT_ENC_STRUCTURES, structure_reencoded};
+
     let (_, step) = intermediate(name, at, role);
     if role == Role::Aad && NOT_ENC_STRUCTURES.contains(&name) {
         assert!(structure_reencoded(role, step.bytes).is_err());

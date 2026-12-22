@@ -3,7 +3,7 @@
 
 mod common;
 
-use cbor_static::{Cbor, ErrorKind};
+use cbor_static::Cbor;
 use common::encode;
 
 macro_rules! ranged {
@@ -39,6 +39,8 @@ struct Parenthesized {
 
 #[test]
 fn a_range_passed_through_a_macro_bounds_its_field() {
+    use cbor_static::ErrorKind;
+
     assert_eq!(encode(&Ranged { level: 5 }), b"\xa1\x65level\x05");
     assert_eq!(
         cbor_static::from_slice::<Ranged>(b"\xa1\x65level\x06").map_err(|e| e.kind),

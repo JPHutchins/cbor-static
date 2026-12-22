@@ -2,13 +2,10 @@
 //! write: one case per example and rule, and one per intermediate. The `cddl` crate checks each
 //! item against the rule named as the document's root.
 
-use cbor_static_conformance::cose::Message;
-
 use crate::common::encode;
-use crate::common::vectors::{COSE_WG, Failure, Kind, Role, Vector, intermediate, vector};
-use crate::decoded::{intact, layers, reencoded};
-use crate::headers::maps;
-use crate::keys::{key_set, keys};
+use crate::common::vectors::{Kind, Role, Vector, vector};
+use crate::decoded::intact;
+use crate::keys::keys;
 
 const RFC_9052: &str = include_str!(concat!(env!("RFC_CDDL"), "/rfc9052.cddl"));
 const RFC_9053: &str = include_str!(concat!(env!("RFC_CDDL"), "/rfc9053.cddl"));
@@ -43,6 +40,9 @@ const fn untagged_rule(kind: Kind) -> &'static str {
 /// The message as written matches the rules for its form: tagged, or untagged where the generator
 /// removed the tag. A changed tag matches no tagged message.
 fn message_matches(name: &str) {
+    use crate::common::vectors::Failure;
+    use crate::decoded::reencoded;
+
     let vector = vector(name);
     let ops = vector.expect.ops();
     if ops.contains(&Failure::ChangeCborTag) {
@@ -73,6 +73,9 @@ fn message_matches(name: &str) {
 /// Every layer's header maps match `header_map`, and its protected byte string
 /// `empty_or_serialized_map`.
 fn headers_match(name: &str) {
+    use crate::decoded::layers;
+    use crate::headers::maps;
+
     all_match(
         "header_map",
         &maps(vector(name))
@@ -92,6 +95,8 @@ fn headers_match(name: &str) {
 
 /// Signers match `COSE_Signature` and recipients `COSE_recipient`.
 fn layers_match(name: &str) {
+    use cbor_static_conformance::cose::Message;
+
     let Some(decoded) = intact(vector(name)) else {
         return;
     };
@@ -126,6 +131,8 @@ fn layers_match(name: &str) {
 
 /// The keys in the headers match `COSE_Key`, and together `COSE_KeySet`.
 fn keys_match(name: &str) {
+    use crate::keys::key_set;
+
     let keys = keys(vector(name));
     all_match(
         "COSE_Key",
@@ -210,6 +217,8 @@ const fn rule(role: Role) -> &'static str {
 
 /// The intermediate matches its structure's rule, or is rejected for its pinned reason.
 fn intermediate_matches(name: &str, at: &str, role: Role) {
+    use crate::common::vectors::intermediate;
+
     let (vector, step) = intermediate(name, at, role);
     let verdict = matches(rule(role), step.bytes);
     match rejected(vector, at, role, step.bytes) {
@@ -236,6 +245,8 @@ include!(concat!(env!("COSE_WG_VECTORS"), "/intermediate_cases.rs"));
 
 #[test]
 fn the_rejected_intermediates_are_the_pinned_ones() {
+    use crate::common::vectors::COSE_WG;
+
     let reasons = COSE_WG
         .iter()
         .flat_map(|vector| {

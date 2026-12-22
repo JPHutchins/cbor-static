@@ -4,10 +4,7 @@
 
 use core::cell::Cell;
 
-use cbor_static::{
-    Cbor, ErrorKind, Wrapped, from_sequence, from_sequence_partial, from_slice, to_sequence,
-    to_slice,
-};
+use cbor_static::{Cbor, ErrorKind, Wrapped, from_sequence, to_sequence};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 #[cbor(array)]
@@ -108,6 +105,8 @@ fn an_item_that_starts_no_element_is_trailing_input() {
 
 #[test]
 fn a_partial_sequence_leaves_an_item_that_starts_no_element() {
+    use cbor_static::from_sequence_partial;
+
     assert_eq!(
         from_sequence_partial::<Message>(b"\x01\x05\x60"),
         Ok((message(&[LABEL_ONLY]), &b"\x60"[..]))
@@ -167,6 +166,8 @@ fn a_sequence_of_only_a_flattened_collection_takes_its_elements() {
 
 #[test]
 fn an_empty_byte_string_wraps_a_sequence_of_no_elements() {
+    use cbor_static::from_slice;
+
     assert_eq!(
         from_slice::<Wrapped<Tail>>(b"\x40"),
         Ok(Wrapped(Tail {
@@ -177,6 +178,8 @@ fn an_empty_byte_string_wraps_a_sequence_of_no_elements() {
 
 #[test]
 fn a_wrapped_sequence_of_no_elements_is_an_empty_byte_string() {
+    use cbor_static::to_slice;
+
     let mut out = [0u8; 4];
     let len = to_slice(
         &Wrapped(Tail {
@@ -266,7 +269,7 @@ fn an_element_takes_no_item_for_a_skipped_field() {
 
 #[cfg(feature = "alloc")]
 mod allocated {
-    use cbor_static::{Cbor, from_sequence, to_sequence};
+    use cbor_static::Cbor;
 
     use super::{Ead, LABEL_AND_VALUE, LABEL_ONLY};
 
@@ -280,6 +283,8 @@ mod allocated {
 
     #[test]
     fn elements_decode_into_an_allocated_vec() {
+        use cbor_static::from_sequence;
+
         assert_eq!(
             from_sequence::<Message>(b"\x01\x05\x20\x41\xaa\x05"),
             Ok(Message {
@@ -291,6 +296,8 @@ mod allocated {
 
     #[test]
     fn elements_are_written_from_an_allocated_vec() {
+        use cbor_static::to_sequence;
+
         let mut out = [0u8; 16];
         let len = to_sequence(
             &Message {

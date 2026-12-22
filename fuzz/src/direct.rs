@@ -2,11 +2,9 @@
 //! the streaming engine on the same type: the same value or error from any input, and the same
 //! bytes or error into an output of a length the input picks.
 
-use core::mem::MaybeUninit;
+use cbor_static::{Decode, Encode};
 
-use cbor_static::{Decode, Encode, Encoder, ErrorKind, Progress};
-
-use crate::{Refused, malformed, split_point, written};
+use crate::Refused;
 
 /// Checks `$input` as each type, by [`differential`]; a type that borrows is written with `'_`.
 #[macro_export]
@@ -33,6 +31,9 @@ macro_rules! direct {
 ///
 /// When they differ.
 pub fn differential<'de, T: Decode<'de> + Encode>(input: &'de [u8], name: &str) {
+    use crate::{malformed, split_point, written};
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::<T>::uninit();
     let engine = cbor_static::decode_into(input, &mut slot)
         .map(|value| written(&*value))
@@ -65,6 +66,8 @@ pub fn differential<'de, T: Decode<'de> + Encode>(input: &'de [u8], name: &str) 
 }
 
 fn engine_encode<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Refused> {
+    use cbor_static::{Encoder, ErrorKind, Progress};
+
     match Encoder::new(value).resume(out).map_err(Refused::from)? {
         Progress::Done(used) => Ok(used),
         Progress::NeedSpace(used) => Err(Refused::at(ErrorKind::BufferTooSmall, used)),

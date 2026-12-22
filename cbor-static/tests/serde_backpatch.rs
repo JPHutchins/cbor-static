@@ -6,7 +6,6 @@
 use std::collections::BTreeMap;
 
 use cbor_static::ErrorKind;
-use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Serialize, Serializer};
 
 /// Its items, as a sequence of unknown length.
@@ -142,6 +141,8 @@ struct Lying {
 
 impl Serialize for Lying {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::{SerializeMap, SerializeSeq};
+
         if self.map {
             let mut map = serializer.serialize_map(Some(self.declared))?;
             (0..self.written).try_for_each(|key| map.serialize_entry(&key, &0u8))?;

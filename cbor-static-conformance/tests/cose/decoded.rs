@@ -1,11 +1,8 @@
 //! Examples decoded into the message types, and their layers walked.
 
 use cbor_static::{Error, Nullable};
-use cbor_static_conformance::cose::{
-    Encrypt, Encrypt0, HeaderMap, Mac, Mac0, Message, Protected, Recipient, Recipients, Sign, Sign1,
-};
+use cbor_static_conformance::cose::{HeaderMap, Message, Protected, Recipient, Recipients};
 
-use crate::common::encode;
 use crate::common::vectors::{Failure, Kind, Vector};
 
 /// The example's message: tagged, unless its generator removed the tag, when its input's kind
@@ -19,6 +16,8 @@ pub fn message(vector: &Vector<Kind>) -> Result<Message<'static>, Error> {
 }
 
 fn untagged(kind: Kind, input: &'static [u8]) -> Result<Message<'static>, Error> {
+    use cbor_static_conformance::cose::{Encrypt, Encrypt0, Mac, Mac0, Sign, Sign1};
+
     match kind {
         Kind::Sign => cbor_static::from_slice::<Sign>(input).map(Message::Sign),
         Kind::Sign1 => cbor_static::from_slice::<Sign1>(input).map(Message::Sign1),
@@ -39,6 +38,8 @@ pub fn intact(vector: &Vector<Kind>) -> Option<Message<'static>> {
 
 /// The message encoded as the example wrote it: tagged, or as its bare struct.
 pub fn reencoded(vector: &Vector<Kind>) -> Result<Vec<u8>, Error> {
+    use crate::common::encode;
+
     let decoded = message(vector)?;
     if vector.expect.ops().contains(&Failure::RemoveCborTag) {
         match &decoded {

@@ -4,7 +4,7 @@
 
 use cbor_static::Error;
 
-use super::{cbor2, legs};
+use super::legs;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Oracle {
@@ -21,6 +21,8 @@ const ORACLES: [Oracle; 3] = [Oracle::Ciborium, Oracle::Minicbor, Oracle::Cbor2]
 ///
 /// If the oracle refuses the item or cannot write it.
 pub fn reencoded(oracle: Oracle, bytes: &[u8]) -> Vec<u8> {
+    use super::cbor2;
+
     match oracle {
         Oracle::Ciborium => {
             let mut written = Vec::new();

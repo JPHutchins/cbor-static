@@ -3,7 +3,7 @@
 //! rule. The `cddl` crate checks each item against the rule named as the document's root, with
 //! the CBOR feature that Appendix D's `JC<J, C>` labels select.
 
-use crate::examples::{Example, Section, claims_payload, example, message, reencoded};
+use crate::examples::{Example, Section, claims_payload, example, reencoded};
 
 const RFC_9711_APPENDIX_D: &str =
     include_str!(concat!(env!("RFC_CDDL"), "/rfc9711-appendix-d.cddl"));
@@ -49,9 +49,9 @@ fn is_a_cwt_message_exactly_when_it_is_one(section: Section, input: &[u8]) {
 /// The signed and authenticated examples' claims sets, as the types re-encode them, match
 /// `Claims-Set`; the other examples carry none in the clear.
 fn payload_matches(section: Section, input: &[u8]) {
-    use cbor_static_conformance::cwt::Claims;
-
     use crate::common::reencode;
+    use crate::examples::message;
+    use cbor_static_conformance::cwt::Claims;
 
     let payload = message(section, input).as_ref().and_then(claims_payload);
     assert_eq!(

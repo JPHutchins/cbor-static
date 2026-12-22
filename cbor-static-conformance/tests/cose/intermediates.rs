@@ -6,17 +6,15 @@
 //! Table 6 (AES-CCM, §4.2), Table 7 (ChaCha20/Poly1305, §4.3) and Table 13 (AES Key Wrap,
 //! §6.2.1). Table 16 (§6.4.1) gives the key wrap each ECDH-with-key-wrap algorithm derives for.
 
-use cbor_static::{ErrorKind, Nullable, RawCbor};
+use cbor_static::{ErrorKind, RawCbor};
 use cbor_static_conformance::cose::{
-    EncContext, EncStructure, KdfContext, Label, MacContext, MacStructure, Message, Nonce,
-    PartyInfo, SigContext, SigStructure, Signature,
+    EncStructure, KdfContext, Label, MacStructure, Message, PartyInfo, SigContext, SigStructure,
+    Signature,
 };
 
-use crate::common::vectors::{
-    COSE_WG, Failure, Intermediate, Kind, Role, Unsent, Vector, intermediate,
-};
-use crate::common::{encode, reencode};
-use crate::decoded::{Layer, layers, message};
+use crate::common::encode;
+use crate::common::vectors::{COSE_WG, Failure, Intermediate, Kind, Role, Vector};
+use crate::decoded::Layer;
 
 /// Additional authenticated data whose context string RFC 9052 §5.3 does not allow.
 pub const NOT_ENC_STRUCTURES: [&str; 9] = [
@@ -59,6 +57,8 @@ fn of_another_message(vector: &Vector<Kind>, step: &Intermediate) -> bool {
 
 /// The intermediate decoded as the structure its role names, and re-encoded.
 pub fn structure_reencoded(role: Role, bytes: &[u8]) -> Result<Vec<u8>, cbor_static::Error> {
+    use crate::common::reencode;
+
     match role {
         Role::ToBeSign => reencode::<SigStructure>(bytes),
         Role::ToMac => reencode::<MacStructure>(bytes),
@@ -126,6 +126,9 @@ fn not_an_enc_structure(vector: &Vector<Kind>, step: &Intermediate) -> bool {
 /// structure built from the decoded message, unless it is one of the pinned exceptions: an AAD
 /// RFC 9052 does not allow is rejected, and one computed for another message differs.
 fn rebuilt_from_its_message(name: &str, at: &str, role: Role) {
+    use crate::common::vectors::intermediate;
+    use crate::decoded::{layers, message};
+
     let (vector, step) = intermediate(name, at, role);
     if not_an_enc_structure(vector, step) {
         assert_eq!(
@@ -207,6 +210,8 @@ fn built(
     walked: &[Layer],
     step: &Intermediate,
 ) -> Result<Built, String> {
+    use cbor_static_conformance::cose::{EncContext, MacContext};
+
     let message_layer = &walked[0];
     match (&step.role, step.at, decoded) {
         (Role::ToBeSign, "", Message::Sign1(sign1)) => bytes(&SigStructure {
@@ -475,6 +480,8 @@ fn algorithm(layer: &Layer) -> Result<i64, String> {
 
 #[test]
 fn the_unsent_parts_name_recipients() {
+    use crate::common::vectors::Unsent;
+
     assert!(COSE_WG.iter().all(|vector| {
         vector
             .unsent
@@ -485,6 +492,9 @@ fn the_unsent_parts_name_recipients() {
 
 #[test]
 fn a_nonce_is_bytes_an_integer_or_nil() {
+    use cbor_static::Nullable;
+    use cbor_static_conformance::cose::Nonce;
+
     assert_eq!(
         [b"\x41\x01".as_slice(), b"\x01", b"\xf6"].map(cbor_static::from_slice::<Nonce>),
         [

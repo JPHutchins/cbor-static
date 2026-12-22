@@ -10,7 +10,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::mem::MaybeUninit;
 
-use cbor_static::{Cbor, Decoder, ErrorKind, Fed, from_slice, to_vec};
+use cbor_static::{Cbor, Decoder, ErrorKind, Fed};
 use common::beyond_16_bits;
 
 struct Counting;
@@ -214,6 +214,8 @@ fn max_len_rejects_a_header_before_reserving() {
 
 #[test]
 fn a_refused_reservation_is_out_of_memory_and_frees_the_rest() {
+    use cbor_static::from_slice;
+
     #[derive(Cbor, Debug)]
     struct Record {
         name: String,
@@ -268,6 +270,8 @@ fn a_refused_reservation_is_out_of_memory_and_frees_the_rest() {
 
 #[test]
 fn to_vec_allocates_its_encoding_once_or_fails_with_nothing_allocated() {
+    use cbor_static::to_vec;
+
     let value = (String::from("hello"), vec![1u32; 100]);
     let (live, largest) = measured(usize::MAX, || {
         assert_eq!(

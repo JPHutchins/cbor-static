@@ -3,10 +3,8 @@
 
 mod common;
 
-use std::mem::MaybeUninit;
-
-use cbor_static::{Cbor, Decode, Embedded, Encoder, ErrorKind, Wrapped};
-use common::{decode, decode_strict, encode, golden_contiguous};
+use cbor_static::{Cbor, ErrorKind, Wrapped};
+use common::{decode, decode_strict, golden_contiguous};
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
 struct Claims {
@@ -53,6 +51,8 @@ fn wrapped_values_nest() {
 
 #[test]
 fn a_wrapped_value_nests_inside_an_embedded_one() {
+    use cbor_static::Embedded;
+
     golden_contiguous(&Embedded(Wrapped(1u8)), b"\xd8\x18\x42\x41\x01");
 }
 
@@ -172,6 +172,8 @@ struct Root {
 /// away, so the byte string's head holds the length actually written.
 #[test]
 fn a_wrapped_value_is_counted_as_its_root_writes_it() {
+    use common::encode;
+
     assert_eq!(
         encode(&Root {
             value: Wrapped(f64::from_bits(0x7ff8_0000_0000_0001))
@@ -188,6 +190,8 @@ struct Name<'a> {
 
 #[test]
 fn a_wrapped_value_that_fails_to_count_stops_the_encoder() {
+    use cbor_static::Encoder;
+
     let wrapped = Wrapped(Name { name: "abc" });
     let mut encoder = Encoder::new(&wrapped);
     for _ in 0..2 {
@@ -202,6 +206,8 @@ fn a_wrapped_value_that_fails_to_count_stops_the_encoder() {
 
 #[test]
 fn a_wrapped_value_takes_contiguous_input_and_no_frame_to_decode() {
+    use cbor_static::Decode;
+
     const { assert!(<Wrapped<u8> as Decode>::CONTIGUOUS) };
     const { assert!(<Wrapped<Claims> as Decode>::MAX_DEPTH == 0) };
     const { assert!(<Wrapped<Claims> as cbor_static::Encode>::MAX_DEPTH == 2) };
@@ -209,6 +215,8 @@ fn a_wrapped_value_takes_contiguous_input_and_no_frame_to_decode() {
 
 #[test]
 fn a_wrapped_value_may_borrow_from_the_input() {
+    use std::mem::MaybeUninit;
+
     let input = b"\x44\x63abc";
     let mut slot = MaybeUninit::uninit();
     let text = cbor_static::decode_into::<Wrapped<&str>>(input, &mut slot).expect("decodes");

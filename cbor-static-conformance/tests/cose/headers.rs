@@ -1,15 +1,16 @@
 //! Header maps at every layer: as written, through the order-preserving map, and typed, compared
 //! as data with it.
 
-use cbor_static_conformance::cose::{GenericHeaders, HeaderMap, Iv, Label};
+use cbor_static_conformance::cose::{GenericHeaders, HeaderMap, Label};
 
 use crate::common::vectors::{Kind, Vector, vector};
 use crate::common::{encode, reencode};
-use crate::decoded::{intact, layers};
 
 /// Every header map in an example, as written: each layer's protected content and its
 /// unprotected map. An example whose tag the generator broke has none to check.
 pub fn maps(vector: &Vector<Kind>) -> Vec<(String, Vec<u8>)> {
+    use crate::decoded::{intact, layers};
+
     intact(vector).map_or_else(Vec::new, |decoded| {
         layers(&decoded)
             .into_iter()
@@ -74,6 +75,7 @@ fn every_map_round_trips_and_types_alike(name: &str) {
 }
 
 fn same_entries(at: &str, bytes: &[u8]) {
+    use cbor_static_conformance::cose::Iv;
     use std::collections::BTreeMap;
 
     let map: HeaderMap = cbor_static::from_slice(bytes).expect("decodes");

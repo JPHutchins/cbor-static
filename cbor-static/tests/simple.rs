@@ -3,7 +3,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, Simple, Undefined};
-use common::{decode, decode_strict, golden};
+use common::{decode, golden};
 
 #[test]
 fn undefined_is_f7() {
@@ -85,6 +85,8 @@ fn an_integer_is_not_a_simple() {
 
 #[test]
 fn strict_reads_a_two_byte_simple() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<Simple>(b"\xf8\x20"),
         Ok(Simple::new::<32>())

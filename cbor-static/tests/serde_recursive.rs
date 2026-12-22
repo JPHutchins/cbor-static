@@ -2,7 +2,6 @@
 //! A type that holds itself through a `Box` codes through the serde layer, which bounds how deep a
 //! decoding nests rather than how deep a type does.
 
-use cbor_static::ErrorKind;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -37,6 +36,8 @@ fn a_tree_as_deep_as_the_limit_round_trips() {
 
 #[test]
 fn a_tree_one_level_past_the_limit_is_limit_exceeded() {
+    use cbor_static::ErrorKind;
+
     let encoded = cbor_static::serde::to_vec(&chain(DEPTH_LIMIT + 1)).expect("encodes");
     assert_eq!(
         cbor_static::serde::from_slice::<Node>(&encoded).map_err(|e| e.kind),

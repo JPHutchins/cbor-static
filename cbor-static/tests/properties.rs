@@ -4,10 +4,9 @@
 mod common;
 
 use std::collections::HashMap;
-use std::mem::MaybeUninit;
 use std::sync::LazyLock;
 
-use cbor_static::{Decode, Encode, ErrorKind, Token, TokenWriter, Tokens, decode_into, to_slice};
+use cbor_static::{Decode, Encode, ErrorKind, Token, TokenWriter, Tokens};
 use common::{float_bits, float_encoded, halves};
 use proptest::prelude::*;
 
@@ -74,6 +73,9 @@ fn tokens(bytes: &[u8]) -> Vec<Token<'_>> {
 }
 
 fn round_trip<T: Encode + for<'de> Decode<'de> + Copy>(value: T) -> (Vec<u8>, T) {
+    use cbor_static::{decode_into, to_slice};
+    use std::mem::MaybeUninit;
+
     let mut out = [0u8; 160];
     let len = to_slice(&value, &mut out).expect("encodes");
     let mut slot = MaybeUninit::uninit();

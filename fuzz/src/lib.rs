@@ -338,9 +338,7 @@ impl Refused {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        IndefiniteForm, Refused, malformed, sequence, split_point, two_chunks, typed, whole,
-    };
+    use super::{Refused, malformed, split_point, two_chunks, whole};
     use cbor_static::ErrorKind;
 
     #[test]
@@ -365,6 +363,8 @@ mod tests {
     #[test]
     #[should_panic(expected = "decodes [81, ff], which is not well-formed")]
     fn a_decoder_that_accepts_a_stray_break_fails_the_typed_check() {
+        use super::{IndefiniteForm, typed};
+
         typed(
             b"\x81\xff",
             "Lax",
@@ -379,6 +379,8 @@ mod tests {
     #[test]
     #[should_panic(expected = "decodes [01, ff], which is not well-formed")]
     fn a_sequence_decoder_that_accepts_a_stray_break_fails_the_sequence_check() {
+        use super::sequence;
+
         sequence(b"\x01\xff", "Lax", |_| Ok(vec![0x01]));
     }
 

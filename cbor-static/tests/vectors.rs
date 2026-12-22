@@ -1,9 +1,7 @@
 //! cbor-wg/cbor-test-vectors, pinned by flake.lock at 7e84843 and read from
 //! the `.cbor` twins of its EDN files. Floats compare bitwise, so NaN payloads count.
 
-use std::mem::MaybeUninit;
-
-use cbor_static::{ErrorKind, Tagged, Token, TokenWriter, Tokens, decode_into};
+use cbor_static::{ErrorKind, Token, Tokens};
 
 /// A file of the suite, by its path under the suite's `tests/` directory.
 macro_rules! vector_file {
@@ -113,6 +111,8 @@ fn the_writer_reproduces_preferred_encodings_in_appendix_a_and_good() {
 
 #[test]
 fn every_bad_vector_is_rejected_by_the_layer_whose_rule_it_breaks() {
+    use cbor_static::Tagged;
+
     let tokens = tokens(BAD);
     let well_formed: Vec<&[u8]> = vectors(&tokens)
         .iter()
@@ -191,6 +191,8 @@ fn tokens(bytes: &[u8]) -> Vec<Token<'_>> {
 
 /// The preferred re-encoding of `tokens`, which must fit in `capacity` bytes.
 fn reencoded(tokens: &[Token], capacity: usize) -> Vec<u8> {
+    use cbor_static::TokenWriter;
+
     let mut out = vec![0; capacity];
     let mut writer = TokenWriter::new(&mut out);
     for &token in tokens {
@@ -202,6 +204,9 @@ fn reencoded(tokens: &[Token], capacity: usize) -> Vec<u8> {
 }
 
 fn typed<'de, T: cbor_static::Decode<'de> + Copy>(bytes: &'de [u8]) -> Result<T, ErrorKind> {
+    use cbor_static::decode_into;
+    use std::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::uninit();
     decode_into(bytes, &mut slot)
         .map(|value| *value)

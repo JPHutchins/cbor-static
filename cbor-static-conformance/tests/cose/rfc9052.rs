@@ -2,12 +2,13 @@
 //! binary's size; the binaries are cose-wg/Examples' `RFC8152/` files (RFC 9052 Appendix C points
 //! there), matched to sections by title and size.
 
-use crate::common::vectors::{COSE_WG, Kind, vector};
-use crate::decoded::{kind, message};
+use crate::common::vectors::{Kind, vector};
 
 /// The example is the size its section states, and decodes as the message its diagnostic notation
 /// opens with.
 fn stated_size_and_type(name: &str, size: usize, expected: Kind) {
+    use crate::decoded::{kind, message};
+
     let vector = vector(name);
     assert_eq!(
         (
@@ -53,6 +54,8 @@ examples! {
 
 #[test]
 fn the_rfc_8152_files_rfc_9052_dropped_are_its_countersignature_examples() {
+    use crate::common::vectors::COSE_WG;
+
     assert_eq!(
         COSE_WG
             .iter()

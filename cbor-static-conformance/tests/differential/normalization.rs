@@ -1,9 +1,8 @@
 //! Each row of the normalization table, pinned on the input that shows it, through every oracle;
 //! and Python's key equality, positive and negative for each equality it has.
 
-use crate::common::differential::legs::{Refusal, Row, agree, for_ciborium};
-use crate::common::differential::python::{collapsed, equal};
-use crate::common::differential::readers::tokens;
+use crate::common::differential::legs::{Refusal, Row, for_ciborium};
+use crate::common::differential::python::equal;
 use crate::common::differential::{Data, Float, Length};
 
 fn bytes(hex: &str) -> Vec<u8> {
@@ -11,10 +10,14 @@ fn bytes(hex: &str) -> Vec<u8> {
 }
 
 fn rows(hex: &str) -> Vec<Row> {
+    use crate::common::differential::legs::agree;
+
     agree(&bytes(hex))
 }
 
 fn ours(hex: &str) -> Data {
+    use crate::common::differential::readers::tokens;
+
     tokens(&bytes(hex)).expect("Tokens reads it")
 }
 
@@ -183,6 +186,8 @@ mod cbor2_collapses_keys_python_finds_equal {
 
 #[test]
 fn a_collapsed_key_keeps_its_first_position_and_its_last_value() {
+    use crate::common::differential::python::collapsed;
+
     assert_eq!(
         collapsed(ours("a301000203f50a")),
         map(vec![(int(1), int(10)), (int(2), int(3))])

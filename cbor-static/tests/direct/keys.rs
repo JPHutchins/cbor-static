@@ -4,7 +4,7 @@
 
 use cbor_static::{Cbor, Decode, Encode, ErrorKind};
 
-use super::common::{Borrowed, Outcome, agrees, agrees_borrowed, differs, pinned, pinned_encode};
+use super::common::{Borrowed, agrees, agrees_borrowed, differs, pinned, pinned_encode};
 use super::lean::field;
 use super::{Inner, seven};
 
@@ -512,6 +512,8 @@ fn keys_are_written_in_declared_order_under_the_count_of_present_fields() {
 
 #[test]
 fn a_key_or_value_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
+    use super::common::Outcome;
+
     let value = IntDeny {
         a: 1000,
         b: b"",

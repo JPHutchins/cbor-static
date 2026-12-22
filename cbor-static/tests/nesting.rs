@@ -106,17 +106,21 @@ struct Uncounted<'a> {
 
 /// A `with` module whose field type counts one nested decoder when decoded as itself.
 mod refused {
-    use cbor_static::{Error, ErrorKind, Token, TokenWriter, Tokens, Wrapped};
+    use cbor_static::{Error, TokenWriter, Tokens, Wrapped};
 
     #[expect(
         clippy::trivially_copy_pass_by_ref,
         reason = "a module's `encode` takes the signature `with` gives it"
     )]
     pub fn encode(_: &Wrapped<u8>, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+        use cbor_static::Token;
+
         writer.write(Token::Null).map(|_| ())
     }
 
     pub fn decode(_: &mut Tokens<'_>) -> Result<Wrapped<u8>, Error> {
+        use cbor_static::ErrorKind;
+
         Err(ErrorKind::Unsupported.into())
     }
 }

@@ -7,7 +7,7 @@ mod common;
 
 use core::cmp::Ordering;
 
-use cbor_static::{Cbor, Encode, ErrorKind, F16, to_slice};
+use cbor_static::{Cbor, Encode, F16};
 use common::{chunked_encode, encode};
 use heapless::LinearMap;
 use proptest::prelude::*;
@@ -116,6 +116,8 @@ struct Halves(LinearMap<F16, u8, 4>);
 
 #[test]
 fn keys_that_encode_alike_cannot_be_sorted() {
+    use cbor_static::{ErrorKind, to_slice};
+
     let halves = Halves(
         [(F16::from_bits(0x7e01), 1), (F16::from_bits(0x7e02), 2)]
             .into_iter()

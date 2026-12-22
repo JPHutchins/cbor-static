@@ -14,10 +14,8 @@ mod keys;
 #[path = "common/lean.rs"]
 mod lean;
 
-use core::mem::MaybeUninit;
-
 use cbor_static::{Cbor, Decode, Encode, ErrorKind, F16};
-use common::{Borrowed, Outcome, agrees, agrees_borrowed, differs, pinned, pinned_encode};
+use common::{Borrowed, agrees, agrees_borrowed, differs, pinned, pinned_encode};
 use lean::field;
 use rstest::rstest;
 
@@ -481,6 +479,8 @@ fn a_head_cut_short_ends_the_input_or_under_one_shot_stops_where_it_starts() {
 
 #[test]
 fn an_item_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
+    use common::Outcome;
+
     let value = Texts {
         text: "abc",
         bytes: b"",
@@ -736,6 +736,8 @@ fn an_unknown_discriminant_is_an_unknown_variant() {
 
 #[test]
 fn a_discriminant_matches_in_any_encoding() {
+    use core::mem::MaybeUninit;
+
     let mut slot = MaybeUninit::uninit();
     assert!(matches!(
         cbor_static::decode_into::<Command<'_>>(b"\x82\x19\x00\x01\x05", &mut slot),

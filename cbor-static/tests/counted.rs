@@ -3,8 +3,8 @@
 
 mod common;
 
-use cbor_static::{Cbor, Encode, Encoder, ErrorKind};
-use common::{decode, decode_strict, golden};
+use cbor_static::{Cbor, Encode, ErrorKind};
+use common::{decode, golden};
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
 #[cbor(array)]
@@ -125,6 +125,8 @@ fn a_later_omissible_field_present_after_an_absent_one_is_out_of_range() {
 
 /// `value` is refused after the bytes of `before`, and by each later resume, which writes nothing.
 fn refused_again<T: Encode>(value: &T, before: &[u8]) {
+    use cbor_static::Encoder;
+
     let mut encoder = Encoder::new(value);
     let mut resumed = || {
         let mut out = [0xaa; 16];
@@ -285,6 +287,8 @@ fn a_skipped_field_of_a_counted_struct_is_never_written() {
 
 #[test]
 fn a_counted_array_is_checked_under_strict() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<Signed>(b"\x82\x01\x18\x03"),
         Err(ErrorKind::NotDeterministic)

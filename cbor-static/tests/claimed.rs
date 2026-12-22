@@ -3,7 +3,7 @@
 
 mod common;
 
-use cbor_static::{AnyTag, Cbor, Encoder, ErrorKind, Tagged, from_sequence, to_slice};
+use cbor_static::{AnyTag, Cbor, ErrorKind, Tagged, to_slice};
 use common::lean::field;
 
 #[derive(Cbor, Debug, PartialEq)]
@@ -79,6 +79,8 @@ fn reencoded<'a, T: cbor_static::SequenceEncode + cbor_static::SequenceDecode<'a
     value: &T,
     out: &'a mut [u8; 16],
 ) -> Result<T, ErrorKind> {
+    use cbor_static::from_sequence;
+
     cbor_static::to_sequence(value, out)
         .map_err(|e| e.kind)
         .and_then(|len| from_sequence(&out[..len]).map_err(|e| e.kind))
@@ -122,6 +124,8 @@ fn a_number_outside_an_earlier_variants_set_round_trips() {
 
 #[test]
 fn a_refused_encoder_wrote_nothing_and_stays_stopped() {
+    use cbor_static::Encoder;
+
     let value = Stamp::Other(AnyTag::new(1, PAYLOAD));
     let mut encoder = Encoder::new(&value);
     let mut first = [0xaa_u8; 16];

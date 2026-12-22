@@ -218,9 +218,9 @@ fn skipped_fields_and_counted_entries_add_nothing() {
 #[cfg(feature = "heapless")]
 mod heapless_types {
     use cbor_static::{Cbor, RawEntry};
-    use heapless::{LinearMap, String, Vec};
+    use heapless::Vec;
 
-    use super::{Borrowed, Internal, contiguous};
+    use super::contiguous;
 
     #[derive(Cbor)]
     struct Capturing<'a> {
@@ -237,6 +237,9 @@ mod heapless_types {
 
     #[test]
     fn heapless_containers_take_their_elements() {
+        use super::{Borrowed, Internal};
+        use heapless::{LinearMap, String};
+
         assert!(!contiguous::<String<4>>());
         assert!(!contiguous::<Vec<u32, 4>>());
         assert!(!contiguous::<LinearMap<u8, u32, 4>>());
@@ -257,14 +260,12 @@ mod heapless_types {
 
 #[cfg(feature = "alloc")]
 mod alloc_types {
-    use std::collections::BTreeMap;
-
-    use cbor_static::Bounded;
-
-    use super::contiguous;
-
     #[test]
     fn alloc_containers_take_their_elements() {
+        use super::contiguous;
+        use cbor_static::Bounded;
+        use std::collections::BTreeMap;
+
         assert!(!contiguous::<String>());
         assert!(!contiguous::<Vec<u8>>());
         assert!(contiguous::<Vec<&str>>());

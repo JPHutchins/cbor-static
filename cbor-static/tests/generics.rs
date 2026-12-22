@@ -5,7 +5,7 @@
 
 mod common;
 
-use cbor_static::{Cbor, F16};
+use cbor_static::Cbor;
 use common::{decode, encode, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -19,6 +19,8 @@ struct Wrapper<T> {
 
 #[test]
 fn a_generic_struct_derives_for_each_vocabulary_type() {
+    use cbor_static::F16;
+
     golden(
         &Wrapper {
             value: 1u32,
@@ -281,8 +283,6 @@ fn a_generic_parent_flattens_a_child_that_flattens_a_generic_grandchild() {
 mod bounded {
     use cbor_static::Cbor;
 
-    use super::common::golden_in_place;
-
     #[derive(Cbor, Debug, PartialEq)]
     struct Bag<T, const N: usize> {
         items: heapless::Vec<T, N>,
@@ -290,6 +290,8 @@ mod bounded {
 
     #[test]
     fn a_generic_struct_holds_a_generic_container() {
+        use super::common::golden_in_place;
+
         golden_in_place(
             &Bag::<i8, 3> {
                 items: [-1, 0, 1].into_iter().collect(),

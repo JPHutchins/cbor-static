@@ -3,7 +3,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind, Int};
-use common::{decode, decode_strict, golden};
+use common::{decode, golden};
 
 #[test]
 fn the_largest_int_is_the_largest_unsigned_head() {
@@ -74,6 +74,8 @@ fn the_default_profile_reads_a_wide_head() {
 
 #[test]
 fn strict_refuses_a_wide_head() {
+    use common::decode_strict;
+
     assert_eq!(
         decode_strict::<Int>(b"\x18\x01"),
         Err(ErrorKind::NotDeterministic)

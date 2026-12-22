@@ -3,8 +3,7 @@
 
 mod common;
 
-use cbor_static::{Decoder, ErrorKind, Fed, TooDeep};
-use common::{chunked_decode, decode, golden};
+use cbor_static::{ErrorKind, TooDeep};
 
 #[test]
 fn any_item_decoded_into_too_deep_is_limit_exceeded() {
@@ -16,11 +15,15 @@ fn any_item_decoded_into_too_deep_is_limit_exceeded() {
 
 #[test]
 fn no_too_deep_is_null() {
+    use common::golden;
+
     golden(&None::<TooDeep>, b"\xf6");
 }
 
 #[test]
 fn an_item_in_place_of_an_optional_too_deep_is_limit_exceeded() {
+    use common::decode;
+
     assert_eq!(
         decode::<Option<TooDeep>>(b"\x80"),
         Err(ErrorKind::LimitExceeded)
@@ -29,6 +32,8 @@ fn an_item_in_place_of_an_optional_too_deep_is_limit_exceeded() {
 
 #[test]
 fn an_optional_too_deep_is_refused_in_every_chunk_size() {
+    use common::chunked_decode;
+
     (1..=3).for_each(|chunk| {
         assert_eq!(
             chunked_decode::<Option<TooDeep>>(b"\x19\x01\x00", chunk),
@@ -40,6 +45,8 @@ fn an_optional_too_deep_is_refused_in_every_chunk_size() {
 
 #[test]
 fn a_refusal_fed_byte_by_byte_names_where_the_item_ends() {
+    use cbor_static::{Decoder, Fed};
+
     let mut slot = core::mem::MaybeUninit::uninit();
     let mut decoder = Decoder::<Option<TooDeep>>::new(&mut slot);
     assert!(matches!(decoder.feed(b"\x19"), Ok(Fed::NeedInput)));
