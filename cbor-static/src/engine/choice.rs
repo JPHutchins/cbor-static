@@ -3,13 +3,12 @@
 
 use core::marker::PhantomData;
 use core::ptr;
-use core::slice;
 
 use super::decode::CHOSEN;
 use super::encode::{OPTION, payload_at};
 use super::glue::{drop_fn, some, some_ptr};
 use super::leaf::none;
-use crate::schema::{DecKind, DecVariant, Decode, EncKind, Encode, FieldLayout, Layout};
+use crate::schema::{DecKind, DecVariant, Decode, EncKind, Encode};
 
 pub struct ChosenEncoding<E, const V: u8>(PhantomData<E>);
 
@@ -31,14 +30,11 @@ impl<E: Encode, const V: u8> ChosenEncoding<E, V> {
 pub struct ChosenDecoding<'de, E, const V: u8>(PhantomData<fn(&'de ()) -> E>);
 
 impl<'de, E: Decode<'de>, const V: u8> ChosenDecoding<'de, E, V> {
-    pub const DECODE: &'static DecKind = &DecKind::Enum {
+    pub const DECODE: &'static DecKind = &DecKind::Chosen {
         ops: &CHOSEN,
-        layout: &Layout {
-            names: &[],
-            fields: &[place(E::DECODE, V)],
-        },
+        offset: offset(E::DECODE, V),
         drop: drop_fn::<E>(),
-        variants: slice::from_ref(variant(E::DECODE, V)),
+        variant: variant(E::DECODE, V),
     };
     pub const OPTIONAL_DECODE: &'static DecKind = &DecKind::Option {
         ops: &CHOSEN,
@@ -59,9 +55,9 @@ const fn payload<E: Encode>(variant: u8) -> &'static EncKind {
     }
 }
 
-const fn place(kind: &'static DecKind, variant: u8) -> FieldLayout {
+const fn offset(kind: &'static DecKind, variant: u8) -> u32 {
     match kind {
-        DecKind::Enum { layout, .. } => layout.fields[variant as usize],
+        DecKind::Enum { layout, .. } => layout.fields[variant as usize].offset,
         _ => panic!("cbor-static: a flattened choice is an enum"),
     }
 }

@@ -348,6 +348,7 @@ fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
         | DecKind::Seq { ops, .. }
         | DecKind::Raw { ops, .. }
         | DecKind::Described { ops, .. }
+        | DecKind::Chosen { ops, .. }
         | DecKind::Map { ops, .. } => match ops.value {
             Begin::Header(on_header) => on_header(state, frames, input, header),
             Begin::Peek(_) => Err(ErrorKind::Unsupported),
@@ -444,6 +445,7 @@ fn ops(kind: &DecKind) -> Result<&'static DecOps, ErrorKind> {
         | DecKind::Seq { ops, .. }
         | DecKind::Raw { ops, .. }
         | DecKind::Described { ops, .. }
+        | DecKind::Chosen { ops, .. }
         | DecKind::Map { ops, .. } => Ok(ops),
         #[cfg(feature = "alloc")]
         DecKind::Boxed { ops, .. } => Ok(ops),
@@ -452,10 +454,15 @@ fn ops(kind: &DecKind) -> Result<&'static DecOps, ErrorKind> {
 }
 
 fn at(base: *mut u8, layout: &Layout, field: u8) -> *mut u8 {
-    base.wrapping_add(
+    offset_by(
+        base,
         layout
             .fields
             .get(usize::from(field))
-            .map_or(0, |place| usize::try_from(place.offset).unwrap_or(0)),
+            .map_or(0, |place| place.offset),
     )
+}
+
+fn offset_by(base: *mut u8, offset: u32) -> *mut u8 {
+    base.wrapping_add(usize::try_from(offset).unwrap_or(0))
 }
