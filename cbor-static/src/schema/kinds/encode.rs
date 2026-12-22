@@ -131,27 +131,22 @@ impl EncKind {
     /// where `inner` is.
     #[must_use]
     pub const fn limited(inner: &'static Self, limited: SomeFn) -> Self {
-        use crate::engine::ENCODE_LIMITED;
-
-        Self::Option {
-            ops: &ENCODE_LIMITED,
-            absent: inner.absent(),
-            some: inner,
-            some_ptr: limited,
-        }
+        Self::checked(&crate::engine::ENCODE_LIMITED, inner, limited)
     }
 
     /// `inner`, behind the check `admitted` makes of a `range` or `literal` field's value: as
     /// [`EncKind::limited`], refusing with `OutOfRange`.
     #[must_use]
     pub const fn admitted(inner: &'static Self, admitted: SomeFn) -> Self {
-        use crate::engine::ENCODE_ADMITTED;
+        Self::checked(&crate::engine::ENCODE_ADMITTED, inner, admitted)
+    }
 
+    const fn checked(ops: &'static EncOps, inner: &'static Self, check: SomeFn) -> Self {
         Self::Option {
-            ops: &ENCODE_ADMITTED,
+            ops,
             absent: inner.absent(),
             some: inner,
-            some_ptr: admitted,
+            some_ptr: check,
         }
     }
 
