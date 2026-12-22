@@ -442,27 +442,29 @@ fn joined(held: Bound, more: Bound) -> Option<Bound> {
 
 /// A `range` attribute's value, which must be written as a range with a start, an end or both.
 fn range(meta: &syn::meta::ParseNestedMeta) -> syn::Result<Expr> {
-    bounded_range(meta.value()?.parse::<Expr>()?)
-        .ok_or_else(|| meta.error("cbor-static: `range` takes a range, such as `range = -24..=23`"))
+    match ungrouped(&meta.value()?.parse()?) {
+        range @ Expr::Range(syn::ExprRange { start, end, .. })
+            if start.is_some() || end.is_some() =>
+        {
+            Ok(range.clone())
+        }
+        _ => Err(meta.error("cbor-static: `range` takes a range, such as `range = -24..=23`")),
+    }
 }
 
-/// `expr` if it is a range with a bound, looking through parentheses.
-fn bounded_range(expr: Expr) -> Option<Expr> {
+/// `expr` out of its parentheses, which a lint would refuse around a constant's whole value, and of
+/// the invisible groups a macro passes an `expr` in.
+pub fn ungrouped(expr: &Expr) -> &Expr {
     match expr {
-        Expr::Paren(paren) => bounded_range(*paren.expr),
-        Expr::Range(syn::ExprRange {
-            start: None,
-            end: None,
-            ..
-        }) => None,
-        range @ Expr::Range(_) => Some(range),
-        _ => None,
+        Expr::Paren(paren) => ungrouped(&paren.expr),
+        Expr::Group(group) => ungrouped(&group.expr),
+        other => other,
     }
 }
 
 /// A field key: a string, or an integer literal that may be negated.
 fn key(expr: &Expr) -> syn::Result<KeyLit> {
-    match expr {
+    match ungrouped(expr) {
         Expr::Lit(ExprLit {
             lit: Lit::Str(text),
             ..
