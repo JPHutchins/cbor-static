@@ -2,20 +2,16 @@
 //! encoder restarts at a root whose open fails with that error again, so each later resume returns
 //! it and writes nothing. Only such forms link this; `resume` itself is unchanged.
 
-use core::mem::MaybeUninit;
 use core::ptr;
 
 use super::option::frameless;
-use super::{Child, EncOps, State};
+use super::{Child, EncOps, Opened, State};
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 
-static STOPPED: EncOps = EncOps {
-    open,
-    next: frameless,
-};
+static STOPPED: EncOps = frameless(open);
 
 static ROOT: EncKind = EncKind::Select { ops: &STOPPED };
 
@@ -30,12 +26,7 @@ pub(crate) fn stop(state: &mut State, kind: &'static ErrorKind) -> ErrorKind {
 
 /// Fails with the kind the root holds, stopping again, since beginning the root marked the
 /// encoding started.
-fn open(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    _: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, _: &mut Frames, Child { at, .. }: Child) -> Opened {
     Err(stop(state, unsafe { &*at.cast::<ErrorKind>() }))
 }
 

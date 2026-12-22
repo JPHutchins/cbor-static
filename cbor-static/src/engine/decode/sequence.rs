@@ -5,49 +5,20 @@
 //! with an `Option` it omits when absent is headed instead: that field is present iff the next
 //! item's head starts its value, so the items it reads end where its fields or the input do.
 
-use core::mem::MaybeUninit;
-
-use super::{Begin, DecOps, Flow, State, open, unnamed};
+use super::array::{entry, in_order};
+use super::{Begin, DecOps, State, Stepped, open};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::Header;
 
-pub static SEQUENCE: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry: super::array::entry,
-    named: unnamed,
-    child_done: super::array::child_done,
-    close: super::map::close,
-    drop: super::map::drop,
-};
-
-pub static SEQUENCE_HEADED: DecOps = DecOps {
-    value: Begin::Peek(headed),
-    entry: by_wide_leads,
-    named: unnamed,
-    child_done: super::array::child_done,
-    close: super::map::close,
-    drop: super::map::drop,
-};
-
+pub static SEQUENCE: DecOps = in_order(Begin::Header(value), entry::<false>);
+pub static SEQUENCE_HEADED: DecOps = in_order(Begin::Peek(headed), by_leads::<false>);
 /// [`SEQUENCE_HEADED`] over a layout of [`Narrow`](crate::lead::Narrow) leads.
-pub static SEQUENCE_HEADED_NARROW: DecOps = DecOps {
-    value: Begin::Peek(headed),
-    entry: by_narrow_leads,
-    named: unnamed,
-    child_done: super::array::child_done,
-    close: super::map::close,
-    drop: super::map::drop,
-};
+pub static SEQUENCE_HEADED_NARROW: DecOps = in_order(Begin::Peek(headed), by_leads::<true>);
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     use super::described::give_back;
     use crate::stack::Phase;
 
@@ -63,24 +34,23 @@ fn value(
     )
 }
 
-fn headed(state: &mut State, frames: &mut [MaybeUninit<Frame>], _: u8) -> Result<Flow, ErrorKind> {
+fn headed(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     open(state, frames, crate::stack::Phase::Value, 0)
 }
 
-fn by_wide_leads(
+fn by_leads<const NARROW: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
-) -> Result<Flow, ErrorKind> {
-    headed_entry(state, frames, input, super::untagged::starts_wide)
-}
+) -> Stepped {
+    use super::untagged::{starts_narrow, starts_wide};
 
-fn by_narrow_leads(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
-    headed_entry(state, frames, input, super::untagged::starts_narrow)
+    headed_entry(
+        state,
+        frames,
+        input,
+        if NARROW { starts_narrow } else { starts_wide },
+    )
 }
 
 /// Reads the next item into the first field from the current one that is required or whose lead
@@ -89,10 +59,10 @@ fn by_narrow_leads(
 /// decoding reports where it fails.
 fn headed_entry(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     starts: fn(&crate::schema::Layout, u8, Header) -> bool,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     use super::{at, desc, end, expect, top};
 
     let frame = top(state.depth, frames)?;

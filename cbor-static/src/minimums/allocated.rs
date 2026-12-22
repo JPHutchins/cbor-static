@@ -6,9 +6,9 @@ use alloc::vec::Vec;
 use super::{AtLeast, AtLeastBytes, AtLeastDecode, between, reachable};
 use crate::allocated::glue;
 use crate::engine::{
-    AtLeastForms, BYTES_HEAP, BetweenForms, HeapLimited, TEXT_HEAP, append_bytes,
-    append_bytes_limited, append_text, append_text_limited, at_heap, at_heap_limited, drop_fn,
-    empty, finish_at_least, new_in,
+    AtMost, BYTES_HEAP, TEXT_HEAP, Unbounded, append_bytes, append_bytes_limited, append_text,
+    append_text_limited, at_heap, at_heap_limited, drop_fn, empty, finish_at_least, map_bounded,
+    new_in, sequence_bounded, string_heap,
 };
 use crate::limits::Limited;
 use crate::schema::{DecKind, Decode, Encode};
@@ -30,7 +30,7 @@ impl<const M: usize, const N: usize> AtLeastDecode<'_> for AtLeast<Limited<Strin
     const DECODE: &'static DecKind = &{
         between::<String, M, N>();
         DecKind::Owned {
-            ops: &HeapLimited::<N>::TEXT,
+            ops: &string_heap::<true, AtMost<N>>(),
             begin: empty::<String>,
             drop: drop_fn::<String>(),
             append: append_text_limited::<N>,
@@ -45,7 +45,7 @@ impl<'de, T: Decode<'de>, A: Allocator + Default, const M: usize> AtLeastDecode<
     const DECODE: &'static DecKind = &{
         reachable::<Vec<T, A>, M>();
         DecKind::Seq {
-            ops: &AtLeastForms::<M>::SEQ_HEAP,
+            ops: &sequence_bounded::<true, M, Unbounded>(),
             begin: new_in::<T, A>,
             drop: drop_fn::<Vec<T, A>>(),
             elem: T::DECODE,
@@ -60,7 +60,7 @@ impl<'de, T: Decode<'de>, A: Allocator + Default, const M: usize, const N: usize
     const DECODE: &'static DecKind = &{
         between::<Vec<T, A>, M, N>();
         DecKind::Seq {
-            ops: &BetweenForms::<M, N>::SEQ_HEAP,
+            ops: &sequence_bounded::<true, M, AtMost<N>>(),
             begin: new_in::<T, A>,
             drop: drop_fn::<Vec<T, A>>(),
             elem: T::DECODE,
@@ -78,7 +78,7 @@ where
     const DECODE: &'static DecKind = &{
         reachable::<BTreeMap<K, V>, M>();
         DecKind::Map {
-            ops: &AtLeastForms::<M>::BTREE_MAP,
+            ops: &map_bounded::<true, M, Unbounded>(),
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<BTreeMap<K, V>>(),
             value: V::DECODE,
@@ -97,7 +97,7 @@ where
     const DECODE: &'static DecKind = &{
         between::<BTreeMap<K, V>, M, N>();
         DecKind::Map {
-            ops: &BetweenForms::<M, N>::BTREE_MAP,
+            ops: &map_bounded::<true, M, AtMost<N>>(),
             key: <K as Decode<'de>>::DECODE,
             drop: drop_fn::<BTreeMap<K, V>>(),
             value: V::DECODE,
@@ -125,7 +125,7 @@ impl<A: Allocator + Default, const M: usize, const N: usize> AtLeastBytes
     const DECODE_BYTES: &'static DecKind = &{
         between::<Vec<u8, A>, M, N>();
         DecKind::Owned {
-            ops: &HeapLimited::<N>::BYTES,
+            ops: &string_heap::<false, AtMost<N>>(),
             begin: new_in::<u8, A>,
             drop: drop_fn::<Vec<u8, A>>(),
             append: append_bytes_limited::<A, N>,

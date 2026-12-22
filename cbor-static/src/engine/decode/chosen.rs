@@ -2,28 +2,18 @@
 //! that variant's [`CHOSEN`] kind. Its payload decodes into the enum with no frame of its own, and
 //! the map's choice ops build the variant before marking the entry `seen`.
 //!
-//! A variant's kind is an enum kind whose layout has no names and places the variant's payload, and
-//! whose one variant is that one; for an `Option` of the enum, an option kind around it.
+//! The kind for an `Option` of the enum is an option kind around that one.
 
-use core::mem::MaybeUninit;
-
-use super::enums::child_done;
 use super::map::ops;
-use super::option::{done, holds_nothing, payload_only};
-use super::{After, Begin, DecOps, Flow, State, at, desc, expect, top, unnamed};
+use super::option::holding_nothing;
+use super::owned::never_a_parent;
+use super::{After, Begin, DecOps, State, Stepped, at, desc, expect, top};
 use crate::engine::bit;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 
-pub static CHOSEN: DecOps = DecOps {
-    value: Begin::Peek(chosen),
-    entry: payload_only,
-    named: unnamed,
-    child_done,
-    close: done,
-    drop: holds_nothing,
-};
+pub static CHOSEN: DecOps = holding_nothing(Begin::Peek(chosen), never_a_parent);
 
 pub static MAP_CHOICE: DecOps = choice(ops::<true, false, false, false>());
 pub static MAP_INT_CHOICE: DecOps = choice(ops::<false, true, false, false>());
@@ -58,21 +48,31 @@ pub const fn holds_choice(kinds: &[&'static DecKind]) -> bool {
 }
 
 /// The variant a [`CHOSEN`] kind decodes: where in the enum its payload goes, and its descriptor.
-const fn variant(kind: &'static DecKind) -> Option<(&'static Layout, &'static DecVariant)> {
+const fn variant(kind: &'static DecKind) -> Option<(u32, &'static DecVariant)> {
     match kind {
-        DecKind::Enum {
-            layout,
-            variants: [variant],
-            ..
-        } if layout.names.is_empty() && layout.fields.len() == 1 => Some((layout, variant)),
+        DecKind::Chosen {
+            offset, variant, ..
+        } => Some((*offset, variant)),
         DecKind::Option { some, .. } => variant(some),
-        _ => None,
+        DecKind::Leaf { .. }
+        | DecKind::Struct { .. }
+        | DecKind::Enum { .. }
+        | DecKind::Array { .. }
+        | DecKind::Owned { .. }
+        | DecKind::Seq { .. }
+        | DecKind::Raw { .. }
+        | DecKind::Described { .. }
+        | DecKind::Map { .. } => None,
+        #[cfg(feature = "alloc")]
+        DecKind::Boxed { .. } => None,
     }
 }
 
 /// Decodes the variant the map's current entry keys, unless another of its enum's is already in:
 /// the payload goes into its place in the enum, and the map builds the variant once it is whole.
-fn chosen(state: &mut State, frames: &mut [MaybeUninit<Frame>], _: u8) -> Result<Flow, ErrorKind> {
+fn chosen(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
+    use super::offset_by;
+
     let map = top(state.depth, frames)?;
     let DecKind::Struct { layout, kinds, .. } = desc(map) else {
         return Err(ErrorKind::Unsupported);
@@ -80,12 +80,12 @@ fn chosen(state: &mut State, frames: &mut [MaybeUninit<Frame>], _: u8) -> Result
     if map.seen & siblings(layout, kinds, map.field) != 0 {
         return Err(ErrorKind::DuplicateKey);
     }
-    let (place, DecVariant { payload, .. }) =
+    let (offset, DecVariant { payload, .. }) =
         variant(state.target.kind).ok_or(ErrorKind::Unsupported)?;
     Ok(expect(
         state,
         payload.ok_or(ErrorKind::Unsupported)?,
-        at(state.target.dst, place, 0),
+        offset_by(state.target.dst, offset),
     ))
 }
 

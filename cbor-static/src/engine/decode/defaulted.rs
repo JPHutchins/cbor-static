@@ -2,24 +2,15 @@
 //! its type's own kind, behind one that only adds the default, so the field decodes as its type
 //! does and a type without such fields links none of this.
 
-use core::mem::MaybeUninit;
-
-use super::option::{done, holds_nothing, payload_only};
+use super::option::holding_nothing;
 use super::owned::never_a_parent;
-use super::{Begin, DecOps, Flow, State, unnamed};
+use super::{Begin, DecOps, State, Stepped};
 use crate::error::ErrorKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 
-pub static DEFAULTED: DecOps = DecOps {
-    value: Begin::Peek(value),
-    entry: payload_only,
-    named: unnamed,
-    child_done: never_a_parent,
-    close: done,
-    drop: holds_nothing,
-};
+pub static DEFAULTED: DecOps = holding_nothing(Begin::Peek(value), never_a_parent);
 
-fn value(state: &mut State, _: &mut [MaybeUninit<Frame>], _: u8) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, _: &mut Frames, _: u8) -> Stepped {
     use super::expect;
     use crate::schema::DecKind;
 

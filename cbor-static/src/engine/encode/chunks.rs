@@ -6,15 +6,12 @@
     reason = "a value pointer comes from a reference or a descriptor offset, so it is aligned"
 )]
 
-use core::mem::MaybeUninit;
-
-use super::{Child, EncOps, Part, State};
+use super::{Child, EncOps, Opened, Part, State};
 use crate::engine::chunks::sealed::Chunk;
 use crate::engine::chunks::{Chunks, Span};
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
-use crate::schema::EncKind;
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 
 pub static TEXT: EncOps = EncOps {
     open: open::<str>,
@@ -27,10 +24,9 @@ pub static BYTES: EncOps = EncOps {
 
 fn open<T: ?Sized + Chunk>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+    frames: &mut Frames,
+    Child { kind, at }: Child,
+) -> Opened {
     use super::opened;
     use crate::engine::push;
     use crate::stack::Phase;

@@ -1,25 +1,52 @@
 //! Structs as positional arrays (`#[cbor(array)]`) and tuples: every field up to the last
 //! present one, so trailing absent `Option`s are truncated and earlier ones are null.
 
-use core::mem::MaybeUninit;
-
-use super::{BEFORE_FIRST, Child, EncOps, Part, State, desc, field_addr, opened, present};
+use super::{
+    BEFORE_FIRST, Child, EncOps, Opened, Part, State, counted, desc, field_addr, opened, present,
+};
 use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
 use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Layout};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Major;
 
-pub static ARRAY: EncOps = EncOps { open, next };
+pub static ARRAY: EncOps = ops::<ArrayHead, false>();
 
-fn open(
+/// What precedes a struct's fields.
+pub(super) trait Head {
+    /// Whether it says how many elements follow.
+    const COUNTS: bool;
+
+    fn write(state: &mut State, frames: &mut Frames, len: u64) -> Result<(), ErrorKind>;
+}
+
+pub(super) struct ArrayHead;
+
+impl Head for ArrayHead {
+    const COUNTS: bool = true;
+
+    fn write(state: &mut State, _: &mut Frames, len: u64) -> Result<(), ErrorKind> {
+        state.pending.head(Major::Array, len);
+        Ok(())
+    }
+}
+
+/// A struct's fields by position after `H`: when `OMITS`, all but its absent omissible ones, else
+/// every one up to the last present.
+pub(super) const fn ops<H: Head, const OMITS: bool>() -> EncOps {
+    EncOps {
+        open: open::<H, OMITS>,
+        next: if OMITS { counted::next } else { next },
+    }
+}
+
+fn open<H: Head, const OMITS: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+    frames: &mut Frames,
+    Child { kind, at }: Child,
+) -> Opened {
     let EncKind::Struct {
         layout,
         kinds,
@@ -29,8 +56,12 @@ fn open(
     else {
         return Err(ErrorKind::Unsupported);
     };
-    let len = written(layout, kinds, *field_ptr, at);
-    state.pending.head(Major::Array, len);
+    let len = match (OMITS, H::COUNTS) {
+        (true, false) => 0,
+        (true, true) => counted::written(layout, kinds, *field_ptr, at)?,
+        (false, _) => written(layout, kinds, *field_ptr, at),
+    };
+    H::write(state, frames, len)?;
     push(
         frames,
         &mut state.depth,
@@ -45,10 +76,10 @@ fn open(
 /// How many elements the struct at `at` writes: every field up to the last present one.
 #[expect(
     clippy::inline_always,
-    reason = "a caller besides open must not move open in .text"
+    reason = "each open counts its own fields without a call"
 )]
 #[inline(always)]
-pub(super) fn written(
+fn written(
     layout: &Layout,
     kinds: &[&EncKind],
     field_ptr: Option<FieldPtrFn>,
@@ -61,7 +92,7 @@ pub(super) fn written(
         .map_or(0, |last| u64::from(last) + 1)
 }
 
-pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
+fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     let EncKind::Struct {
         layout,
         kinds,

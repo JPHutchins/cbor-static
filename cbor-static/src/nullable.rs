@@ -142,6 +142,7 @@ const fn required(option: &'static DecKind) -> DecKind {
         | DecKind::Seq { .. }
         | DecKind::Raw { .. }
         | DecKind::Described { .. }
+        | DecKind::Chosen { .. }
         | DecKind::Map { .. } => DecKind::Described {
             ops: &DECODE_NULLABLE,
             inner: option,

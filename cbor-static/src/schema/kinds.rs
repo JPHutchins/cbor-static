@@ -244,6 +244,14 @@ pub enum DecKind {
         inner: &'static DecKind,
         drop: Option<WriteFn>,
     },
+    /// The one variant of a flattened enum that a map's entry holds, its payload `offset` bytes into
+    /// the enum.
+    Chosen {
+        ops: &'static DecOps,
+        offset: u32,
+        drop: Option<WriteFn>,
+        variant: &'static DecVariant,
+    },
     /// A map of up to a capacity of entries of `key` and `value`, decoded through `glue`.
     Map {
         ops: &'static DecOps,
@@ -391,6 +399,17 @@ impl DecKind {
             },
             Self::Raw { ops, store, .. } => Self::Raw { ops, store, drop },
             Self::Described { ops, inner, .. } => Self::Described { ops, inner, drop },
+            Self::Chosen {
+                ops,
+                offset,
+                variant,
+                ..
+            } => Self::Chosen {
+                ops,
+                offset,
+                drop,
+                variant,
+            },
             Self::Map {
                 ops,
                 key,
@@ -437,6 +456,7 @@ impl DecKind {
             | Self::Seq { .. }
             | Self::Raw { .. }
             | Self::Described { .. }
+            | Self::Chosen { .. }
             | Self::Map { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
@@ -469,6 +489,7 @@ impl DecKind {
             | Self::Seq { .. }
             | Self::Raw { .. }
             | Self::Described { .. }
+            | Self::Chosen { .. }
             | Self::Map { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => panic!("cbor-static: `range` and `literal` take a leaf"),
@@ -507,6 +528,7 @@ impl DecKind {
             | Self::Owned { .. }
             | Self::Raw { .. }
             | Self::Described { .. }
+            | Self::Chosen { .. }
             | Self::Map { .. } => panic!("cbor-static: a flattened field repeats a sequence"),
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => panic!("cbor-static: a flattened field repeats a sequence"),
@@ -540,6 +562,7 @@ impl DecKind {
             | Self::Seq { .. }
             | Self::Raw { .. }
             | Self::Described { .. }
+            | Self::Chosen { .. }
             | Self::Map { .. } => &[],
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => &[],
@@ -556,6 +579,7 @@ impl DecKind {
             | Self::Seq { .. }
             | Self::Raw { .. }
             | Self::Described { .. }
+            | Self::Chosen { .. }
             | Self::Map { .. } => None,
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => None,
@@ -598,6 +622,7 @@ impl DecKind {
             | Self::Owned { .. }
             | Self::Seq { .. }
             | Self::Described { .. }
+            | Self::Chosen { .. }
             | Self::Map { .. } => false,
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => false,
@@ -615,6 +640,7 @@ impl DecKind {
             | Self::Seq { drop, .. }
             | Self::Raw { drop, .. }
             | Self::Described { drop, .. }
+            | Self::Chosen { drop, .. }
             | Self::Map { drop, .. } => *drop,
             #[cfg(feature = "alloc")]
             Self::Boxed { drop, .. } => *drop,
@@ -631,6 +657,7 @@ impl DecKind {
             | Self::Seq { .. }
             | Self::Raw { .. }
             | Self::Described { .. }
+            | Self::Chosen { .. }
             | Self::Map { .. } => None,
             #[cfg(feature = "alloc")]
             Self::Boxed { .. } => None,

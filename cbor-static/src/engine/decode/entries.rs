@@ -1,11 +1,9 @@
 //! Counting a frame's container entries against its length or its break.
 
-use core::mem::MaybeUninit;
-
-use super::{Flow, State, top};
+use super::{State, Stepped, top};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::{Header, UNTIL_BREAK};
 
 /// The next item of a frame's container: a header, the container's end, or not yet available.
@@ -18,7 +16,7 @@ pub(super) enum Entry {
 /// The top frame's next item, counted against its container's length.
 pub(super) fn next_entry(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
 ) -> Result<Entry, ErrorKind> {
     if top(state.depth, frames)?.remaining == 0 {
@@ -40,11 +38,7 @@ pub(super) fn next_entry(
 }
 
 /// `named` for forms whose entries have no names.
-pub(super) fn unnamed(
-    _: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    _: Option<u8>,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn unnamed(_: &mut State, _: &mut Frames, _: Option<u8>) -> Stepped {
     Err(ErrorKind::Unsupported)
 }
 

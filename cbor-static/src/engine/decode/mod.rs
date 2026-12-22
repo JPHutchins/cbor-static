@@ -16,10 +16,6 @@ mod enums;
 mod heap;
 mod index;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
-mod least;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-mod limited;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
 mod linear_map;
 mod map;
 mod nullable;
@@ -56,26 +52,31 @@ pub use elements::ELEMENTS;
 pub use enums::EXTERNAL;
 #[cfg(feature = "alloc")]
 pub use heap::{
-    BOXED, BTREE_MAP, BYTES as BYTES_HEAP, Limited as HeapLimited, SEQ as SEQ_HEAP,
-    SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP,
+    BOXED, BYTES as BYTES_HEAP, SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP, string as string_heap,
 };
 pub use index::{INDEX, INDEX_POSITIONAL};
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub use least::{AtLeast, Between};
-#[cfg(feature = "heapless")]
-pub use limited::Limited;
+#[cfg(feature = "alloc")]
+pub use linear_map::BTREE_MAP;
 #[cfg(feature = "heapless")]
 pub use linear_map::LINEAR_MAP;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use linear_map::ops as map_bounded;
 pub use map::{
     MAP, MAP_DENY, MAP_INT, MAP_INT_DENY, MAP_INT_OTHER, MAP_MIXED, MAP_MIXED_DENY,
     MAP_MIXED_OTHER, MAP_OTHER,
 };
 pub use nullable::NULLABLE;
 pub use option::OPTION;
+#[cfg(feature = "heapless")]
+pub use owned::ops as string_bounded;
 pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_OWNED};
 pub use raw::{RAW, StoreFn};
 #[cfg(feature = "heapless")]
 pub use seq::SEQ;
+#[cfg(feature = "alloc")]
+pub use seq::SEQ_HEAP;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub use seq::ops as sequence_bounded;
 pub use sequence::{SEQUENCE, SEQUENCE_HEADED, SEQUENCE_HEADED_NARROW};
 #[cfg(feature = "heapless")]
 pub use spliced::SPLICED;
@@ -90,7 +91,7 @@ use super::text::KeyMatch;
 use super::{Fed, STRICT, StrictOps, frame_mut, push, top_field};
 use crate::error::{Error, ErrorKind};
 use crate::schema::{DecKind, Layout};
-use crate::stack::{Depth, Frame, Phase};
+use crate::stack::{Depth, Frame, Frames, Phase};
 use crate::wire::{Header, Major, length};
 pub(crate) use entries::entries;
 use entries::{Entry, next_entry, unnamed};
@@ -115,11 +116,11 @@ pub enum Next {
 }
 
 /// The core's continuation: what the next bytes of input mean.
-type Step = fn(&mut State, &mut [MaybeUninit<Frame>], &mut Input) -> Result<Flow, ErrorKind>;
-type OnHeader =
-    fn(&mut State, &mut [MaybeUninit<Frame>], &mut Input, Header) -> Result<Flow, ErrorKind>;
-type OnPeek = fn(&mut State, &mut [MaybeUninit<Frame>], u8) -> Result<Flow, ErrorKind>;
-type OnName = fn(&mut State, &mut [MaybeUninit<Frame>], Option<u8>) -> Result<Flow, ErrorKind>;
+type Step = fn(&mut State, &mut Frames, &mut Input) -> Stepped;
+type OnHeader = fn(&mut State, &mut Frames, &mut Input, Header) -> Stepped;
+type OnPeek = fn(&mut State, &mut Frames, u8) -> Stepped;
+type OnName = fn(&mut State, &mut Frames, Option<u8>) -> Stepped;
+type OnChildDone = fn(&mut Frame) -> Result<After, ErrorKind>;
 
 /// One structural form's decode handlers.
 pub struct DecOps {
@@ -130,7 +131,7 @@ pub struct DecOps {
     /// A text key or variant name in the top frame matched this entry, or none.
     named: OnName,
     /// The value of the top frame's current entry is complete.
-    child_done: fn(&mut Frame) -> Result<After, ErrorKind>,
+    child_done: OnChildDone,
     /// The top frame's container ended.
     close: fn(&mut Frame) -> Result<(), ErrorKind>,
     /// Drops what the frame initialized.
@@ -162,6 +163,9 @@ enum Flow {
     Continue,
     NeedInput,
 }
+
+/// What a step leaves to do, or why the value is refused.
+type Stepped = Result<Flow, ErrorKind>;
 
 #[derive(Clone, Copy)]
 struct Target {
@@ -222,11 +226,7 @@ impl State {
 }
 
 #[inline(never)]
-pub fn feed(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    chunk: &[u8],
-) -> Result<Fed, Error> {
+pub fn feed(state: &mut State, frames: &mut Frames, chunk: &[u8]) -> Result<Fed, Error> {
     if let Status::Failed(error) = state.status {
         return Err(error);
     }
@@ -254,7 +254,7 @@ pub fn take(state: &mut State) -> Result<*mut u8, Error> {
     }
 }
 
-pub fn abandon(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
+pub fn abandon(state: &mut State, frames: &mut Frames) {
     match state.status {
         Status::Done => {
             if let Some(drop) = state.root.kind.drop_fn() {
@@ -267,11 +267,7 @@ pub fn abandon(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
     state.status = Status::Taken;
 }
 
-fn run(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Fed, ErrorKind> {
+fn run(state: &mut State, frames: &mut Frames, input: &mut Input) -> Result<Fed, ErrorKind> {
     loop {
         match state.status {
             Status::Running => {}
@@ -285,11 +281,7 @@ fn run(
 }
 
 /// Decodes the next item into the current target.
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use crate::schema::Payload;
 
     if let Ok(DecOps {
@@ -356,6 +348,7 @@ fn value(
         | DecKind::Seq { ops, .. }
         | DecKind::Raw { ops, .. }
         | DecKind::Described { ops, .. }
+        | DecKind::Chosen { ops, .. }
         | DecKind::Map { ops, .. } => match ops.value {
             Begin::Header(on_header) => on_header(state, frames, input, header),
             Begin::Peek(_) => Err(ErrorKind::Unsupported),
@@ -373,12 +366,7 @@ fn expect(state: &mut State, kind: &'static DecKind, dst: *mut u8) -> Flow {
 }
 
 /// Pushes a frame for the current target's container and continues with its entries.
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    phase: Phase,
-    remaining: u64,
-) -> Result<Flow, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, phase: Phase, remaining: u64) -> Stepped {
     let Target { kind, dst } = state.target;
     push(
         frames,
@@ -397,7 +385,7 @@ fn open(
 }
 
 /// Ends the top frame's container, then completes the entry that holds it.
-fn end(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, ErrorKind> {
+fn end(state: &mut State, frames: &mut Frames) -> Stepped {
     let frame = top(state.depth, frames)?;
     (ops(desc(frame))?.close)(frame)?;
     state.depth -= 1;
@@ -405,7 +393,7 @@ fn end(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, Err
 }
 
 /// Completes the current target's entry in each enclosing frame that closes with it.
-fn complete(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<(), ErrorKind> {
+fn complete(state: &mut State, frames: &mut Frames) -> Result<(), ErrorKind> {
     while state.depth > 0 {
         let frame = top(state.depth, frames)?;
         let ops = ops(desc(frame))?;
@@ -425,7 +413,7 @@ fn complete(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<(), 
 }
 
 #[inline(never)]
-fn drop_initialized(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
+fn drop_initialized(state: &mut State, frames: &mut Frames) {
     frames
         .iter()
         .take(usize::from(state.depth))
@@ -439,7 +427,7 @@ fn drop_initialized(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
     state.depth = 0;
 }
 
-fn top(depth: Depth, frames: &mut [MaybeUninit<Frame>]) -> Result<&mut Frame, ErrorKind> {
+fn top(depth: Depth, frames: &mut Frames) -> Result<&mut Frame, ErrorKind> {
     frame_mut(frames, depth.checked_sub(1).ok_or(ErrorKind::Unsupported)?)
 }
 
@@ -457,6 +445,7 @@ fn ops(kind: &DecKind) -> Result<&'static DecOps, ErrorKind> {
         | DecKind::Seq { ops, .. }
         | DecKind::Raw { ops, .. }
         | DecKind::Described { ops, .. }
+        | DecKind::Chosen { ops, .. }
         | DecKind::Map { ops, .. } => Ok(ops),
         #[cfg(feature = "alloc")]
         DecKind::Boxed { ops, .. } => Ok(ops),
@@ -465,10 +454,15 @@ fn ops(kind: &DecKind) -> Result<&'static DecOps, ErrorKind> {
 }
 
 fn at(base: *mut u8, layout: &Layout, field: u8) -> *mut u8 {
-    base.wrapping_add(
+    offset_by(
+        base,
         layout
             .fields
             .get(usize::from(field))
-            .map_or(0, |place| usize::try_from(place.offset).unwrap_or(0)),
+            .map_or(0, |place| place.offset),
     )
+}
+
+fn offset_by(base: *mut u8, offset: u32) -> *mut u8 {
+    base.wrapping_add(usize::try_from(offset).unwrap_or(0))
 }

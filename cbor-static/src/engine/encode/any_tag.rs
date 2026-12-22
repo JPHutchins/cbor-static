@@ -2,14 +2,12 @@
 //! first in it, as a fixed tag's.
 
 use core::marker::PhantomData;
-use core::mem::MaybeUninit;
 
-use super::{Child, EncOps, State, opened, tag};
+use super::{Child, EncOps, Opened, State, opened, tag};
 use crate::any_tag::AnyTag;
 use crate::engine::push;
-use crate::error::ErrorKind;
 use crate::schema::{EncKind, Encode};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::INVALID_TAG;
 
 /// The descriptor of an `AnyTag<T>`.
@@ -54,12 +52,7 @@ const fn any_payload_holds_any_tag(payloads: &[Option<&EncKind>]) -> bool {
     }
 }
 
-fn open<T: Encode>(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open<T: Encode>(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     use crate::wire::Major;
 
     const { AnyTag::<T>::VALUE_FIRST };

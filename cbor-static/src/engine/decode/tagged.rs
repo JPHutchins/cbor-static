@@ -3,32 +3,24 @@
 //! whole map in the current chunk for it, and for a second tag key: these enums need contiguous
 //! input. The layout holds the variant names, then the tag key, then the content key.
 
-use core::mem::MaybeUninit;
 use core::ops::Range;
 
 use super::enums::{assembled, child_done, drop};
 use super::map::MAP;
-use super::option::{done, holds_nothing, payload_only};
+use super::option::holding_nothing;
 use super::{
-    Begin, DecOps, Entry, Flow, State, Target, at, desc, end, entries, expect, next_entry, open,
-    skip_unknown, start_name, start_skip, top, unnamed,
+    Begin, DecOps, Entry, Flow, State, Stepped, Target, at, desc, end, entries, expect, next_entry,
+    open, skip_unknown, start_name, start_skip, top,
 };
 use crate::engine::StrictOps;
 use crate::engine::input::Input;
 use crate::engine::skip::item_len;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Layout};
-use crate::stack::{Depth, Frame, Phase};
+use crate::stack::{Depth, Frame, Frames, Phase};
 use crate::wire::{Header, Major, length};
 
-pub static INTERNAL: DecOps = DecOps {
-    value: Begin::Header(internal),
-    entry: payload_only,
-    named: unnamed,
-    child_done: assembled,
-    close: done,
-    drop: holds_nothing,
-};
+pub static INTERNAL: DecOps = holding_nothing(Begin::Header(internal), assembled);
 
 pub static ADJACENT: DecOps = DecOps {
     value: Begin::Header(adjacent),
@@ -54,12 +46,7 @@ static NOTHING: DecKind = DecKind::Struct {
 /// like any key it does not know, and claims it where it would reject one ([`claim_tag`]). The
 /// derive checks at compile time that the payload is a map-form struct; a descriptor that is not
 /// one anyway is Unsupported.
-fn internal(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn internal(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -84,12 +71,7 @@ fn internal(
     open(state, frames, Phase::TagAhead, count)
 }
 
-fn adjacent(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn adjacent(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -102,11 +84,7 @@ fn adjacent(
     Ok(Flow::Continue)
 }
 
-fn adjacent_entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn adjacent_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     match next_entry(state, frames, input)? {
         Entry::Wait => Ok(Flow::NeedInput),
         Entry::End => end(state, frames),
@@ -125,11 +103,7 @@ fn adjacent_entry(
 
 /// The content key starts the named variant's payload; the tag, already read, and any other key
 /// are skipped.
-fn adjacent_named(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    matched: Option<u8>,
-) -> Result<Flow, ErrorKind> {
+fn adjacent_named(state: &mut State, frames: &mut Frames, matched: Option<u8>) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..
@@ -233,7 +207,7 @@ fn tagged(layout: &Layout, variants: usize, count: u64, bytes: &[u8]) -> Result<
 /// still has it ahead: the one unknown entry an internally tagged payload admits, under `Strict` or
 /// `deny_unknown_fields`. The scan already found exactly one tag entry, and any other unknown entry
 /// is an error either way, so claiming the first unknown one decides the same.
-pub(crate) fn claim_tag(frames: &mut [MaybeUninit<Frame>], depth: Depth) -> Result<(), ErrorKind> {
+pub(crate) fn claim_tag(frames: &mut Frames, depth: Depth) -> Result<(), ErrorKind> {
     let frame = top(depth, frames)?;
     match frame.phase {
         Phase::TagAhead => {
@@ -249,11 +223,7 @@ pub(crate) fn claim_tag(frames: &mut [MaybeUninit<Frame>], depth: Depth) -> Resu
 /// of integer keys, one whose `header` was read, which a tag key's 255-byte limit keeps short.
 /// [`tag_value`] takes the rest without the skip machinery, so a map that denies unknown entries
 /// still links none of it.
-pub(super) fn admit(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    header: Option<Header>,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn admit(state: &mut State, frames: &mut Frames, header: Option<Header>) -> Stepped {
     use super::Scratch;
 
     let key_left = match header {
@@ -274,11 +244,7 @@ pub(super) fn admit(
 /// The rest of a claimed tag entry from contiguous input: what is left of its key, kept in the
 /// scratch so the map's frame keeps the field it last decoded, then its value, which as the tag's
 /// is a definite text string. Any other value marks a stray entry, not the tag.
-fn tag_value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn tag_value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use super::ops;
 
     input

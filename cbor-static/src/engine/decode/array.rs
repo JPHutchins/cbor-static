@@ -1,42 +1,58 @@
 //! Structs as positional arrays (`#[cbor(array)]`) and tuples: element `i` is field `i`, and
 //! fields after the last element take their defaults.
 
-use core::mem::MaybeUninit;
-
-use super::{After, Begin, DecOps, Flow, State, at, desc, end, entries, expect, open, top};
+use super::{
+    After, Begin, DecOps, Flow, State, Step, Stepped, at, desc, end, entries, expect, open, top,
+};
 use crate::engine::bit;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::{Header, Major};
 
-pub static ARRAY: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry,
-    named: super::unnamed,
-    child_done,
-    close: super::map::close,
-    drop: super::map::drop,
-};
+pub static ARRAY: DecOps = ops::<false>();
 
-fn value(
+/// A struct's fields by position under an array's head, which omits absent omissible ones when
+/// `OMITS`.
+pub(super) const fn ops<const OMITS: bool>() -> DecOps {
+    in_order(Begin::Header(value::<OMITS>), entry::<OMITS>)
+}
+
+/// A struct whose fields `entry` reads in declaration order, once `value` has begun them.
+pub(super) const fn in_order(value: Begin, entry: Step) -> DecOps {
+    DecOps {
+        value,
+        entry,
+        named: super::unnamed,
+        child_done,
+        close: super::map::close,
+        drop: super::map::drop,
+    }
+}
+
+fn value<const OMITS: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     _: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
+    use crate::wire::UNTIL_BREAK;
+
     match header.major {
-        Major::Array => open(state, frames, Phase::Value, entries(header)?),
+        Major::Array => match entries(header)? {
+            UNTIL_BREAK if OMITS => Err(ErrorKind::Unsupported),
+            count => open(state, frames, Phase::Value, count),
+        },
         _ => Err(ErrorKind::TypeMismatch),
     }
 }
 
-pub(super) fn entry(
+pub(super) fn entry<const OMITS: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     match element(state, frames, input)? {
         Element::Wait => return Ok(Flow::NeedInput),
         Element::End => return end(state, frames),
@@ -46,6 +62,16 @@ pub(super) fn entry(
     let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };
+    if OMITS {
+        use super::counted::next_present;
+
+        frame.field = next_present(
+            layout,
+            frame.field,
+            frame.remaining + u64::from(frame.seen.count_ones()) + 1,
+        )
+        .ok_or(ErrorKind::TypeMismatch)?;
+    }
     Ok(expect(
         state,
         kinds
@@ -56,7 +82,7 @@ pub(super) fn entry(
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "DecOps::child_done can fail")]
-pub(super) fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
+fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     frame.seen |= bit(frame.field);
     frame.field += 1;
     Ok(After::Entry)
@@ -72,7 +98,7 @@ pub(super) enum Element {
 /// Counts the top frame's next element, or takes the break that ends an indefinite array.
 pub(super) fn element(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
 ) -> Result<Element, ErrorKind> {
     use crate::wire::{BREAK, UNTIL_BREAK};

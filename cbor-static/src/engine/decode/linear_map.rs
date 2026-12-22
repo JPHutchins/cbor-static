@@ -1,37 +1,68 @@
-//! A map of up to a capacity of entries (heapless `LinearMap`). Its entries decode in place into a
+//! A map of entries (heapless `LinearMap` or alloc `BTreeMap`). Its entries decode in place into a
 //! shadow sequence of `(K, V)` held in the map's own slot, since the map exposes no storage of its
 //! own, and the shadow becomes the map when the map closes. The frame's `seen` counts whole
 //! entries; its phase says whether entry `seen`'s key or value comes next.
 
-use core::mem::MaybeUninit;
-
 use super::array::{Element, element};
 use super::seq::{commit, index, slot};
-use super::{After, Flow, State, desc, end, entries, expect, open, top};
-#[cfg(feature = "heapless")]
-use super::{Begin, DecOps, unnamed};
+use super::{
+    After, Begin, DecOps, Flow, State, Stepped, desc, end, entries, expect, open, top, unnamed,
+};
 use crate::engine::input::Input;
+use crate::engine::limited::{Bound, Unbounded};
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, MapGlue};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::{Header, Major};
 
 #[cfg(feature = "heapless")]
-pub static LINEAR_MAP: DecOps = DecOps {
-    value: Begin::Header(value),
-    entry,
-    named: unnamed,
-    child_done,
-    close,
-    drop,
-};
+pub static LINEAR_MAP: DecOps = ops::<false, 0, Unbounded>();
+#[cfg(feature = "alloc")]
+pub static BTREE_MAP: DecOps = ops::<true, 0, Unbounded>();
 
-pub(super) fn value(
+/// A map of `MIN` to `MAX` entries, whose slots are reserved as they are needed when `HEAP`.
+pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
+    DecOps {
+        value: Begin::Header(if MAX::MOST.is_none() {
+            value
+        } else {
+            value_within::<MAX>
+        }),
+        entry: if !HEAP && MIN == 0 && MAX::MOST.is_none() {
+            entry
+        } else {
+            entry_within::<HEAP, MIN, MAX>
+        },
+        named: unnamed,
+        child_done,
+        close: close::<HEAP>,
+        drop,
+    }
+}
+
+fn value_within<MAX: Bound>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
+    frames: &mut Frames,
+    input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
+    use crate::engine::limited::fits;
+
+    fits::<MAX>(header, Major::Map)?;
+    value(state, frames, input, header)
+}
+
+fn entry_within<const HEAP: bool, const MIN: usize, MAX: Bound>(
+    state: &mut State,
+    frames: &mut Frames,
+    input: &mut Input,
+) -> Stepped {
+    use super::seq::bounded;
+
+    bounded::<HEAP, MIN, MAX>(state, frames, input, entry)
+}
+
+fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     let DecKind::Map { glue, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -46,11 +77,7 @@ pub(super) fn value(
 
 /// A key, counted against the map's length; or, once that key is complete and differs from every
 /// earlier one, its value.
-pub(super) fn entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     if top(state.depth, frames)?.phase == Phase::Value {
         let frame = top(state.depth, frames)?;
         let (base, seen) = (frame.base, frame.seen);
@@ -82,7 +109,7 @@ pub(super) fn entry(
 /// earlier key.
 fn distinct(
     state: &State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     glue: &MapGlue,
     base: *mut u8,
     entry: *mut u8,
@@ -103,7 +130,7 @@ fn distinct(
     }
 }
 
-pub(super) fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
+fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     let DecKind::Map { glue, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };
@@ -116,17 +143,22 @@ pub(super) fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     Ok(After::Entry)
 }
 
-#[cfg(feature = "heapless")]
-fn close(frame: &mut Frame) -> Result<(), ErrorKind> {
+/// Builds the map from its shadow. An ordered one is sorted first, and refused when two keys are
+/// equal, so a duplicate is reported at the map's end.
+fn close<const HEAP: bool>(frame: &mut Frame) -> Result<(), ErrorKind> {
     let DecKind::Map { glue, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
     };
+    #[cfg(feature = "alloc")]
+    if HEAP {
+        unsafe { glue.settle.ok_or(ErrorKind::Unsupported)?(frame.base) }?;
+    }
     unsafe { (glue.assemble)(frame.base) };
     Ok(())
 }
 
 /// Drops the entries committed so far, and a complete key whose value was still to come.
-pub(super) fn drop(frame: &Frame) {
+fn drop(frame: &Frame) {
     let DecKind::Map { glue, .. } = desc(frame) else {
         return;
     };

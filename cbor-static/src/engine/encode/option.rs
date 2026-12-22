@@ -1,25 +1,15 @@
 //! `Option<T>` of a nested `T`: null, or `T` itself.
 
-use core::mem::MaybeUninit;
-
-use super::{Child, EncOps, Part, State};
+use super::{Child, EncOps, OnOpen, Opened, Part, State};
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 use crate::wire::{Major, NULL};
 
-pub static OPTION: EncOps = EncOps {
-    open,
-    next: frameless,
-};
+pub static OPTION: EncOps = frameless(open);
 
-fn open(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Option { some, some_ptr, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -34,8 +24,15 @@ fn open(
     }))
 }
 
-/// An `Option` opens no frame, so it is never asked for a next part.
+/// The ops of a form that opens no frame, so it is never asked for a next part.
+pub(super) const fn frameless(open: OnOpen) -> EncOps {
+    EncOps {
+        open,
+        next: finished,
+    }
+}
+
 #[expect(clippy::unnecessary_wraps, reason = "EncOps::next can fail")]
-pub(super) const fn frameless(_: &mut Pending, _: &mut Frame) -> Result<Part, ErrorKind> {
+const fn finished(_: &mut Pending, _: &mut Frame) -> Result<Part, ErrorKind> {
     Ok(Part::Finished)
 }

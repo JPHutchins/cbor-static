@@ -20,20 +20,38 @@ pub unsafe fn limited<T: Limit, const N: usize>(at: *const u8) -> *const u8 {
     }
 }
 
-/// Whether a `major` item's declared length is at most `N`. An indefinite one declares none, and
+/// Whether a `major` item's declared length is within `MAX`. An indefinite one declares none, and
 /// an item of another major type is its form's to reject.
 ///
 /// # Errors
 /// [`ErrorKind::LimitExceeded`] for a longer one.
-pub fn fits<const N: usize>(header: Header, major: Major) -> Result<(), ErrorKind> {
+pub fn fits<MAX: Bound>(header: Header, major: Major) -> Result<(), ErrorKind> {
     if header.major != major
         || header.indefinite()
-        || usize::try_from(header.arg).is_ok_and(|len| len <= N)
+        || MAX::MOST.is_none_or(|most| usize::try_from(header.arg).is_ok_and(|len| len <= most))
     {
         Ok(())
     } else {
         Err(ErrorKind::LimitExceeded)
     }
+}
+
+/// How long a form's value may be: as its type allows, or at most what `max_len` says. A copied
+/// string or a container rejects a longer definite one at its head, before anything is copied, and
+/// the value's own `append` or `at` bounds an indefinite one as its chunks or elements arrive.
+pub trait Bound {
+    const MOST: Option<usize>;
+}
+
+pub struct Unbounded;
+pub struct AtMost<const N: usize>;
+
+impl Bound for Unbounded {
+    const MOST: Option<usize> = None;
+}
+
+impl<const N: usize> Bound for AtMost<N> {
+    const MOST: Option<usize> = Some(N);
 }
 
 /// A borrowed text string of at most `N` bytes.
@@ -50,7 +68,7 @@ unsafe fn dec_limited<const N: usize, const TEXT: bool>(
     dst: *mut u8,
     item: &Item<'_>,
 ) -> Result<Next, ErrorKind> {
-    fits::<N>(item.header, if TEXT { Major::Text } else { Major::Bytes })?;
+    fits::<AtMost<N>>(item.header, if TEXT { Major::Text } else { Major::Bytes })?;
     if TEXT {
         unsafe { leaf::dec_str(dst, item) }
     } else {

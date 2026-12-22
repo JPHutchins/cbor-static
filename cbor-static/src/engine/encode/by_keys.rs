@@ -9,32 +9,27 @@
 )]
 
 use core::marker::PhantomData;
-use core::mem::MaybeUninit;
 
 use super::option::frameless;
-use super::{Child, EncOps, State, field_addr, present};
+use super::{Child, EncOps, Opened, State, field_addr, present};
 use crate::engine::FieldPtrFn;
 use crate::engine::decode::{KeySet, holds, key_set, reserved, stride};
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode, EncKind, Layout};
-use crate::stack::Frame;
+use crate::stack::Frames;
 
 /// The encode ops of a `by_keys` enum `T`, whose decoder's layout holds narrow leads if `NARROW`.
 pub struct KeysEncoding<T, const NARROW: bool>(PhantomData<fn() -> T>);
 
 impl<T: Decode<'static>, const NARROW: bool> KeysEncoding<T, NARROW> {
-    pub const OPS: EncOps = EncOps {
-        open: open::<T, NARROW>,
-        next: frameless,
-    };
+    pub const OPS: EncOps = frameless(open::<T, NARROW>);
 }
 
 fn open<T: Decode<'static>, const NARROW: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+    frames: &mut Frames,
+    Child { kind, at }: Child,
+) -> Opened {
     unclaimed(state, frames, (kind, T::DECODE, stride::<NARROW>()), at)
 }
 
@@ -43,10 +38,10 @@ fn open<T: Decode<'static>, const NARROW: bool>(
 #[inline(never)]
 fn unclaimed(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     (kind, decoder, stride): (&'static EncKind, &'static DecKind, usize),
     at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+) -> Opened {
     use super::stopped::stop;
 
     let (
@@ -59,7 +54,7 @@ fn unclaimed(
         return Err(ErrorKind::Unsupported);
     };
     let variant = unsafe { index(at) };
-    let child = super::untagged::open(state, frames, kind, at)?;
+    let child = super::untagged::open(state, frames, Child { kind, at })?;
     match child {
         Some(payload)
             if key_set((layout, variants, stride), variant).is_some_and(|own| {

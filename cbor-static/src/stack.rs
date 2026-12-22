@@ -29,6 +29,9 @@ pub struct Frame {
 
 pub(crate) type Depth = u8;
 
+/// A stack's slots, of which its depth says how many hold a frame.
+pub(crate) type Frames = [MaybeUninit<Frame>];
+
 pub(crate) const MAX_FRAMES: usize = Depth::MAX as usize;
 
 #[repr(C)]

@@ -1,24 +1,17 @@
 //! Externally tagged enums: a unit variant is its name, any other `{name: payload}`.
 
-use core::mem::MaybeUninit;
-
-use super::{Child, EncOps, Part, State, desc, field_addr, opened};
+use super::{Child, EncOps, Opened, Part, State, desc, field_addr, opened};
 use crate::engine::FieldPtrFn;
 use crate::engine::pending::Pending;
 use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Layout};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Major;
 
 pub static EXTERNAL: EncOps = EncOps { open, next };
 
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     named(state, frames, kind, at, Major::Map, 1)
 }
 
@@ -26,12 +19,12 @@ fn open(
 /// starts with that identifier and continues with the payload.
 pub(super) fn named(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     kind: &'static EncKind,
     at: *const u8,
     container: Major,
     len: u64,
-) -> Result<Option<Child>, ErrorKind> {
+) -> Opened {
     let EncKind::Enum {
         layout,
         payloads,
