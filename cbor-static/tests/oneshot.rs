@@ -5,8 +5,9 @@
 
 use core::mem::MaybeUninit;
 
-use cbor_static::ErrorKind;
+use cbor_static::{Cbor, ErrorKind};
 use heapless::{LinearMap, String};
+use rstest::rstest;
 
 /// Strict compares `LinearMap` keys by their encodings a byte at a time, even when a key's head and
 /// payload are pending together.
@@ -102,5 +103,28 @@ fn an_item_longer_than_the_std_scratch_is_too_small_only_in_one_shot() {
         } else {
             Ok(8 * 1024 + 1)
         }
+    );
+}
+
+#[derive(Cbor, Debug)]
+struct Named {
+    a: String<4>,
+    b: String<4>,
+}
+
+/// The resumable engine asks for the rest of a payload, so the input ends under no field.
+#[rstest]
+#[case::text_key(b"\xa2\x61b\x60\x62a")]
+#[case::owned_string(b"\xa2\x61a\x60\x61b\x62x")]
+fn a_payload_cut_short_ends_the_input_and_in_one_shot_names_the_last_field(#[case] input: &[u8]) {
+    assert_eq!(
+        cbor_static::from_slice::<Named>(input)
+            .map(drop)
+            .map_err(|e| (e.kind, e.field, usize::try_from(e.offset))),
+        Err((
+            ErrorKind::UnexpectedEnd,
+            u16::from(cfg!(all(cbor_static_oneshot, not(feature = "lean-errors")))),
+            Ok(input.len())
+        ))
     );
 }
