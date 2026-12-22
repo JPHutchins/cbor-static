@@ -274,7 +274,7 @@ fn run(state: &mut State, frames: &mut Frames, input: &mut Input) -> Result<Fed,
             Status::Done => return Ok(Fed::Done(input.at)),
             Status::Taken | Status::Failed(_) => return Err(ErrorKind::Unsupported),
         }
-        if let Flow::NeedInput = (state.step)(state, frames, input)? {
+        if matches!((state.step)(state, frames, input)?, Flow::NeedInput) {
             return Ok(Fed::NeedInput);
         }
     }
