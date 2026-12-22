@@ -170,6 +170,18 @@ pub(super) fn heads(layout: &Layout) -> u64 {
         .fold(0, |mask, index| mask | bit(index))
 }
 
+/// The position of the variant whose discriminant `header` is, in any encoding, and its entry in
+/// `variants`.
+pub(crate) fn variant_at<T: Copy>(
+    layout: &Layout,
+    variants: &[T],
+    header: Header,
+) -> Result<(u8, T), ErrorKind> {
+    item_index(layout, header)
+        .and_then(|index| Some((index, *variants.get(usize::from(index))?)))
+        .ok_or(ErrorKind::UnknownVariant)
+}
+
 /// The entry whose pre-encoded head has `header`'s major type and argument, in any encoding.
 pub(crate) fn item_index(layout: &Layout, header: Header) -> Option<u8> {
     (0..layout.fields.len())

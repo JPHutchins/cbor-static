@@ -292,6 +292,7 @@ pub enum Payload {
     Taken,
 }
 
+#[derive(Clone, Copy)]
 pub struct DecVariant {
     pub payload: Option<&'static DecKind>,
     pub assemble: WriteFn,

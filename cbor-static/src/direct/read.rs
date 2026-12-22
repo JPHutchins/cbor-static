@@ -1,7 +1,7 @@
 //! Reading one item at a time from the whole input, as the engine reads it from one chunk: an
 //! error is where the reader stands, which for the input ending is its end, under no field.
 
-use crate::engine::{Input, Item, entries, item_index, utf8};
+use crate::engine::{Input, Item, entries, utf8};
 use crate::error::ErrorKind;
 use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, Layout};
@@ -170,16 +170,18 @@ impl Reader<'_> {
         layout: Option<&Layout>,
         payloads: &[bool],
     ) -> Result<Variant, ErrorKind> {
+        use crate::engine::variant_at;
+
         let layout = layout.ok_or(ErrorKind::Unsupported)?;
         let header = self.item()?;
         match header.major {
-            Major::Uint | Major::Nint => match variant(layout, payloads, header)? {
+            Major::Uint | Major::Nint => match variant_at(layout, payloads, header)? {
                 (index, false) => Ok(Variant::Unit(index)),
                 (_, true) => Err(ErrorKind::TypeMismatch),
             },
             Major::Array => {
                 let mut items = Items::of(header, self)?;
-                match variant(layout, payloads, items.discriminant(self)?)? {
+                match variant_at(layout, payloads, items.discriminant(self)?)? {
                     (_, false) => Err(ErrorKind::TypeMismatch),
                     (index, true) => {
                         self.field = Field::at(index);
@@ -190,14 +192,6 @@ impl Reader<'_> {
             _ => Err(ErrorKind::TypeMismatch),
         }
     }
-}
-
-/// The position of the variant whose discriminant `header` is, in any encoding, and whether it
-/// has a payload.
-fn variant(layout: &Layout, payloads: &[bool], header: Header) -> Result<(u8, bool), ErrorKind> {
-    item_index(layout, header)
-        .and_then(|index| Some((index, *payloads.get(usize::from(index))?)))
-        .ok_or(ErrorKind::UnknownVariant)
 }
 
 /// Whether the engine decodes an `Option` of this kind through a frame of its own.

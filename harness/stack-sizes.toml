@@ -395,7 +395,7 @@
 "<cs_rich_cbor_static_array_slice_n32::Msg7 as cbor_static::schema::Encode>::direct_write" = 16
 "<u32 as cbor_static::schema::Decode>::direct_read" = 48
 "_start" = 640
-"cbor_static::direct::read::variant" = 64
+"cbor_static::engine::decode::map::variant_at::<bool>" = 64
 "cbor_static::wire::parse" = 24
 
 [slice-release-s]
@@ -546,8 +546,8 @@
 "<cs_rich_cbor_static_intkeys_slice_n32::Msg7 as cbor_static::schema::Encode>::direct_write" = 16
 "<u32 as cbor_static::schema::Decode>::direct_read" = 48
 "_start" = 784
-"cbor_static::direct::read::variant" = 16
 "cbor_static::engine::decode::map::item_index" = 64
+"cbor_static::engine::decode::map::variant_at::<bool>" = 16
 "cbor_static::wire::parse" = 24
 
 [slice-intkeys-release-s]

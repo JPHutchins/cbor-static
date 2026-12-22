@@ -7,13 +7,14 @@ use core::mem::MaybeUninit;
 
 use super::array::{Element, element};
 use super::enums::{child_done, close, drop};
+use super::map::variant_at;
 use super::{
     Begin, DecOps, Entry, Flow, State, at, desc, end, entries, expect, next_entry, open, ops, top,
     unnamed,
 };
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::schema::{DecKind, DecVariant, Layout};
+use crate::schema::{DecKind, DecVariant};
 use crate::stack::{Frame, Phase};
 use crate::wire::{Header, Major};
 
@@ -53,7 +54,7 @@ fn unit(
     else {
         return Err(ErrorKind::Unsupported);
     };
-    match variant(layout, variants, header)? {
+    match variant_at(layout, variants, header)? {
         (
             _,
             DecVariant {
@@ -112,7 +113,7 @@ fn select(
     else {
         return Err(ErrorKind::Unsupported);
     };
-    match variant(layout, variants, header)? {
+    match variant_at(layout, variants, header)? {
         (_, DecVariant { payload: None, .. }) => Err(ErrorKind::TypeMismatch),
         (
             index,
@@ -125,19 +126,6 @@ fn select(
             Ok(Flow::Continue)
         }
     }
-}
-
-/// The variant whose discriminant `header` holds, and its position.
-fn variant(
-    layout: &Layout,
-    variants: &'static [DecVariant],
-    header: Header,
-) -> Result<(u8, &'static DecVariant), ErrorKind> {
-    use super::map::item_index;
-
-    item_index(layout, header)
-        .and_then(|index| Some((index, variants.get(usize::from(index))?)))
-        .ok_or(ErrorKind::UnknownVariant)
 }
 
 fn payload(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, ErrorKind> {
