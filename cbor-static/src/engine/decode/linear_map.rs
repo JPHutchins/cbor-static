@@ -9,16 +9,11 @@ use super::{
     After, Begin, DecOps, Flow, State, Stepped, desc, end, entries, expect, open, top, unnamed,
 };
 use crate::engine::input::Input;
-use crate::engine::limited::{Bound, Unbounded};
+use crate::engine::limited::Bound;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, MapGlue};
 use crate::stack::{Frame, Frames, Phase};
 use crate::wire::{Header, Major};
-
-#[cfg(feature = "heapless")]
-pub static LINEAR_MAP: DecOps = ops::<false, 0, Unbounded>();
-#[cfg(feature = "alloc")]
-pub static BTREE_MAP: DecOps = ops::<true, 0, Unbounded>();
 
 /// A map of `MIN` to `MAX` entries, whose slots are reserved as they are needed when `HEAP`.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {

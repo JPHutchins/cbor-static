@@ -58,15 +58,10 @@ pub use decode::{
     UNTAGGED_KEYS_TAGS as DECODE_UNTAGGED_KEYS_TAGS, UNTAGGED_TAGS as DECODE_UNTAGGED_TAGS,
 };
 #[cfg(feature = "alloc")]
-pub(crate) use decode::{
-    BOXED as DECODE_BOXED, BTREE_MAP as DECODE_BTREE_MAP, BYTES_HEAP, SEQ_HEAP, SPLICED_HEAP,
-    TEXT_HEAP, string_heap,
-};
-#[cfg(feature = "heapless")]
-pub(crate) use decode::{
-    LINEAR_MAP as DECODE_LINEAR_MAP, SEQ as DECODE_SEQ, SPLICED as DECODE_SPLICED, string_bounded,
-};
+pub(crate) use decode::{BOXED as DECODE_BOXED, SPLICED_HEAP, string_heap};
 pub use decode::{MapKeys, holds_choice};
+#[cfg(feature = "heapless")]
+pub(crate) use decode::{SPLICED as DECODE_SPLICED, string_bounded};
 pub(crate) use decode::{entries, item_index, variant_at};
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use decode::{map_bounded, sequence_bounded};
@@ -129,6 +124,8 @@ pub(crate) use leaf::{
 pub(crate) use least::at_least;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use least::finish_at_least;
+#[cfg(any(feature = "heapless", feature = "alloc"))]
+pub(crate) use limited::Bound;
 pub use limited::limited;
 pub(crate) use limited::{AtMost, Unbounded, dec_within};
 pub use pending::Pending;

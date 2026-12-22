@@ -7,14 +7,11 @@ use super::{
     After, Begin, DecOps, Flow, State, Stepped, desc, expect, owned, seq, spliced, top, unnamed,
 };
 use crate::engine::input::Input;
-use crate::engine::limited::{Bound, Unbounded};
+use crate::engine::limited::Bound;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 use crate::stack::{Frame, Frames};
 use crate::wire::Header;
-
-pub static TEXT: DecOps = string::<true, Unbounded>();
-pub static BYTES: DecOps = string::<false, Unbounded>();
 
 /// [`owned::ops`], its string held under a frame whose drop frees what the copy had grown.
 pub const fn string<const TEXT: bool, MAX: Bound>() -> DecOps {

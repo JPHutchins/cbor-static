@@ -6,9 +6,10 @@ use core::mem::offset_of;
 use heapless::{LenType, LinearMap, String, Vec};
 
 use crate::engine::{
-    AtFn, BYTES_OWNED, DECODE_LINEAR_MAP, DECODE_SEQ, DECODE_SPLICED, ENCODE_LINEAR_MAP,
-    ENCODE_SEQ, ENCODE_SPLICED, TEXT_OWNED, Unbounded, append_string, append_vec, assemble_map, at,
-    drop_fn, empty, enc_string, enc_view, entry, finish_at_least, fresh, len_of, shadow_fits, view,
+    AtFn, Bound, DECODE_SPLICED, ENCODE_LINEAR_MAP, ENCODE_SEQ, ENCODE_SPLICED, Unbounded,
+    append_string, append_vec, assemble_map, at, drop_fn, empty, enc_string, enc_view, entry,
+    finish_at_least, fresh, len_of, map_bounded, sequence_bounded, shadow_fits, string_bounded,
+    view,
 };
 use crate::lead::Lead;
 use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, MapGlue, Order, sealed};
@@ -107,13 +108,7 @@ unsafe impl<T: Encode, const N: usize, L: LenType> Encode for Vec<T, N, L> {
 /// ```
 #[allow(unsafe_code)]
 unsafe impl<'de, T: Decode<'de>, const N: usize, L: LenType> Decode<'de> for Vec<T, N, L> {
-    const DECODE: &'static DecKind = &DecKind::Seq {
-        ops: &DECODE_SEQ,
-        begin: empty::<Self>,
-        drop: drop_fn::<Self>(),
-        elem: T::DECODE,
-        at: at::<T, N, L, Unbounded>,
-    };
+    const DECODE: &'static DecKind = &sequence::<T, N, L, 0, Unbounded>();
     const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
         ops: &DECODE_SPLICED,
         begin: empty::<Self>,
@@ -184,13 +179,7 @@ unsafe impl<K: Encode + Eq, V: Encode, const N: usize> Encode for LinearMap<K, V
 unsafe impl<'de, K: Decode<'de> + Encode + Eq, V: Decode<'de>, const N: usize> Decode<'de>
     for LinearMap<K, V, N>
 {
-    const DECODE: &'static DecKind = &DecKind::Map {
-        ops: &DECODE_LINEAR_MAP,
-        key: <K as Decode<'de>>::DECODE,
-        drop: drop_fn::<Self>(),
-        value: V::DECODE,
-        glue: &glue::<K, V, N>(at::<(K, V), N, usize, Unbounded>),
-    };
+    const DECODE: &'static DecKind = &map::<K, V, N, 0, Unbounded>();
     type Stack =
         Level<Widest<Widest<<K as Decode<'de>>::Stack, V::Stack>, Twice<<K as Encode>::Stack>>>;
     const MAX_DEPTH: usize = 1 + deeper(
@@ -230,13 +219,7 @@ unsafe impl<const N: usize, L: LenType> Encode for String<N, L> {
 /// ```
 #[allow(unsafe_code)]
 unsafe impl<const N: usize, L: LenType> Decode<'_> for String<N, L> {
-    const DECODE: &'static DecKind = &DecKind::Owned {
-        ops: &TEXT_OWNED,
-        begin: empty::<Self>,
-        drop: drop_fn::<Self>(),
-        append: append_string::<N, L, Unbounded>,
-        finish: finish_at_least::<0>,
-    };
+    const DECODE: &'static DecKind = &text::<N, L, 0, Unbounded>();
     type Stack = ();
     const MAX_DEPTH: usize = 0;
     type OptionStack = Level<()>;
@@ -270,13 +253,7 @@ impl<const N: usize, L: LenType> ByteString for Vec<u8, N, L> {
         encode: enc_view::<Self>,
         absent: None,
     };
-    const DECODE_BYTES: &'static DecKind = &DecKind::Owned {
-        ops: &BYTES_OWNED,
-        begin: empty::<Self>,
-        drop: drop_fn::<Self>(),
-        append: append_vec::<N, L, Unbounded>,
-        finish: finish_at_least::<0>,
-    };
+    const DECODE_BYTES: &'static DecKind = &bytes::<N, L, 0, Unbounded>();
     type Stack = ();
     const MAX_DEPTH: usize = 0;
 }
@@ -285,8 +262,66 @@ impl<const N: usize, L: LenType> ByteCapacity for Vec<u8, N, L> {
     const CAPACITY: usize = N;
 }
 
+/// A text of `MIN` to `MAX` bytes.
+pub(crate) const fn text<const N: usize, L: LenType, const MIN: usize, MAX: Bound>() -> DecKind {
+    DecKind::Owned {
+        ops: const { &string_bounded::<true, MAX>() },
+        begin: empty::<String<N, L>>,
+        drop: drop_fn::<String<N, L>>(),
+        append: append_string::<N, L, MAX>,
+        finish: finish_at_least::<MIN>,
+    }
+}
+
+/// A byte string of `MIN` to `MAX` bytes.
+pub(crate) const fn bytes<const N: usize, L: LenType, const MIN: usize, MAX: Bound>() -> DecKind {
+    DecKind::Owned {
+        ops: const { &string_bounded::<false, MAX>() },
+        begin: empty::<Vec<u8, N, L>>,
+        drop: drop_fn::<Vec<u8, N, L>>(),
+        append: append_vec::<N, L, MAX>,
+        finish: finish_at_least::<MIN>,
+    }
+}
+
+/// An array of `MIN` to `MAX` elements.
+pub(crate) const fn sequence<
+    'de,
+    T: Decode<'de>,
+    const N: usize,
+    L: LenType,
+    const MIN: usize,
+    MAX: Bound,
+>() -> DecKind {
+    DecKind::Seq {
+        ops: const { &sequence_bounded::<false, MIN, MAX>() },
+        begin: empty::<Vec<T, N, L>>,
+        drop: drop_fn::<Vec<T, N, L>>(),
+        elem: T::DECODE,
+        at: at::<T, N, L, MAX>,
+    }
+}
+
+/// A map of `MIN` to `MAX` entries.
+pub(crate) const fn map<
+    'de,
+    K: Decode<'de> + Encode + Eq,
+    V: Decode<'de>,
+    const N: usize,
+    const MIN: usize,
+    MAX: Bound,
+>() -> DecKind {
+    DecKind::Map {
+        ops: const { &map_bounded::<false, MIN, MAX>() },
+        key: <K as Decode<'de>>::DECODE,
+        drop: drop_fn::<LinearMap<K, V, N>>(),
+        value: V::DECODE,
+        glue: const { &glue::<K, V, N>(at::<(K, V), N, usize, MAX>) },
+    }
+}
+
 /// How a `LinearMap<K, V, N>`'s entries decode into its shadow, whose slots `at` gives.
-pub(crate) const fn glue<K: Encode + Eq, V, const N: usize>(at: AtFn) -> MapGlue {
+const fn glue<K: Encode + Eq, V, const N: usize>(at: AtFn) -> MapGlue {
     assert!(
         shadow_fits::<K, V, N>(),
         "cbor-static: a LinearMap's slot cannot hold its entries"

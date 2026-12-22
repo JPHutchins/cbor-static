@@ -51,14 +51,8 @@ pub use described::SELF_DESCRIBED;
 pub use elements::ELEMENTS;
 pub use enums::EXTERNAL;
 #[cfg(feature = "alloc")]
-pub use heap::{
-    BOXED, BYTES as BYTES_HEAP, SPLICED as SPLICED_HEAP, TEXT as TEXT_HEAP, string as string_heap,
-};
+pub use heap::{BOXED, SPLICED as SPLICED_HEAP, string as string_heap};
 pub use index::{INDEX, INDEX_POSITIONAL};
-#[cfg(feature = "alloc")]
-pub use linear_map::BTREE_MAP;
-#[cfg(feature = "heapless")]
-pub use linear_map::LINEAR_MAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use linear_map::ops as map_bounded;
 pub use map::{
@@ -71,10 +65,6 @@ pub use option::OPTION;
 pub use owned::ops as string_bounded;
 pub use owned::{AppendFn, BYTES as BYTES_OWNED, BeginFn, FinishFn, TEXT as TEXT_OWNED};
 pub use raw::{RAW, StoreFn};
-#[cfg(feature = "heapless")]
-pub use seq::SEQ;
-#[cfg(feature = "alloc")]
-pub use seq::SEQ_HEAP;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use seq::ops as sequence_bounded;
 pub use sequence::{SEQUENCE, SEQUENCE_HEADED, SEQUENCE_HEADED_NARROW};
