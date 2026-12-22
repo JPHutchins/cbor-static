@@ -7,7 +7,7 @@ use core::cmp::Ordering;
 
 #[cfg(feature = "heapless")]
 use super::opened;
-use super::{Child, EncOps, Opened, Part, State, desc};
+use super::{Child, Opened, Part, State, desc};
 use crate::engine::pending::Pending;
 #[cfg(feature = "heapless")]
 use crate::engine::push;
@@ -19,17 +19,14 @@ use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Major;
 
 #[cfg(feature = "heapless")]
-pub static LINEAR_MAP: EncOps = EncOps { open, next };
+pub static LINEAR_MAP: super::EncOps = super::EncOps { open, next };
 
 /// The select kind, whose one user is a deterministic map: its frame encodes this in place of
 /// each key, and the open names the key to encode instead, the smallest whose encoding sorts after
 /// the last one written. Only `remaining` remembers that last entry, so the sort takes no scratch,
 /// at O(N²) comparisons for a bounded N.
 pub(super) static SELECT: EncKind = EncKind::Select {
-    ops: &EncOps {
-        open: select,
-        next: super::option::frameless,
-    },
+    ops: &super::option::frameless(select),
 };
 
 #[cfg(feature = "heapless")]

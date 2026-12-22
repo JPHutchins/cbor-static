@@ -8,10 +8,7 @@ use crate::schema::EncKind;
 use crate::stack::Frames;
 use crate::wire::{Major, NULL};
 
-pub static UNTAGGED: EncOps = EncOps {
-    open,
-    next: frameless,
-};
+pub static UNTAGGED: EncOps = frameless(open);
 
 pub(super) fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Enum {

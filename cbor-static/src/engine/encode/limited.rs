@@ -9,15 +9,9 @@ use crate::error::ErrorKind;
 use crate::schema::EncKind;
 use crate::stack::Frames;
 
-pub static LIMITED: EncOps = EncOps {
-    open,
-    next: frameless,
-};
+pub static LIMITED: EncOps = frameless(open);
 
-pub static ADMITTED: EncOps = EncOps {
-    open: open_admitted,
-    next: frameless,
-};
+pub static ADMITTED: EncOps = frameless(open_admitted);
 
 fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
     checked(state, kind, at, &ErrorKind::LimitExceeded)

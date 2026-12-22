@@ -22,10 +22,7 @@ use crate::stack::Frames;
 pub struct KeysEncoding<T, const NARROW: bool>(PhantomData<fn() -> T>);
 
 impl<T: Decode<'static>, const NARROW: bool> KeysEncoding<T, NARROW> {
-    pub const OPS: EncOps = EncOps {
-        open: open::<T, NARROW>,
-        next: frameless,
-    };
+    pub const OPS: EncOps = frameless(open::<T, NARROW>);
 }
 
 fn open<T: Decode<'static>, const NARROW: bool>(

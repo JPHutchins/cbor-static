@@ -16,15 +16,9 @@ use crate::schema::{EncKind, Layout};
 use crate::stack::{Frame, Frames};
 use crate::wire::{Header, Major, header_len, parse};
 
-pub static UNTAGGED_CLAIMED: EncOps = EncOps {
-    open: untagged::<false>,
-    next: frameless,
-};
+pub static UNTAGGED_CLAIMED: EncOps = frameless(untagged::<false>);
 
-pub static UNTAGGED_CLAIMED_NARROW: EncOps = EncOps {
-    open: untagged::<true>,
-    next: frameless,
-};
+pub static UNTAGGED_CLAIMED_NARROW: EncOps = frameless(untagged::<true>);
 
 pub static SEQUENCE_HEADED_CLAIMED: EncOps = EncOps {
     open: SEQUENCE_HEADED.open,
@@ -39,17 +33,11 @@ pub static SEQUENCE_HEADED_CLAIMED_NARROW: EncOps = EncOps {
 /// What a sequence's frame hands back in place of its next field, so that the field is written
 /// where the encoder's state is at hand.
 static UNCLAIMED_FIELD: EncKind = EncKind::Select {
-    ops: &EncOps {
-        open: unclaimed_field::<false>,
-        next: frameless,
-    },
+    ops: &frameless(unclaimed_field::<false>),
 };
 
 static UNCLAIMED_FIELD_NARROW: EncKind = EncKind::Select {
-    ops: &EncOps {
-        open: unclaimed_field::<true>,
-        next: frameless,
-    },
+    ops: &frameless(unclaimed_field::<true>),
 };
 
 fn starts<const NARROW: bool>(layout: &Layout, index: u8, header: Header) -> bool {

@@ -11,10 +11,7 @@ use crate::error::ErrorKind;
 use crate::schema::EncKind;
 use crate::stack::Frames;
 
-static STOPPED: EncOps = EncOps {
-    open,
-    next: frameless,
-};
+static STOPPED: EncOps = frameless(open);
 
 static ROOT: EncKind = EncKind::Select { ops: &STOPPED };
 
