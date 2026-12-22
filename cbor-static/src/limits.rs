@@ -4,7 +4,7 @@
 
 use core::marker::PhantomData;
 
-use crate::engine::{DECODE_OPTION, drop_fn, limited, none, some};
+use crate::engine::{AtMost, DECODE_OPTION, DecodeFn, dec_within, drop_fn, limited, none, some};
 use crate::schema::{DecKind, Decode, EncKind, Payload};
 use crate::sizes::{MaxEncodedLen, container_len, larger};
 
@@ -89,35 +89,18 @@ impl<T: Limit> Limit for Option<T> {
 }
 
 impl<'de: 'a, 'a, const N: usize> LimitedDecode<'de> for Limited<&'a str, N> {
-    const DECODE: &'static DecKind = &DecKind::Leaf {
-        decode: crate::engine::str_limited::<N>(),
-        default: None,
-        drop: None,
-        payload: Payload::Taken,
-    };
+    const DECODE: &'static DecKind = &borrowed(dec_within::<true, 0, AtMost<N>>);
 }
 
 impl<'de: 'a, 'a, const N: usize> LimitedDecode<'de> for Limited<&'a [u8], N> {
-    const DECODE: &'static DecKind = &DecKind::Leaf {
-        decode: crate::engine::bytes_limited::<N>(),
-        default: None,
-        drop: None,
-        payload: Payload::Taken,
-    };
+    const DECODE: &'static DecKind = &borrowed(dec_within::<false, 0, AtMost<N>>);
 }
 
-/// `T`'s `Option`, as [`Decode::OPTION_DECODE`] gives it, around the limited `T`.
 impl<'de, T: Decode<'de>, const N: usize> LimitedDecode<'de> for Limited<Option<T>, N>
 where
     Limited<T, N>: LimitedDecode<'de>,
 {
-    const DECODE: &'static DecKind = &DecKind::Option {
-        ops: &DECODE_OPTION,
-        default: Some(none::<T>),
-        drop: drop_fn::<Option<T>>(),
-        some: <Limited<T, N> as LimitedDecode<'de>>::DECODE,
-        assemble: some::<T>,
-    };
+    const DECODE: &'static DecKind = &optional::<T>(<Limited<T, N> as LimitedDecode<'de>>::DECODE);
 }
 
 impl<const N: usize> MaxEncodedLen for Limited<&str, N> {
@@ -136,6 +119,27 @@ where
         <() as MaxEncodedLen>::MAX_ENCODED_LEN,
         <Limited<T, N> as MaxEncodedLen>::MAX_ENCODED_LEN,
     );
+}
+
+/// A borrowed string's kind, which `decode` bounds.
+pub(crate) const fn borrowed(decode: DecodeFn) -> DecKind {
+    DecKind::Leaf {
+        decode,
+        default: None,
+        drop: None,
+        payload: Payload::Taken,
+    }
+}
+
+/// `T`'s `Option`, as [`Decode::OPTION_DECODE`] gives it, around the `bounded` `T`.
+pub(crate) const fn optional<'de, T: Decode<'de>>(bounded: &'static DecKind) -> DecKind {
+    DecKind::Option {
+        ops: &DECODE_OPTION,
+        default: Some(none::<T>),
+        drop: drop_fn::<Option<T>>(),
+        some: bounded,
+        assemble: some::<T>,
+    }
 }
 
 /// The decoding of `#[cbor(bytes)]` under `max_len = N`.

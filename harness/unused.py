@@ -419,10 +419,7 @@ ANCHORED: Final = (
 		frozenset(
 			{
 				"cbor_static::engine::encode::limited::LIMITED",
-				"cbor_static::engine::limited::dec_limited::<",
-				"cbor_static::engine::heap::at_limited::<",
-				"cbor_static::engine::decode::seq::value_within::<",
-				"cbor_static::engine::decode::linear_map::value_within::<",
+				"cbor_static::engine::limited::AtMost<",
 			}
 		),
 		"one positive-control ELF of every stable feature",

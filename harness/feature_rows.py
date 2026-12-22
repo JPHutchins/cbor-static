@@ -200,8 +200,8 @@ FEATURES: Final = (
 		"strings",
 		(
 			f"{ENCODE}::limited::LIMITED",
-			"cbor_static::engine::limited::dec_limited::<4, true>",
-			"cbor_static::engine::limited::dec_limited::<4, false>",
+			f"{BOUND}::dec_within::<true, 0, {BOUND}::AtMost<4>>",
+			f"{BOUND}::dec_within::<false, 0, {BOUND}::AtMost<4>>",
 		),
 	),
 	Feature(
@@ -211,8 +211,8 @@ FEATURES: Final = (
 		(
 			f"{ENCODE}::limited::ADMITTED",
 			f"{LEAST}::at_least::<",
-			f"{LEAST}::dec_at_least::<2, true>",
-			f"{LEAST}::dec_at_least::<1, false>",
+			f"{BOUND}::dec_within::<true, 2, {BOUND}::Unbounded>",
+			f"{BOUND}::dec_within::<false, 1, {BOUND}::Unbounded>",
 		),
 	),
 	Feature(

@@ -127,14 +127,13 @@ pub(crate) use leaf::{
     dec_i128, dec_option, dec_scalar, dec_skipped, dec_tagged, dec_u128, enc_i128, enc_option,
     enc_scalar, enc_u128, none,
 };
+pub(crate) use least::at_least;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use least::finish_at_least;
-pub(crate) use least::{at_least, bytes_at_least, bytes_between, str_at_least, str_between};
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use limited::{AtMost, Unbounded};
+pub use limited::limited;
+pub(crate) use limited::{AtMost, Unbounded, dec_within};
 #[cfg(feature = "heapless")]
 pub use limited::{append_string_limited, append_vec_limited, at_limited};
-pub use limited::{bytes_limited, limited, str_limited};
 pub use pending::Pending;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,

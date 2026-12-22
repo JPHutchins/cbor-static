@@ -1,9 +1,10 @@
-//! The per-type side of `#[cbor(max_len = N)]`: the length check encoding runs before a
-//! value, and the decoders and copies that stop at `N`.
+//! A value's bounds, chiefly the per-type side of `#[cbor(max_len = N)]`: the checks encoding runs
+//! before a value, and the decoders and copies that stop at `N`, a borrowed string's with its
+//! `min_len` too.
 
 use core::ptr;
 
-use super::{DecodeFn, Item, Next, leaf};
+use super::{Item, Next, leaf};
 use crate::error::ErrorKind;
 use crate::limits::Limit;
 use crate::wire::{Header, Major};
@@ -54,26 +55,23 @@ impl<const N: usize> Bound for AtMost<N> {
     const MOST: Option<usize> = Some(N);
 }
 
-/// A borrowed text string of at most `N` bytes.
-pub const fn str_limited<const N: usize>() -> DecodeFn {
-    dec_limited::<N, true>
-}
-
-/// A borrowed byte string of at most `N` bytes.
-pub const fn bytes_limited<const N: usize>() -> DecodeFn {
-    dec_limited::<N, false>
-}
-
-unsafe fn dec_limited<const N: usize, const TEXT: bool>(
+/// Decodes a borrowed string of `MIN` to `MAX` bytes: text when `TEXT`.
+///
+/// # Safety
+/// `dst` is valid for writes of a `&str` when `TEXT`, or else of a `&[u8]`.
+pub unsafe fn dec_within<const TEXT: bool, const MIN: usize, MAX: Bound>(
     dst: *mut u8,
     item: &Item<'_>,
 ) -> Result<Next, ErrorKind> {
-    fits::<AtMost<N>>(item.header, if TEXT { Major::Text } else { Major::Bytes })?;
+    use super::least::reached;
+
+    fits::<MAX>(item.header, if TEXT { Major::Text } else { Major::Bytes })?;
     if TEXT {
         unsafe { leaf::dec_str(dst, item) }
     } else {
         unsafe { leaf::dec_bytes(dst, item) }
     }
+    .and_then(|next| reached::<MIN>(item.payload.len()).map(|()| next))
 }
 
 /// Whether a segment `at` bytes into a string keeps it within `N` bytes.
