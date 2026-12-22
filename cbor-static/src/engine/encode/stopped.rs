@@ -24,6 +24,20 @@ pub(crate) fn stop(state: &mut State, kind: &'static ErrorKind) -> ErrorKind {
     *kind
 }
 
+/// Refuses a child whose open found `refused` before it wrote or pushed anything: the encoder
+/// restarts at the child, so each later resume opens and refuses it again. Its ops are linked
+/// already, unlike [`stop`]'s.
+pub(super) fn refuse_at(
+    state: &mut State,
+    Child { kind, at }: Child,
+    refused: ErrorKind,
+) -> ErrorKind {
+    state.root = kind;
+    state.value = at;
+    state.started = false;
+    refused
+}
+
 /// Fails with the kind the root holds, stopping again, since beginning the root marked the
 /// encoding started.
 fn open(state: &mut State, _: &mut Frames, Child { at, .. }: Child) -> Opened {

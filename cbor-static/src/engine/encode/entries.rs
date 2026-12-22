@@ -31,6 +31,7 @@ static REFUSED: EncKind = EncKind::Select { ops: &REFUSING };
 pub(super) fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     use core::slice;
 
+    use super::stopped::refuse_at;
     use crate::engine::frame_mut;
 
     let EncKind::Seq { view, .. } = kind else {
@@ -45,9 +46,10 @@ pub(super) fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: C
     let (kind, count) = match refused(
         unsafe { slice::from_raw_parts(first.cast::<RawEntry<'_>>(), len) },
         desc(parent),
-    )? {
-        Some(index) => (&REFUSED, index),
-        None => (kind, len),
+    ) {
+        Ok(Some(index)) => (&REFUSED, index),
+        Ok(None) => (kind, len),
+        Err(refused) => return Err(refuse_at(state, Child { kind, at }, refused)),
     };
     push(
         frames,

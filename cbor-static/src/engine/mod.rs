@@ -350,10 +350,8 @@ impl<'v, T: Encode> Encoder<'v, T> {
     /// ```
     ///
     /// # Errors
-    /// [`ErrorKind::LimitExceeded`] for a field longer than its `#[cbor(max_len = N)]`, and
-    /// [`ErrorKind::OutOfRange`] for one shorter than its `#[cbor(min_len = M)]` or outside its
-    /// `range` or `literal`, which every later call returns too, writing nothing; any other error
-    /// indicates a corrupt descriptor.
+    /// Any that [`crate::to_slice`] returns for the value, which every later call returns too, writing
+    /// nothing. A full `out` is no error: it is [`Progress::NeedSpace`].
     pub fn resume(&mut self, out: &mut [u8]) -> Result<Progress, Error> {
         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)
