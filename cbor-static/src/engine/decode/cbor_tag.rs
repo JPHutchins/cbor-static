@@ -1,16 +1,14 @@
 //! Enums discriminated by CBOR tag (`#[cbor(cbor_tag = N)]` on each variant): the tag
 //! number picks the variant, whose payload is the tagged item.
 
-use core::mem::MaybeUninit;
-
 use super::enums::assembled;
 use super::map::item_index;
 use super::option::{done, holds_nothing, payload_only};
-use super::{Begin, DecOps, Flow, State, at, expect, open, top, unnamed};
+use super::{Begin, DecOps, State, Stepped, at, expect, open, top, unnamed};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frames, Phase};
 use crate::wire::{Header, Major};
 
 pub static CBOR_TAG: DecOps = DecOps {
@@ -22,12 +20,7 @@ pub static CBOR_TAG: DecOps = DecOps {
     drop: holds_nothing,
 };
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind

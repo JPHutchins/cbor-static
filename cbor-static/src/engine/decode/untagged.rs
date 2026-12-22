@@ -4,17 +4,15 @@
 //! tag numbers must tell variants apart. The head is given back, so the payload reads it again as
 //! its own; the payload decodes into the slot, then `assemble` builds the variant.
 
-use core::mem::MaybeUninit;
-
 use super::enums::assembled;
 use super::option::{done, holds_nothing, payload_only};
-use super::{Begin, DecOps, Flow, State, at, expect, open, top, unnamed};
+use super::{Begin, DecOps, State, Stepped, at, expect, open, top, unnamed};
 use crate::engine::NULL_ITEM;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::lead::{Lead, Narrow};
 use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frames, Phase};
 use crate::wire::Header;
 
 pub static UNTAGGED: DecOps = DecOps {
@@ -31,33 +29,23 @@ pub static UNTAGGED_TAGS: DecOps = DecOps {
     ..UNTAGGED
 };
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     dispatched(state, frames, input, header, starts_narrow)
 }
 
 /// [`value`] for a layout of whole leads.
-fn by_tags(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn by_tags(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     dispatched(state, frames, input, header, starts_wide)
 }
 
 /// Decodes from the head given back the payload of the first variant whose lead `starts` it.
 pub(super) fn dispatched(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
     starts: fn(&Layout, u8, Header) -> bool,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind
@@ -74,11 +62,11 @@ pub(super) fn dispatched(
 /// Decodes from the head given back the payload of `variant`.
 pub(super) fn decoded(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
     (layout, variants, variant): (&Layout, &[DecVariant], u8),
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     use super::described::give_back;
 
     give_back(state, input, header)?;

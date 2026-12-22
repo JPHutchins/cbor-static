@@ -2,14 +2,14 @@
 //! element count says how many of them are present, the first ones in declaration order, and the
 //! rest take their defaults. An indefinite array's count is unknown at its head, so it is refused.
 
-use core::mem::MaybeUninit;
-
 use super::array::{Element, child_done, element};
-use super::{Begin, DecOps, Flow, State, at, desc, end, entries, expect, open, top, unnamed};
+use super::{
+    Begin, DecOps, Flow, State, Stepped, at, desc, end, entries, expect, open, top, unnamed,
+};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Layout};
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::Header;
 
 pub static COUNTED: DecOps = DecOps {
@@ -21,12 +21,7 @@ pub static COUNTED: DecOps = DecOps {
     drop: super::map::drop,
 };
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     use crate::stack::Phase;
     use crate::wire::{Major, UNTIL_BREAK};
 
@@ -39,11 +34,7 @@ fn value(
     }
 }
 
-fn entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     match element(state, frames, input)? {
         Element::Wait => return Ok(Flow::NeedInput),
         Element::End => return end(state, frames),

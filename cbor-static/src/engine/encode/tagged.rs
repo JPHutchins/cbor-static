@@ -2,16 +2,14 @@
 //! `{tag: name, content: payload}` with no content for a unit variant. The layout holds the
 //! variant names, then the tag key, then the content key.
 
-use core::mem::MaybeUninit;
-
 use super::enums::{next as payload_next, payload_at};
 use super::map::present_count;
-use super::{BEFORE_FIRST, Child, EncOps, Part, State, desc, opened};
+use super::{BEFORE_FIRST, Child, EncOps, Opened, Part, State, desc, opened};
 use crate::engine::pending::Pending;
 use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Major;
 
 pub static INTERNAL: EncOps = EncOps {
@@ -24,12 +22,7 @@ pub static ADJACENT: EncOps = EncOps {
     next: adjacent_next,
 };
 
-fn internal(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn internal(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Enum {
         layout,
         payloads,
@@ -101,12 +94,7 @@ fn internal_next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, Error
     Ok(Part::Wrote)
 }
 
-fn adjacent(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn adjacent(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Enum {
         payloads, index, ..
     } = kind
@@ -151,11 +139,11 @@ fn adjacent_next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, Error
 /// Writes the tag key and opens the frame that writes the variant name next.
 fn open_tagged(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     kind: &'static EncKind,
     at: *const u8,
     variant: u8,
-) -> Result<Option<Child>, ErrorKind> {
+) -> Opened {
     let EncKind::Enum {
         layout, payloads, ..
     } = kind

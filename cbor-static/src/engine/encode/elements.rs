@@ -1,23 +1,16 @@
 //! `[T; N]`: an array of its `N` elements. The frame's `seen` counts the elements written.
 
-use core::mem::MaybeUninit;
-
-use super::{Child, EncOps, Part, State, desc, opened};
+use super::{Child, EncOps, Opened, Part, State, desc, opened};
 use crate::engine::pending::Pending;
 use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Major;
 
 pub static ELEMENTS: EncOps = EncOps { open, next };
 
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Array { len, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };

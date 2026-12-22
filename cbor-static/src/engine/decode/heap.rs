@@ -4,17 +4,16 @@
 //! entries decode in place into a shadow sequence that the map's close sorts and checks for
 //! duplicate keys, so a duplicate is reported at the map's end.
 
-use core::mem::MaybeUninit;
-
 use super::limited::{bytes as bytes_within, map, past, sequence, text as text_within};
 use super::option::{done, payload_only};
 use super::{
-    After, Begin, DecOps, Flow, State, desc, expect, linear_map, owned, seq, spliced, top, unnamed,
+    After, Begin, DecOps, Flow, State, Stepped, desc, expect, linear_map, owned, seq, spliced, top,
+    unnamed,
 };
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 use crate::wire::Header;
 
 pub static TEXT: DecOps = DecOps {
@@ -93,17 +92,12 @@ impl<const N: usize> Limited<N> {
     };
 }
 
-fn text(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn text(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     owned::text(state, frames, input, header)?;
     framed(state, frames)
 }
 
-fn boxed(state: &mut State, frames: &mut [MaybeUninit<Frame>], _: u8) -> Result<Flow, ErrorKind> {
+fn boxed(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     let DecKind::Boxed {
         inner, allocate, ..
     } = state.target.kind
@@ -126,43 +120,38 @@ fn release(frame: &Frame) {
     }
 }
 
-fn bytes(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn bytes(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     owned::bytes(state, frames, input, header)?;
     framed(state, frames)
 }
 
 fn text_limited<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     text_within::<N>(state, frames, input, header)?;
     framed(state, frames)
 }
 
 fn bytes_limited<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     bytes_within::<N>(state, frames, input, header)?;
     framed(state, frames)
 }
 
 /// Holds the string the copy has just begun under a frame of its own.
-fn framed(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, ErrorKind> {
+fn framed(state: &mut State, frames: &mut Frames) -> Stepped {
     hold(state, frames).map(|()| Flow::Continue)
 }
 
 /// Pushes a frame for the current target, which errors still report as the enclosing field.
-fn hold(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<(), ErrorKind> {
+fn hold(state: &mut State, frames: &mut Frames) -> Result<(), ErrorKind> {
     use core::ptr;
 
     use crate::engine::{push, top_field};
@@ -199,20 +188,12 @@ fn drop(frame: &Frame) {
 }
 
 /// [`seq::entry`], whose slot is refused only when it cannot be reserved.
-fn element(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn element(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     unreserved(seq::entry(state, frames, input))
 }
 
 /// [`spliced::entry`], whose slot is refused only when it cannot be reserved.
-fn spliced_element(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn spliced_element(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     unreserved(spliced::entry(state, frames, input))
 }
 
@@ -220,27 +201,23 @@ fn spliced_element(
 /// cannot be reserved.
 fn element_limited<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     unreserved(past::<N>(seq::entry(state, frames, input), state, frames))
 }
 
 /// [`linear_map::entry`], whose shadow slot is refused only when it cannot be reserved.
-fn map_entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn map_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     unreserved(linear_map::entry(state, frames, input))
 }
 
 /// [`map_entry`], whose entry `N` is over the limit.
 fn map_entry_limited<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     unreserved(past::<N>(
         linear_map::entry(state, frames, input),
         state,
@@ -269,7 +246,7 @@ fn settle(frame: &mut Frame) -> Result<(), ErrorKind> {
     Ok(())
 }
 
-fn unreserved(step: Result<Flow, ErrorKind>) -> Result<Flow, ErrorKind> {
+fn unreserved(step: Stepped) -> Stepped {
     match step {
         Err(ErrorKind::OutOfRange) => Err(ErrorKind::OutOfMemory),
         step => step,

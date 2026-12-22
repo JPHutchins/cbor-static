@@ -1,24 +1,17 @@
 //! A value wrapped in a CBOR tag: the tag's head, then the value itself. The head drains before
 //! the value begins, so a value as long as `Pending` holds still fits after any tag.
 
-use core::mem::MaybeUninit;
-
-use super::{Child, EncOps, Part, State, desc, opened};
+use super::{Child, EncOps, Opened, Part, State, desc, opened};
 use crate::engine::pending::Pending;
 use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Major;
 
 pub static TAG: EncOps = EncOps { open, next };
 
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Tagged { tag, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };

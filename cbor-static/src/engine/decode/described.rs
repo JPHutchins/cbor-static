@@ -3,15 +3,13 @@
 //! again. A tag between 256 and 65535 starts with the same byte as 55799, so the initial byte alone
 //! cannot tell them apart.
 
-use core::mem::MaybeUninit;
-
 use super::option::{done, holds_nothing, payload_only};
 use super::owned::never_a_parent;
-use super::{Begin, DecOps, Flow, State, expect, unnamed};
+use super::{Begin, DecOps, State, Stepped, expect, unnamed};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::{Header, Major, SELF_DESCRIBE};
 
 pub static SELF_DESCRIBED: DecOps = DecOps {
@@ -23,12 +21,7 @@ pub static SELF_DESCRIBED: DecOps = DecOps {
     drop: holds_nothing,
 };
 
-fn value(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, _: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     let DecKind::Described { inner, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };

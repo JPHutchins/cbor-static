@@ -1,23 +1,17 @@
 //! The steps shared by forms whose entries are named by text or may be skipped: they link the key
 //! matcher, UTF-8 validation and the iterative skip only into firmware whose forms start them.
 
-use core::mem::MaybeUninit;
-
-use super::{Flow, Scratch, State, desc, ops, top};
+use super::{Flow, Scratch, State, Stepped, desc, ops, top};
 use crate::engine::input::Input;
 use crate::engine::skip::Skip;
 use crate::engine::text::KeyMatch;
 use crate::error::ErrorKind;
 use crate::schema::Layout;
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::Header;
 
 /// Continues matching a text key or name, then hands the match to the top frame's form.
-pub(super) fn name(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn name(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     let kind = desc(top(state.depth, frames)?);
     let layout = kind.layout().ok_or(ErrorKind::Unsupported)?;
     let key = unsafe { &mut state.scratch.assume_init_mut().key };
@@ -30,11 +24,7 @@ pub(super) fn name(
 }
 
 /// Skips the rest of an unwanted entry, then returns to the top frame's next entry.
-fn skip(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn skip(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     let skipping = unsafe { &mut state.scratch.assume_init_mut().skip };
     loop {
         skipping.payload(input.take_segment(skipping.payload_left())?)?;
@@ -65,10 +55,10 @@ pub(super) fn start_name(state: &mut State, layout: &Layout, len: u64) -> Flow {
 /// map's tag.
 pub(super) fn skip_unknown(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     items: u64,
     header: Option<Header>,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     if let Some(strict) = state.strict {
         (strict.unknown)(frames, state.depth)?;
     }
@@ -76,11 +66,7 @@ pub(super) fn skip_unknown(
 }
 
 /// Skips `items` whole items, the first of which may already have begun with `header`.
-pub(super) fn start_skip(
-    state: &mut State,
-    items: u64,
-    header: Option<Header>,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn start_skip(state: &mut State, items: u64, header: Option<Header>) -> Stepped {
     let skipping = unsafe {
         &mut state
             .scratch

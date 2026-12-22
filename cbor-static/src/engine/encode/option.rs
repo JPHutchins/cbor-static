@@ -1,12 +1,10 @@
 //! `Option<T>` of a nested `T`: null, or `T` itself.
 
-use core::mem::MaybeUninit;
-
-use super::{Child, EncOps, Part, State};
+use super::{Child, EncOps, Opened, Part, State};
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 use crate::wire::{Major, NULL};
 
 pub static OPTION: EncOps = EncOps {
@@ -14,12 +12,7 @@ pub static OPTION: EncOps = EncOps {
     next: frameless,
 };
 
-fn open(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Option { some, some_ptr, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };

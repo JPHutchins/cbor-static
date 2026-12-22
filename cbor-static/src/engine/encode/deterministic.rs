@@ -5,8 +5,6 @@
 
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 use core::cmp::Ordering;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-use core::mem::MaybeUninit;
 
 use crate::engine::pending::Pending;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
@@ -14,7 +12,7 @@ use crate::error::ErrorKind;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 use crate::schema::EncKind;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::{Head, float};
 
 pub struct DeterministicOps {
@@ -35,7 +33,7 @@ pub(crate) type Order = fn(
     &'static EncKind,
     *const u8,
     *const u8,
-    &mut [MaybeUninit<Frame>],
+    &mut Frames,
     &'static DeterministicOps,
 ) -> Result<Ordering, ErrorKind>;
 
@@ -71,7 +69,7 @@ fn length_first(
     kind: &'static EncKind,
     a: *const u8,
     b: *const u8,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     ops: &'static DeterministicOps,
 ) -> Result<Ordering, ErrorKind> {
     match super::encoded_len(kind, a, frames, Some(ops))?.cmp(&super::encoded_len(

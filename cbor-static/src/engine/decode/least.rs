@@ -2,16 +2,14 @@
 //! each form's own, or its `max_len` form, whose entry step first refuses a container that ends
 //! holding fewer than `M` elements or entries, before the form's close sees it.
 
-use core::mem::MaybeUninit;
-
 #[cfg(feature = "alloc")]
 use super::{BTREE_MAP, HeapLimited, SEQ_HEAP};
-use super::{Begin, DecOps, Flow, State, Step, desc, linear_map, seq, top};
+use super::{Begin, DecOps, State, Step, Stepped, desc, linear_map, seq, top};
 #[cfg(feature = "heapless")]
 use super::{LINEAR_MAP, Limited, SEQ};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 
 /// The forms, each ending only once it holds `M` elements or entries.
 pub struct AtLeast<const M: usize>;
@@ -81,10 +79,10 @@ impl<const M: usize, const N: usize> Between<M, N> {
 /// elements or entries.
 fn short_of<const M: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     entry: Step,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     if ends(state, frames, input)? && seq::index(top(state.depth, frames)?.seen) < M {
         Err(ErrorKind::OutOfRange)
     } else {
@@ -94,11 +92,7 @@ fn short_of<const M: usize>(
 
 /// Whether the top frame's container ends at the cursor: a definite one with nothing left, or an
 /// indefinite one at its break. A map ends only where a key could begin.
-fn ends(
-    state: &State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &Input,
-) -> Result<bool, ErrorKind> {
+fn ends(state: &State, frames: &mut Frames, input: &Input) -> Result<bool, ErrorKind> {
     use crate::schema::DecKind;
     use crate::stack::Phase;
     use crate::wire::{BREAK, UNTIL_BREAK};

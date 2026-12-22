@@ -1,14 +1,14 @@
 //! Structs as positional arrays (`#[cbor(array)]`) and tuples: element `i` is field `i`, and
 //! fields after the last element take their defaults.
 
-use core::mem::MaybeUninit;
-
-use super::{After, Begin, DecOps, Flow, State, at, desc, end, entries, expect, open, top};
+use super::{
+    After, Begin, DecOps, Flow, State, Stepped, at, desc, end, entries, expect, open, top,
+};
 use crate::engine::bit;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::{Header, Major};
 
 pub static ARRAY: DecOps = DecOps {
@@ -20,23 +20,14 @@ pub static ARRAY: DecOps = DecOps {
     drop: super::map::drop,
 };
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     match header.major {
         Major::Array => open(state, frames, Phase::Value, entries(header)?),
         _ => Err(ErrorKind::TypeMismatch),
     }
 }
 
-pub(super) fn entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     match element(state, frames, input)? {
         Element::Wait => return Ok(Flow::NeedInput),
         Element::End => return end(state, frames),
@@ -72,7 +63,7 @@ pub(super) enum Element {
 /// Counts the top frame's next element, or takes the break that ends an indefinite array.
 pub(super) fn element(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
 ) -> Result<Element, ErrorKind> {
     use crate::wire::{BREAK, UNTIL_BREAK};

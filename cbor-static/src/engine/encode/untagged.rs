@@ -1,13 +1,11 @@
 //! Restricted untagged enums: a unit variant is null, any other is its payload alone.
 
-use core::mem::MaybeUninit;
-
 use super::enums::payload_at;
 use super::option::frameless;
-use super::{Child, EncOps, State};
+use super::{Child, EncOps, Opened, State};
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::{Major, NULL};
 
 pub static UNTAGGED: EncOps = EncOps {
@@ -15,12 +13,7 @@ pub static UNTAGGED: EncOps = EncOps {
     next: frameless,
 };
 
-pub(super) fn open(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+pub(super) fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Enum {
         layout,
         payloads,

@@ -1,14 +1,12 @@
 //! `Option<T>` of a nested `T`: an untagged choice between null (`None`) and `T`, made on the
 //! initial byte. `T` decodes into the slot, then moves into `Some`; frame `field` 0 is `None`.
 
-use core::mem::MaybeUninit;
-
-use super::{After, Begin, DecOps, Flow, State, desc, expect, open, top, unnamed};
+use super::{After, Begin, DecOps, State, Stepped, desc, expect, open, top, unnamed};
 use crate::engine::NULL_ITEM;
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 
 pub static OPTION: DecOps = DecOps {
     value: Begin::Peek(value),
@@ -19,11 +17,7 @@ pub static OPTION: DecOps = DecOps {
     drop: holds_nothing,
 };
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    initial: u8,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, initial: u8) -> Stepped {
     use crate::wire::NULL_INITIAL;
 
     let DecKind::Option { some, .. } = state.target.kind else {
@@ -41,11 +35,7 @@ fn value(
 }
 
 /// The frame never takes an entry of its own: its payload completes it.
-pub(super) fn payload_only(
-    _: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn payload_only(_: &mut State, _: &mut Frames, _: &mut Input) -> Stepped {
     Err(ErrorKind::Unsupported)
 }
 

@@ -4,14 +4,12 @@
 //! every required key, and, unless it accepts any key, every key present, decodes the map from its
 //! head. After the leads, the layout's names hold each variant's [`MapKeys`] byte.
 
-use core::mem::MaybeUninit;
-
 use super::untagged::{UNTAGGED, decoded, dispatched, starts_narrow, starts_wide};
-use super::{Begin, DecOps, Flow, State, entries};
+use super::{Begin, DecOps, State, Stepped, entries};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::{Header, Major};
 
 pub static UNTAGGED_KEYS: DecOps = DecOps {
@@ -36,31 +34,21 @@ pub enum MapKeys {
     Closed,
 }
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     keyed::<true>(state, frames, input, header)
 }
 
 /// [`value`] for a layout of whole leads.
-fn by_tags(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn by_tags(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     keyed::<false>(state, frames, input, header)
 }
 
 fn keyed<const NARROW: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     let DecKind::Enum {
         layout, variants, ..
     } = state.target.kind

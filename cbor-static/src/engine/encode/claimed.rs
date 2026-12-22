@@ -4,17 +4,15 @@
 //! with is one an entry the decoder reaches before it claims. The kind's layout is its decoder's,
 //! whose names hold those leads.
 
-use core::mem::MaybeUninit;
-
 use super::option::frameless;
 use super::stopped::stop;
-use super::{Child, EncOps, Part, State, field_addr, present, write};
+use super::{Child, EncOps, Opened, Part, State, field_addr, present, write};
 use crate::engine::decode::{starts_narrow, starts_wide};
 use crate::engine::frame_mut;
 use crate::engine::pending::Pending;
 use crate::error::ErrorKind;
 use crate::schema::{EncKind, Layout};
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 use crate::wire::{Header, Major, header_len, parse};
 
 pub static UNTAGGED_CLAIMED: EncOps = EncOps {
@@ -64,14 +62,13 @@ fn starts<const NARROW: bool>(layout: &Layout, index: u8, header: Header) -> boo
 /// Opens the variant's payload as an untagged enum does, claimed by every variant before it.
 fn untagged<const NARROW: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+    frames: &mut Frames,
+    Child { kind, at }: Child,
+) -> Opened {
     let EncKind::Enum { layout, index, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };
-    super::untagged::open(state, frames, kind, at)?.map_or(Ok(None), |payload| {
+    super::untagged::open(state, frames, Child { kind, at })?.map_or(Ok(None), |payload| {
         unclaimed(state, frames, payload, |header| {
             (0..unsafe { index(at) }).any(|earlier| starts::<NARROW>(layout, earlier, header))
         })
@@ -95,12 +92,7 @@ fn field<const NARROW: bool>(pending: &mut Pending, frame: &mut Frame) -> Result
 
 /// Opens the field the sequence's frame, on top, stands at: claimed by the absent omissible fields
 /// right before it, which a decoder reaches first.
-fn unclaimed_field<const NARROW: bool>(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &'static EncKind,
-    _: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn unclaimed_field<const NARROW: bool>(state: &mut State, frames: &mut Frames, _: Child) -> Opened {
     let sequence = *frame_mut(frames, state.depth.wrapping_sub(1))?;
     let EncKind::Struct {
         layout,
@@ -136,10 +128,10 @@ fn unclaimed_field<const NARROW: bool>(
 /// stopping the encoding before that head is drained, at the frame that was writing it.
 fn unclaimed(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     child: Child,
     claimed: impl Fn(Header) -> bool,
-) -> Result<Option<Child>, ErrorKind> {
+) -> Opened {
     let (mark, depth) = (state.pending.written(), state.depth);
     write(state, frames, child)?;
     match Some(state.pending.since(mark))

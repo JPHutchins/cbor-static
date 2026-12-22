@@ -3,19 +3,17 @@
 //! initial byte tells a unit variant apart, and the layout holds each discriminant pre-encoded,
 //! matched in any encoding.
 
-use core::mem::MaybeUninit;
-
 use super::array::{Element, element};
 use super::enums::{child_done, close, drop};
 use super::map::variant_at;
 use super::{
-    Begin, DecOps, Entry, Flow, State, at, desc, end, entries, expect, next_entry, open, ops, top,
-    unnamed,
+    Begin, DecOps, Entry, Flow, State, Stepped, at, desc, end, entries, expect, next_entry, open,
+    ops, top, unnamed,
 };
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frames, Phase};
 use crate::wire::{Header, Major};
 
 pub static INDEX: DecOps = DecOps {
@@ -27,12 +25,7 @@ pub static INDEX: DecOps = DecOps {
     drop,
 };
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     match header.major {
         Major::Uint | Major::Nint => unit(state, frames, header),
         Major::Array => open(state, frames, Phase::EnumName, entries(header)?),
@@ -41,11 +34,7 @@ fn value(
 }
 
 /// A bare discriminant, which only a unit variant is.
-fn unit(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn unit(state: &mut State, frames: &mut Frames, header: Header) -> Stepped {
     use super::complete;
 
     let DecKind::Enum {
@@ -74,11 +63,7 @@ fn unit(
     }
 }
 
-fn entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     match top(state.depth, frames)?.phase {
         Phase::EnumName => match next_entry(state, frames, input)? {
             Entry::Wait => Ok(Flow::NeedInput),
@@ -101,11 +86,7 @@ fn entry(
 }
 
 /// Takes the discriminant that opens the array, which only a variant with a payload has.
-fn select(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn select(state: &mut State, frames: &mut Frames, header: Header) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..
@@ -128,7 +109,7 @@ fn select(
     }
 }
 
-fn payload(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, ErrorKind> {
+fn payload(state: &mut State, frames: &mut Frames) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..
@@ -156,11 +137,7 @@ pub static INDEX_POSITIONAL: DecOps = DecOps {
 };
 
 /// The index entry step, save that a positional variant's payload takes the rest of the array.
-fn positional_entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn positional_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     let frame = top(state.depth, frames)?;
     match (frame.phase, desc(frame).layout()) {
         (Phase::EnumPayload, Some(layout)) if layout.positional(frame.field) => {
@@ -172,11 +149,7 @@ fn positional_entry(
 
 /// Hands a positional variant's payload the rest of the index array, as if its head were the
 /// payload's own.
-fn spliced(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn spliced(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
         layout, variants, ..

@@ -2,13 +2,11 @@
 //! Trailing absent `Option`s are left out as an array's are, and so are absent omissible fields
 //! wherever they are, which the next item's head tells a decoder.
 
-use core::mem::MaybeUninit;
-
-use super::{BEFORE_FIRST, Child, EncOps, State, opened, present};
+use super::{BEFORE_FIRST, Child, EncOps, Opened, State, opened, present};
 use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 
 pub static SEQUENCE: EncOps = EncOps {
     open,
@@ -21,12 +19,7 @@ pub static SEQUENCE_HEADED: EncOps = EncOps {
 };
 
 /// Opens a headed struct's frame: each field is written when present, as its head says it is.
-pub(super) fn headed(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+pub(super) fn headed(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     push(
         frames,
         &mut state.depth,
@@ -36,12 +29,7 @@ pub(super) fn headed(
 }
 
 /// Opens the struct's frame over every field up to the last one present.
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Struct {
         layout,
         kinds,

@@ -1,13 +1,11 @@
 //! A sequence's flattened last field, a heapless `Vec` of `array` structs: each element's fields
 //! as consecutive items, one group after another, as long as the next item's head starts a group.
 
-use core::mem::MaybeUninit;
-
-use super::{Flow, State, seq};
+use super::{State, Stepped, seq};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 
 #[cfg(feature = "heapless")]
 pub static SPLICED: super::DecOps = super::DecOps {
@@ -19,11 +17,7 @@ pub static SPLICED: super::DecOps = super::DecOps {
     drop: seq::drop,
 };
 
-pub(super) fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: u8,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn value(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     use super::open;
     use crate::stack::Phase;
 
@@ -36,11 +30,7 @@ pub(super) fn value(
 
 /// Decodes the next group into the next slot, unless the input ends or the next item's head starts
 /// no group. A head that does not parse goes to a group, whose decoding reports where it fails.
-pub(super) fn entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use super::sequence::starts_group;
     use super::{desc, end, expect, top};
 

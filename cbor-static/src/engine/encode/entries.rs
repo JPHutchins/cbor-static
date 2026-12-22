@@ -3,14 +3,14 @@
 //! `base` is the first entry, `remaining` the count, `seen` the entries written, `field` the
 //! `other` field's, and its phase whether an entry's key or value is next.
 
-use core::mem::{MaybeUninit, offset_of};
+use core::mem::offset_of;
 
-use super::{Child, EncOps, Part, State, desc, opened};
+use super::{Child, EncOps, Opened, Part, State, desc, opened};
 use crate::engine::pending::Pending;
 use crate::engine::{RawEntry, push};
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 
 pub static ENTRIES: EncOps = EncOps { open, next };
 
@@ -28,12 +28,7 @@ static REFUSED: EncKind = EncKind::Select { ops: &REFUSING };
     clippy::cast_ptr_alignment,
     reason = "a capture's view is its vector's buffer of entries"
 )]
-pub(super) fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+pub(super) fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     use core::slice;
 
     use crate::engine::frame_mut;
@@ -101,7 +96,7 @@ fn refusing(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
         .ok_or(ErrorKind::DuplicateKey)
 }
 
-fn entry_part(frame: &mut Frame) -> Result<Option<Child>, ErrorKind> {
+fn entry_part(frame: &mut Frame) -> Opened {
     use crate::engine::RawCbor;
     use crate::schema::Encode;
 

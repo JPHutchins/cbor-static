@@ -2,17 +2,15 @@
 //! bounds. Each rejects a definite length over `N` at its head, before anything is copied; the
 //! value's own `append` or `at` bounds an indefinite one as its chunks or elements arrive.
 
-use core::mem::MaybeUninit;
-
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 use super::linear_map;
 #[cfg(feature = "heapless")]
 use super::{Begin, DecOps};
-use super::{Flow, State, owned, seq, top};
+use super::{State, Stepped, owned, seq, top};
 use crate::engine::input::Input;
 use crate::engine::limited::fits;
 use crate::error::ErrorKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::{Header, Major};
 
 /// The forms, each bounded to `N` bytes, elements or entries.
@@ -43,30 +41,30 @@ impl<const N: usize> Limited<N> {
 
 pub(super) fn text<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     fits::<N>(header, Major::Text)?;
     owned::text(state, frames, input, header)
 }
 
 pub(super) fn bytes<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     fits::<N>(header, Major::Bytes)?;
     owned::bytes(state, frames, input, header)
 }
 
 pub(super) fn sequence<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     fits::<N>(header, Major::Array)?;
     seq::value(state, frames, input, header)
 }
@@ -74,41 +72,29 @@ pub(super) fn sequence<const N: usize>(
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(super) fn map<const N: usize>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     fits::<N>(header, Major::Map)?;
     linear_map::value(state, frames, input, header)
 }
 
 /// [`seq::entry`], whose element `N` is over the limit, not past the capacity.
 #[cfg(feature = "heapless")]
-fn element<const N: usize>(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn element<const N: usize>(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     past::<N>(seq::entry(state, frames, input), state, frames)
 }
 
 #[cfg(feature = "heapless")]
 /// [`linear_map::entry`], whose entry `N` is over the limit, not past the capacity.
-fn entry<const N: usize>(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn entry<const N: usize>(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     past::<N>(linear_map::entry(state, frames, input), state, frames)
 }
 
 /// `step`, but a slot refused once the top frame holds `N` items is over the limit: `at_limited`
 /// refuses no earlier one.
-pub(super) fn past<const N: usize>(
-    step: Result<Flow, ErrorKind>,
-    state: &State,
-    frames: &mut [MaybeUninit<Frame>],
-) -> Result<Flow, ErrorKind> {
+pub(super) fn past<const N: usize>(step: Stepped, state: &State, frames: &mut Frames) -> Stepped {
     match step {
         Err(ErrorKind::OutOfRange)
             if top(state.depth, frames).is_ok_and(|frame| seq::index(frame.seen) >= N) =>

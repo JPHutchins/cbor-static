@@ -2,16 +2,14 @@
 //! definite or an indefinite string. The form opens no frame: its progress lives in the
 //! decoder's scratch, which nothing else holds while a payload is copied.
 
-use core::mem::MaybeUninit;
-
 use super::option::{done, holds_nothing, payload_only};
-use super::{After, Begin, DecOps, Flow, Scratch, State, complete, unnamed};
+use super::{After, Begin, DecOps, Flow, Scratch, State, Stepped, complete, unnamed};
 use crate::engine::StrictOps;
 use crate::engine::input::Input;
 use crate::engine::text::Utf8;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 use crate::wire::{Header, Major, length};
 
 /// Writes the empty value into the target.
@@ -47,25 +45,15 @@ pub struct Copying {
     utf8: Utf8,
 }
 
-pub(super) fn text(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn text(state: &mut State, _: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     begin(state, header, Major::Text)
 }
 
-pub(super) fn bytes(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn bytes(state: &mut State, _: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     begin(state, header, Major::Bytes)
 }
 
-fn begin(state: &mut State, header: Header, major: Major) -> Result<Flow, ErrorKind> {
+fn begin(state: &mut State, header: Header, major: Major) -> Stepped {
     let DecKind::Owned { begin, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -88,11 +76,7 @@ fn begin(state: &mut State, header: Header, major: Major) -> Result<Flow, ErrorK
 }
 
 /// Copies the payload as it arrives, then each chunk of an indefinite string up to its break.
-fn copy(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn copy(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     let DecKind::Owned { append, finish, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };

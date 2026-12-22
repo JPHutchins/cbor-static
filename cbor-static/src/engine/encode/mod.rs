@@ -36,7 +36,6 @@ mod untagged;
 mod with;
 mod wrapped_option;
 
-use core::mem::MaybeUninit;
 use core::ptr;
 
 pub use any_tag::{AnyTagEncoding, holds_any_tag};
@@ -82,14 +81,9 @@ use super::{Progress, frame_mut, top_field};
 use crate::engine::FieldPtrFn;
 use crate::error::{Error, ErrorKind};
 use crate::schema::{EncKind, Layout};
-use crate::stack::{Depth, Frame, Phase};
+use crate::stack::{Depth, Frame, Frames, Phase};
 
-type OnOpen = fn(
-    &mut State,
-    &mut [MaybeUninit<Frame>],
-    &'static EncKind,
-    *const u8,
-) -> Result<Option<Child>, ErrorKind>;
+type OnOpen = fn(&mut State, &mut Frames, Child) -> Opened;
 
 /// A frame's `field` before it reaches field 0.
 const BEFORE_FIRST: u8 = u8::MAX;
@@ -108,6 +102,9 @@ struct Child {
     kind: &'static EncKind,
     at: *const u8,
 }
+
+/// A value begun: the value to encode in its place, if any, or why it is refused.
+type Opened = Result<Option<Child>, ErrorKind>;
 
 enum Part {
     Wrote,
@@ -168,11 +165,7 @@ impl State {
 }
 
 #[inline(never)]
-pub fn resume(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    out: &mut [u8],
-) -> Result<Progress, Error> {
+pub fn resume(state: &mut State, frames: &mut Frames, out: &mut [u8]) -> Result<Progress, Error> {
     let mut written = 0;
     loop {
         let drained = state
@@ -194,10 +187,7 @@ pub fn resume(
 /// The encoding's next byte, or `None` past its end: no output buffer, so no build's drain can
 /// stall it.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) fn next_byte(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-) -> Result<Option<u8>, ErrorKind> {
+pub(crate) fn next_byte(state: &mut State, frames: &mut Frames) -> Result<Option<u8>, ErrorKind> {
     loop {
         if let Some(byte) = state.pending.pop() {
             return Ok(Some(byte));
@@ -215,7 +205,7 @@ pub(crate) fn bytewise(
     kind: &'static EncKind,
     a: *const u8,
     b: *const u8,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     deterministic: Option<&'static DeterministicOps>,
 ) -> Result<core::cmp::Ordering, ErrorKind> {
     let (for_a, for_b) = frames.split_at_mut(frames.len() / 2);
@@ -236,7 +226,7 @@ pub(crate) fn bytewise(
 fn encoded_len(
     kind: &'static EncKind,
     at: *const u8,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     deterministic: Option<&'static DeterministicOps>,
 ) -> Result<usize, ErrorKind> {
     let mut state = State::under(kind, at, deterministic);
@@ -247,29 +237,32 @@ fn encoded_len(
     Ok(len)
 }
 
-fn advance(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<bool, ErrorKind> {
+fn advance(state: &mut State, frames: &mut Frames) -> Result<bool, ErrorKind> {
     if !state.started {
         state.started = true;
-        return emit(state, frames, state.root, state.value).map(|()| true);
+        return emit(
+            state,
+            frames,
+            Child {
+                kind: state.root,
+                at: state.value,
+            },
+        )
+        .map(|()| true);
     }
     while let Some(top) = state.depth.checked_sub(1) {
         let frame = frame_mut(frames, top)?;
         match (ops(desc(frame))?.next)(&mut state.pending, frame)? {
             Part::Wrote => return Ok(true),
-            Part::Child(Child { kind, at }) => return emit(state, frames, kind, at).map(|()| true),
+            Part::Child(child) => return emit(state, frames, child).map(|()| true),
             Part::Finished => state.depth = top,
         }
     }
     Ok(false)
 }
 
-fn emit(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<(), ErrorKind> {
-    write(state, frames, Child { kind, at })
+fn emit(state: &mut State, frames: &mut Frames, child: Child) -> Result<(), ErrorKind> {
+    write(state, frames, child)
 }
 
 /// Writes `child` until it opens no further child: its leaf, or the head its ops write as they
@@ -279,11 +272,7 @@ fn emit(
     reason = "a caller besides emit must not move emit in .text"
 )]
 #[inline(always)]
-fn write(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    mut next: Child,
-) -> Result<(), ErrorKind> {
+fn write(state: &mut State, frames: &mut Frames, mut next: Child) -> Result<(), ErrorKind> {
     loop {
         match next.kind {
             EncKind::Leaf { encode, .. } => {
@@ -298,12 +287,12 @@ fn write(
             | EncKind::Seq { ops, .. }
             | EncKind::Tagged { ops, .. }
             | EncKind::Map { ops, .. }
-            | EncKind::Select { ops } => match (ops.open)(state, frames, next.kind, next.at)? {
+            | EncKind::Select { ops } => match (ops.open)(state, frames, next)? {
                 Some(child) => next = child,
                 None => return Ok(()),
             },
             #[cfg(feature = "alloc")]
-            EncKind::Ordered { ops, .. } => match (ops.open)(state, frames, next.kind, next.at)? {
+            EncKind::Ordered { ops, .. } => match (ops.open)(state, frames, next)? {
                 Some(child) => next = child,
                 None => return Ok(()),
             },

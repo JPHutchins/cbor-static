@@ -3,15 +3,14 @@
 //! to check the item and count it, and each next part runs it again. Only such fields link this.
 
 use core::marker::PhantomData;
-use core::mem::MaybeUninit;
 
 use super::stopped::{promoted, stop};
-use super::{Child, EncOps, Part, State, opened};
+use super::{Child, EncOps, Opened, Part, State, opened};
 use crate::engine::pending::{CAPACITY, Pending};
 use crate::engine::{push, top_field};
 use crate::error::{Error, ErrorKind};
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::token::{TokenWriter, Window};
 
 /// A field's module, which writes its value as exactly one item. The derive implements it on a
@@ -42,10 +41,9 @@ const DISAGREED: u64 = u64::MAX;
 /// keeps the count in `seen` and the bytes written in `remaining`, and names its parent's field.
 fn open<M: WithEncode>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+    frames: &mut Frames,
+    Child { kind, at }: Child,
+) -> Opened {
     match written::<M>(at, 0, &mut []) {
         Ok(len) => {
             let field = top_field(frames, state.depth);

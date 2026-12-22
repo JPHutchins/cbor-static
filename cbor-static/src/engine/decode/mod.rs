@@ -90,7 +90,7 @@ use super::text::KeyMatch;
 use super::{Fed, STRICT, StrictOps, frame_mut, push, top_field};
 use crate::error::{Error, ErrorKind};
 use crate::schema::{DecKind, Layout};
-use crate::stack::{Depth, Frame, Phase};
+use crate::stack::{Depth, Frame, Frames, Phase};
 use crate::wire::{Header, Major, length};
 pub(crate) use entries::entries;
 use entries::{Entry, next_entry, unnamed};
@@ -115,11 +115,10 @@ pub enum Next {
 }
 
 /// The core's continuation: what the next bytes of input mean.
-type Step = fn(&mut State, &mut [MaybeUninit<Frame>], &mut Input) -> Result<Flow, ErrorKind>;
-type OnHeader =
-    fn(&mut State, &mut [MaybeUninit<Frame>], &mut Input, Header) -> Result<Flow, ErrorKind>;
-type OnPeek = fn(&mut State, &mut [MaybeUninit<Frame>], u8) -> Result<Flow, ErrorKind>;
-type OnName = fn(&mut State, &mut [MaybeUninit<Frame>], Option<u8>) -> Result<Flow, ErrorKind>;
+type Step = fn(&mut State, &mut Frames, &mut Input) -> Stepped;
+type OnHeader = fn(&mut State, &mut Frames, &mut Input, Header) -> Stepped;
+type OnPeek = fn(&mut State, &mut Frames, u8) -> Stepped;
+type OnName = fn(&mut State, &mut Frames, Option<u8>) -> Stepped;
 
 /// One structural form's decode handlers.
 pub struct DecOps {
@@ -162,6 +161,9 @@ enum Flow {
     Continue,
     NeedInput,
 }
+
+/// What a step leaves to do, or why the value is refused.
+type Stepped = Result<Flow, ErrorKind>;
 
 #[derive(Clone, Copy)]
 struct Target {
@@ -222,11 +224,7 @@ impl State {
 }
 
 #[inline(never)]
-pub fn feed(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    chunk: &[u8],
-) -> Result<Fed, Error> {
+pub fn feed(state: &mut State, frames: &mut Frames, chunk: &[u8]) -> Result<Fed, Error> {
     if let Status::Failed(error) = state.status {
         return Err(error);
     }
@@ -254,7 +252,7 @@ pub fn take(state: &mut State) -> Result<*mut u8, Error> {
     }
 }
 
-pub fn abandon(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
+pub fn abandon(state: &mut State, frames: &mut Frames) {
     match state.status {
         Status::Done => {
             if let Some(drop) = state.root.kind.drop_fn() {
@@ -267,11 +265,7 @@ pub fn abandon(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
     state.status = Status::Taken;
 }
 
-fn run(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Fed, ErrorKind> {
+fn run(state: &mut State, frames: &mut Frames, input: &mut Input) -> Result<Fed, ErrorKind> {
     loop {
         match state.status {
             Status::Running => {}
@@ -285,11 +279,7 @@ fn run(
 }
 
 /// Decodes the next item into the current target.
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use crate::schema::Payload;
 
     if let Ok(DecOps {
@@ -373,12 +363,7 @@ fn expect(state: &mut State, kind: &'static DecKind, dst: *mut u8) -> Flow {
 }
 
 /// Pushes a frame for the current target's container and continues with its entries.
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    phase: Phase,
-    remaining: u64,
-) -> Result<Flow, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, phase: Phase, remaining: u64) -> Stepped {
     let Target { kind, dst } = state.target;
     push(
         frames,
@@ -397,7 +382,7 @@ fn open(
 }
 
 /// Ends the top frame's container, then completes the entry that holds it.
-fn end(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, ErrorKind> {
+fn end(state: &mut State, frames: &mut Frames) -> Stepped {
     let frame = top(state.depth, frames)?;
     (ops(desc(frame))?.close)(frame)?;
     state.depth -= 1;
@@ -405,7 +390,7 @@ fn end(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<Flow, Err
 }
 
 /// Completes the current target's entry in each enclosing frame that closes with it.
-fn complete(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<(), ErrorKind> {
+fn complete(state: &mut State, frames: &mut Frames) -> Result<(), ErrorKind> {
     while state.depth > 0 {
         let frame = top(state.depth, frames)?;
         let ops = ops(desc(frame))?;
@@ -425,7 +410,7 @@ fn complete(state: &mut State, frames: &mut [MaybeUninit<Frame>]) -> Result<(), 
 }
 
 #[inline(never)]
-fn drop_initialized(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
+fn drop_initialized(state: &mut State, frames: &mut Frames) {
     frames
         .iter()
         .take(usize::from(state.depth))
@@ -439,7 +424,7 @@ fn drop_initialized(state: &mut State, frames: &mut [MaybeUninit<Frame>]) {
     state.depth = 0;
 }
 
-fn top(depth: Depth, frames: &mut [MaybeUninit<Frame>]) -> Result<&mut Frame, ErrorKind> {
+fn top(depth: Depth, frames: &mut Frames) -> Result<&mut Frame, ErrorKind> {
     frame_mut(frames, depth.checked_sub(1).ok_or(ErrorKind::Unsupported)?)
 }
 

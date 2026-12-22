@@ -2,14 +2,12 @@
 //! encoding, as a wrapped value's.
 
 use core::marker::PhantomData;
-use core::mem::MaybeUninit;
 use core::ptr;
 
 use super::embedded::{counted_open, next};
-use super::{Child, EncOps, State};
-use crate::error::ErrorKind;
+use super::{Child, EncOps, Opened, State};
 use crate::schema::{EncKind, Encode};
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::{ENCODED_CBOR, Major};
 
 /// The descriptor of a wrapped `Option<T>`.
@@ -26,17 +24,19 @@ impl<T: Encode> WrappedOptionEncoding<T> {
     };
 }
 
-fn open<T: Encode>(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open<T: Encode>(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     match unsafe { &*at.cast::<Option<T>>() } {
         None => {
             state.pending.head(Major::Bytes, 0);
             Ok(None)
         }
-        Some(value) => counted_open::<T, false>(state, frames, kind, ptr::from_ref(value).cast()),
+        Some(value) => counted_open::<T, false>(
+            state,
+            frames,
+            Child {
+                kind,
+                at: ptr::from_ref(value).cast(),
+            },
+        ),
     }
 }

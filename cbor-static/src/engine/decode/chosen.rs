@@ -5,16 +5,14 @@
 //! A variant's kind is an enum kind whose layout has no names and places the variant's payload, and
 //! whose one variant is that one; for an `Option` of the enum, an option kind around it.
 
-use core::mem::MaybeUninit;
-
 use super::enums::child_done;
 use super::map::ops;
 use super::option::{done, holds_nothing, payload_only};
-use super::{After, Begin, DecOps, Flow, State, at, desc, expect, top, unnamed};
+use super::{After, Begin, DecOps, State, Stepped, at, desc, expect, top, unnamed};
 use crate::engine::bit;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, DecVariant, Layout};
-use crate::stack::Frame;
+use crate::stack::{Frame, Frames};
 
 pub static CHOSEN: DecOps = DecOps {
     value: Begin::Peek(chosen),
@@ -72,7 +70,7 @@ const fn variant(kind: &'static DecKind) -> Option<(&'static Layout, &'static De
 
 /// Decodes the variant the map's current entry keys, unless another of its enum's is already in:
 /// the payload goes into its place in the enum, and the map builds the variant once it is whole.
-fn chosen(state: &mut State, frames: &mut [MaybeUninit<Frame>], _: u8) -> Result<Flow, ErrorKind> {
+fn chosen(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     let map = top(state.depth, frames)?;
     let DecKind::Struct { layout, kinds, .. } = desc(map) else {
         return Err(ErrorKind::Unsupported);

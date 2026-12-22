@@ -2,14 +2,12 @@
 //! `#[cbor(literal = ..)]` checks: its own kind, behind one that checks it and opens no frame, so a
 //! type without such fields links none of this. A refused value stops the encoding.
 
-use core::mem::MaybeUninit;
-
 use super::option::frameless;
 use super::stopped::stop;
-use super::{Child, EncOps, State};
+use super::{Child, EncOps, Opened, State};
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 
 pub static LIMITED: EncOps = EncOps {
     open,
@@ -21,21 +19,11 @@ pub static ADMITTED: EncOps = EncOps {
     next: frameless,
 };
 
-fn open(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
     checked(state, kind, at, &ErrorKind::LimitExceeded)
 }
 
-fn open_admitted(
-    state: &mut State,
-    _: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open_admitted(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -> Opened {
     checked(state, kind, at, &ErrorKind::OutOfRange)
 }
 
@@ -45,7 +33,7 @@ fn checked(
     kind: &'static EncKind,
     at: *const u8,
     refused: &'static ErrorKind,
-) -> Result<Option<Child>, ErrorKind> {
+) -> Opened {
     let EncKind::Option { some, some_ptr, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };

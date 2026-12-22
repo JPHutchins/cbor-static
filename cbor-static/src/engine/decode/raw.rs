@@ -2,16 +2,14 @@
 //! walks the rest of the item to check it is well-formed, and stores it through its kind. It opens
 //! no frame.
 
-use core::mem::MaybeUninit;
-
 use super::option::{done, holds_nothing, payload_only};
 use super::owned::never_a_parent;
-use super::{Begin, DecOps, Flow, Item, State, complete, unnamed};
+use super::{Begin, DecOps, Flow, Item, State, Stepped, complete, unnamed};
 use crate::engine::input::Input;
 use crate::engine::skip::rest_len;
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
-use crate::stack::Frame;
+use crate::stack::Frames;
 use crate::wire::Header;
 
 /// Checks and writes the value of the whole item, whose `payload` is its every byte, head included.
@@ -26,12 +24,7 @@ pub static RAW: DecOps = DecOps {
     drop: holds_nothing,
 };
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
     let DecKind::Raw { store, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };

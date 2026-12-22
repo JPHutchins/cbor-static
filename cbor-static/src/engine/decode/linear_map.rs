@@ -3,17 +3,15 @@
 //! own, and the shadow becomes the map when the map closes. The frame's `seen` counts whole
 //! entries; its phase says whether entry `seen`'s key or value comes next.
 
-use core::mem::MaybeUninit;
-
 use super::array::{Element, element};
 use super::seq::{commit, index, slot};
-use super::{After, Flow, State, desc, end, entries, expect, open, top};
+use super::{After, Flow, State, Stepped, desc, end, entries, expect, open, top};
 #[cfg(feature = "heapless")]
 use super::{Begin, DecOps, unnamed};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, MapGlue};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::{Header, Major};
 
 #[cfg(feature = "heapless")]
@@ -28,10 +26,10 @@ pub static LINEAR_MAP: DecOps = DecOps {
 
 pub(super) fn value(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     _: &mut Input,
     header: Header,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     let DecKind::Map { glue, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -46,11 +44,7 @@ pub(super) fn value(
 
 /// A key, counted against the map's length; or, once that key is complete and differs from every
 /// earlier one, its value.
-pub(super) fn entry(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     if top(state.depth, frames)?.phase == Phase::Value {
         let frame = top(state.depth, frames)?;
         let (base, seen) = (frame.base, frame.seen);
@@ -82,7 +76,7 @@ pub(super) fn entry(
 /// earlier key.
 fn distinct(
     state: &State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     glue: &MapGlue,
     base: *mut u8,
     entry: *mut u8,

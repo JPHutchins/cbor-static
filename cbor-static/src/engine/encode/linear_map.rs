@@ -4,18 +4,17 @@
 //! says whether that entry's key or value is next.
 
 use core::cmp::Ordering;
-use core::mem::MaybeUninit;
 
 #[cfg(feature = "heapless")]
 use super::opened;
-use super::{Child, EncOps, Part, State, desc};
+use super::{Child, EncOps, Opened, Part, State, desc};
 use crate::engine::pending::Pending;
 #[cfg(feature = "heapless")]
 use crate::engine::push;
 use crate::engine::{EntryFn, LenFn};
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 #[cfg(feature = "heapless")]
 use crate::wire::Major;
 
@@ -34,12 +33,7 @@ pub(super) static SELECT: EncKind = EncKind::Select {
 };
 
 #[cfg(feature = "heapless")]
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Map { len, .. } = kind else {
         return Err(ErrorKind::Unsupported);
     };
@@ -81,12 +75,7 @@ pub(super) fn next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, Err
 }
 
 /// Picks the next key of the map in the top frame, comparing encodings on the frames free above it.
-fn select(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &'static EncKind,
-    _: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn select(state: &mut State, frames: &mut Frames, _: Child) -> Opened {
     let ops = state
         .pending
         .deterministic()

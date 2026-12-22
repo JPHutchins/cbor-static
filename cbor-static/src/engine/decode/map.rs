@@ -3,18 +3,16 @@
 //! only the key matching it uses: integer keys that deny unknown entries link no skip, no key
 //! matcher and no UTF-8 validation.
 
-use core::mem::MaybeUninit;
-
 use super::{
-    After, Begin, DecOps, Entry, Flow, Scratch, State, at, desc, end, entries, expect, name,
-    next_entry, open, skip_unknown, start_name, top,
+    After, Begin, DecOps, Entry, Flow, Scratch, State, Stepped, at, desc, end, entries, expect,
+    name, next_entry, open, skip_unknown, start_name, top,
 };
 use crate::engine::bit;
 use crate::engine::input::Input;
 use crate::engine::text::KeyMatch;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Layout};
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frame, Frames, Phase};
 use crate::wire::{Header, Major, parse};
 
 pub static MAP: DecOps = ops::<true, false, false, false>();
@@ -39,12 +37,7 @@ pub(super) const fn ops<const TEXT: bool, const INT: bool, const DENY: bool, con
     }
 }
 
-fn value(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    _: &mut Input,
-    header: Header,
-) -> Result<Flow, ErrorKind> {
+fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
     match header.major {
         Major::Map => open(state, frames, Phase::Key, entries(header)?),
         _ => Err(ErrorKind::TypeMismatch),
@@ -54,9 +47,9 @@ fn value(
 /// With an `other` field, unknown entries go to it.
 fn entry<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     input: &mut Input,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     use super::other::{text_key, unclaimed};
 
     match next_entry(state, frames, input)? {
@@ -90,9 +83,9 @@ fn entry<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>
 
 fn named<const DENY: bool, const OTHER: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     matched: Option<u8>,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     use super::other::unclaimed_name;
 
     match matched {
@@ -103,11 +96,7 @@ fn named<const DENY: bool, const OTHER: bool>(
 }
 
 /// Decodes the value of `field` next, unless the map already had it.
-pub(super) fn select(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    field: u8,
-) -> Result<Flow, ErrorKind> {
+pub(super) fn select(state: &mut State, frames: &mut Frames, field: u8) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
@@ -132,10 +121,10 @@ pub(super) fn select(
 /// it is an internally tagged enum's tag entry.
 fn unknown<const DENY: bool>(
     state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
+    frames: &mut Frames,
     items: u64,
     header: Option<Header>,
-) -> Result<Flow, ErrorKind> {
+) -> Stepped {
     use super::tagged::admit;
 
     if DENY {

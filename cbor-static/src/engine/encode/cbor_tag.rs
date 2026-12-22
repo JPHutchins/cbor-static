@@ -1,22 +1,15 @@
 //! Enums discriminated by CBOR tag: the variant's tag head, then its payload.
 
-use core::mem::MaybeUninit;
-
 use super::enums::next;
-use super::{Child, EncOps, State, opened};
+use super::{Child, EncOps, Opened, State, opened};
 use crate::engine::push;
 use crate::error::ErrorKind;
 use crate::schema::EncKind;
-use crate::stack::{Frame, Phase};
+use crate::stack::{Frames, Phase};
 
 pub static CBOR_TAG: EncOps = EncOps { open, next };
 
-fn open(
-    state: &mut State,
-    frames: &mut [MaybeUninit<Frame>],
-    kind: &'static EncKind,
-    at: *const u8,
-) -> Result<Option<Child>, ErrorKind> {
+fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {
     let EncKind::Enum {
         layout,
         payloads,
