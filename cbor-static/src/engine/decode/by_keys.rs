@@ -4,7 +4,7 @@
 //! every required key, and, unless it accepts any key, every key present, decodes the map from its
 //! head. After the leads, the layout's names hold each variant's [`MapKeys`] byte.
 
-use super::untagged::{UNTAGGED, decoded, dispatched, starts_narrow, starts_wide};
+use super::untagged::{UNTAGGED, decoded, value};
 use super::{Begin, DecOps, State, Stepped, entries};
 use crate::engine::input::Input;
 use crate::error::ErrorKind;
@@ -13,12 +13,12 @@ use crate::stack::Frames;
 use crate::wire::{Header, Major};
 
 pub static UNTAGGED_KEYS: DecOps = DecOps {
-    value: Begin::Header(value),
+    value: Begin::Header(keyed::<true>),
     ..UNTAGGED
 };
 
 pub static UNTAGGED_KEYS_TAGS: DecOps = DecOps {
-    value: Begin::Header(by_tags),
+    value: Begin::Header(keyed::<false>),
     ..UNTAGGED
 };
 
@@ -32,15 +32,6 @@ pub enum MapKeys {
     Open,
     /// Its payload's keys alone.
     Closed,
-}
-
-fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    keyed::<true>(state, frames, input, header)
-}
-
-/// [`value`] for a layout of whole leads.
-fn by_tags(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {
-    keyed::<false>(state, frames, input, header)
 }
 
 fn keyed<const NARROW: bool>(
@@ -71,8 +62,7 @@ fn keyed<const NARROW: bool>(
                 )?,
             ),
         ),
-        _ if NARROW => dispatched(state, frames, input, header, starts_narrow),
-        _ => dispatched(state, frames, input, header, starts_wide),
+        _ => value::<NARROW>(state, frames, input, header),
     }
 }
 
