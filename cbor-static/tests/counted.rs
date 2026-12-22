@@ -3,7 +3,7 @@
 
 mod common;
 
-use cbor_static::{Cbor, ErrorKind};
+use cbor_static::{Cbor, Encode, Encoder, ErrorKind};
 use common::{decode, decode_strict, golden};
 
 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
@@ -55,6 +55,34 @@ struct Skipping {
     cached: u8,
 }
 
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+struct Outer<T> {
+    a: T,
+    b: u8,
+}
+
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+#[cbor(index)]
+#[repr(u8)]
+enum Message {
+    #[cbor(array)]
+    Signed {
+        context: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        sign: Option<u8>,
+        aad: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        tail: Option<u8>,
+    } = 1,
+}
+
+const REFUSED_MESSAGE: Message = Message::Signed {
+    context: 1,
+    sign: None,
+    aad: 3,
+    tail: Some(4),
+};
+
 const fn signed(sign: Option<u8>, tail: Option<u8>) -> Signed {
     Signed {
         context: 1,
@@ -92,6 +120,57 @@ fn a_later_omissible_field_present_after_an_absent_one_is_out_of_range() {
     assert_eq!(
         cbor_static::to_slice(&signed(None, Some(4)), &mut [0u8; 8]).map_err(|e| e.kind),
         Err(ErrorKind::OutOfRange)
+    );
+}
+
+/// `value` is refused after the bytes of `before`, and by each later resume, which writes nothing.
+fn refused_again<T: Encode>(value: &T, before: &[u8]) {
+    let mut encoder = Encoder::new(value);
+    let mut resumed = || {
+        let mut out = [0xaa; 16];
+        (encoder.resume(&mut out), out)
+    };
+    let (first, out) = resumed();
+    assert_eq!(
+        first.map_err(|e| (e.kind, usize::try_from(e.offset))),
+        Err((ErrorKind::OutOfRange, Ok(before.len())))
+    );
+    assert_eq!(
+        out.split_at(before.len()),
+        (before, [0xaa; 16].split_at(before.len()).1)
+    );
+    assert_eq!([resumed(), resumed()], [(first, [0xaa; 16]); 2]);
+}
+
+#[test]
+fn a_refused_counted_struct_is_refused_again() {
+    refused_again(&signed(None, Some(4)), b"");
+}
+
+#[test]
+fn a_refused_counted_struct_in_a_map_is_refused_again() {
+    refused_again(
+        &Outer {
+            a: signed(None, Some(4)),
+            b: 7,
+        },
+        b"\xa2\x61a",
+    );
+}
+
+#[test]
+fn a_refused_counted_struct_as_an_indexed_variant_is_refused_again() {
+    refused_again(&REFUSED_MESSAGE, b"");
+}
+
+#[test]
+fn a_refused_counted_struct_as_an_indexed_variant_in_a_map_is_refused_again() {
+    refused_again(
+        &Outer {
+            a: REFUSED_MESSAGE,
+            b: 7,
+        },
+        b"\xa2\x61a",
     );
 }
 

@@ -6,6 +6,7 @@
 //! `UnexpectedEnd` at the bytes read. A buffered reader gives up only the bytes of the item read.
 
 use cbor_static::{Cbor, Decode, ErrorKind, IoError, Tagged};
+use proptest::prelude::*;
 use rstest::rstest;
 
 #[derive(Cbor, Debug, PartialEq)]
@@ -317,7 +318,7 @@ impl Cut {
     }
 }
 
-/// Which of the fills a whole read makes is the one that fails.
+/// Which of the calls that a whole read or write makes is the one that fails.
 #[derive(Clone, Copy, Debug)]
 enum Failing {
     First,
@@ -326,11 +327,11 @@ enum Failing {
 }
 
 impl Failing {
-    const fn of(self, fills: usize) -> usize {
+    const fn of(self, calls: usize) -> usize {
         match self {
             Self::First => 0,
-            Self::Middle => fills / 2,
-            Self::Last => fills - 1,
+            Self::Middle => calls / 2,
+            Self::Last => calls - 1,
         }
     }
 }
@@ -353,11 +354,11 @@ macro_rules! at_buffer_sizes {
     )+};
 }
 
-/// [`at_buffer_sizes`] at every size from 1 to 64 bytes.
+/// The macro named first, given every size from 1 to 64 bytes.
 #[cfg(not(miri))]
 macro_rules! at_every_buffer_size {
-    ($($tests:tt)+) => {
-        at_buffer_sizes! {
+    ($given:ident; $($tests:tt)+) => {
+        $given! {
             (
                 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
@@ -368,15 +369,17 @@ macro_rules! at_every_buffer_size {
     };
 }
 
-/// [`at_buffer_sizes`] at the smallest and largest sizes only, which Miri interprets in time.
+/// The macro named first, given the smallest and largest sizes only, which Miri interprets in time.
 #[cfg(miri)]
 macro_rules! at_every_buffer_size {
-    ($($tests:tt)+) => {
-        at_buffer_sizes! { (1, 64) $($tests)+ }
+    ($given:ident; $($tests:tt)+) => {
+        $given! { (1, 64) $($tests)+ }
     };
 }
 
 at_every_buffer_size! {
+    at_buffer_sizes;
+
     fn a_buffered_read_takes_the_item_and_nothing_after_it(form, capacity) {
         let (value, bytes) = reading();
         let (read, reader) = read_buffered(form, &bytes, WHOLE, capacity);
@@ -558,19 +561,6 @@ fn write_embedded(
     (written, writer)
 }
 
-fn steps() -> impl Iterator<Item = usize> {
-    (1..=8).filter(|step| !cfg!(miri) || [1, 8].contains(step))
-}
-
-/// Every scratch buffer size by every step a mock moves per call.
-fn cells() -> impl Iterator<Item = (usize, usize)> {
-    buffer_sizes().flat_map(|buf| steps().map(move |step| (buf, step)))
-}
-
-fn buffer_sizes() -> impl Iterator<Item = usize> {
-    (1..=64).filter(|size| !cfg!(miri) || [1, 64].contains(size))
-}
-
 fn kind_at<T, E>(result: &Result<T, IoError<E>>) -> Option<(ErrorKind, u32)> {
     match result {
         Err(IoError::Cbor(error)) => Some((error.kind, error.offset)),
@@ -578,96 +568,169 @@ fn kind_at<T, E>(result: &Result<T, IoError<E>>) -> Option<(ErrorKind, u32)> {
     }
 }
 
-#[test]
-fn every_buffer_size_and_step_writes_and_reads_the_same_item() {
-    let (value, bytes) = reading();
-    for buf in buffer_sizes() {
-        for step in steps() {
-            let (written, writer) = write_embedded(&value, Script::steps(step), buf);
-            assert_eq!(written, Ok(bytes.len()), "buf {buf} step {step}");
-            assert_eq!(writer.out, bytes, "buf {buf} step {step}");
-            assert_eq!(writer.flushes, 0, "buf {buf} step {step}");
-            assert_eq!(
-                read_embedded(&bytes, Script::steps(step), buf).0,
-                Ok(reading().0)
-            );
-        }
+/// One test per scratch buffer size, step a mock moves per call, and further argument.
+macro_rules! at_cells {
+    (
+        $steps:tt $sizes:tt
+        $(
+            fn $name:ident($buf:ident, $step:ident $(, $extra:ident: $extra_type:ty = [$($value:expr),+])?)
+            $body:block
+        )+
+    ) => {$(
+        #[rstest]
+        fn $name(
+            #[values $sizes] $buf: usize,
+            #[values $steps] $step: usize,
+            $(#[values($($value),+)] $extra: $extra_type,)?
+        ) $body
+    )+};
+}
+
+#[cfg(not(miri))]
+macro_rules! at_every_step {
+    ($($tests:tt)+) => {
+        at_cells! { (1, 2, 3, 4, 5, 6, 7, 8) $($tests)+ }
+    };
+}
+
+/// [`at_cells`] at the smallest and largest steps only, which Miri interprets in time.
+#[cfg(miri)]
+macro_rules! at_every_step {
+    ($($tests:tt)+) => {
+        at_cells! { (1, 8) $($tests)+ }
+    };
+}
+
+at_every_buffer_size! {
+    at_every_step;
+
+    fn any_buffer_size_and_step_writes_and_reads_the_same_item(buf, step) {
+        let (value, bytes) = reading();
+        let (written, writer) = write_embedded(&value, Script::steps(step), buf);
+        assert_eq!(written, Ok(bytes.len()));
+        assert_eq!((&writer.out, writer.flushes), (&bytes, 0));
+        assert_eq!(read_embedded(&bytes, Script::steps(step), buf).0, Ok(value));
+    }
+
+    fn a_reader_error_is_returned_as_io(
+        buf,
+        step,
+        failing: Failing = [Failing::First, Failing::Middle, Failing::Last]
+    ) {
+        reader_fails(buf, step, |calls| failing.of(calls));
+    }
+
+    fn a_writer_error_is_returned_as_io(
+        buf,
+        step,
+        failing: Failing = [Failing::First, Failing::Middle, Failing::Last]
+    ) {
+        writer_fails(buf, step, |calls| failing.of(calls));
+    }
+
+    fn an_embedded_writer_that_takes_nothing_is_too_small_at_the_bytes_it_took(
+        buf,
+        step,
+        failing: Failing = [Failing::First, Failing::Middle, Failing::Last]
+    ) {
+        writer_takes_nothing(buf, step, |calls| failing.of(calls));
+    }
+
+    fn a_stream_cut_short_is_unexpected_end_at_the_cut(
+        buf,
+        step,
+        cut: Cut = [Cut::AfterTheFirstHead, Cut::Halfway, Cut::BeforeTheLastByte]
+    ) {
+        stream_ends(buf, step, |len| cut.of(len));
     }
 }
 
-#[test]
-fn a_reader_error_at_any_call_is_returned_as_io() {
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: if cfg!(miri) { 4 } else { 4096 },
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    })]
+
+    #[test]
+    fn a_failure_at_any_call_or_byte_is_returned(
+        buf in 1..=64_usize,
+        step in 1..=8_usize,
+        at in any::<prop::sample::Index>(),
+    ) {
+        reader_fails(buf, step, |calls| at.index(calls));
+        writer_fails(buf, step, |calls| at.index(calls));
+        writer_takes_nothing(buf, step, |calls| at.index(calls));
+        stream_ends(buf, step, |len| at.index(len));
+    }
+}
+
+/// A read whose call `fail_at` picks, of as many as a whole read makes, fails.
+fn reader_fails(buf: usize, step: usize, fail_at: impl FnOnce(usize) -> usize) {
     let (_, bytes) = reading();
-    for (buf, step) in cells() {
-        let (_, calls) = read_embedded(&bytes, Script::steps(step), buf);
-        for fail_at in 0..calls {
-            let script = Script {
+    let fail_at = fail_at(read_embedded(&bytes, Script::steps(step), buf).1);
+    assert_eq!(
+        read_embedded(
+            &bytes,
+            Script {
                 fail_at: Some(fail_at),
                 ..Script::steps(step)
-            };
-            assert_eq!(
-                read_embedded(&bytes, script, buf).0,
-                Err(IoError::Io(Failed(fail_at))),
-                "buf {buf} step {step}"
-            );
-        }
-    }
+            },
+            buf
+        )
+        .0,
+        Err(IoError::Io(Failed(fail_at)))
+    );
 }
 
-#[test]
-fn a_writer_error_at_any_call_is_returned_as_io() {
+/// A write whose call `fail_at` picks, of as many as a whole write makes, fails.
+fn writer_fails(buf: usize, step: usize, fail_at: impl FnOnce(usize) -> usize) {
     let (value, _) = reading();
-    for (buf, step) in cells() {
-        let (_, writer) = write_embedded(&value, Script::steps(step), buf);
-        for fail_at in 0..writer.calls {
-            let script = Script {
+    let fail_at = fail_at(write_embedded(&value, Script::steps(step), buf).1.calls);
+    assert_eq!(
+        write_embedded(
+            &value,
+            Script {
                 fail_at: Some(fail_at),
                 ..Script::steps(step)
-            };
-            assert_eq!(
-                write_embedded(&value, script, buf).0,
-                Err(IoError::Io(Failed(fail_at))),
-                "buf {buf} step {step}"
-            );
-        }
-    }
+            },
+            buf
+        )
+        .0,
+        Err(IoError::Io(Failed(fail_at)))
+    );
 }
 
-#[test]
-fn an_embedded_writer_that_takes_nothing_is_too_small_at_the_bytes_it_took() {
+/// A write whose call `zero_at` picks, of as many as a whole write makes, takes no bytes.
+fn writer_takes_nothing(buf: usize, step: usize, zero_at: impl FnOnce(usize) -> usize) {
     let (value, _) = reading();
-    for (buf, step) in cells() {
-        let (_, writer) = write_embedded(&value, Script::steps(step), buf);
-        for zero_at in 0..writer.calls {
-            let script = Script {
-                zero_at: Some(zero_at),
-                ..Script::steps(step)
-            };
-            let (written, writer) = write_embedded(&value, script, buf);
-            assert_eq!(
-                kind_at(&written),
-                Some((
-                    ErrorKind::BufferTooSmall,
-                    u32::try_from(writer.out.len()).expect("short")
-                )),
-                "buf {buf} step {step} zero at {zero_at}"
-            );
-        }
-    }
+    let (written, writer) = write_embedded(
+        &value,
+        Script {
+            zero_at: Some(zero_at(
+                write_embedded(&value, Script::steps(step), buf).1.calls,
+            )),
+            ..Script::steps(step)
+        },
+        buf,
+    );
+    assert_eq!(
+        kind_at(&written),
+        Some((
+            ErrorKind::BufferTooSmall,
+            u32::try_from(writer.out.len()).expect("short")
+        ))
+    );
 }
 
-#[test]
-fn a_stream_ending_at_any_byte_is_unexpected_end_there() {
+/// The stream ends at the byte that `cut` picks, of as many as the item has.
+fn stream_ends(buf: usize, step: usize, cut: impl FnOnce(usize) -> usize) {
     let (_, bytes) = reading();
-    for (buf, step) in cells() {
-        for cut in 0..bytes.len() {
-            assert_eq!(
-                kind_at(&read_embedded(&bytes[..cut], Script::steps(step), buf).0),
-                Some((ErrorKind::UnexpectedEnd, u32::try_from(cut).expect("short"))),
-                "buf {buf} step {step} cut {cut}"
-            );
-        }
-    }
+    let cut = cut(bytes.len());
+    assert_eq!(
+        kind_at(&read_embedded(&bytes[..cut], Script::steps(step), buf).0),
+        Some((ErrorKind::UnexpectedEnd, u32::try_from(cut).expect("short")))
+    );
 }
 
 #[test]

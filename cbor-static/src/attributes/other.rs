@@ -22,6 +22,38 @@
 //! );
 //! ```
 //!
+//! Writing captured entries is refused if their struct's map would hold a key twice. A key that
+//! repeats another entry's, or that a field claims, is `DuplicateKey`, once the entries before it
+//! are written. One that can't be compared with the others, such as a map of the same pairs in
+//! another order, is `Unsupported`, before any entry is.
+//!
+//! ```
+//! # #[cfg(feature = "alloc")]
+//! # {
+//! use cbor_static::{ErrorKind, RawEntry, from_slice};
+//!
+//! #[derive(cbor_static::Encode)]
+//! struct Header<'a> {
+//!     #[cbor(other)]
+//!     unknown: Vec<RawEntry<'a>>,
+//! }
+//!
+//! let refusal = |[first, second]: [&[u8]; 2]| {
+//!     let entry = |key| from_slice(key).map(|key| RawEntry { key, value: key });
+//!     let header = Header { unknown: vec![entry(first)?, entry(second)?] };
+//!     cbor_static::to_slice(&header, &mut [0; 32]).map(|_| ())
+//! };
+//! assert_eq!(
+//!     refusal([b"\x01", b"\x01"]).map_err(|e| (e.kind, e.offset)),
+//!     Err((ErrorKind::DuplicateKey, 3))
+//! );
+//! assert_eq!(
+//!     refusal([b"\xa2\x00\x00\x01\x01", b"\xa2\x01\x01\x00\x00"]).map_err(|e| (e.kind, e.offset)),
+//!     Err((ErrorKind::Unsupported, 1))
+//! );
+//! # }
+//! ```
+//!
 //! `Strict` still rejects an unknown entry, and `deny_unknown_fields` beside `other` is a compile
 //! error:
 //!

@@ -47,6 +47,8 @@ fn open<H: Head, const OMITS: bool>(
     frames: &mut Frames,
     Child { kind, at }: Child,
 ) -> Opened {
+    use super::stopped::refuse_at;
+
     let EncKind::Struct {
         layout,
         kinds,
@@ -58,7 +60,8 @@ fn open<H: Head, const OMITS: bool>(
     };
     let len = match (OMITS, H::COUNTS) {
         (true, false) => 0,
-        (true, true) => counted::written(layout, kinds, *field_ptr, at)?,
+        (true, true) => counted::written(layout, kinds, *field_ptr, at)
+            .ok_or_else(|| refuse_at(state, Child { kind, at }, ErrorKind::OutOfRange))?,
         (false, _) => written(layout, kinds, *field_ptr, at),
     };
     H::write(state, frames, len)?;

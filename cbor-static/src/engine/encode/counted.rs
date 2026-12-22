@@ -13,8 +13,8 @@ use crate::stack::Frame;
 
 pub static COUNTED: EncOps = ops::<ArrayHead, true>();
 
-/// How many elements the struct at `at` writes: every field but its absent omissible ones, which
-/// must all follow its present ones.
+/// How many elements the struct at `at` writes: every field but its absent omissible ones, or `None`
+/// unless those all follow its present omissible ones.
 #[expect(
     clippy::inline_always,
     reason = "each open counts its own fields without a call"
@@ -25,22 +25,20 @@ pub(super) fn written(
     kinds: &[&EncKind],
     field_ptr: Option<FieldPtrFn>,
     at: *const u8,
-) -> Result<u64, ErrorKind> {
+) -> Option<u64> {
     let fields = (0..kinds.len()).filter_map(|f| u8::try_from(f).ok());
     fields
         .clone()
         .filter(|&f| layout.omissible(f))
         .map(|f| present(layout, kinds, field_ptr, at, f))
         .try_fold(true, |earlier_present, present| {
-            if present && !earlier_present {
-                Err(ErrorKind::OutOfRange)
-            } else {
-                Ok(present)
-            }
+            (earlier_present || !present).then_some(present)
         })?;
-    Ok(fields
-        .filter(|&f| present(layout, kinds, field_ptr, at, f))
-        .fold(0, |len, _| len + 1))
+    Some(
+        fields
+            .filter(|&f| present(layout, kinds, field_ptr, at, f))
+            .fold(0, |len, _| len + 1),
+    )
 }
 
 pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {

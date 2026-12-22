@@ -184,18 +184,12 @@ unsafe impl<K: Encode + Eq, V: Encode, const N: usize> Encode for LinearMap<K, V
 unsafe impl<'de, K: Decode<'de> + Encode + Eq, V: Decode<'de>, const N: usize> Decode<'de>
     for LinearMap<K, V, N>
 {
-    const DECODE: &'static DecKind = &{
-        assert!(
-            shadow_fits::<K, V, N>(),
-            "cbor-static: a LinearMap's slot cannot hold its entries"
-        );
-        DecKind::Map {
-            ops: &DECODE_LINEAR_MAP,
-            key: <K as Decode<'de>>::DECODE,
-            drop: drop_fn::<Self>(),
-            value: V::DECODE,
-            glue: &glue::<K, V, N>(at::<(K, V), N, usize>),
-        }
+    const DECODE: &'static DecKind = &DecKind::Map {
+        ops: &DECODE_LINEAR_MAP,
+        key: <K as Decode<'de>>::DECODE,
+        drop: drop_fn::<Self>(),
+        value: V::DECODE,
+        glue: &glue::<K, V, N>(at::<(K, V), N, usize>),
     };
     type Stack =
         Level<Widest<Widest<<K as Decode<'de>>::Stack, V::Stack>, Twice<<K as Encode>::Stack>>>;
@@ -293,6 +287,10 @@ impl<const N: usize, L: LenType> ByteCapacity for Vec<u8, N, L> {
 
 /// How a `LinearMap<K, V, N>`'s entries decode into its shadow, whose slots `at` gives.
 pub(crate) const fn glue<K: Encode + Eq, V, const N: usize>(at: AtFn) -> MapGlue {
+    assert!(
+        shadow_fits::<K, V, N>(),
+        "cbor-static: a LinearMap's slot cannot hold its entries"
+    );
     MapGlue {
         begin: empty::<Vec<(K, V), N>>,
         at,

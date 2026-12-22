@@ -40,6 +40,19 @@
 //! }
 //! ```
 //!
+//! Nor does a `range` that holds no value, when its end is written and one of its bounds is an
+//! integer or byte literal, the other a literal or a constant's name:
+//!
+//! ```compile_fail,E0080
+//! const LAST: u8 = 4;
+//!
+//! #[derive(cbor_static::Cbor)]
+//! struct Mode {
+//!     #[cbor(range = 9..=LAST)]
+//!     mode: u8,
+//! }
+//! ```
+//!
 //! Nor does a literal of another type than the field's:
 //!
 //! ```compile_fail,E0308

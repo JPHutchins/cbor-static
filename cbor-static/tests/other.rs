@@ -914,8 +914,23 @@ macro_rules! written_keys {
                 alg: Some(-7),
                 rest: rest(&[(b"\x02", b"\x01"), (b"\x01", b"\x26")]),
             };
-            let mut encoder = Encoder::new(&value);
-            let resumed = [(); 3].map(|()| {
+            let refused = Err((ErrorKind::DuplicateKey, REST, 5));
+            assert_eq!(
+                resumed(&value),
+                [
+                    (refused, *b"\xa3\x01\x26\x02\x01\x00\x00\x00"),
+                    (refused, [0; 8]),
+                    (refused, [0; 8]),
+                ]
+            );
+        }
+
+        type Resumed = (Result<usize, (ErrorKind, u16, u32)>, [u8; 8]);
+
+        /// What each of three resumes returns, and writes.
+        fn resumed<T: cbor_static::Encode>(value: &T) -> [Resumed; 3] {
+            let mut encoder = Encoder::new(value);
+            [(); 3].map(|()| {
                 let mut out = [0u8; 8];
                 (
                     encoder
@@ -926,12 +941,48 @@ macro_rules! written_keys {
                         .map_err(|e| (e.kind, e.field, e.offset)),
                     out,
                 )
-            });
-            let refused = Err((ErrorKind::DuplicateKey, REST, 5));
+            })
+        }
+
+        /// Two keys that are maps of the same pairs in other orders, which can't be compared.
+        const SAME_PAIRS: [(&[u8], &[u8]); 2] =
+            [(b"\xa2\x00\x00\x01\x01", b"\x01"), (b"\xa2\x01\x01\x00\x00", b"\x02")];
+
+        /// The entries are refused before any is written, though a field follows them.
+        #[test]
+        fn refused_captured_entries_are_refused_again() {
+            let refused = Err((ErrorKind::Unsupported, crate::common::lean::field(0), 1));
             assert_eq!(
-                resumed,
+                resumed(&Trailing {
+                    rest: rest(&SAME_PAIRS),
+                    alg: -7,
+                }),
                 [
-                    (refused, *b"\xa3\x01\x26\x02\x01\x00\x00\x00"),
+                    (refused, *b"\xa3\0\0\0\0\0\0\0"),
+                    (refused, [0; 8]),
+                    (refused, [0; 8]),
+                ]
+            );
+        }
+
+        #[test]
+        fn refused_captured_entries_under_max_len_are_refused_again() {
+            #[derive(cbor_static::Encode)]
+            struct Capped<'a> {
+                #[cbor(other, max_len = 3)]
+                rest: Rest<'a>,
+                #[cbor(key = 1)]
+                alg: i8,
+            }
+
+            let refused = Err((ErrorKind::Unsupported, crate::common::lean::field(0), 1));
+            assert_eq!(
+                resumed(&Capped {
+                    rest: rest(&SAME_PAIRS),
+                    alg: -7,
+                }),
+                [
+                    (refused, *b"\xa3\0\0\0\0\0\0\0"),
                     (refused, [0; 8]),
                     (refused, [0; 8]),
                 ]

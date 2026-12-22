@@ -4,7 +4,7 @@
 use crate::error::ErrorKind;
 use crate::scalar::{Heads, Scalar};
 use crate::schema::{Encode, Layout};
-use crate::wire::{Head, Major};
+use crate::wire::Major;
 
 pub struct Writer<'o> {
     out: &'o mut [u8],
@@ -21,13 +21,20 @@ impl<'o> Writer<'o> {
     }
 
     fn item(&mut self, head: &[u8], payload: &[u8]) -> Result<(), ErrorKind> {
-        if cfg!(cbor_static_oneshot) && self.out.len() - self.at < head.len() + payload.len() {
-            return Err(ErrorKind::BufferTooSmall);
-        }
+        self.one_shot_fits(head.len() + payload.len())?;
         self.put(head)?;
         self.put(payload)
     }
 
+    const fn one_shot_fits(&self, len: usize) -> Result<(), ErrorKind> {
+        if cfg!(cbor_static_oneshot) && self.out.len() - self.at < len {
+            Err(ErrorKind::BufferTooSmall)
+        } else {
+            Ok(())
+        }
+    }
+
+    #[inline(never)]
     fn put(&mut self, bytes: &[u8]) -> Result<(), ErrorKind> {
         let written = self
             .out
@@ -47,7 +54,14 @@ impl<'o> Writer<'o> {
 
     /// The head of `major` with argument `arg`, then `payload`: one item.
     fn head(&mut self, major: Major, arg: u64, payload: &[u8]) -> Result<(), ErrorKind> {
-        self.item(Head::new(major, arg).as_bytes(), payload)
+        use crate::wire::preferred;
+
+        let (info, width) = preferred(arg);
+        let be = arg.to_be_bytes();
+        self.one_shot_fits(1 + width + payload.len())?;
+        self.put(&[(major as u8) << 5 | info])?;
+        self.put(be.get(be.len() - width..).unwrap_or_default())?;
+        self.put(payload)
     }
 
     fn string(&mut self, major: Major, payload: &[u8]) -> Result<(), ErrorKind> {
@@ -147,6 +161,8 @@ impl Heads for Writer<'_> {
     }
 
     fn float(&mut self, shortest: (u8, u64)) -> Self::Written {
+        use crate::wire::Head;
+
         self.item(Head::float(shortest).as_bytes(), &[])
     }
 }

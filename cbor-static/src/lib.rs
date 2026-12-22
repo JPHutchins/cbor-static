@@ -374,7 +374,7 @@ pub use wrapped::Wrapped;
 /// [`ErrorKind::BufferTooSmall`] when `out` cannot hold the whole encoding, and
 /// [`ErrorKind::LimitExceeded`] when a field is longer than its `#[cbor(max_len = N)]`, and
 /// [`ErrorKind::OutOfRange`] when one is shorter than its `#[cbor(min_len = M)]` or outside its
-/// `range` or `literal`.
+/// `range` or `literal`; and what another attribute or type refuses to write, as its docs say.
 pub fn to_slice<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     if T::DIRECT_ENCODE {
         return direct::to_slice(value, out);

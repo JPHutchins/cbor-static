@@ -5,7 +5,7 @@ use crate::bounded::glue;
 use crate::engine::{
     AtMost, BYTES_OWNED, TEXT_OWNED, Unbounded, append_string, append_string_limited, append_vec,
     append_vec_limited, at, at_limited, drop_fn, empty, finish_at_least, map_bounded,
-    sequence_bounded, shadow_fits, string_bounded,
+    sequence_bounded, string_bounded,
 };
 use crate::limits::Limited;
 use crate::schema::{DecKind, Decode, Encode};
@@ -79,10 +79,6 @@ where
 {
     const DECODE: &'static DecKind = &{
         reachable::<LinearMap<K, V, CAP>, M>();
-        assert!(
-            shadow_fits::<K, V, CAP>(),
-            "cbor-static: a LinearMap's slot cannot hold its entries"
-        );
         DecKind::Map {
             ops: &map_bounded::<false, M, Unbounded>(),
             key: <K as Decode<'de>>::DECODE,
@@ -102,10 +98,6 @@ where
 {
     const DECODE: &'static DecKind = &{
         between::<LinearMap<K, V, CAP>, M, N>();
-        assert!(
-            shadow_fits::<K, V, CAP>(),
-            "cbor-static: a LinearMap's slot cannot hold its entries"
-        );
         DecKind::Map {
             ops: &map_bounded::<false, M, AtMost<N>>(),
             key: <K as Decode<'de>>::DECODE,
