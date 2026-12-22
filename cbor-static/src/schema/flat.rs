@@ -245,14 +245,7 @@ pub const fn flattened(layout: Option<&'static Layout>) -> &'static Layout {
 
 #[must_use]
 pub const fn holds_omissible(layout: &Layout) -> bool {
-    let mut field = 0;
-    while field < layout.fields.len() {
-        if layout.fields[field].omit_if_absent {
-            return true;
-        }
-        field += 1;
-    }
-    false
+    holds(layout, true)
 }
 
 /// Whether any of `layout`'s fields is always written: what keeps a sequence's encoding from being
@@ -273,9 +266,13 @@ pub const fn holds_omissible(layout: &Layout) -> bool {
 /// ```
 #[must_use]
 pub const fn holds_written(layout: &Layout) -> bool {
+    holds(layout, false)
+}
+
+const fn holds(layout: &Layout, omit_if_absent: bool) -> bool {
     let mut field = 0;
     while field < layout.fields.len() {
-        if !layout.fields[field].omit_if_absent {
+        if layout.fields[field].omit_if_absent == omit_if_absent {
             return true;
         }
         field += 1;
