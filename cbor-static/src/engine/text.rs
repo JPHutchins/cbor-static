@@ -149,6 +149,8 @@ fn names(layout: &Layout) -> impl Iterator<Item = (u8, &crate::schema::FieldLayo
 mod tests {
     use std::vec::Vec;
 
+    use rstest::rstest;
+
     use super::{Utf8, validate};
     use crate::error::ErrorKind;
 
@@ -166,26 +168,16 @@ mod tests {
         utf8.finish()
     }
 
-    /// One test per segment fed after `a\xff`: the text stays invalid to its end.
-    macro_rules! stays_invalid {
-        ($($name:ident: $rest:expr;)*) => {
-            $(
-                #[test]
-                fn $name() {
-                    let mut utf8 = Utf8::new();
-                    utf8.feed(b"a\xff");
-                    utf8.feed($rest);
-                    assert_eq!(utf8.finish(), Err(ErrorKind::InvalidUtf8));
-                }
-            )*
-        };
-    }
-
-    stays_invalid! {
-        nothing_revives_text_past_an_invalid_byte: b"";
-        ascii_does_not_revive_text_past_an_invalid_byte: b"a";
-        a_whole_code_point_does_not_revive_text_past_an_invalid_byte: b"\xc3\xa9";
-        a_continuation_does_not_revive_text_past_an_invalid_byte: b"\x80";
+    #[rstest]
+    #[case::nothing(b"")]
+    #[case::ascii(b"a")]
+    #[case::a_whole_code_point(b"\xc3\xa9")]
+    #[case::a_continuation(b"\x80")]
+    fn nothing_revives_text_past_an_invalid_byte(#[case] rest: &[u8]) {
+        let mut utf8 = Utf8::new();
+        utf8.feed(b"a\xff");
+        utf8.feed(rest);
+        assert_eq!(utf8.finish(), Err(ErrorKind::InvalidUtf8));
     }
 
     #[test]
