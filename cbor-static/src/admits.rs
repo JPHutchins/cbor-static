@@ -41,19 +41,23 @@ pub trait Admissible: Copy + sealed::Admissible {
     fn leaf(&self) -> Option<&Self::Leaf>;
 }
 
-/// A type `range` takes. Sealed, as [`Admissible`] is:
+/// A type `range` takes, and the type of its range's bounds. Sealed, as [`Admissible`] is:
 ///
 /// ```compile_fail,E0277
 /// #[derive(Clone, Copy)]
 /// struct Mine;
 ///
-/// impl cbor_static::__private::Ranged for Mine {}
+/// impl cbor_static::__private::Ranged for Mine {
+///     type Bound = Self;
+/// }
 /// ```
 #[diagnostic::on_unimplemented(
     message = "`range` does not take `{Self}`",
     note = "it takes integers and `Int`, and an `Option` of one"
 )]
-pub trait Ranged: Admissible + sealed::Ranged {}
+pub trait Ranged: Admissible<Leaf = Self::Bound> + sealed::Ranged {
+    type Bound;
+}
 
 /// The types cbor-static admits, so that no other crate adds one.
 mod sealed {
@@ -113,7 +117,9 @@ macro_rules! ranged {
         admissible!($([] $ty),+);
         $(
             impl sealed::Ranged for $ty {}
-            impl Ranged for $ty {}
+            impl Ranged for $ty {
+                type Bound = Self;
+            }
         )+
     };
 }
@@ -130,9 +136,11 @@ impl<T: Admissible<Leaf = T>> Admissible for Option<T> {
     }
 }
 
-impl<T: Ranged<Leaf = T>> sealed::Ranged for Option<T> {}
+impl<T: Ranged<Bound = T>> sealed::Ranged for Option<T> {}
 
-impl<T: Ranged<Leaf = T>> Ranged for Option<T> {}
+impl<T: Ranged<Bound = T>> Ranged for Option<T> {
+    type Bound = T;
+}
 
 /// `T`'s `Option`, as [`Decode::OPTION_DECODE`] gives it, its `T` checked as a `Some`: a leaf for a
 /// scalar, whose `Option` is one, and otherwise one frame around the checked `T`.

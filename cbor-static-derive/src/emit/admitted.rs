@@ -7,9 +7,84 @@ use syn::Expr;
 
 use super::Trait;
 
-/// The check of a `range` field's `value`.
-pub fn ranged(range: &Expr) -> TokenStream {
-    quote!(__p::ranged(__value).is_none_or(|__leaf| (#range).contains(__leaf)))
+/// The check of a `ty` field's `value` under `range`.
+pub fn ranged(ty: &impl ToTokens, range: &Expr) -> TokenStream {
+    let occupied = occupied(ty, range);
+    quote! {
+        #occupied
+        __p::ranged(__value).is_none_or(|__leaf| (#range).contains(__leaf))
+    }
+}
+
+/// The assertion that `range` holds a value of a `ty` field, where its bounds are known to be
+/// constants of the field's integer type: a range's bounds share one type, so beside an integer or
+/// byte literal a name is an integer too.
+fn occupied(ty: &impl ToTokens, range: &Expr) -> Option<TokenStream> {
+    use quote::quote_spanned;
+    use syn::spanned::Spanned;
+    use syn::{ExprRange, RangeLimits};
+
+    let Expr::Range(ExprRange {
+        start,
+        limits,
+        end: Some(end),
+        ..
+    }) = range
+    else {
+        return None;
+    };
+    let (start, end) = (start.as_deref().map(bare), bare(end));
+    let bounds = || start.into_iter().chain([end]);
+    if !bounds().any(is_integer) || !bounds().all(|bound| is_integer(bound) || is_name(bound)) {
+        return None;
+    }
+    let start = start.map_or_else(|| quote!(__Bound::MIN), ToTokens::to_token_stream);
+    let ordered = match limits {
+        RangeLimits::HalfOpen(_) => quote!(__START < __END),
+        RangeLimits::Closed(_) => quote!(__START <= __END),
+    };
+    let ty = lifetimes_renamed(ty.to_token_stream(), "static");
+    let assertion = quote_spanned! {range.span()=>
+        ::core::assert!(#ordered, "cbor-static: `range` holds no value")
+    };
+    Some(quote! {
+        const _: () = {
+            type __Bound = <#ty as __p::Ranged>::Bound;
+            const __START: __Bound = #start;
+            const __END: __Bound = #end;
+            #assertion
+        };
+    })
+}
+
+/// `expr` out of its parentheses, which a lint would refuse around a constant's whole value.
+fn bare(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Paren(paren) => bare(&paren.expr),
+        Expr::Group(group) => bare(&group.expr),
+        other => other,
+    }
+}
+
+fn is_integer(expr: &Expr) -> bool {
+    use syn::{ExprLit, ExprUnary, Lit, UnOp};
+
+    match expr {
+        Expr::Lit(ExprLit {
+            lit: Lit::Int(_) | Lit::Byte(_),
+            ..
+        }) => true,
+        Expr::Unary(ExprUnary {
+            op: UnOp::Neg(_),
+            expr,
+            ..
+        }) => is_integer(bare(expr)),
+        _ => false,
+    }
+}
+
+const fn is_name(expr: &Expr) -> bool {
+    matches!(expr, Expr::Path(_))
 }
 
 /// The check of a `literal` field's `value`.
@@ -25,7 +100,7 @@ pub fn admitted(
     which: Trait,
     own: impl FnOnce() -> TokenStream,
 ) -> TokenStream {
-    let admitting = lifetimes_renamed(ty.to_token_stream());
+    let admitting = lifetimes_renamed(ty.to_token_stream(), "__l");
     let pattern = quote! {
         struct __Pattern;
         impl<'__l> __p::Admits<#admitting> for __Pattern {
@@ -45,9 +120,9 @@ pub fn admitted(
     }
 }
 
-/// `tokens` with each lifetime but `'static` renamed `'__l`, which the pattern's impl declares, so
-/// that a field type borrowing the item's lifetime names one the impl has.
-fn lifetimes_renamed(tokens: TokenStream) -> TokenStream {
+/// `tokens` with each lifetime but `'static` renamed `name`: inside another item, a field type
+/// can't name the lifetimes of its own.
+fn lifetimes_renamed(tokens: TokenStream, name: &str) -> TokenStream {
     use proc_macro2::{Group, Ident, TokenTree};
 
     let trees: Vec<TokenTree> = tokens.into_iter().collect();
@@ -58,15 +133,15 @@ fn lifetimes_renamed(tokens: TokenStream) -> TokenStream {
             match tree {
             TokenTree::Group(group) => TokenTree::Group(Group::new(
                 group.delimiter(),
-                lifetimes_renamed(group.stream()),
+                lifetimes_renamed(group.stream(), name),
             )),
-            TokenTree::Ident(name)
-                if name != "static"
+            TokenTree::Ident(lifetime)
+                if lifetime != "static"
                     && at.checked_sub(1).and_then(|before| trees.get(before)).is_some_and(
                         |before| matches!(before, TokenTree::Punct(tick) if tick.as_char() == '\''),
                     ) =>
             {
-                TokenTree::Ident(Ident::new("__l", name.span()))
+                TokenTree::Ident(Ident::new(name, lifetime.span()))
             }
             other => other.clone(),
         }

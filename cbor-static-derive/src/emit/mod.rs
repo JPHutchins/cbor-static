@@ -410,7 +410,7 @@ fn field_kind(
             at_least(&quote!(__p::Limited<#ty, { #max_len }>), min_len, bytes)
         }
         (_, bytes, Some(Bound::Range(range))) => {
-            admitted::admitted(ty, &admitted::ranged(range), which, || {
+            admitted::admitted(ty, &admitted::ranged(ty, range), which, || {
                 field_kind(ty, (bytes, None), None, which, path)
             })
         }
