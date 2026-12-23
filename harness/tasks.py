@@ -1,18 +1,19 @@
 """The Python size harness, its checks, and the measurements it drives."""
 
-from camas import Claude, Config, Parallel, Task
+from camas import Claude, Config, Parallel, Task, by_suffix
 
 from harness.backends.cbor_static import SLICE_FORMS
 from harness.feature_rows import BY_CARGO_SET
 from harness.measure import GATE_TARGET, INFORMATIONAL_TARGET, SWEPT
 from harness.model import SHAPES
 
-fix = Task("uv run ruff check --fix --exit-zero {paths}", paths=".", mutates=True) + Task(
-	"uv run ruff format {paths}", paths=".", mutates=True
+python_changes = by_suffix((".py",))
+fix = Task("uv run ruff check --fix --exit-zero {paths}", paths=python_changes, mutates=True) + Task(
+	"uv run ruff format {paths}", paths=python_changes, mutates=True
 )
 check = (
-	Task("uv run ruff format --check {paths}", paths=".")
-	| Task("uv run ruff check {paths}", paths=".")
+	Task("uv run ruff format --check {paths}", paths=python_changes)
+	| Task("uv run ruff check {paths}", paths=python_changes)
 	| Task("uv run mypy .")
 	| Task("uv run pytest --doctest-modules -q")
 )
