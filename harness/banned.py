@@ -14,12 +14,11 @@ import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness import labels, markdown
-from harness.backends.cbor_static import DIRECT_FORMS, FORMS
+from harness.backends.cbor_static import DIRECT_FORMS, FORMS, VARIANTS
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import BY_TEMPLATE
-from harness.features import built, fixture_name
+from harness.features import declared, fixture_name
 from harness.features import fixture as feature_fixture
-from harness.gate import load
 from harness.markdown import Align, Column
 from harness.measure import (
 	CRATES,
@@ -30,7 +29,7 @@ from harness.measure import (
 	build,
 	elf_label,
 	elf_path,
-	measured_elf,
+	swept,
 	write_crate,
 )
 from harness.symbols import FIXTURES, MACHINERY, fixture, matched, names
@@ -39,7 +38,6 @@ from harness.unused import (
 	SERDE_ALLOCATING,
 	allocating,
 	control,
-	gate,
 	serde,
 	serde_allocating,
 	serde_strict,
@@ -51,15 +49,13 @@ if TYPE_CHECKING:
 	from collections.abc import Callable, Mapping, Sequence
 	from pathlib import Path
 
-	from harness.backends.backend import Backend
-
 SERDE: Final = "serde layer"
 SERDE_TEXT: Final = "serde layer's collect_str text"
 SERDE_MACHINERY: Final = (
 	"<cbor_static::serde::ser::Serializer>::put",
 	"<cbor_static::serde::de::Deserializer>::open_map",
 )
-DIRECT: Final = "the slice calls (when swept)"
+DIRECT: Final = "the slice calls"
 DIRECT_MACHINERY: Final = ("<cbor_static::direct::",)
 SOFT_FLOAT: Final = re.compile(r"__aeabi_(?:[fdh]|c[fd]|u?[il]2[fd])\w*|__[a-z]+[sdh]f[a-z0-9]*")
 
@@ -87,6 +83,13 @@ class Rule(NamedTuple):
 		(['btree_map', 'btree_map_decode', 'btree_max_len', 'btree_min_len'], frozenset())
 		"""
 		return frozenset(template for templates in self.exempt.values() for template in templates)
+
+	def reads(self, groups: Mapping[str, tuple[Path, ...]]) -> dict[str, tuple[Path, ...]]:
+		"""
+		>>> [sorted(RULES[name].reads({"gate": (), SERDE: ()})) for name in ("panics", "formatting")]
+		[['gate', 'serde layer'], ['serde layer']]
+		"""
+		return {name: elfs for name, elfs in groups.items() if not self.within or name in self.within}
 
 
 def panicking(symbol: str) -> bool:
@@ -223,11 +226,11 @@ class Checked(NamedTuple):
 
 def counted(groups: Mapping[str, int]) -> str:
 	"""
-	>>> print(counted({"gate": 72, "x (when built)": 0}))
+	>>> print(counted({"gate": 72, "x": 0}))
 	| ELFs | count |
 	|---|---:|
 	| gate | 72 |
-	| x (when built) | 0 |
+	| x | 0 |
 	"""
 	return markdown.table(
 		(Column("ELFs"), Column("count", Align.NUMBER)),
@@ -236,35 +239,39 @@ def counted(groups: Mapping[str, int]) -> str:
 
 
 def main(rule: Rule) -> int:
-	swept = serde_sweep(rule.targets)
-	groups = {
-		"gate": gate(rule.targets),
-		"key forms (when swept)": swept_forms(
-			rule.targets, tuple(form for form in FORMS if form not in DIRECT_FORMS)
-		),
-		DIRECT: swept_forms(rule.targets, DIRECT_FORMS),
-		"scalar and number fixtures": tuple(
-			fixture(name, target) for name in FIXTURES for target in rule.targets
-		),
-		"positive controls": (
-			control(nightly=False, excluded=rule.excluded),
-			control(nightly=True, excluded=rule.excluded),
-		),
-		"token control": (tokens(),),
-		"alloc control": (allocating(),),
-		"feature cost fixtures (when built)": built(rule.excluded),
-		"named labels (when built)": labels.built(),
-		SERDE: (
-			*swept,
-			*(
-				firmware(profile)
-				for firmware in (serde, serde_strict, serde_allocating)
-				for profile in PROFILES
+	prebuilt = rule.reads(
+		{
+			"gate": swept(VARIANTS, rule.targets),
+			"key forms": swept(tuple(form for form in FORMS if form not in DIRECT_FORMS), rule.targets),
+			DIRECT: swept(DIRECT_FORMS, rule.targets),
+			"feature cost fixtures": declared(rule.excluded),
+			"named labels": labels.declared(),
+			SERDE: swept((CBOR_STATIC_SERDE,), rule.targets),
+		}
+	)
+	refuse_missing(tuple(elf for elfs in prebuilt.values() for elf in elfs))
+	groups = prebuilt | rule.reads(
+		{
+			"scalar and number fixtures": tuple(
+				fixture(name, target) for name in FIXTURES for target in rule.targets
 			),
-		),
-		SERDE_TEXT: tuple(serde_text(profile) for profile in PROFILES),
-	}
-	groups = {name: elfs for name, elfs in groups.items() if not rule.within or name in rule.within}
+			"positive controls": (
+				control(nightly=False, excluded=rule.excluded),
+				control(nightly=True, excluded=rule.excluded),
+			),
+			"token control": (tokens(),),
+			"alloc control": (allocating(),),
+			SERDE: (
+				*prebuilt.get(SERDE, ()),
+				*(
+					firmware(profile)
+					for firmware in (serde, serde_strict, serde_allocating)
+					for profile in PROFILES
+				),
+			),
+			SERDE_TEXT: tuple(serde_text(profile) for profile in PROFILES),
+		}
+	)
 	machinery = {
 		elf: {SERDE: SERDE_MACHINERY, SERDE_TEXT: SERDE_MACHINERY, DIRECT: DIRECT_MACHINERY}.get(
 			name, MACHINERY
@@ -300,8 +307,7 @@ def main(rule: Rule) -> int:
 		for elf in exempt_elfs(template)
 	}
 	passed = (
-		("gate" not in groups or bool(groups["gate"]))
-		and (SERDE not in groups or bool(swept))
+		all(groups.values())
 		and not linked
 		and not blind
 		and not inlined
@@ -323,25 +329,28 @@ def main(rule: Rule) -> int:
 	return 0 if passed else 1
 
 
-def swept_forms(targets: tuple[str, ...], forms: tuple[Backend, ...]) -> tuple[Path, ...]:
-	"""Every swept ELF of the cbor-static key-form backends `forms` for `targets`."""
-	return tuple(
-		measured_elf(m) for m in load() if m.backend in {form.name for form in forms} and m.target in targets
-	)
+def refuse_missing(elfs: Sequence[Path]) -> None:
+	"""
+	>>> refuse_missing((HARNESS.parents[1] / "Cargo.toml",))
+	>>> refuse_missing((HARNESS.parents[1] / "Cargo.toml", HARNESS / "features" / "no-such-elf"))
+	Traceback (most recent call last):
+	SystemExit: banned: 1 of the 2 ELFs to read are missing, such as features/no-such-elf: build them with `camas harness.firmware`
 
-
-def serde_sweep(targets: tuple[str, ...]) -> tuple[Path, ...]:
-	"""Every swept ELF of the serde layer's backend for `targets`."""
-	return tuple(
-		measured_elf(m) for m in load() if m.backend == CBOR_STATIC_SERDE.name and m.target in targets
-	)
+	Raises:
+		SystemExit: a declared ELF was never built.
+	"""
+	if missing := tuple(elf for elf in elfs if not elf.is_file()):
+		raise SystemExit(
+			f"banned: {len(missing)} of the {len(elfs)} ELFs to read are missing, such as {missing[0].relative_to(HARNESS)}: "
+			"build them with `camas harness.firmware`"
+		)
 
 
 def exempt_elfs(template: str) -> tuple[Path, ...]:
 	"""An exempt feature's one-type fixture at every profile."""
 	feature = BY_TEMPLATE[template]
 	return tuple(
-		feature_fixture(fixture_name(template, 1), (template,), template, profile, feature.cargo_features)
+		feature_fixture(fixture_name(template, 1), (template,), profile, feature.cargo_features)
 		for profile in PROFILES
 	)
 

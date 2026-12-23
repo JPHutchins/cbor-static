@@ -2,8 +2,11 @@
 
 import os
 import subprocess
+from functools import partial
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import locks
 from harness.backends import BACKENDS
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC
@@ -11,6 +14,8 @@ from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
 from harness.elf import sizes
 from harness.generate import crate_name, render_crate
 from harness.llvm import rustc
+from harness.locks import Lock
+from harness.model import SHAPES
 
 if TYPE_CHECKING:
 	from collections.abc import Mapping
@@ -61,24 +66,61 @@ def measure(backend: Backend, shape: str, target: str, profile: str, count: int)
 
 
 def write_crate(root: Path, files: dict[str, str]) -> Path:
+	"""Cargo needs the network to resolve again what a crate's own lock pins and the workspace's lacks."""
 	for relative, content in files.items():
 		(root / relative).parent.mkdir(parents=True, exist_ok=True)
 		if not (root / relative).is_file() or (root / relative).read_text() != content:
 			(root / relative).write_text(content)
+	if not (root / "Cargo.lock").is_file() or not (root / "Cargo.lock").stat().st_size or drifted(root):
+		seed(root)
 	return root
 
 
+def seed(crate: Path) -> None:
+	(crate / "Cargo.lock").write_text(locks.WORKSPACE.read_text())
+
+
+def drifted(crate: Path) -> tuple[str, ...]:
+	return locks.drifted(locks.workspace(), Lock.read(crate / "Cargo.lock"))
+
+
 def build(crate: Path, target: str, profile: str, rustflags: tuple[str, ...], target_dir: Path) -> None:
-	subprocess.run(
-		["cargo", "build", "--quiet", "--target", target, "--profile", profile],
-		cwd=crate,
-		check=True,
-		env={
-			**os.environ,
-			"CARGO_TARGET_DIR": str(target_dir),
-			"CARGO_ENCODED_RUSTFLAGS": "\x1f".join((*MANGLING, *rustflags)),
-		},
+	cargo(
+		crate,
+		("build", "--target", target, "--profile", profile),
+		target_dir,
+		{"CARGO_ENCODED_RUSTFLAGS": "\x1f".join((*MANGLING, *rustflags))},
 	)
+
+
+def cargo(
+	crate: Path, arguments: tuple[str, ...], target_dir: Path, env: Mapping[str, str] = MappingProxyType({})
+) -> None:
+	"""
+	Raises:
+		SystemExit: cargo failed, or resolved a package to a version the workspace holds only others of.
+	"""
+	code = run_pinned(
+		crate,
+		("cargo", arguments[0], "--quiet", *arguments[1:]),
+		{**os.environ, "CARGO_TARGET_DIR": str(target_dir), **env},
+	)
+	if packages := drifted(crate):
+		raise SystemExit("\n".join(f"{crate.name}: Cargo.lock holds {package}" for package in packages))
+	if code:
+		raise SystemExit(code)
+
+
+def run_pinned(crate: Path, command: tuple[str, ...], env: Mapping[str, str]) -> int:
+	"""A crate that kept its own lock drifts when it gains a dependency, as cargo takes the newest version
+	of what the lock lacks: the command runs again, from the workspace's lock.
+	"""
+	run = partial(subprocess.run, command, cwd=crate, check=False, env=env)
+	code = run().returncode
+	if not drifted(crate):
+		return code
+	seed(crate)
+	return run().returncode
 
 
 def elf_path(target_dir: Path, target: str, profile: str, name: str) -> Path:
@@ -95,11 +137,28 @@ def elf_label(elf: Path) -> str:
 
 
 def measured_elf(m: Measurement) -> Path:
+	return swept_elf(BACKENDS[m.backend], m.shape, m.target, m.profile, m.message_count)
+
+
+def swept(backends: tuple[Backend, ...], targets: tuple[str, ...]) -> tuple[Path, ...]:
+	"""
+	>>> [len(swept((CBOR_STATIC, BACKENDS["postcard"]), (target,))) for target in SWEPT]
+	[48, 24]
+	"""
+	return tuple(
+		swept_elf(backend, shape, target, profile, count)
+		for target in targets
+		for backend in backends
+		if backend.name in SWEPT[target]
+		for shape in SHAPES
+		for profile in PROFILES
+		for count in COUNTS
+	)
+
+
+def swept_elf(backend: Backend, shape: str, target: str, profile: str, count: int) -> Path:
 	return elf_path(
-		target_dir(m.backend, m.shape, m.target),
-		m.target,
-		m.profile,
-		crate_name(m.shape, BACKENDS[m.backend], m.message_count),
+		target_dir(backend.name, shape, target), target, profile, crate_name(shape, backend, count)
 	)
 
 

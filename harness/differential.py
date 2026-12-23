@@ -4,20 +4,19 @@ oracle's re-encoding reads back as the same bytes, and ciborium serializes the v
 cbor-static's serde layer writes. Hand-written serde forms check that last comparison too.
 """
 
-import os
-import subprocess
 import tomllib
 from typing import Final
 
 from cyclopts import App
 from pydantic import BaseModel, ConfigDict, Field
 
+from harness import locks
 from harness.backends.backend import SERDE, SERDE_BYTES, Dependency, Registry, flake_input
 from harness.crosscheck import COUNT, VARIANTS, both
 from harness.feature_rows import HEAPLESS
 from harness.features import dependencies
 from harness.generate import messages
-from harness.measure import CRATES, HARNESS, write_crate
+from harness.measure import CRATES, HARNESS, cargo, write_crate
 from harness.model import SHAPES
 from harness.templates import render
 from harness.values import value
@@ -58,39 +57,6 @@ class Manifest(BaseModel):
 				return Spec.model_validate(spec).dependency(crate)
 
 
-class Package(BaseModel):
-	model_config = ConfigDict(extra="allow", frozen=True)
-	name: str
-	version: str
-
-
-class Lock(BaseModel):
-	model_config = ConfigDict(extra="allow", frozen=True)
-	package: tuple[Package, ...]
-
-	def version(self, crate: str) -> str:
-		"""
-		>>> lock = Lock(package=(Package(name="half", version="2.7.1"), Package(name="rand", version="0.8.5"),
-		...     Package(name="rand", version="0.10.3")))
-		>>> lock.version("half")
-		'2.7.1'
-		>>> lock.version("rand")
-		Traceback (most recent call last):
-		SystemExit: differential: Cargo.lock holds rand at ['0.8.5', '0.10.3'], not one version
-		>>> lock.version("minicbor")
-		Traceback (most recent call last):
-		SystemExit: differential: Cargo.lock holds minicbor at [], not one version
-
-		Raises:
-			SystemExit: the lock holds `crate` at no version, or at more than one.
-		"""
-		match [package.version for package in self.package if package.name == crate]:
-			case [version]:
-				return version
-			case versions:
-				raise SystemExit(f"differential: Cargo.lock holds {crate} at {versions}, not one version")
-
-
 class CargoPackage(BaseModel):
 	model_config = ConfigDict(extra="allow", frozen=True)
 	version: str
@@ -105,24 +71,19 @@ app = App(help=__doc__)
 
 
 @app.default
-def check() -> int:
+def check() -> None:
 	"""
 	Raises:
 		SystemExit: the minicbor oracle's version is not the flake's pinned minicbor.
 	"""
 	if drifted := drift(
-		Lock.model_validate(tomllib.loads((ROOT / "Cargo.lock").read_text())).version("minicbor"),
+		locks.workspace().version("minicbor"),
 		CargoToml.model_validate(
 			tomllib.loads((flake_input("MINICBOR") / "minicbor" / "Cargo.toml").read_text())
 		).package.version,
 	):
 		raise SystemExit(drifted)
-	return subprocess.run(
-		["cargo", "test", "--quiet"],
-		cwd=write_crate(CRATES / "differential", files()),
-		env={**os.environ, "CARGO_TARGET_DIR": str(HARNESS / "differential")},
-		check=False,
-	).returncode
+	cargo(write_crate(CRATES / "differential", files()), ("test",), HARNESS / "differential")
 
 
 def drift(locked: str, pinned: str) -> str | None:
@@ -142,7 +103,6 @@ def drift(locked: str, pinned: str) -> str | None:
 def files() -> dict[str, str]:
 	manifest = Manifest.model_validate(tomllib.loads((CONFORMANCE / "Cargo.toml").read_text()))
 	return {
-		"Cargo.lock": (ROOT / "Cargo.lock").read_text(),
 		"Cargo.toml": render(
 			"Cargo.toml",
 			name="differential",

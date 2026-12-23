@@ -3,7 +3,7 @@
 from camas import Claude, Config, Parallel, Task
 
 from harness.backends.cbor_static import SLICE_FORMS
-from harness.feature_rows import BY_TEMPLATE
+from harness.feature_rows import BY_CARGO_SET
 from harness.measure import GATE_TARGET, INFORMATIONAL_TARGET, SWEPT
 from harness.model import SHAPES
 
@@ -54,8 +54,14 @@ formatting = Task("uv run python -m harness.banned formatting", help="the serde 
 banned = panics + soft_float + formatting
 crosscheck = Task("uv run python -m harness.crosscheck")
 ram = Task("uv run python -m harness.ram")
+features = Parallel(
+	Task("uv run python -m harness.features --cargo-features {CARGO_FEATURES}"),
+	matrix={"CARGO_FEATURES": tuple(BY_CARGO_SET)},
+	help="each feature's fixture against its reference, thumbv7m, N=1 and 8, a set of cargo features at a time",
+)
+firmware = sweep | sweep_v6m | features | labels
 size_gate = (
-	(sweep | sweep_v6m | crosscheck | pay_for_what_you_use | ram | encode_only | labels)
+	(firmware | crosscheck | pay_for_what_you_use | ram | encode_only)
 	+ machinery
 	+ gate
 	+ unused
@@ -63,14 +69,7 @@ size_gate = (
 	+ banned
 	+ direct_sizes
 )
-features = Parallel(
-	Task("uv run python -m harness.features --feature {FEATURE}"),
-	matrix={"FEATURE": tuple(BY_TEMPLATE)},
-	help="each feature's fixture against its reference, thumbv7m, N=1 and 8",
-)
-feature_costs = (
-	(sweep | features | labels) + machinery + gate + Task("uv run python -m harness.feature_costs") + banned
-)
+feature_costs = firmware + machinery + gate + Task("uv run python -m harness.feature_costs") + banned
 daily_render = Task(
 	"uv run python -m harness.daily render",
 	help="the daily workflow's summaries and issue body, rendered from a sample",
@@ -80,8 +79,7 @@ ci = (
 	| crosscheck
 	| pay_for_what_you_use
 	| encode_only
-	| labels
-	| sweep + machinery + gate + direct_sizes + unused + forms
+	| firmware + machinery + gate + direct_sizes + unused + forms
 ) + banned
 
 _ = Config(default_task=all, github_task=ci, agent=Claude(fix=fix, check=check))

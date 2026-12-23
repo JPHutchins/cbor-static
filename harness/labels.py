@@ -3,8 +3,8 @@ types, which capture every other label with ``#[cbor(other)]``.
 """
 
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple
+lazy from pathlib import Path
 
 from harness import markdown
 from harness.backends.backend import ROOT, Dependency, Local
@@ -110,18 +110,12 @@ def fixtures(comparison: Comparison) -> tuple[Fixture, Fixture, Fixture]:
 	)
 
 
-def built() -> tuple[Path, ...]:
-	"""The ELFs `flash` built, where a run built them."""
+def declared() -> tuple[Path, ...]:
 	return tuple(
-		filter(
-			Path.is_file,
-			(
-				elf_path(LABELS_DIR, GATE_TARGET, profile, fixture.name)
-				for comparison in COMPARISONS
-				for fixture in fixtures(comparison)
-				for profile in PROFILES
-			),
-		)
+		elf_path(LABELS_DIR, GATE_TARGET, profile, fixture.name)
+		for comparison in COMPARISONS
+		for fixture in fixtures(comparison)
+		for profile in PROFILES
 	)
 
 

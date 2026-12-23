@@ -5,8 +5,9 @@ per-type flash is its fixture's delta against a reference fixture that lacks onl
 
 import csv
 import tomllib
-from pathlib import Path
+from functools import cache
 from typing import TYPE_CHECKING, Annotated, Final, NamedTuple
+lazy from pathlib import Path
 
 from cyclopts import App, Parameter
 
@@ -15,12 +16,14 @@ from harness.backends.cbor_static import CBOR_STATIC, ROUNDTRIP, dependency, rou
 from harness.elf import sizes
 from harness.feature_rows import (
 	ALLOC,
+	BY_CARGO_SET,
 	BY_TEMPLATE,
 	EMBEDDED_IO,
 	FEATURES,
 	NIGHTLY,
 	REFERENCE_DECODINGS,
 	Feature,
+	cargo_set,
 )
 from harness.measure import CRATES, GATE_TARGET, HARNESS, PROFILES, build, elf_path, write_crate
 from harness.model import Message
@@ -45,16 +48,39 @@ app = App(help=__doc__)
 
 
 @app.default
-def main(feature: Annotated[str, Parameter(choices=tuple(BY_TEMPLATE))]) -> int:
-	costs = [cost(BY_TEMPLATE[feature], profile) for profile in PROFILES]
+def main(
+	cargo_features: Annotated[
+		str, Parameter(choices=tuple(BY_CARGO_SET), help="the set of cargo features whose firmware to build")
+	],
+) -> int:
+	"""Measure every feature that builds with one set of cargo features, for the report."""
+	costs = measured(BY_CARGO_SET[cargo_features])
 	FEATURES_DIR.mkdir(parents=True, exist_ok=True)
-	with (FEATURES_DIR / f"{feature}.csv").open("w", newline="") as handle:
+	with costs_path(cargo_features).open("w", newline="") as handle:
 		writer = csv.writer(handle)
 		writer.writerow(Cost._fields)
 		writer.writerows(costs)
-	for row in costs:
-		print(row)
 	return 0
+
+
+@app.command
+def one(feature: Annotated[str, Parameter(choices=tuple(BY_TEMPLATE))]) -> int:
+	"""Measure one feature and print its cost, which the report doesn't read."""
+	measured((BY_TEMPLATE[feature],))
+	return 0
+
+
+def measured(features: tuple[Feature, ...]) -> tuple[Cost, ...]:
+	return tuple(printed(cost(feature, profile)) for feature in features for profile in PROFILES)
+
+
+def printed(row: Cost) -> Cost:
+	print(row, flush=True)
+	return row
+
+
+def costs_path(cargo_features: str) -> Path:
+	return FEATURES_DIR / f"{cargo_features}.csv"
 
 
 def cost(feature: Feature, profile: str) -> Cost:
@@ -62,23 +88,19 @@ def cost(feature: Feature, profile: str) -> Cost:
 	against the reference.
 	"""
 	fixed, at_eight = (
-		flash(feature.template, count, feature, profile) - flash(feature.reference, count, feature, profile)
+		flash(feature.template, count, feature.cargo_features, profile)
+		- flash(feature.reference, count, feature.cargo_features, profile)
 		for count in COUNTS
 	)
 	return Cost(feature.name, profile, fixed, (at_eight - fixed) / (COUNTS[1] - COUNTS[0]))
 
 
-def flash(template: str, count: int, feature: Feature, profile: str) -> int:
-	"""Flash of a firmware round-tripping `count` types made from `template`, built as `feature`'s."""
-	return sizes(
-		fixture(
-			fixture_name(template, count),
-			(template,) * count,
-			feature.template,
-			profile,
-			feature.cargo_features,
-		)
-	).flash
+@cache
+def flash(template: str, count: int, cargo_features: tuple[str, ...], profile: str) -> int:
+	"""Flash of a firmware round-tripping `count` types made from `template`. Features that build with
+	the same `cargo_features` share their references.
+	"""
+	return sizes(fixture(fixture_name(template, count), (template,) * count, profile, cargo_features)).flash
 
 
 def decoding(template: str) -> str:
@@ -97,35 +119,31 @@ def fixture_name(template: str, count: int) -> str:
 	return f"feature-{template}-n{count}"
 
 
-def built(excluded: frozenset[str] = frozenset()) -> tuple[Path, ...]:
-	"""The ELFs `cost` built for every feature but the `excluded` templates, and its reference, where
-	a run built them.
-	"""
+def declared(excluded: frozenset[str] = frozenset()) -> tuple[Path, ...]:
 	return tuple(
-		filter(
-			Path.is_file,
-			(
-				elf_path(FEATURES_DIR / feature.template, GATE_TARGET, profile, fixture_name(template, count))
-				for feature in FEATURES
-				if feature.template not in excluded
-				for template in (feature.template, feature.reference)
-				for count in COUNTS
-				for profile in PROFILES
-			),
+		dict.fromkeys(
+			elf_path(target_dir(feature.cargo_features), GATE_TARGET, profile, fixture_name(template, count))
+			for feature in FEATURES
+			for template in (feature.template, feature.reference)
+			if template not in excluded
+			for count in COUNTS
+			for profile in PROFILES
 		)
 	)
 
 
-def fixture(
-	name: str, templates: Sequence[str], cell: str, profile: str, cargo_features: tuple[str, ...] = ()
-) -> Path:
+def target_dir(cargo_features: tuple[str, ...]) -> Path:
+	"""One cargo target dir per set of cargo features, so cbor-static is built once for each."""
+	return FEATURES_DIR / cargo_set(cargo_features)
+
+
+def fixture(name: str, templates: Sequence[str], profile: str, cargo_features: tuple[str, ...] = ()) -> Path:
 	"""Builds a firmware whose type `T{i}` comes from `templates[i]`, with `cargo_features` of
 	cbor-static; returns its ELF.
 	"""
-	target_dir = FEATURES_DIR / cell
 	build(
 		write_crate(
-			CRATES / "features" / cell / name,
+			CRATES / "features" / cargo_set(cargo_features) / name,
 			{
 				"Cargo.toml": render("Cargo.toml", name=name, dependencies=dependencies(cargo_features)),
 				**pinned(cargo_features),
@@ -150,9 +168,9 @@ def fixture(
 		GATE_TARGET,
 		profile,
 		(),
-		target_dir,
+		target_dir(cargo_features),
 	)
-	return elf_path(target_dir, GATE_TARGET, profile, name)
+	return elf_path(target_dir(cargo_features), GATE_TARGET, profile, name)
 
 
 def positional_fields(index: int) -> dict[str, str]:
@@ -216,8 +234,8 @@ def nightly_pin() -> dict[str, str]:
 def load() -> list[Cost]:
 	return [
 		Cost(row["feature"], row["profile"], int(row["fixed"]), float(row["per_type"]))
-		for feature in FEATURES
-		for row in csv.DictReader((FEATURES_DIR / f"{feature.template}.csv").read_text().splitlines())
+		for cargo_features in BY_CARGO_SET
+		for row in csv.DictReader(costs_path(cargo_features).read_text().splitlines())
 	]
 
 
