@@ -24,7 +24,7 @@ from harness.features import dependencies
 from harness.generate import messages
 from harness.locks import Lock
 from harness.manifests import FuzzManifest
-from harness.measure import CRATES, HARNESS, write_crate
+from harness.measure import CRATES, HARNESS, cargo, write_crate
 from harness.model import SHAPES
 from harness.templates import render
 from harness.values import value
@@ -215,12 +215,10 @@ def resolved(source: str) -> Path:
 
 def write_seeds() -> None:
 	"""The fixtures crate's messages, each variant encoded, written by its own binary."""
-	write_crate(FIXTURES, fixture_files())
-	subprocess.run(
-		["cargo", "run", "--quiet", "--bin", "seeds", "--", str(FIXTURES / "seeds")],
-		cwd=FIXTURES,
-		env={**os.environ, "CARGO_TARGET_DIR": str(HARNESS / "fuzz-fixtures")},
-		check=True,
+	cargo(
+		write_crate(FIXTURES, fixture_files()),
+		("run", "--bin", "seeds", "--", str(FIXTURES / "seeds")),
+		HARNESS / "fuzz-fixtures",
 	)
 
 

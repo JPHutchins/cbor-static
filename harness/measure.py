@@ -2,6 +2,8 @@
 
 import os
 import subprocess
+from functools import partial
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness import locks
@@ -82,16 +84,42 @@ def drifted(crate: Path) -> tuple[str, ...]:
 
 
 def build(crate: Path, target: str, profile: str, rustflags: tuple[str, ...], target_dir: Path) -> None:
-	subprocess.run(
-		["cargo", "build", "--quiet", "--target", target, "--profile", profile],
-		cwd=crate,
-		check=True,
-		env={
-			**os.environ,
-			"CARGO_TARGET_DIR": str(target_dir),
-			"CARGO_ENCODED_RUSTFLAGS": "\x1f".join((*MANGLING, *rustflags)),
-		},
+	cargo(
+		crate,
+		("build", "--target", target, "--profile", profile),
+		target_dir,
+		{"CARGO_ENCODED_RUSTFLAGS": "\x1f".join((*MANGLING, *rustflags))},
 	)
+
+
+def cargo(
+	crate: Path, arguments: tuple[str, ...], target_dir: Path, env: Mapping[str, str] = MappingProxyType({})
+) -> None:
+	"""
+	Raises:
+		SystemExit: cargo failed, or resolved a package to a version the workspace holds only others of.
+	"""
+	code = run_pinned(
+		crate,
+		("cargo", arguments[0], "--quiet", *arguments[1:]),
+		{**os.environ, "CARGO_TARGET_DIR": str(target_dir), **env},
+	)
+	if packages := drifted(crate):
+		raise SystemExit("\n".join(f"{crate.name}: Cargo.lock holds {package}" for package in packages))
+	if code:
+		raise SystemExit(code)
+
+
+def run_pinned(crate: Path, command: tuple[str, ...], env: Mapping[str, str]) -> int:
+	"""A crate that kept its own lock drifts when it gains a dependency, as cargo takes the newest version
+	of what the lock lacks: the command runs again, from the workspace's lock.
+	"""
+	run = partial(subprocess.run, command, cwd=crate, check=False, env=env)
+	code = run().returncode
+	if not drifted(crate):
+		return code
+	seed(crate)
+	return run().returncode
 
 
 def elf_path(target_dir: Path, target: str, profile: str, name: str) -> Path:

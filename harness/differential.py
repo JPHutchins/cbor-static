@@ -4,8 +4,6 @@ oracle's re-encoding reads back as the same bytes, and ciborium serializes the v
 cbor-static's serde layer writes. Hand-written serde forms check that last comparison too.
 """
 
-import os
-import subprocess
 import tomllib
 from typing import Final
 
@@ -18,7 +16,7 @@ from harness.crosscheck import COUNT, VARIANTS, both
 from harness.feature_rows import HEAPLESS
 from harness.features import dependencies
 from harness.generate import messages
-from harness.measure import CRATES, HARNESS, write_crate
+from harness.measure import CRATES, HARNESS, cargo, write_crate
 from harness.model import SHAPES
 from harness.templates import render
 from harness.values import value
@@ -73,7 +71,7 @@ app = App(help=__doc__)
 
 
 @app.default
-def check() -> int:
+def check() -> None:
 	"""
 	Raises:
 		SystemExit: the minicbor oracle's version is not the flake's pinned minicbor.
@@ -85,12 +83,7 @@ def check() -> int:
 		).package.version,
 	):
 		raise SystemExit(drifted)
-	return subprocess.run(
-		["cargo", "test", "--quiet"],
-		cwd=write_crate(CRATES / "differential", files()),
-		env={**os.environ, "CARGO_TARGET_DIR": str(HARNESS / "differential")},
-		check=False,
-	).returncode
+	cargo(write_crate(CRATES / "differential", files()), ("test",), HARNESS / "differential")
 
 
 def drift(locked: str, pinned: str) -> str | None:

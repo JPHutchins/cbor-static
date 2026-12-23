@@ -6,9 +6,6 @@ The same messages, each deriving both cbor-static layers from one definition, en
 to identical bytes through both, and each layer decodes the other's.
 """
 
-import os
-import subprocess
-import sys
 from typing import Final
 
 from harness.backends.backend import SERDE, SERDE_BYTES, Backend, no_impls, serde_map_field_attrs
@@ -17,7 +14,7 @@ from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS, minicbor
 from harness.feature_rows import HEAPLESS
 from harness.features import dependencies
 from harness.generate import messages, render_message
-from harness.measure import CRATES, HARNESS, write_crate
+from harness.measure import CRATES, HARNESS, cargo, write_crate
 from harness.model import SHAPES, EnumDef
 from harness.templates import render
 from harness.values import value
@@ -43,28 +40,26 @@ BOTH: Final = Backend(
 )
 
 
-def main() -> int:
-	crate = write_crate(
-		CRATES / "crosscheck",
-		{
-			"Cargo.toml": render(
-				"Cargo.toml",
-				name="crosscheck",
-				dependencies="\n".join(
-					map(str, (minicbor(("half",)), dependencies((HEAPLESS, "serde")), SERDE, SERDE_BYTES))
+def main() -> None:
+	cargo(
+		write_crate(
+			CRATES / "crosscheck",
+			{
+				"Cargo.toml": render(
+					"Cargo.toml",
+					name="crosscheck",
+					dependencies="\n".join(
+						map(str, (minicbor(("half",)), dependencies((HEAPLESS, "serde")), SERDE, SERDE_BYTES))
+					),
 				),
-			),
-			"src/lib.rs": "#![allow(dead_code)]\n" + "".join(map(module, SHAPES)),
-			"tests/wire.rs": render("crosscheck_wire.rs", tests="\n".join(map(tests, SHAPES))),
-			"tests/vocabulary.rs": render("crosscheck_vocabulary.rs"),
-		},
+				"src/lib.rs": "#![allow(dead_code)]\n" + "".join(map(module, SHAPES)),
+				"tests/wire.rs": render("crosscheck_wire.rs", tests="\n".join(map(tests, SHAPES))),
+				"tests/vocabulary.rs": render("crosscheck_vocabulary.rs"),
+			},
+		),
+		("test",),
+		HARNESS / "crosscheck",
 	)
-	return subprocess.run(
-		["cargo", "test", "--quiet"],
-		cwd=crate,
-		env={**os.environ, "CARGO_TARGET_DIR": str(HARNESS / "crosscheck")},
-		check=False,
-	).returncode
 
 
 def module(shape: str) -> str:
@@ -98,4 +93,4 @@ def tests(shape: str) -> str:
 
 
 if __name__ == "__main__":
-	sys.exit(main())
+	main()
