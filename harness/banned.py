@@ -341,7 +341,7 @@ def exempt_elfs(template: str) -> tuple[Path, ...]:
 	"""An exempt feature's one-type fixture at every profile."""
 	feature = BY_TEMPLATE[template]
 	return tuple(
-		feature_fixture(fixture_name(template, 1), (template,), template, profile, feature.cargo_features)
+		feature_fixture(fixture_name(template, 1), (template,), profile, feature.cargo_features)
 		for profile in PROFILES
 	)
 

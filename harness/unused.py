@@ -162,7 +162,6 @@ def control(nightly: bool, excluded: frozenset[str] = frozenset()) -> Path:
 	return fixture(
 		name,
 		tuple(feature.template for feature in features),
-		name.replace(CONTROL, "positive"),
 		"release",
 		tuple(sorted({cargo for feature in features for cargo in feature.cargo_features})),
 	)
@@ -266,9 +265,7 @@ def allocating() -> Path:
 
 def alone(template: str) -> Path:
 	"""The feature firmware that round-trips one type of `template`."""
-	return fixture(
-		fixture_name(template, 1), (template,), template, "release", BY_TEMPLATE[template].cargo_features
-	)
+	return fixture(fixture_name(template, 1), (template,), "release", BY_TEMPLATE[template].cargo_features)
 
 
 ANCHORED: Final = (

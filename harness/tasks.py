@@ -3,7 +3,7 @@
 from camas import Claude, Config, Parallel, Task
 
 from harness.backends.cbor_static import SLICE_FORMS
-from harness.feature_rows import BY_TEMPLATE
+from harness.feature_rows import BY_CARGO_SET
 from harness.measure import GATE_TARGET, INFORMATIONAL_TARGET, SWEPT
 from harness.model import SHAPES
 
@@ -64,9 +64,9 @@ size_gate = (
 	+ direct_sizes
 )
 features = Parallel(
-	Task("uv run python -m harness.features --feature {FEATURE}"),
-	matrix={"FEATURE": tuple(BY_TEMPLATE)},
-	help="each feature's fixture against its reference, thumbv7m, N=1 and 8",
+	Task("uv run python -m harness.features --cargo-features {CARGO_FEATURES}"),
+	matrix={"CARGO_FEATURES": tuple(BY_CARGO_SET)},
+	help="each feature's fixture against its reference, thumbv7m, N=1 and 8, a set of cargo features at a time",
 )
 feature_costs = (
 	(sweep | features | labels) + machinery + gate + Task("uv run python -m harness.feature_costs") + banned

@@ -48,6 +48,15 @@ class Feature(NamedTuple):
 		return NIGHTLY in self.cargo_features
 
 
+def cargo_set(cargo_features: tuple[str, ...]) -> str:
+	"""A name for a set of cargo features, whatever their order.
+
+	>>> cargo_set(()), cargo_set((HEAPLESS, ALLOC))
+	('none', 'alloc-heapless')
+	"""
+	return "-".join(sorted(cargo_features)) or "none"
+
+
 FEATURES: Final = (
 	Feature("integer keys", "int_keys", "struct", (f"{DECODE}::map::MAP_INT",)),
 	Feature("enum keys (`keys = Label`)", "label_keys", "struct", (f"{DECODE}::map::MAP_INT",)),
@@ -715,3 +724,7 @@ FEATURES: Final = (
 )
 REFERENCE_DECODINGS: Final = {"struct_decode": DECODE_ONLY, "sequence_claimed_reference": ROUNDTRIP_SEQUENCE}
 BY_TEMPLATE: Final = {feature.template: feature for feature in FEATURES}
+BY_CARGO_SET: Final = {
+	name: tuple(feature for feature in FEATURES if cargo_set(feature.cargo_features) == name)
+	for name in dict.fromkeys(cargo_set(feature.cargo_features) for feature in FEATURES)
+}
