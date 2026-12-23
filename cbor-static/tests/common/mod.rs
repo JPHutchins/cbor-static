@@ -159,7 +159,7 @@ where
 pub fn encode<T: Encode>(value: &T) -> Vec<u8> {
     use cbor_static::to_slice;
 
-    let mut out = [0u8; 512];
+    let mut out = [0u8; 1024];
     let len = to_slice(value, &mut out).expect("encodes");
     out[..len].to_vec()
 }

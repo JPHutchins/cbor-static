@@ -173,12 +173,14 @@ const fn precedes(a: &[u8], b: &[u8], length_first: bool) -> bool {
 }
 
 const fn bytewise_less(a: &[u8], b: &[u8]) -> bool {
-    match (a.split_first(), b.split_first()) {
-        (Some((x, a)), Some((y, b))) if *x == *y => bytewise_less(a, b),
-        (Some((x, _)), Some((y, _))) => *x < *y,
-        (None, b) => b.is_some(),
-        (Some(_), None) => false,
+    let mut at = 0;
+    while at < a.len() && at < b.len() {
+        if a[at] != b[at] {
+            return a[at] < b[at];
+        }
+        at += 1;
     }
+    a.len() < b.len()
 }
 
 /// The decode ops for a map of `layout`'s entries: matching only the key kinds they name, an integer
@@ -362,10 +364,14 @@ const fn names_from(layout: &Layout, head: &[u8], name: &[u8], index: usize) -> 
 
 /// Whether `blob` holds `bytes` from `at`.
 const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
-    match bytes.split_first() {
-        None => true,
-        Some((&byte, rest)) => at < blob.len() && blob[at] == byte && holds(blob, at + 1, rest),
+    let mut byte = 0;
+    while byte < bytes.len() {
+        if at + byte >= blob.len() || blob[at + byte] != bytes[byte] {
+            return false;
+        }
+        byte += 1;
     }
+    true
 }
 
 const fn head(key: &Key) -> Option<Head> {
@@ -577,6 +583,20 @@ mod tests {
         use super::named;
 
         assert_eq!(named(&LAYOUT, 0, name), expected);
+    }
+
+    #[rstest]
+    #[case::at_its_end(1, b"bc", true)]
+    #[case::one_byte_past_its_end(2, b"cd", false)]
+    #[case::another_byte(0, b"ac", false)]
+    fn a_blob_holds_only_what_is_in_it(
+        #[case] at: usize,
+        #[case] bytes: &[u8],
+        #[case] expected: bool,
+    ) {
+        use super::holds;
+
+        assert_eq!(holds(b"abc", at, bytes), expected);
     }
 
     #[test]
