@@ -98,6 +98,16 @@ impl<'de> Deserializer<'de> {
         }
     }
 
+    /// The head of an array of `len` items, or of an indefinite one, entered.
+    #[inline(never)]
+    pub(in crate::serde::de) fn open_tuple(&mut self, len: usize) -> Result<Remaining, Error> {
+        let at = self.tokens.offset();
+        match self.open_array()? {
+            Remaining::Count(count) if usize::try_from(count) != Ok(len) => Err(self.refused(at)),
+            remaining => Ok(remaining),
+        }
+    }
+
     /// The head of a map, entered one level deeper.
     #[inline(never)]
     pub(in crate::serde::de) fn open_map(&mut self) -> Result<Remaining, Error> {

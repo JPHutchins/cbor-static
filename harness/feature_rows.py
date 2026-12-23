@@ -124,7 +124,7 @@ FEATURES: Final = (
 		decoding=ROUNDTRIP_SEQUENCE,
 		cargo_features=(ALLOC,),
 	),
-	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
+	Feature("tuple", "tuple", "struct", (f"{DECODE}::array::TUPLE", f"{ENCODE}::array::ARRAY")),
 	Feature("tuple struct", "tuple_struct", "struct", (f"{DECODE}::array::ARRAY", f"{ENCODE}::array::ARRAY")),
 	Feature(
 		"unit and newtype structs",

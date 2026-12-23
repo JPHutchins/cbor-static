@@ -35,7 +35,7 @@ mod untagged;
 use core::mem::MaybeUninit;
 
 pub use any_tag::AnyTagDecoding;
-pub use array::ARRAY;
+pub use array::{ARRAY, TUPLE};
 pub(in crate::engine) use by_keys::{KeySet, holds, key_set, reserved, stride};
 pub use by_keys::{MapKeys, UNTAGGED_KEYS, UNTAGGED_KEYS_TAGS};
 pub use cbor_tag::CBOR_TAG;

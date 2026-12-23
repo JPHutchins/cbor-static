@@ -236,19 +236,14 @@ fn indefinite_arrays_and_maps_decode() {
     accepted(b"\x9f\x01\x02\xff", &[1u8, 2]);
     accepted(b"\x9f\xff", &[0u8; 0]);
     accepted(b"\xbf\x61x\x01\xff", &Point { x: 1 });
-    assert_eq!(
-        cbor_static::from_slice::<[u8; 2]>(b"\x9f\x01\xff").map_err(|e| (e.kind, e.offset)),
-        Err((ErrorKind::TypeMismatch, 3)),
-        "native: a break where an element is owed"
-    );
-    serde_refused::<[u8; 2]>(b"\x9f\x01\xff", ErrorKind::MissingField, 3);
+    refused::<[u8; 2]>(b"\x9f\x01\xff", ErrorKind::TypeMismatch, 3);
     refused::<[u8; 1]>(b"\x9f\x01\x02\xff", ErrorKind::TypeMismatch, 2);
 }
 
 #[test]
 fn a_short_or_long_array_is_refused_as_natively() {
-    refused::<(u8, u8)>(b"\x81\x01", ErrorKind::MissingField, 2);
-    refused::<(u8, u8)>(b"\x83\x01\x02\x03", ErrorKind::TypeMismatch, 3);
+    refused::<(u8, u8)>(b"\x81\x01", ErrorKind::TypeMismatch, 1);
+    refused::<(u8, u8)>(b"\x83\x01\x02\x03", ErrorKind::TypeMismatch, 1);
 }
 
 #[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]

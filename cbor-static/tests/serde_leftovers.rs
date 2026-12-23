@@ -106,7 +106,7 @@ fn a_variants_second_entry_is_refused_at_its_head(
     );
 }
 
-/// An indefinite array holding every element its type reads.
+/// An array holding every element its type reads.
 struct Full {
     before: &'static [u8],
     elements: &'static [u8],
@@ -163,8 +163,40 @@ fn an_indefinite_arrays_extra_element_is_refused_before_its_head(
     );
 }
 
+#[derive(Deserialize, cbor_static::Decode)]
+#[allow(dead_code)]
+struct Pair(u8, u8);
+
 #[rstest]
 fn a_definite_arrays_extra_element_is_refused_before_its_head(
+    #[values(
+        Full::array::<Pair>(b"", b"\x00\x01"),
+        Full::array::<Choice>(b"\xa1\x65Tuple", b"\x00\x01")
+    )]
+    array: Full,
+    #[values(
+        b"",
+        b"\x19\x01",
+        b"\x7e",
+        b"\xf8\x10",
+        b"\x1f",
+        b"\x01",
+        b"\x61\xff",
+        b"\x6a",
+        b"\x7f"
+    )]
+    next: &[u8],
+) {
+    let full = [array.before, b"\x83", array.elements].concat();
+    let input = [&full, next].concat();
+    assert_eq!(
+        [(array.lax)(&input), (array.strict)(&input)],
+        [[Some((ErrorKind::TypeMismatch, at(&full, 0))); 2]; 2]
+    );
+}
+
+#[rstest]
+fn a_tuples_extra_element_is_refused_at_the_arrays_head(
     #[values(lax::<(u8, u8)>, strict::<(u8, u8)>)] layers: Layers,
     #[values(
         b"",
@@ -181,7 +213,7 @@ fn a_definite_arrays_extra_element_is_refused_before_its_head(
 ) {
     assert_eq!(
         layers(&[b"\x83\x00\x01", next].concat()),
-        [Some((ErrorKind::TypeMismatch, 3)); 2]
+        [Some((ErrorKind::TypeMismatch, 1)); 2]
     );
 }
 

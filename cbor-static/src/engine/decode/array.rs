@@ -1,5 +1,5 @@
-//! Structs as positional arrays (`#[cbor(array)]`) and tuples: element `i` is field `i`, and
-//! fields after the last element take their defaults.
+//! Structs as positional arrays (`#[cbor(array)]`) and tuples: element `i` is field `i`. A
+//! struct's fields after the last element take their defaults, and a tuple has none.
 
 use super::{After, Begin, DecOps, State, Step, Stepped, expect, top};
 use crate::engine::input::Input;
@@ -24,6 +24,43 @@ pub(super) const fn in_order(value: Begin, entry: Step) -> DecOps {
         child_done,
         close: super::map::close,
         drop: super::map::drop,
+    }
+}
+
+/// A tuple: an array of exactly as many elements as it has fields.
+pub static TUPLE: DecOps = DecOps {
+    value: Begin::Header(whole),
+    close: closed,
+    ..ops::<false>()
+};
+
+fn whole(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) -> Stepped {
+    use super::{entries, open};
+    use crate::schema::DecKind;
+    use crate::stack::Phase;
+    use crate::wire::{Major, UNTIL_BREAK, length};
+
+    let DecKind::Struct { kinds, .. } = state.target.kind else {
+        return Err(ErrorKind::Unsupported);
+    };
+    match header.major {
+        Major::Array => match entries(header)? {
+            count if count == UNTIL_BREAK || length(count) == Ok(kinds.len()) => {
+                open(state, frames, Phase::Value, count)
+            }
+            _ => Err(ErrorKind::TypeMismatch),
+        },
+        _ => Err(ErrorKind::TypeMismatch),
+    }
+}
+
+fn closed(frame: &mut Frame) -> Result<(), ErrorKind> {
+    use super::desc;
+    use crate::schema::DecKind;
+
+    match desc(frame) {
+        DecKind::Struct { kinds, .. } if usize::from(frame.field) == kinds.len() => Ok(()),
+        _ => Err(ErrorKind::TypeMismatch),
     }
 }
 

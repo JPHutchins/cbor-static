@@ -132,7 +132,7 @@ fn tuples_are_arrays_of_their_elements() {
     );
     assert_eq!(
         decode::<(u32, bool)>(b"\x81\x07"),
-        Err(ErrorKind::MissingField)
+        Err(ErrorKind::TypeMismatch)
     );
 }
 
