@@ -3,7 +3,7 @@
 mod common;
 
 use cbor_static::{Cbor, ErrorKind};
-use common::{decode, golden};
+use common::{decode, decode_strict, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 struct Protected {
@@ -81,6 +81,36 @@ fn integer_keys_negative_ones_included() {
         },
         b"\xa3\x01\x26\x20\x01\x19\x03\xe8\x02",
     );
+}
+
+#[test]
+fn the_smallest_and_largest_i64_are_keys() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    struct Declared {
+        #[cbor(key = -9223372036854775808)]
+        least: u8,
+        #[cbor(key = 9223372036854775807)]
+        most: u8,
+    }
+
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[cbor(deterministic)]
+    struct Sorted {
+        #[cbor(key = -9223372036854775808)]
+        least: u8,
+        #[cbor(key = 9223372036854775807)]
+        most: u8,
+    }
+
+    golden(
+        &Declared { least: 1, most: 2 },
+        b"\xa2\x3b\x7f\xff\xff\xff\xff\xff\xff\xff\x01\x1b\x7f\xff\xff\xff\xff\xff\xff\xff\x02",
+    );
+    let sorted = Sorted { least: 1, most: 2 };
+    let bytes =
+        b"\xa2\x1b\x7f\xff\xff\xff\xff\xff\xff\xff\x02\x3b\x7f\xff\xff\xff\xff\xff\xff\xff\x01";
+    golden(&sorted, bytes);
+    assert_eq!(decode_strict(bytes), Ok(sorted));
 }
 
 #[test]

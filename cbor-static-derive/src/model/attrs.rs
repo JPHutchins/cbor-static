@@ -469,25 +469,41 @@ fn key(expr: &Expr) -> syn::Result<KeyLit> {
             lit: Lit::Str(text),
             ..
         }) => Ok(KeyLit::Text(text.value())),
+        int => integer(int)?
+            .try_into()
+            .map(KeyLit::Int)
+            .map_err(|_| outside_i64(int)),
+    }
+}
+
+/// An integer literal that may be negated, in a type that holds the digits of every `i64` without
+/// their sign.
+fn integer(expr: &Expr) -> syn::Result<i128> {
+    match ungrouped(expr) {
         Expr::Lit(ExprLit {
             lit: Lit::Int(int), ..
-        }) => int.base10_parse().map(KeyLit::Int),
+        }) => int.base10_parse().map_err(|_| outside_i64(int)),
         Expr::Unary(ExprUnary {
             op: UnOp::Neg(_),
             expr,
             ..
-        }) => match key(expr)? {
-            KeyLit::Int(int) => Ok(KeyLit::Int(-int)),
-            KeyLit::Text(_) => Err(syn::Error::new_spanned(
-                expr,
-                "cbor-static: a key is an integer or a string",
-            )),
-        },
+        }) => integer(expr).map(|int| -int),
         other => Err(syn::Error::new_spanned(
             other,
             "cbor-static: a key is an integer or a string",
         )),
     }
+}
+
+fn outside_i64(key: impl quote::ToTokens) -> syn::Error {
+    syn::Error::new_spanned(
+        key,
+        format!(
+            "cbor-static: an integer key is from {least} to {most}",
+            least = i64::MIN,
+            most = i64::MAX
+        ),
+    )
 }
 
 /// A field takes one of `skip`, `flatten` and `other`.

@@ -1,0 +1,17 @@
+error: cbor-static: an integer key is from -9223372036854775808 to 9223372036854775807
+ --> tests/ui/key_outside_i64.rs:3:18
+  |
+3 |     #[cbor(key = 9223372036854775808)]
+  |                  ^^^^^^^^^^^^^^^^^^^
+
+error: cbor-static: an integer key is from -9223372036854775808 to 9223372036854775807
+ --> tests/ui/key_outside_i64.rs:9:18
+  |
+9 |     #[cbor(key = -9223372036854775809)]
+  |                  ^^^^^^^^^^^^^^^^^^^^
+
+error: cbor-static: an integer key is from -9223372036854775808 to 9223372036854775807
+  --> tests/ui/key_outside_i64.rs:15:18
+   |
+15 |     #[cbor(key = 170141183460469231731687303715884105728)]
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
