@@ -234,10 +234,8 @@ fn keys(count: u64, bytes: &[u8]) -> impl Iterator<Item = Result<&[u8], ErrorKin
 
 /// Whether `name` is a `skip`ped or an `other` field's.
 pub(in crate::engine) fn reserved(name: &[u8]) -> bool {
-    use crate::keys::{Key, names, names_len};
+    use crate::keys::{OTHER, SKIPPED};
 
-    const OTHER: [u8; names_len(&[Key::Other])] = names(&[Key::Other]);
-    const SKIPPED: [u8; names_len(&[Key::Skipped])] = names(&[Key::Skipped]);
     name == OTHER || name == SKIPPED
 }
 

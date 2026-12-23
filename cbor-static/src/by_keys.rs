@@ -159,12 +159,11 @@ const fn within(some: Keys, all: Keys, required: bool) -> bool {
 }
 
 const fn names(keys: Keys, name: &[u8], required: bool) -> bool {
-    use crate::keys::holds;
+    use crate::keys::named;
 
     let mut field = 0;
     while field < keys.layout.fields.len() {
-        let other = identifier(keys.layout.names, keys.layout.fields[field]);
-        if counts(keys, field, required) && other.len() == name.len() && holds(other, 0, name) {
+        if named(keys.layout, field, name) && counts(keys, field, required) {
             return true;
         }
         field += 1;

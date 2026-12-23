@@ -14,7 +14,7 @@ use crate::engine::{
     DECODE_MAP_OTHER, DECODE_MAP_OTHER_CHOICE, DecOps, EncOps, get, offset, set,
 };
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, FieldLayout, Layout, Storage};
+use crate::schema::{DecKind, FieldLayout, Layout, Storage, head_before};
 use crate::wire::{Head, Major};
 
 /// An entry's identifier on the wire.
@@ -138,8 +138,7 @@ pub const fn distinct(layout: &Layout) -> bool {
         let name = identifier(layout.names, layout.fields[a]);
         let mut b = a + 1;
         while b < layout.fields.len() {
-            let other = identifier(layout.names, layout.fields[b]);
-            if !reserved(name) && name.len() == other.len() && holds(other, 0, name) {
+            if named(layout, b, name) && !reserved(name) {
                 return false;
             }
             b += 1;
@@ -149,9 +148,14 @@ pub const fn distinct(layout: &Layout) -> bool {
     true
 }
 
-pub(crate) const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
-    use crate::schema::head_before;
+pub(crate) const fn named(layout: &Layout, index: usize, name: &[u8]) -> bool {
+    let place = layout.fields[index];
+    let before = head_before(place.name_len);
+    before + place.name_len as usize == name.len()
+        && holds(layout.names, place.name_at as usize - before, name)
+}
 
+pub(crate) const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
     let name_at = place.name_at as usize;
     names
         .split_at(name_at + place.name_len as usize)
@@ -289,7 +293,6 @@ pub const fn encode_ops(layout: &Layout) -> &'static EncOps {
 /// The entry of `layout`'s `other` field, if it has one, found as the engine runs, so without the
 /// const helpers' panics.
 pub(crate) fn other_field(layout: &Layout) -> Option<u8> {
-    const OTHER: [u8; names_len(&[Key::Other])] = names(&[Key::Other]);
     (0..layout.fields.len())
         .filter_map(|at| u8::try_from(at).ok())
         .find(|&at| layout.name_item(at) == OTHER)
@@ -309,8 +312,7 @@ pub const fn holds_other(layout: Option<&Layout>) -> bool {
 const fn other(layout: &Layout) -> bool {
     let (mut found, mut at) = (false, 0);
     while at < layout.fields.len() {
-        let name = identifier(layout.names, layout.fields[at]);
-        if named(name, &Key::Other) {
+        if named(layout, at, &OTHER) {
             assert!(
                 !found,
                 "cbor-static: a struct takes one `other` field, its flattened fields' included"
@@ -324,14 +326,11 @@ const fn other(layout: &Layout) -> bool {
 
 /// Whether `name` is a `skip`ped or an `other` field's, which no key can match.
 pub(crate) const fn reserved(name: &[u8]) -> bool {
-    named(name, &Key::Skipped) || named(name, &Key::Other)
+    matches!(name.as_array(), Some(&(SKIPPED | OTHER)))
 }
 
-/// Whether `name` is the identifier of `reserved`, a two-byte text no key can match.
-const fn named(name: &[u8], reserved: &Key) -> bool {
-    let keys = core::slice::from_ref(reserved);
-    name.len() == names_len(keys) && holds(name, 0, &names::<2>(keys))
-}
+pub(crate) const SKIPPED: [u8; item_len(&Key::Skipped)] = names(&[Key::Skipped]);
+pub(crate) const OTHER: [u8; item_len(&Key::Other)] = names(&[Key::Other]);
 
 /// Whether an entry of `layout` is named by the text `name`. An internally tagged enum's tag shares
 /// its payload's map, so no payload field may be keyed like it.
@@ -362,7 +361,7 @@ const fn names_from(layout: &Layout, head: &[u8], name: &[u8], index: usize) -> 
 }
 
 /// Whether `blob` holds `bytes` from `at`.
-pub(crate) const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
+const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
     match bytes.split_first() {
         None => true,
         Some((&byte, rest)) => at < blob.len() && blob[at] == byte && holds(blob, at + 1, rest),
@@ -451,6 +450,8 @@ pub(crate) const fn copied(blob: &mut [u8], at: usize, bytes: &[u8]) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::{Key, field, names, names_len, sorted};
     use crate::lead::Lead;
     use crate::schema::Layout;
@@ -512,6 +513,22 @@ mod tests {
         let _: [u8; 1] = names(&[Key::Text("a")]);
     }
 
+    #[rstest]
+    #[case::skipped(Key::Skipped, true)]
+    #[case::other(Key::Other, true)]
+    #[case::one_byte_of_text(Key::Text("a"), false)]
+    #[case::two_bytes_of_text(Key::Text("ab"), false)]
+    #[case::no_text(Key::Text(""), false)]
+    #[case::an_integer(Key::Int(0x61), false)]
+    fn only_skipped_and_other_entries_are_reserved(#[case] key: Key, #[case] expected: bool) {
+        use super::{item, item_len, reserved};
+
+        let mut blob = [0; 3];
+        let end = item(&key, &mut blob, 0);
+        assert_eq!(end, item_len(&key));
+        assert_eq!(reserved(&blob[..end]), expected);
+    }
+
     #[test]
     fn only_a_text_entry_names_a_text() {
         assert!(super::names_text(Some(&LAYOUT), "id"));
@@ -536,6 +553,30 @@ mod tests {
             (LAYOUT.fields[1].offset, LAYOUT.fields[1].omit_if_absent),
             (4, true)
         );
+    }
+
+    #[rstest]
+    fn an_entry_is_named_by_its_own_item_alone(
+        #[values(0, 1, 2, 3, 4)] entry: u8,
+        #[values(0, 1, 2, 3, 4)] item: u8,
+    ) {
+        use super::named;
+
+        assert_eq!(
+            named(&LAYOUT, usize::from(entry), LAYOUT.name_item(item)),
+            entry == item
+        );
+    }
+
+    #[rstest]
+    #[case::the_whole_item(b"\x62id", true)]
+    #[case::the_item_cut_short(b"\x62i", false)]
+    #[case::the_item_and_the_next_one(b"\x62id\x20", false)]
+    #[case::the_text_without_its_head(b"id", false)]
+    fn an_entry_is_named_by_a_whole_item(#[case] name: &[u8], #[case] expected: bool) {
+        use super::named;
+
+        assert_eq!(named(&LAYOUT, 0, name), expected);
     }
 
     #[test]
