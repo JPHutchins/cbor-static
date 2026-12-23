@@ -14,13 +14,15 @@ lazy from pathlib import Path
 
 from cyclopts import App, Parameter
 
+from harness import locks
 from harness.backends.backend import serde_bytes_dependency, serde_dependency
 from harness.crosscheck import COUNT, VARIANTS, both
 from harness.daily.fuzz import found
-from harness.differential import CONFORMANCE, Lock, Manifest
+from harness.differential import CONFORMANCE, Manifest
 from harness.feature_rows import HEAPLESS
 from harness.features import dependencies
 from harness.generate import messages
+from harness.locks import Lock
 from harness.manifests import FuzzManifest
 from harness.measure import CRATES, HARNESS, write_crate
 from harness.model import SHAPES
@@ -102,8 +104,8 @@ def check() -> int:
 			Manifest.model_validate(tomllib.loads((CONFORMANCE / "Cargo.toml").read_text())).dev_dependencies,
 		)
 		+ drifted_locks(
-			Lock.model_validate(tomllib.loads((ROOT / "Cargo.lock").read_text())),
-			Lock.model_validate(tomllib.loads((FUZZ / "Cargo.lock").read_text())),
+			locks.workspace(),
+			Lock.read(FUZZ / "Cargo.lock"),
 		)
 	):
 		raise SystemExit("\n".join(problems))
@@ -185,24 +187,18 @@ def drifted_specs(
 
 def drifted_locks(workspace: Lock, fuzz: Lock) -> tuple[str, ...]:
 	"""
-	>>> from harness.differential import Package
+	>>> from harness.locks import Package
 	>>> drifted_locks(
 	...     Lock(package=(Package(name="half", version="2.7.1"), Package(name="cddl", version="1"))),
 	...     Lock(package=(Package(name="half", version="2.7.0"), Package(name="arbitrary", version="1"))),
 	... )
-	("fuzz: fuzz/Cargo.lock holds half at ['2.7.0'], Cargo.lock at ['2.7.1']",)
+	("fuzz: fuzz/Cargo.lock holds half at ('2.7.0',), Cargo.lock at ('2.7.1',)",)
 	"""
 	return tuple(
-		f"fuzz: fuzz/Cargo.lock holds {name} at {versions(fuzz, name)}, Cargo.lock at {versions(workspace, name)}"
-		for name in sorted(
-			{package.name for package in fuzz.package} & {package.name for package in workspace.package}
-		)
-		if versions(fuzz, name) != versions(workspace, name)
+		f"fuzz: fuzz/Cargo.lock holds {name} at {fuzz.versions(name)}, Cargo.lock at {workspace.versions(name)}"
+		for name in workspace.shared(fuzz)
+		if fuzz.versions(name) != workspace.versions(name)
 	)
-
-
-def versions(lock: Lock, name: str) -> list[str]:
-	return sorted(package.version for package in lock.package if package.name == name)
 
 
 def resolved(source: str) -> Path:
@@ -230,7 +226,6 @@ def write_seeds() -> None:
 
 def fixture_files() -> dict[str, str]:
 	return {
-		"Cargo.lock": (ROOT / "Cargo.lock").read_text(),
 		"Cargo.toml": render(
 			"Cargo.toml",
 			name="fuzz-fixtures",

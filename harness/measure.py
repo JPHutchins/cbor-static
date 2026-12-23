@@ -4,6 +4,7 @@ import os
 import subprocess
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from harness import locks
 from harness.backends import BACKENDS
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC
@@ -11,6 +12,7 @@ from harness.backends.minicbor import MINICBOR_HAND_TEXTKEYS
 from harness.elf import sizes
 from harness.generate import crate_name, render_crate
 from harness.llvm import rustc
+from harness.locks import Lock
 
 if TYPE_CHECKING:
 	from collections.abc import Mapping
@@ -61,11 +63,22 @@ def measure(backend: Backend, shape: str, target: str, profile: str, count: int)
 
 
 def write_crate(root: Path, files: dict[str, str]) -> Path:
+	"""Cargo needs the network to resolve again what a crate's own lock pins and the workspace's lacks."""
 	for relative, content in files.items():
 		(root / relative).parent.mkdir(parents=True, exist_ok=True)
 		if not (root / relative).is_file() or (root / relative).read_text() != content:
 			(root / relative).write_text(content)
+	if not (root / "Cargo.lock").is_file() or not (root / "Cargo.lock").stat().st_size or drifted(root):
+		seed(root)
 	return root
+
+
+def seed(crate: Path) -> None:
+	(crate / "Cargo.lock").write_text(locks.WORKSPACE.read_text())
+
+
+def drifted(crate: Path) -> tuple[str, ...]:
+	return locks.drifted(locks.workspace(), Lock.read(crate / "Cargo.lock"))
 
 
 def build(crate: Path, target: str, profile: str, rustflags: tuple[str, ...], target_dir: Path) -> None:
