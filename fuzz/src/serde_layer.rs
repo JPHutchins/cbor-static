@@ -5,20 +5,34 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refused;
 
-/// Checks `$input` as each type deriving both layers, by [`agree`].
+/// Checks `$input` as each type both layers decode, by [`agree`]; a type that holds an array of any
+/// kind is marked `#[arrays]` (see [`arrays_refused_apart`]).
 #[macro_export]
 macro_rules! layers {
-    ($input:expr, [$($ty:ty),* $(,)?]) => {{
+    ($input:expr, [$($(#[$arrays:ident])? $ty:ty),* $(,)?]) => {{
         let input: &[u8] = $input;
         $(
             $crate::serde_layer::agree(
                 input,
                 core::any::type_name::<$ty>(),
+                $crate::apart_as!($($arrays)?),
                 |bytes| $crate::whole::<$ty>(bytes),
                 |bytes| $crate::serde_layer::whole::<$ty>(bytes),
             );
         )*
     }};
+}
+
+/// Which refusals [`agree`] lets differ for a type: for an entry marked `#[arrays]`, those over an
+/// array's count too.
+#[macro_export]
+macro_rules! apart_as {
+    () => {
+        $crate::serde_layer::refused_apart
+    };
+    (arrays) => {
+        $crate::serde_layer::arrays_refused_apart
+    };
 }
 
 /// Decodes `$input` through the serde layer as each type, which must not panic: for serde's
@@ -36,8 +50,8 @@ macro_rules! deserializes {
 /// Both layers accept `input` as the type `name` or both refuse it for the same kind of error,
 /// and what they accept both encoders write as the same bytes. serde's buffered forms are left
 /// out, which the generated types do not use (their decoding follows serde's rules); so is the
-/// kind of a refusal cbor-static's `serde_divergences` tests pin, by [`refused_apart`]: both
-/// layers must still refuse it.
+/// kind of a refusal cbor-static's `serde_divergences` tests pin, as `apart` says:
+/// both layers must still refuse it.
 ///
 /// # Panics
 ///
@@ -45,6 +59,7 @@ macro_rules! deserializes {
 pub fn agree(
     input: &[u8],
     name: &str,
+    apart: impl Fn(&[u8], Refused, Refused) -> bool,
     native: impl Fn(&[u8]) -> Result<Vec<u8>, Refused>,
     serde: impl Fn(&[u8]) -> Result<[Vec<u8>; 2], Refused>,
 ) {
@@ -55,7 +70,7 @@ pub fn agree(
             "{name}: the native layer writes what it decodes from {input:02x?} as {native:02x?}, \
              and the native and serde encoders write what the serde layer decodes as {serde:02x?}"
         ),
-        (Err(native), Err(serde)) if refused_apart(input, native, serde) => {}
+        (Err(native), Err(serde)) if apart(input, native, serde) => {}
         (Err(native), Err(serde)) => assert_eq!(
             native.kind, serde.kind,
             "{name}: the native layer refuses {input:02x?} as {native:?}, the serde layer as {serde:?}"
@@ -70,9 +85,13 @@ pub fn agree(
 /// does, where serde's Deserializer is not told what the native leaf knows.
 #[must_use]
 pub fn refused_apart(input: &[u8], native: Refused, serde: Refused) -> bool {
-    assembled_borrowed_string(native, serde)
-        || tokens_pending_overflow(input, native, serde)
-        || fixed_array_count(input, native, serde)
+    assembled_borrowed_string(native, serde) || tokens_pending_overflow(input, native, serde)
+}
+
+/// [`refused_apart`], for a type that holds an array.
+#[must_use]
+pub fn arrays_refused_apart(input: &[u8], native: Refused, serde: Refused) -> bool {
+    refused_apart(input, native, serde) || array_counted_2_64_minus_1(input, native, serde)
 }
 
 /// `a_valid_indefinite_text_into_a_borrowed_str` and its rows: the native borrowed leaf refuses an
@@ -84,78 +103,74 @@ fn assembled_borrowed_string(native: Refused, serde: Refused) -> bool {
 
 /// `a_map_counted_past_2_63_into_a_struct`, `an_array_counted_2_64_minus_2_into_a_vec` and their
 /// rows: the serde layer's tokens add a container's items (twice a map's count) to the items still
-/// owed, in a `u64`, so a reader that takes the container refuses at a head counting at least
-/// 2^63, where native refuses later or otherwise.
+/// owed, in a `u64`, so a reader that takes the container refuses at the head that passes 2^64,
+/// however short, where native refuses later or otherwise.
 fn tokens_pending_overflow(input: &[u8], native: Refused, serde: Refused) -> bool {
+    use cbor_static::Tokens;
+
     serde.kind == ErrorKind::LimitExceeded
         && native.offset >= serde.offset
-        && usize::try_from(serde.offset)
-            .ok()
-            .and_then(|end| input.get(end.checked_sub(9)?..end))
-            .and_then(|head| head.split_first())
-            .is_some_and(|(&initial, count)| {
-                matches!(initial, 0x9b | 0xbb)
-                    && <[u8; 8]>::try_from(count)
-                        .is_ok_and(|count| u64::from_be_bytes(count) >= 1 << 63)
+        && Tokens::new(input)
+            .find_map(Result::err)
+            .filter(|error| error.kind == ErrorKind::LimitExceeded)
+            .and_then(|error| head(input, error.offset, serde.offset))
+            .is_some_and(|(major, count)| {
+                opened(input) + items(major, count) > u128::from(u64::MAX)
             })
 }
 
-/// `a_long_array_into_a_fixed_array` and its rows: a native `[T; N]` checks an array's count at
-/// its head, where the serde layer, which gives arrays and tuples the same `deserialize_tuple`,
-/// checks it after the elements.
-fn fixed_array_count(input: &[u8], native: Refused, serde: Refused) -> bool {
-    native.kind == ErrorKind::TypeMismatch
-        && matches!(
-            serde.kind,
-            ErrorKind::TypeMismatch | ErrorKind::MissingField | ErrorKind::UnexpectedEnd
-        )
-        && serde.offset >= native.offset
-        && usize::try_from(native.offset).is_ok_and(|at| array_ends(input).contains(&at))
-}
-
-/// The offsets that end an array's head or an indefinite array's break, as far as `Tokens` reads
-/// `input`.
-fn array_ends(input: &[u8]) -> Vec<usize> {
+/// The items of the definite containers `Tokens` opens in `input` before it refuses any.
+fn opened(input: &[u8]) -> u128 {
     use cbor_static::{Token, Tokens};
 
     Tokens::new(input)
         .map_while(Result::ok)
-        .scan((0, Vec::new()), |(at, indefinite), token| {
-            *at += input.get(*at).map_or(0, |&initial| head_len(initial))
-                + match token {
-                    Token::Bytes(bytes) => bytes.len(),
-                    Token::Text(text) => text.len(),
-                    _ => 0,
-                };
-            let ends = match token {
-                Token::Array(len) => {
-                    if len.is_none() {
-                        indefinite.push(true);
-                    }
-                    true
-                }
-                Token::Map(None) | Token::BytesIndefinite | Token::TextIndefinite => {
-                    indefinite.push(false);
-                    false
-                }
-                Token::Break => indefinite.pop() == Some(true),
-                _ => false,
-            };
-            Some(ends.then_some(*at))
+        .map(|token| match token {
+            Token::Array(Some(count)) => items(ARRAY, count),
+            Token::Map(Some(count)) => items(MAP, count),
+            _ => 0,
         })
-        .flatten()
-        .collect()
+        .sum()
 }
 
-/// The length of the head whose first byte is `initial`.
-fn head_len(initial: u8) -> usize {
-    match initial & 0x1f {
-        24 => 2,
-        25 => 3,
-        26 => 5,
-        27 => 9,
-        _ => 1,
+const ARRAY: u8 = 4;
+const MAP: u8 = 5;
+
+/// The items a head of `major` type and argument `count` is followed by.
+fn items(major: u8, count: u64) -> u128 {
+    match major {
+        ARRAY => u128::from(count),
+        MAP => 2 * u128::from(count),
+        _ => 0,
     }
+}
+
+/// `an_array_counted_2_64_minus_1_into_a_tuple` and its rows: natively that count stands for an
+/// indefinite array, so a type that takes an array refuses it at the head, where the serde layer
+/// refuses a tuple's as any wrong count, and a `Vec`'s where its elements run out or fail.
+fn array_counted_2_64_minus_1(input: &[u8], native: Refused, serde: Refused) -> bool {
+    native.kind == ErrorKind::LimitExceeded
+        && serde.offset >= native.offset
+        && native
+            .offset
+            .checked_sub(9)
+            .and_then(|start| head(input, start, native.offset))
+            == Some((ARRAY, u64::MAX))
+}
+
+/// The major type and the argument of the definite head from `start` to `end`.
+fn head(input: &[u8], start: u32, end: u32) -> Option<(u8, u64)> {
+    let (&initial, argument) = input
+        .get(usize::try_from(start).ok()?..usize::try_from(end).ok()?)?
+        .split_first()?;
+    let count = match initial & 0x1f {
+        31 => return None,
+        count @ ..24 => u64::from(count),
+        _ => argument
+            .iter()
+            .fold(0, |sum, &byte| sum << 8 | u64::from(byte)),
+    };
+    Some((initial >> 5, count))
 }
 
 /// `input` decoded at once through the serde layer as `T`, written by the native encoder and by
@@ -184,7 +199,7 @@ pub fn whole<'de, T: Decode<'de> + Encode + Deserialize<'de> + Serialize>(
 
 #[cfg(test)]
 mod tests {
-    use super::{array_ends, refused_apart};
+    use super::{arrays_refused_apart, refused_apart};
     use crate::Refused;
     use cbor_static::ErrorKind;
 
@@ -196,32 +211,13 @@ mod tests {
         }
     }
 
-    /// One test per input: [`array_ends`] finds exactly `$ends`.
-    macro_rules! array_ends_at {
-        ($($name:ident: $input:expr, $ends:expr;)*) => {
-            $(
-                #[test]
-                fn $name() {
-                    assert_eq!(array_ends($input), $ends);
-                }
-            )*
-        };
-    }
-
-    array_ends_at! {
-        a_definite_head_and_an_indefinite_head_and_break_end_arrays: b"\x82\x01\x9f\x02\xff", [1, 3, 5];
-        a_two_byte_array_head_ends_past_its_argument: b"\x98\x01\x65hello", [2];
-        an_indefinite_arrays_break_ends_it_inside_a_map: b"\xbf\x61a\x9f\xff\xff", [4, 5];
-        an_indefinite_byte_strings_break_ends_no_array: b"\x5f\x41a\xff", [0_usize; 0];
-    }
-
-    /// One test per refusal pair: [`refused_apart`] says `$apart`.
+    /// One test per refusal pair: `$by` says `$apart`.
     macro_rules! apart {
-        ($($name:ident: $input:expr, $native:expr, $serde:expr, $apart:literal;)*) => {
+        ($by:ident; $($name:ident: $input:expr, $native:expr, $serde:expr, $apart:literal;)*) => {
             $(
                 #[test]
                 fn $name() {
-                    assert_eq!(refused_apart($input, $native, $serde), $apart);
+                    assert_eq!($by($input, $native, $serde), $apart);
                 }
             )*
         };
@@ -229,22 +225,39 @@ mod tests {
 
     const HUGE_MAP: &[u8] = b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63";
 
+    const HUGE_ARRAY: &[u8] = b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff\x61";
+
     apart! {
+        refused_apart;
         a_map_counted_past_2_63_running_out: HUGE_MAP, refused(ErrorKind::UnexpectedEnd, 9), refused(ErrorKind::LimitExceeded, 9), true;
         a_map_counted_past_2_63_with_an_invalid_key: b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63\x61\xff", refused(ErrorKind::InvalidUtf8, 11), refused(ErrorKind::LimitExceeded, 9), true;
         a_map_counted_below_2_63_is_not_apart: b"\xbb\x7f\xff\xff\xff\xff\xff\xff\xff", refused(ErrorKind::UnexpectedEnd, 9), refused(ErrorKind::LimitExceeded, 9), false;
         native_refusing_before_a_huge_maps_end_is_not_apart: HUGE_MAP, refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::LimitExceeded, 9), false;
         native_refusing_first_at_a_huge_maps_head_is_not_apart: HUGE_MAP, refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::UnexpectedEnd, 9), false;
         an_array_counted_2_64_minus_2_into_a_vec: b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", refused(ErrorKind::UnexpectedEnd, 12), refused(ErrorKind::LimitExceeded, 12), true;
+        a_huge_array_in_a_huge_array: b"\x9b\xc0\x00\x00\x00\x00\x00\x00\x00\x9b\x60\x00\x00\x00\x00\x00\x00\x00", refused(ErrorKind::TypeMismatch, 18), refused(ErrorKind::LimitExceeded, 18), true;
+        a_short_array_in_a_huge_array: b"\x9b\xff\xff\xff\xff\xff\xff\xff\xfe\x83", refused(ErrorKind::TypeMismatch, 10), refused(ErrorKind::LimitExceeded, 10), true;
+        an_array_too_deep_is_not_apart: &[0x81; 65], refused(ErrorKind::TypeMismatch, 65), refused(ErrorKind::LimitExceeded, 65), false;
+        an_indefinite_array_too_deep_in_a_huge_array_is_not_apart: b"\x9b\xff\xff\xff\xff\xff\xff\xff\xfe\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f\x82\x9f", refused(ErrorKind::TypeMismatch, 27), refused(ErrorKind::LimitExceeded, 27), false;
+        a_huge_array_alone_is_not_apart: b"\x9b\x80\x00\x00\x00\x00\x00\x00\x00", refused(ErrorKind::UnexpectedEnd, 9), refused(ErrorKind::LimitExceeded, 9), false;
         a_huge_key_array_is_not_apart: b"\xa1\x9b\xff\xff\xff\xff\xff\xff\xff\xff\xff", refused(ErrorKind::LimitExceeded, 10), refused(ErrorKind::NotWellFormed, 11), false;
         a_limit_not_at_a_huge_head_is_not_apart: b"\x82\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", refused(ErrorKind::LimitExceeded, 10), refused(ErrorKind::NotWellFormed, 11), false;
-        a_long_array_into_a_fixed_array: b"\x83\x01\x02\x03", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::TypeMismatch, 3), true;
-        native_refusing_inside_an_array_is_not_apart: b"\x83\x01\x02\x03", refused(ErrorKind::TypeMismatch, 2), refused(ErrorKind::TypeMismatch, 3), false;
-        serde_refusing_before_the_array_head_is_not_apart: b"\x83\x01\x02\x03", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::UnexpectedEnd, 0), false;
-        serde_refusing_an_array_otherwise_is_not_apart: b"\x82\x62\xc3\x28", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::InvalidUtf8, 4), false;
+        a_huge_array_into_a_type_that_holds_none_is_not_apart: HUGE_ARRAY, refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::TypeMismatch, 9), false;
         an_indefinite_string_into_a_borrowed_one: b"\x7f\xff", refused(ErrorKind::IndefiniteString, 1), refused(ErrorKind::TypeMismatch, 2), true;
         serde_refusing_before_an_indefinite_strings_head_is_not_apart: b"\x7f\xff", refused(ErrorKind::IndefiniteString, 1), refused(ErrorKind::UnexpectedEnd, 0), false;
         a_string_cut_short_is_not_apart: b"\x41", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::UnexpectedEnd, 1), false;
+    }
+
+    apart! {
+        arrays_refused_apart;
+        a_huge_array_into_a_tuple: HUGE_ARRAY, refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::TypeMismatch, 9), true;
+        a_huge_array_into_a_vec_that_refuses_an_element: HUGE_ARRAY, refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::TypeMismatch, 10), true;
+        an_array_counted_2_64_minus_2_is_not_apart_natively: b"\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::TypeMismatch, 9), false;
+        a_map_counted_2_64_minus_1_is_not_apart: b"\xbb\xff\xff\xff\xff\xff\xff\xff\xff", refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::TypeMismatch, 9), false;
+        serde_refusing_before_a_huge_arrays_end_is_not_apart: HUGE_ARRAY, refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::TypeMismatch, 1), false;
+        native_refusing_a_huge_array_otherwise_is_not_apart: HUGE_ARRAY, refused(ErrorKind::TypeMismatch, 9), refused(ErrorKind::UnexpectedEnd, 9), false;
+        a_long_array_cut_short_is_not_apart: b"\x83\x01", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::UnexpectedEnd, 2), false;
+        a_refusal_apart_in_any_type_is_in_one_with_arrays: HUGE_MAP, refused(ErrorKind::UnexpectedEnd, 9), refused(ErrorKind::LimitExceeded, 9), true;
     }
 
     fn bytes(hex: &str) -> Vec<u8> {

@@ -97,7 +97,7 @@ pub(super) fn commit(frame: &mut Frame, at: AtFn) {
     unsafe { at(frame.base, index(frame.seen)) };
 }
 
-/// The slot of element `len`, after committing the `len` before it.
+/// The slot of element `len`, once the `len` before it are committed.
 ///
 /// # Errors
 /// [`ErrorKind::OutOfRange`] at capacity.

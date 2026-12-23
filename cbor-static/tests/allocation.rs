@@ -1,7 +1,7 @@
 //! Decoding reserves only what the input has delivered, never what a header declares,
 //! and a reservation the allocator refuses is `OutOfMemory`, leaving nothing allocated. The global
-//! allocator counts each thread's live bytes and largest block, and refuses past a thread's budget;
-//! a block freed on another thread than allocated it wraps both counts alike.
+//! allocator counts each thread's live bytes, their peak and largest block, and refuses past a
+//! thread's budget; a block freed on another thread than allocated it wraps both counts alike.
 #![cfg(feature = "alloc")]
 
 mod common;
@@ -12,11 +12,13 @@ use std::mem::MaybeUninit;
 
 use cbor_static::{Cbor, Decoder, ErrorKind, Fed};
 use common::beyond_16_bits;
+use rstest::rstest;
 
 struct Counting;
 
 thread_local! {
     static LIVE: Cell<usize> = const { Cell::new(0) };
+    static PEAK: Cell<usize> = const { Cell::new(0) };
     static LARGEST: Cell<usize> = const { Cell::new(0) };
     static BUDGET: Cell<usize> = const { Cell::new(usize::MAX) };
 }
@@ -32,6 +34,7 @@ unsafe impl GlobalAlloc for Counting {
             return std::ptr::null_mut();
         }
         let _ = LIVE.try_with(|cell| cell.set(live));
+        let _ = PEAK.try_with(|cell| cell.set(cell.get().max(live)));
         let _ = LARGEST.try_with(|cell| cell.set(cell.get().max(layout.size())));
         unsafe { System.alloc(layout) }
     }
@@ -58,6 +61,16 @@ fn measured(budget: usize, run: impl FnOnce()) -> (usize, usize) {
     )
 }
 
+/// The most bytes live at once while `run` makes its value.
+fn peak<T>(run: impl FnOnce() -> T) -> usize {
+    let before = LIVE.with(Cell::get);
+    PEAK.with(|cell| cell.set(before));
+    let value = run();
+    let peak = PEAK.with(Cell::get);
+    drop(value);
+    peak.wrapping_sub(before)
+}
+
 /// What a decoder of `T` makes of `input`, dropped before returning.
 fn fed<T: for<'de> cbor_static::Decode<'de>>(input: &[u8]) -> Result<Fed, ErrorKind> {
     let mut slot = MaybeUninit::<T>::uninit();
@@ -71,6 +84,110 @@ const fn min_non_zero_cap<T>() -> usize {
         2..=1024 => 4,
         _ => 1,
     }
+}
+
+#[derive(Cbor, Debug, PartialEq)]
+struct Limited {
+    #[cbor(max_len = 200)]
+    values: Vec<u32>,
+}
+
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(array)]
+struct Group {
+    id: u32,
+}
+
+#[derive(Cbor, Debug, PartialEq)]
+#[cbor(sequence)]
+struct Tailed {
+    #[cbor(flatten)]
+    groups: Vec<Group>,
+}
+
+/// `item` of each integer from 0 up to `count`, pushed one at a time.
+fn pushed<T>(count: u8, item: impl Fn(u8) -> T) -> Vec<T> {
+    let mut items = Vec::new();
+    (0..count).for_each(|at| items.push(item(at)));
+    items
+}
+
+/// Each integer from 0 up to `count`, encoded in two bytes.
+fn integers(count: u8) -> Vec<u8> {
+    pushed(count, |at| [0x18, at]).concat()
+}
+
+/// `items` in a container of `major`, whose head counts `count` or leaves it to a break.
+fn contained(major: u8, count: u8, indefinite: bool, items: &[u8]) -> Vec<u8> {
+    if indefinite {
+        [&[major | 0x1f], items, &[0xff]].concat()
+    } else {
+        [&[major | 0x18, count], items].concat()
+    }
+}
+
+#[rstest]
+fn a_vec_reserves_no_slot_past_its_last_element(
+    #[values(1, 4, 5, 8, 64)] count: u8,
+    #[values(false, true)] indefinite: bool,
+) {
+    let input = contained(0x80, count, indefinite, &integers(count));
+    let by_hand = || pushed(count, u32::from);
+    let decode = || cbor_static::from_slice::<Vec<u32>>(&input).expect("decodes");
+    assert_eq!(decode(), by_hand());
+    assert_eq!(decode().capacity(), by_hand().capacity());
+    assert_eq!(peak(decode), peak(by_hand));
+}
+
+#[rstest]
+fn a_limited_vec_reserves_no_slot_past_its_last_element(
+    #[values(1, 4, 5, 8, 64)] count: u8,
+    #[values(false, true)] indefinite: bool,
+) {
+    let input = [
+        b"\xa1\x66values",
+        &*contained(0x80, count, indefinite, &integers(count)),
+    ]
+    .concat();
+    let by_hand = || Limited {
+        values: pushed(count, u32::from),
+    };
+    let decode = || cbor_static::from_slice::<Limited>(&input).expect("decodes");
+    assert_eq!(decode(), by_hand());
+    assert_eq!(decode().values.capacity(), by_hand().values.capacity());
+}
+
+#[rstest]
+fn a_flattened_last_vec_reserves_no_slot_past_its_last_element(
+    #[values(1, 4, 5, 8, 64)] count: u8,
+) {
+    let input = integers(count);
+    let by_hand = || Tailed {
+        groups: pushed(count, |at| Group { id: at.into() }),
+    };
+    let decode = || cbor_static::from_sequence::<Tailed>(&input).expect("decodes");
+    assert_eq!(decode(), by_hand());
+    assert_eq!(decode().groups.capacity(), by_hand().groups.capacity());
+    assert_eq!(peak(decode), peak(by_hand));
+}
+
+#[rstest]
+fn a_btree_map_reserves_no_entry_past_its_last(
+    #[values(1, 4, 5, 8, 64)] count: u8,
+    #[values(false, true)] indefinite: bool,
+) {
+    use std::collections::BTreeMap;
+
+    let items = pushed(count, |at| [0x18, at, 0x18, at]).concat();
+    let input = contained(0xa0, count, indefinite, &items);
+    let by_hand = || {
+        let mut map = BTreeMap::new();
+        map.extend(pushed(count, |at| (at, u32::from(at))));
+        map
+    };
+    let decode = || cbor_static::from_slice::<BTreeMap<u8, u32>>(&input).expect("decodes");
+    assert_eq!(decode(), by_hand());
+    assert_eq!(peak(decode), peak(by_hand));
 }
 
 const HUGE_ARRAY: &[u8] = b"\x9b\x00\x00\x00\x01\x00\x00\x00\x00";

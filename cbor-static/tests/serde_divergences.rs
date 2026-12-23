@@ -4,6 +4,7 @@
 //! if either layer changes.
 
 use cbor_static::{Decode, ErrorKind};
+use rstest::rstest;
 use serde::Deserialize;
 
 /// A borrowed text and byte string: the native leaves cannot assemble chunks into either.
@@ -19,10 +20,20 @@ struct Point {
     x: u32,
 }
 
-/// `x`, in a map whose second entry is still owed when `x`'s head is read.
+/// `x`, in a map whose second entry, if it has one, is still owed when `x`'s head is read.
 #[derive(Deserialize, Decode, Debug)]
 struct Field<T> {
     x: T,
+}
+
+#[derive(Deserialize, Decode, Debug)]
+#[allow(dead_code)]
+struct Pair(u32, u32);
+
+#[derive(Deserialize, Decode, Debug)]
+#[allow(dead_code)]
+enum Choice {
+    Tuple(u32, u32),
 }
 
 /// One test per input: the native decoder refuses it as `$ty` with `$native`, the serde layer
@@ -61,13 +72,50 @@ refused_apart! {
     a_map_counted_past_2_63_into_a_struct: Point, b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63", UnexpectedEnd @ 9, LimitExceeded @ 9;
     a_map_counted_past_2_63_with_an_invalid_key_into_a_struct: Point, b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63\x61\xff\x00", InvalidUtf8 @ 11, LimitExceeded @ 9;
     an_array_counted_2_64_minus_2_into_a_vec: Field<Vec<u32>>, b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", UnexpectedEnd @ 12, LimitExceeded @ 12;
-    an_array_counted_2_64_minus_2_into_a_tuple: Field<(u32, u32)>, b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", UnexpectedEnd @ 12, LimitExceeded @ 12;
+    an_array_counted_2_64_minus_2_into_a_tuple: Field<(u32, u32)>, b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", TypeMismatch @ 12, LimitExceeded @ 12;
     an_array_counted_2_64_minus_2_into_a_fixed_array: Field<[u32; 2]>, b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", TypeMismatch @ 12, LimitExceeded @ 12;
-    a_long_array_into_a_fixed_array: [u8; 2], b"\x83\x01\x02\x03", TypeMismatch @ 1, TypeMismatch @ 3;
-    a_short_array_into_a_fixed_array: [u8; 2], b"\x81\x01", TypeMismatch @ 1, MissingField @ 2;
-    a_long_array_cut_short_into_a_fixed_array: [u8; 2], b"\x83\x01", TypeMismatch @ 1, UnexpectedEnd @ 2;
-    a_huge_array_into_a_fixed_array: [u8; 2], b"\x9b\x00\x00\x00\x01\x00\x00\x00\x00", TypeMismatch @ 9, UnexpectedEnd @ 9;
-    a_short_indefinite_array_into_a_fixed_array: [u8; 2], b"\x9f\x01\xff", TypeMismatch @ 3, MissingField @ 3;
+    a_huge_array_in_a_huge_array_into_a_vec_of_tuples: Vec<(u32, u32)>, b"\x9b\xc0\x00\x00\x00\x00\x00\x00\x00\x9b\x60\x00\x00\x00\x00\x00\x00\x00", TypeMismatch @ 18, LimitExceeded @ 18;
+    a_huge_array_in_a_huge_array_into_a_vec_of_vecs: Vec<Vec<u32>>, b"\x9b\xc0\x00\x00\x00\x00\x00\x00\x00\x9b\x60\x00\x00\x00\x00\x00\x00\x00", UnexpectedEnd @ 18, LimitExceeded @ 18;
+    a_short_array_in_a_huge_array_into_a_vec_of_tuples: Vec<(u32, u32)>, b"\x9b\xff\xff\xff\xff\xff\xff\xff\xfe\x83", TypeMismatch @ 10, LimitExceeded @ 10;
+    an_array_counted_2_64_minus_1_into_a_tuple: (u32, u32), b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 9, TypeMismatch @ 9;
+    an_array_counted_2_64_minus_1_into_a_fixed_array: [u32; 2], b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 9, TypeMismatch @ 9;
+    an_array_counted_2_64_minus_1_into_an_empty_fixed_array: [u32; 0], b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 9, TypeMismatch @ 9;
+    an_array_counted_2_64_minus_1_into_a_vec: Vec<u32>, b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 9, UnexpectedEnd @ 9;
+    an_array_counted_2_64_minus_1_into_a_tuple_struct: Pair, b"\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 9, UnexpectedEnd @ 9;
+    an_array_counted_2_64_minus_1_into_a_tuple_variant: Choice, b"\xa1\x65Tuple\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 16, UnexpectedEnd @ 16;
+    a_maps_last_value_counted_2_64_minus_1_into_a_tuple: Field<(u32, u32)>, b"\xa1\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 12, TypeMismatch @ 12;
+    a_maps_last_value_counted_2_64_minus_1_into_a_fixed_array: Field<[u32; 2]>, b"\xa1\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 12, TypeMismatch @ 12;
+    a_maps_last_value_counted_2_64_minus_1_into_a_vec: Field<Vec<u32>>, b"\xa1\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 12, UnexpectedEnd @ 12;
+    an_indefinite_maps_value_counted_2_64_minus_1_into_a_tuple: Field<(u32, u32)>, b"\xbf\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 12, TypeMismatch @ 12;
+    an_indefinite_maps_value_counted_2_64_minus_1_into_a_fixed_array: Field<[u32; 2]>, b"\xbf\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 12, TypeMismatch @ 12;
+    an_indefinite_maps_value_counted_2_64_minus_1_into_a_vec: Field<Vec<u32>>, b"\xbf\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xff", LimitExceeded @ 12, UnexpectedEnd @ 12;
+}
+
+#[derive(Deserialize, Decode, Debug, PartialEq)]
+struct Span(u8, Option<u8>);
+
+#[derive(Deserialize, Decode, Debug, PartialEq)]
+enum Spans {
+    Span(u8, Option<u8>),
+}
+
+/// Natively a last `Option` that a short array leaves out is `None`. A derived serde visitor asks
+/// for every element, and is not told that one may be missing.
+#[rstest]
+#[case::definite(b"\x81\x01", 2)]
+#[case::indefinite(b"\x9f\x01\xff", 3)]
+fn a_short_array_without_its_last_option(#[case] array: &[u8], #[case] end: u32) {
+    let variant = [b"\xa1\x64Span", array].concat();
+    assert_eq!(cbor_static::from_slice(array), Ok(Span(1, None)));
+    assert_eq!(cbor_static::from_slice(&variant), Ok(Spans::Span(1, None)));
+    assert_eq!(
+        cbor_static::serde::from_slice::<Span>(array).map_err(|e| (e.kind, e.offset)),
+        Err((ErrorKind::MissingField, end))
+    );
+    assert_eq!(
+        cbor_static::serde::from_slice::<Spans>(&variant).map_err(|e| (e.kind, e.offset)),
+        Err((ErrorKind::MissingField, 6 + end))
+    );
 }
 
 /// Why the serde layer cannot refuse an indefinite string at the head as the native borrowed

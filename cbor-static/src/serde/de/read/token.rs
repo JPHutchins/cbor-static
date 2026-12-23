@@ -121,7 +121,7 @@ impl<'de> Deserializer<'de> {
 
     /// `kind` where reading has reached: past a string, which the native decoder also takes whole
     /// before it refuses it as the other kind of string, or as a character.
-    pub(super) fn here(&self, kind: ErrorKind) -> Error {
+    pub(in crate::serde::de) fn here(&self, kind: ErrorKind) -> Error {
         Error::new(kind, self.tokens.offset())
     }
 

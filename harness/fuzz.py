@@ -30,7 +30,7 @@ from harness.workspace import FUZZ_CORPUS, FUZZ_SEEDS, ROOT
 
 FUZZ: Final = ROOT / "fuzz"
 FIXTURES: Final = CRATES / "fuzz-fixtures"
-DIRECT_FIXTURES: Final = ("positional", "keyed")
+SEEDED_FIXTURES: Final = ("positional", "keyed", "arrays")
 GENERATED: Final = "fixtures"
 BUDGET_SPENT: Final = "INFO: fuzzed for "
 
@@ -249,7 +249,7 @@ def fixture_files() -> dict[str, str]:
 		+ "".join(f"pub mod {shape} {{\npub mod both {{\n{both(shape)}\n}}\n}}\n\n" for shape in SHAPES)
 		+ f"pub mod forms {{\nuse super::{{Deserialize, Serialize}};\n\n{render('serde_forms.rs')}}}\n\n"
 		+ "".join(
-			f"pub mod {fixture} {{\n{render(f'fuzz_{fixture}.rs')}}}\n\n" for fixture in DIRECT_FIXTURES
+			f"pub mod {fixture} {{\n{render(f'fuzz_{fixture}.rs')}}}\n\n" for fixture in SEEDED_FIXTURES
 		)
 		+ "".join(each(shape) for shape in SHAPES),
 		"src/bin/seeds.rs": seeds_bin(),
@@ -269,7 +269,7 @@ def each(shape: str) -> str:
 
 def seeds_bin() -> str:
 	"""A binary that writes every variant of every message, one file each, under a directory per shape,
-	and the direct path's own fixtures' seeds under each of ``DIRECT_FIXTURES``.
+	and the hand-written fixtures' seeds under each of ``SEEDED_FIXTURES``.
 	"""
 	writers = "".join(
 		f"fn {shape}_{m.name.lower()}(out: &Path) {{\n"
@@ -291,9 +291,9 @@ def seeds_bin() -> str:
 		f"{calls}"
 		+ "".join(
 			f"    for (name, bytes) in fuzz_fixtures::{fixture}::seeds() {{\n"
-			f'        written(&out, "{fixture}", name, &bytes);\n'
+			f'        written(&out, "{fixture}", &name, &bytes);\n'
 			"    }\n"
-			for fixture in DIRECT_FIXTURES
+			for fixture in SEEDED_FIXTURES
 		)
 		+ "}\n\n"
 		"fn write<T: cbor_static::Encode>(out: &Path, shape: &str, name: &str, value: &T) {\n"

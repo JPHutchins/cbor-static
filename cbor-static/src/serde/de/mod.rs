@@ -338,8 +338,24 @@ impl<'de> de::Deserializer<'de> for &mut Deserializer<'de> {
         self.seq(visitor)
     }
 
-    fn deserialize_tuple<V: Visitor<'de>>(self, _: usize, visitor: V) -> Result<V::Value, Error> {
-        self.seq(visitor)
+    fn deserialize_tuple<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, Error> {
+        use crate::ErrorKind;
+        use access::{Seq, Tuple};
+
+        let mut tuple = Tuple {
+            items: Seq {
+                remaining: self.open_tuple(len)?,
+                deserializer: self,
+            },
+            owed: len,
+        };
+        let value = visitor.visit_seq(&mut tuple)?;
+        tuple.items.deserializer.leave(tuple.items.remaining)?;
+        if tuple.owed == 0 {
+            Ok(value)
+        } else {
+            Err(tuple.items.deserializer.here(ErrorKind::TypeMismatch))
+        }
     }
 
     fn deserialize_tuple_struct<V: Visitor<'de>>(

@@ -4,7 +4,7 @@
 use core::mem::{offset_of, size_of};
 
 use crate::engine::{
-    BYTES_OWNED, DECODE_ARRAY, DECODE_ELEMENTS, ENCODE_ARRAY, ENCODE_ELEMENTS, drop_fn, enc_view,
+    BYTES_OWNED, DECODE_ELEMENTS, DECODE_TUPLE, ENCODE_ARRAY, ENCODE_ELEMENTS, drop_fn, enc_view,
     exactly, nothing, within,
 };
 use crate::lead::Lead;
@@ -47,7 +47,7 @@ macro_rules! tuple {
         #[allow(unsafe_code)]
         unsafe impl<'de, $($T: Decode<'de>),+> Decode<'de> for ($($T,)+) {
             const DECODE: &'static DecKind = &DecKind::Struct {
-                ops: &DECODE_ARRAY,
+                ops: &DECODE_TUPLE,
                 layout: &Layout {
                     names: &[],
                     fields: &[$(element(offset_of!(Self, $index))),+],

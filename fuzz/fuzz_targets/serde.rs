@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use fuzz_fixtures::arrays::Arrays;
 use fuzz_fixtures::forms::{
     Adjacent, External, Fields, Flattened, Internal, Newtype, Tuple, Unit, UnknownLength, Untagged,
 };
@@ -9,6 +10,23 @@ use fuzz_fixtures::forms::{
 libfuzzer_sys::fuzz_target!(|input: &[u8]| {
     fuzz_fixtures::each_flat!(cbor_static_fuzz::layers, input);
     fuzz_fixtures::each_rich!(cbor_static_fuzz::layers, input);
+    cbor_static_fuzz::layers!(
+        input,
+        [
+            #[arrays]
+            (u8, bool),
+            #[arrays]
+            (u8, Option<u8>),
+            #[arrays]
+            [u8; 2],
+            #[arrays]
+            Vec<u8>,
+            #[arrays]
+            Vec<(u8, [u8; 1])>,
+            #[arrays]
+            Arrays,
+        ]
+    );
     cbor_static_fuzz::deserializes!(
         input,
         [
