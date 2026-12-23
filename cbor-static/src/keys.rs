@@ -25,8 +25,6 @@ pub enum Key {
     /// The first-item classes an untagged variant accepts, as [`Narrow::to_le_bytes`]; never
     /// written.
     Lead(Lead),
-    /// The same, with its tag numbers, as [`Lead::to_wide_bytes`]; never written.
-    Wide(Lead),
     /// Positional: no identifier.
     None,
     /// A `skip`ped field's: one byte of text that is not UTF-8, which no key can match.
@@ -205,26 +203,13 @@ const fn bytewise_less(a: &[u8], b: &[u8]) -> bool {
 
 /// The decode ops for a map of `layout`'s entries: matching only the key kinds they name, an integer
 /// or a text, where a `skip`ped or `other` field's name counts as neither; and skipping, with `deny`
-/// rejecting, or with an `other` field taking, unknown entries.
+/// rejecting, or with an `other` field taking, unknown entries. Where `kinds` hold a flattened keyed
+/// enum's variants, the ops keep one variant at most and default the enum once.
 ///
 /// # Panics
 /// At compile time, for more than one `other` field, or one beside `deny`.
 #[must_use]
-pub const fn map_ops(layout: &Layout, deny: bool) -> &'static DecOps {
-    of_maps(&MAPS, layout, deny)
-}
-
-/// [`map_ops`] for a flattening struct, whose `kinds` may hold a keyed enum's variants: then the
-/// ops that keep one variant at most and default the enum once.
-///
-/// # Panics
-/// As [`map_ops`].
-#[must_use]
-pub const fn flat_map_ops(
-    layout: &Layout,
-    kinds: &[&'static DecKind],
-    deny: bool,
-) -> &'static DecOps {
+pub const fn map_ops(layout: &Layout, kinds: &[&'static DecKind], deny: bool) -> &'static DecOps {
     use crate::engine::holds_choice;
 
     of_maps(
@@ -412,7 +397,7 @@ const fn head(key: &Key) -> Option<Head> {
         Key::Int(int) => Some(Head::new(Major::Uint, int.cast_unsigned())),
         Key::Tag(tag) => Some(Head::new(Major::Tag, tag)),
         Key::Skipped | Key::Other => Some(Head::new(Major::Text, 1)),
-        Key::Lead(_) | Key::Wide(_) | Key::None => None,
+        Key::Lead(_) | Key::None => None,
     }
 }
 
@@ -421,7 +406,6 @@ const fn payload(key: &Key) -> &[u8] {
         Key::Text(text) => text.as_bytes(),
         Key::Int(_) | Key::Tag(_) | Key::None => &[],
         Key::Lead(_) => &[0; Narrow::ENCODED_LEN],
-        Key::Wide(_) => &[0; Lead::WIDE_LEN],
         Key::Skipped => &[0xff],
         Key::Other => &[0xfe],
     }
@@ -436,7 +420,7 @@ const fn head_len(key: &Key) -> usize {
         Key::Int(int) => head_len(int.cast_unsigned()),
         Key::Tag(tag) => head_len(tag),
         Key::Skipped | Key::Other => 1,
-        Key::Lead(_) | Key::Wide(_) | Key::None => 0,
+        Key::Lead(_) | Key::None => 0,
     }
 }
 
@@ -451,7 +435,7 @@ const fn prefix(key: &Key) -> usize {
     match key {
         Key::Text(_) | Key::Skipped | Key::Other => head_len(key),
         Key::Int(_) | Key::Tag(_) => 1,
-        Key::Lead(_) | Key::Wide(_) | Key::None => 0,
+        Key::Lead(_) | Key::None => 0,
     }
 }
 
@@ -459,7 +443,6 @@ const fn prefix(key: &Key) -> usize {
 const fn item(key: &Key, blob: &mut [u8], at: usize) -> usize {
     match (key, head(key)) {
         (Key::Lead(lead), _) => copied(blob, at, &lead.narrow().to_le_bytes()),
-        (Key::Wide(lead), _) => copied(blob, at, &lead.to_wide_bytes()),
         (_, Some(head)) => {
             let at = copied(blob, at, head.as_bytes());
             copied(blob, at, payload(key))
@@ -638,8 +621,8 @@ mod tests {
             ),
         ];
         for (layout, [skip, deny]) in cases {
-            assert!(core::ptr::eq(map_ops(&layout, false), skip));
-            assert!(core::ptr::eq(map_ops(&layout, true), deny));
+            assert!(core::ptr::eq(map_ops(&layout, &[], false), skip));
+            assert!(core::ptr::eq(map_ops(&layout, &[], true), deny));
         }
     }
 

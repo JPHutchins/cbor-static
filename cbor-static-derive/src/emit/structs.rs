@@ -102,9 +102,11 @@ pub fn structure(
                     StructForm::Array | StructForm::Sequence => quote!(__p::Lead::ARRAY),
                 },
                 mode,
-                extras: (form == StructForm::Array)
-                    .then_some(group)
-                    .unwrap_or_default(),
+                extras: if form == StructForm::Array {
+                    group
+                } else {
+                    TokenStream::new()
+                },
             },
         );
         quote!(#described #started #shaped #codec)
@@ -156,7 +158,7 @@ pub fn description(
     let ident = &item.ident;
     let codec = codec_generics(item, which);
     let (generics, _, bounds) = codec.split_for_impl();
-    let (_, named, _) = item.generics.split_for_impl();
+    let (_, arguments, _) = item.generics.split_for_impl();
     let index = Literal::u8_unsuffixed(*variant);
     let this = quote!(<Self as __d::Described<#direction, #index>>);
     let described = fields
@@ -195,7 +197,7 @@ pub fn description(
         .as_ref()
         .map_or_else(|| quote!(None), |leads| quote!(Some(#leads)));
     quote! {
-        impl #generics __d::Described<#direction, #index> for #ident #named #bounds {
+        impl #generics __d::Described<#direction, #index> for #ident #arguments #bounds {
             const FIELDS: __d::FieldsOf<#direction> = &[#(#described),*];
             #sorted
             const SHAPE: __d::Shape<#direction> = __d::Shape {
@@ -267,12 +269,12 @@ fn shaped(item: &Item, fields: &[Field], form: StructForm, container: Container)
     let entries = storage(fields, container, &quote!(__CborX));
     match form {
         StructForm::Map { .. } => {
-            let names = names_storage(fields, container, &names_ident("LAYOUT"));
+            let flat = names_storage(fields, container, &names_ident("LAYOUT"));
             quote! {
                 impl #generics __p::MapForm<#direction> for #ident #named #bounds {}
                 impl #generics __p::Flat<#direction> for #ident #named #bounds {
                     type Entries<__CborX: Copy + 'static> = #entries;
-                    type Names = #names;
+                    type Names = #flat;
                 }
             }
         }

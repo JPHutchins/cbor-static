@@ -5,7 +5,7 @@ use core::marker::PhantomData;
 
 use super::leads::LeadNames;
 use super::message::require;
-use super::{Coding, CodingOf, Decoded, Decoding, Direction, Encoding, folded};
+use super::{Coding, CodingOf, Decoded, Decoding, Direction, Encoding, each, folded};
 use crate::by_keys::{holds_chosen, keyed_names, map_keys, map_variants, shadows};
 use crate::engine::{
     DECODE_ADJACENT, DECODE_CBOR_TAG, DECODE_EXTERNAL, DECODE_INDEX, DECODE_INDEX_POSITIONAL,
@@ -112,7 +112,7 @@ pub const fn assembles<E: Assemble<V>, const V: u8>() -> WriteFn {
 /// # Panics
 /// At compile time, naming them.
 pub const fn encodes_enum<T: Enumerated<Encoding, N>, const N: usize>() {
-    folded!(T::VARIANTS, (), |all, variant| {
+    each!(T::VARIANTS, |variant| {
         if let Payload::Newtype(Coding { facts, kind, .. }) = &variant.payload {
             require!(
                 T::SHAPE.order.admits(*facts),
@@ -122,7 +122,6 @@ pub const fn encodes_enum<T: Enumerated<Encoding, N>, const N: usize>() {
             );
             joins_tag(T::SHAPE.tagging, kind.layout());
         }
-        all
     });
     match (T::SHAPE.tagging, T::SHAPE.leads) {
         (Tagging::ByKeys, leads) => assert!(
@@ -151,11 +150,10 @@ pub const fn decodes_enum<
     T: Enumerated<Decoding<'de>, N> + Assembled<'de, N>,
     const N: usize,
 >() {
-    folded!(T::VARIANTS, (), |all, variant| {
+    each!(T::VARIANTS, |variant| {
         if let Payload::Newtype(Coding { kind, .. }) = &variant.payload {
             joins_tag(T::SHAPE.tagging, kind.layout());
         }
-        all
     });
     if let Tagging::Untagged | Tagging::ByKeys = T::SHAPE.tagging {
         told_apart(

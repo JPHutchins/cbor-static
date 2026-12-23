@@ -12,9 +12,9 @@ note: inside `cbor_static::__private::description::decodes::<'_, Denying, 0>`
 note: inside `cbor_static::description::structs::decode_struct`
   --> src/description/structs.rs
    |
-   |         (Form::Map { deny }, ..) => flat_map_ops(table.layout, table.kinds, deny),
-   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: inside `cbor_static::__private::flat_map_ops`
+   |         (Form::Map { deny }, ..) => map_ops(table.layout, table.kinds, deny),
+   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::keys::map_ops`
   --> src/keys.rs
    |
    | /     of_maps(
@@ -113,9 +113,9 @@ note: inside `cbor_static::__private::description::decodes::<'_, Twice, 0>`
 note: inside `cbor_static::description::structs::decode_struct`
   --> src/description/structs.rs
    |
-   |         (Form::Map { deny }, ..) => flat_map_ops(table.layout, table.kinds, deny),
-   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: inside `cbor_static::__private::flat_map_ops`
+   |         (Form::Map { deny }, ..) => map_ops(table.layout, table.kinds, deny),
+   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::keys::map_ops`
   --> src/keys.rs
    |
    | /     of_maps(

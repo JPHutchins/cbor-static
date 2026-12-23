@@ -8,11 +8,12 @@ use syn::Ident;
 use super::coded::{
     Container, coding, keys, level, names_ident, places_ident, stack, stack_of, starts,
 };
-use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow, shadowed};
+use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow};
 use super::structs::{Described, derived, description, order_of, started};
+use super::variants::{extras, variant_keys};
 use super::{
-    Impl, Params, Site, Trait, choice, codec_generics, derives, generic, impls, key, params,
-    static_type, text_key, withs,
+    Impl, Params, Site, Trait, choice, codec_generics, generic, impls, key, params, static_type,
+    withs,
 };
 use crate::Directions;
 use crate::model::{EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
@@ -59,7 +60,12 @@ pub fn enumeration(
             fields.iter().map(|field| key(&field.key)),
         ))
     });
-    let glue = glue(&of);
+    let glue = super::glue::glue(
+        item,
+        (variants, &shadows),
+        (repr, mode, directions),
+        &params,
+    );
     let withs: TokenStream = variants
         .iter()
         .map(|variant| {
@@ -121,7 +127,7 @@ impl Enumeration<'_> {
             .enumerate()
             .map(|(at, variant)| self.variant(at, variant, which));
         let payloads = self.payloads(which);
-        let (places, names) = (places_ident("LAYOUT"), names_ident("LAYOUT"));
+        let (places, blob) = (places_ident("LAYOUT"), names_ident("LAYOUT"));
         let this = quote!(<Self as __d::Enumerated<#direction, #count>>);
         let leads = self
             .leads(which)
@@ -168,7 +174,7 @@ impl Enumeration<'_> {
                 const SHAPE: __d::EnumShape = __d::EnumShape {
                     tagging: #tagging,
                     layout: &__p::Layout {
-                        names: &#names,
+                        names: &#blob,
                         fields: &const { __d::variant_places::<_, _, #entries>(#tagging, #places, #this::VARIANTS) },
                     },
                     order: #order,
@@ -421,108 +427,6 @@ impl Enumeration<'_> {
     }
 }
 
-/// The glue a Rust-repr enum's encoding (`EnumGlue`) and decoding (`Assemble`) go through, each with
-/// the direction that uses it. A struct variant's fields are asked for by their place in its layout,
-/// which in a key order other than declaration order is the sorted one.
-fn glue(
-    Enumeration {
-        item,
-        variants,
-        shadows,
-        repr,
-        mode,
-        directions,
-        params:
-            Params {
-                declared,
-                named,
-                bounds,
-                ..
-            },
-        ..
-    }: &Enumeration,
-) -> TokenStream {
-    if *repr != Repr::Rust {
-        return TokenStream::new();
-    }
-    let ident = &item.ident;
-    let enum_glue = derives(*directions, Trait::Encode).then(|| {
-        let indices = variants.iter().enumerate().map(|(at, variant)| {
-            let at = Literal::u8_unsuffixed(index(at));
-            let name = &variant.ident;
-            quote!(Self::#name { .. } => #at)
-        });
-        let pointers = variants
-            .iter()
-            .enumerate()
-            .flat_map(|(at, variant)| pointers(at, variant, *mode));
-        let codec = codec_generics(item, Trait::Encode);
-        let (generics, _, bounds) = codec.split_for_impl();
-        quote! {
-            #[automatically_derived]
-            impl #generics __p::EnumGlue for #ident #named #bounds {
-                fn variant_index(&self) -> u8 { match self { #(#indices),* } }
-                fn field_ptr(&self, field: u8) -> *const u8 {
-                    match (self, field) { #(#pointers,)* _ => ::core::ptr::null() }
-                }
-            }
-        }
-    });
-    let assembles = variants
-        .iter()
-        .zip(*shadows)
-        .enumerate()
-        .filter(|_| derives(*directions, Trait::Decode))
-        .map(|(at, (variant, shadow))| {
-            let at = Literal::u8_unsuffixed(index(at));
-            let name = &variant.ident;
-            let (shadow_ty, build) = match (&variant.payload, shadow) {
-                (Payload::Newtype(_), Some(s)) => (s.ty.clone(), quote!(Self::#name(shadow))),
-                (Payload::Struct(fields) | Payload::Positional(fields), Some(s)) => {
-                    let moves = fields.iter().map(|Field { member, .. }| {
-                        let in_shadow = shadowed(member);
-                        quote!(#member: shadow.#in_shadow)
-                    });
-                    (s.ty.clone(), quote!(Self::#name { #(#moves),* }))
-                }
-                _ => (quote!(()), quote!({ let () = shadow; Self::#name })),
-            };
-            quote! {
-                #[automatically_derived]
-                impl #declared __p::Assemble<#at> for #ident #named #bounds {
-                    type Shadow = #shadow_ty;
-                    fn assemble(shadow: Self::Shadow) -> Self { #build }
-                }
-            }
-        });
-    quote!(#enum_glue #(#assembles)*)
-}
-
-/// The arms that find `variant`'s fields.
-fn pointers(at: usize, variant: &Variant, mode: Mode) -> Vec<TokenStream> {
-    let name = &variant.ident;
-    let sorted = mode != Mode::Declared && matches!(variant.payload, Payload::Struct(_));
-    let v = Literal::u8_unsuffixed(index(at));
-    match &variant.payload {
-        Payload::Unit => vec![],
-        Payload::Newtype(_) => {
-            vec![quote!((Self::#name(value), 0) => ::core::ptr::from_ref(value).cast())]
-        }
-        Payload::Struct(fields) | Payload::Positional(fields) => fields
-            .iter()
-            .enumerate()
-            .map(|(place, Field { member, .. })| {
-                let place = Literal::u8_unsuffixed(index(place));
-                if sorted {
-                    quote!((Self::#name { #member: value, .. }, field) if const { <Self as __d::Described<__p::Encoding, #v>>::SORTED }.get(usize::from(field)) == Some(&#place) => ::core::ptr::from_ref(value).cast())
-                } else {
-                    quote!((Self::#name { #member: value, .. }, #place) => ::core::ptr::from_ref(value).cast())
-                }
-            })
-            .collect(),
-    }
-}
-
 fn tagging(form: &EnumForm) -> TokenStream {
     match form {
         EnumForm::External => quote!(__d::Tagging::External),
@@ -535,61 +439,6 @@ fn tagging(form: &EnumForm) -> TokenStream {
     }
 }
 
-/// How the layout identifies each variant. An untagged variant's heads depend on its payload type,
-/// so the layout holds a placeholder that only the decoder's own layout fills in.
-pub fn variant_keys(form: &EnumForm, variants: &[Variant]) -> Vec<TokenStream> {
-    match form {
-        EnumForm::Index => discriminants(variants)
-            .into_iter()
-            .map(|discriminant| quote!(__p::Key::Int(#discriminant)))
-            .collect(),
-        EnumForm::CborTag => variants
-            .iter()
-            .filter_map(|variant| variant.cbor_tag)
-            .map(|tag| quote!(__p::Key::Tag(#tag)))
-            .collect(),
-        EnumForm::Untagged { .. } => variants
-            .iter()
-            .map(|_| quote!(__p::Key::Lead(__p::Lead::NONE)))
-            .collect(),
-        EnumForm::External | EnumForm::Internal { .. } | EnumForm::Adjacent { .. } => variants
-            .iter()
-            .map(|variant| text_key(&variant.name))
-            .collect(),
-    }
-}
-
-/// Entries after the variants: the tag and content keys of internally and adjacently tagged enums.
-fn extras(form: &EnumForm) -> Vec<TokenStream> {
-    match form {
-        EnumForm::Internal { tag } => vec![text_key(tag)],
-        EnumForm::Adjacent { tag, content } => vec![text_key(tag), text_key(content)],
-        EnumForm::External | EnumForm::Index | EnumForm::CborTag | EnumForm::Untagged { .. } => {
-            vec![]
-        }
-    }
-}
-
-/// Each variant's discriminant as Rust assigns it: the one written, or one more than the one
-/// before, starting from 0. Each is the last one written plus a count, so the tokens grow
-/// linearly with the variants.
-fn discriminants(variants: &[Variant]) -> Vec<TokenStream> {
-    variants
-        .iter()
-        .scan(None, |last: &mut Option<(TokenStream, i64)>, variant| {
-            let (base, after) = match (&variant.discriminant, last.take()) {
-                (Some(written), _) => (quote!((#written) as i64), 0),
-                (None, Some((base, after))) => (base, after + 1),
-                (None, None) => (quote!(0), 0),
-            };
-            let offset = Literal::i64_unsuffixed(after);
-            let discriminant = quote!(#base + #offset);
-            *last = Some((base, after));
-            Some(discriminant)
-        })
-        .collect()
-}
-
 /// The fields of a payload the enum describes itself.
 const fn inline(payload: &Payload) -> Option<&Vec<Field>> {
     match payload {
@@ -598,7 +447,7 @@ const fn inline(payload: &Payload) -> Option<&Vec<Field>> {
     }
 }
 
-fn index(at: usize) -> u8 {
+pub fn index(at: usize) -> u8 {
     u8::try_from(at).unwrap_or(u8::MAX)
 }
 

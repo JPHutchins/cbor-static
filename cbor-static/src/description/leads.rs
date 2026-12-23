@@ -4,7 +4,7 @@ use core::marker::PhantomData;
 
 use super::message::require;
 use super::structs::Omission;
-use super::{Decoded, Field, folded};
+use super::{Decoded, Field, each, folded};
 use crate::engine::holds_any_tag;
 use crate::lead::{Lead, Narrow};
 use crate::schema::{DecKind, EncKind, Order};
@@ -105,8 +105,7 @@ pub(super) const fn disjoint(fields: &[Field<DecKind, Decoded>], leads: &[Lead],
 
 /// Refuses an `AnyTag` among `fields`, saying `why`.
 pub(super) const fn holds_no_any_tag(fields: &[Field<EncKind, Order>], why: &str) {
-    folded!(fields, (), |all, field| {
+    each!(fields, |field| {
         assert!(!holds_any_tag(field.coding.kind), "{}", why);
-        all
     });
 }

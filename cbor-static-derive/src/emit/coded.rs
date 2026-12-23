@@ -125,18 +125,15 @@ fn made(field: &Field, index: usize, Site { owner, named }: Site) -> TokenStream
 /// The kind of `field` under `bound`, `own` being its kind without one.
 fn bounded(field: &Field, bound: &Bound, which: Trait, own: &TokenStream) -> TokenStream {
     let ty = &field.ty;
-    let (limited, at_least): (
-        fn(&TokenStream) -> TokenStream,
-        fn(&TokenStream) -> TokenStream,
-    ) = if field.bytes {
+    let (limited, at_least) = if field.bytes {
         (
-            |ty| quote!(<#ty as __p::LimitedBytes>::DECODE_BYTES),
-            |ty| quote!(<#ty as __p::AtLeastBytes>::DECODE_BYTES),
+            quote!(__p::LimitedBytes > ::DECODE_BYTES),
+            quote!(__p::AtLeastBytes > ::DECODE_BYTES),
         )
     } else {
         (
-            |ty| quote!(<#ty as __p::LimitedDecode<'de>>::DECODE),
-            |ty| quote!(<#ty as __p::AtLeastDecode<'de>>::DECODE),
+            quote!(__p::LimitedDecode<'de>>::DECODE),
+            quote!(__p::AtLeastDecode<'de>>::DECODE),
         )
     };
     match (which, bound) {
@@ -159,13 +156,13 @@ fn bounded(field: &Field, bound: &Bound, which: Trait, own: &TokenStream) -> Tok
             )
         }),
         (Trait::Decode, Bound::Len(Len::AtMost(max))) => {
-            limited(&quote!(__p::Limited<#ty, { #max }>))
+            quote!(<__p::Limited<#ty, { #max }> as #limited)
         }
         (Trait::Decode, Bound::Len(Len::AtLeast(min))) => {
-            at_least(&quote!(__p::AtLeast<#ty, { #min }>))
+            quote!(<__p::AtLeast<#ty, { #min }> as #at_least)
         }
         (Trait::Decode, Bound::Len(Len::Between(min, max))) => {
-            at_least(&quote!(__p::AtLeast<__p::Limited<#ty, { #max }>, { #min }>))
+            quote!(<__p::AtLeast<__p::Limited<#ty, { #max }>, { #min }> as #at_least)
         }
         (_, Bound::Range(range)) => {
             admitted::admitted(ty, &admitted::ranged(ty, range), which, || own.clone())

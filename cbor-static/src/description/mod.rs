@@ -104,6 +104,19 @@ macro_rules! folded {
 }
 use folded;
 
+/// `$then` for each of `$items` in a const function.
+macro_rules! each {
+    ($items:expr, |$each:ident| $then:block) => {{
+        let mut at = 0;
+        while at < $items.len() {
+            let $each = &$items[at];
+            $then
+            at += 1;
+        }
+    }};
+}
+use each;
+
 impl Decoded {
     pub const NONE: Self = Self {
         contiguous: false,

@@ -12,8 +12,8 @@ use crate::engine::{
 use crate::lead::Lead;
 
 pub use flat::{
-    ArrayForm, Choice, Concat, Flat, Keyed, Run, Storage, chosen_fields, entries, flattened,
-    holds_omissible, holds_written, regrouped,
+    ArrayForm, Choice, Concat, Flat, Keyed, Storage, chosen_fields, flattened, holds_omissible,
+    holds_written,
 };
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub use kinds::MapGlue;

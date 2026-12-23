@@ -6,8 +6,8 @@ use proc_macro2::TokenStream;
 use quote::{ToTokens as _, quote, quote_spanned};
 use syn::spanned::Spanned as _;
 
-use super::enums::variant_keys;
 use super::params::bounded;
+use super::variants::variant_keys;
 use super::{Trait, derives, key};
 use crate::Directions;
 use crate::model::{Bound, EnumForm, Field, Item, Key, Len, Payload, Shape, StructForm, Variant};

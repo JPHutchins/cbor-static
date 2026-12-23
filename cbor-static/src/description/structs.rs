@@ -5,7 +5,9 @@ use core::marker::PhantomData;
 
 use super::leads::{LeadNames, disjoint, holds_no_any_tag};
 use super::message::require;
-use super::{Coding, CodingOf, Decoded, Decoding, Direction, Encoding, Field, FieldsOf, folded};
+use super::{
+    Coding, CodingOf, Decoded, Decoding, Direction, Encoding, Field, FieldsOf, each, folded,
+};
 use crate::engine::{
     DECODE_ARRAY, DECODE_COUNTED, DECODE_SEQUENCE, DECODE_SEQUENCE_HEADED,
     DECODE_SEQUENCE_HEADED_NARROW, DecOps, ENCODE_ARRAY, ENCODE_COUNTED, ENCODE_INDEXED,
@@ -13,7 +15,7 @@ use crate::engine::{
     ENCODE_SEQUENCE_HEADED_CLAIMED, ENCODE_SEQUENCE_HEADED_CLAIMED_NARROW, EncOps, as_slice,
     filled, gathered, offset, placed, set,
 };
-use crate::keys::{distinct, encode_ops, flat_map_ops, permuted, sorted};
+use crate::keys::{distinct, encode_ops, map_ops, permuted, sorted};
 use crate::schema::{DecKind, EncKind, FieldLayout, Layout, Order, Storage, holds_omissible};
 use crate::stack::deeper;
 
@@ -93,14 +95,13 @@ pub const fn encodes<T: Described<Encoding, V>, const V: u8>() {
         T::SHAPE.table.layout,
         T::SHAPE.leads,
     );
-    folded!(T::FIELDS, (), |all, field| {
+    each!(T::FIELDS, |field| {
         require!(
             T::SHAPE.order.admits(field.coding.facts),
             "cbor-static: `",
             field.name,
             "` does not sort its map keys the same way"
         );
-        all
     });
     if matches!(T::SHAPE.form, Form::Sequence) && counted(T::FIELDS) && T::SHAPE.leads.is_none() {
         holds_no_any_tag(after_counted(T::FIELDS), SEQUENCE_UNCHECKED);
@@ -237,7 +238,7 @@ const fn decode_struct(
     leads: Option<LeadNames>,
 ) -> &'static DecOps {
     match (form, counted(fields), leads) {
-        (Form::Map { deny }, ..) => flat_map_ops(table.layout, table.kinds, deny),
+        (Form::Map { deny }, ..) => map_ops(table.layout, table.kinds, deny),
         (Form::Array | Form::Indexed, false, _) => &DECODE_ARRAY,
         (Form::Array | Form::Indexed, true, _) => &DECODE_COUNTED,
         (Form::Sequence, true, Some(_)) => {
@@ -275,7 +276,7 @@ const fn checked<K, F>(form: Form, fields: &[Field<K, F>], layout: &Layout) {
                 layout.fields.len() <= 64,
                 "cbor-static: a struct has at most 64 fields, those of its flattened fields included"
             );
-            folded!(fields, (), |all, field| {
+            each!(fields, |field| {
                 if let Some(Table { layout, .. }) = &field.coding.entries {
                     assert!(
                         !counted || field.coding.counted || !holds_omissible(layout),
@@ -286,11 +287,10 @@ const fn checked<K, F>(form: Form, fields: &[Field<K, F>], layout: &Layout) {
                         "cbor-static: a flattened struct takes no `skip`ped field, which would sit among its parent's elements"
                     );
                 }
-                all
             });
         }
     }
-    if let Form::Sequence = form {
+    if matches!(form, Form::Sequence) {
         assert!(
             !(flattens && counted),
             "cbor-static: a `sequence` struct that flattens a struct takes no field the next item's head decides: no `Option` omitted when absent, its own or the flattened struct's, and no flattened `Vec`"
@@ -374,11 +374,10 @@ const fn led<K, F>(
 pub const fn names_in<K, F, S: Storage<u8>>(own: &[u8], fields: &[Field<K, F>]) -> S {
     let mut names: S = filled(0);
     let mut end = placed(&mut names, 0, own);
-    folded!(fields, (), |all, field| {
+    each!(fields, |field| {
         if let Some(Table { layout, .. }) = &field.coding.entries {
             end = placed(&mut names, end, layout.names);
         }
-        all
     });
     names
 }
@@ -461,17 +460,13 @@ pub const fn kinds<K, F, S: Storage<&'static K>>(fields: &[Field<K, F>], order: 
     }
     let mut out: S = filled(fields[0].coding.kind);
     let mut end = 0;
-    folded!(fields, (), |all, field| {
-        match &field.coding.entries {
-            Some(Table { kinds, .. }) => {
-                end = placed(&mut out, end, kinds);
-            }
-            None => {
-                set(&mut out, end, field.coding.kind);
-                end += 1;
-            }
+    each!(fields, |field| {
+        if let Some(Table { kinds, .. }) = &field.coding.entries {
+            end = placed(&mut out, end, kinds);
+        } else {
+            set(&mut out, end, field.coding.kind);
+            end += 1;
         }
-        all
     });
     permuted(out, order)
 }
@@ -489,4 +484,96 @@ pub const fn arrangement<K, F, S: Storage<u8>, P: Storage<FieldLayout>>(
         as_slice(&places::<K, F, P>(own, fields, &[])),
         matches!(mode, Order::LengthFirst),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Omission, Table, kinds, names_in, places};
+    use crate::description::{Coding, Field};
+    use crate::keys::{Key, name_places, names, names_len};
+    use crate::schema::{EncKind, Encode, FieldLayout, Layout, Order};
+
+    const CHILD_KEYS: &[Key] = &[Key::Text("x"), Key::Int(-1)];
+    const CHILD_NAMES: [u8; names_len(CHILD_KEYS)] = names(CHILD_KEYS);
+    const CHILD: Layout = Layout {
+        names: &CHILD_NAMES,
+        fields: &places::<_, _, [FieldLayout; 2]>(
+            (CHILD_NAMES.len(), &name_places::<2>(CHILD_KEYS)),
+            &[
+                field(2, Omission::Never, None),
+                field(6, Omission::Absent, None),
+            ],
+            &[],
+        ),
+    };
+    const CHILD_KINDS: &[&EncKind] = &[u8::ENCODE, bool::ENCODE];
+    const OWN_KEYS: &[Key] = &[Key::Text("ab"), Key::None, Key::Text("c")];
+    const OWN_NAMES: [u8; names_len(OWN_KEYS)] = names(OWN_KEYS);
+    const FIELDS: &[Field<EncKind, Order>] = &[
+        field(0, Omission::Never, None),
+        field(
+            8,
+            Omission::Never,
+            Some(Table {
+                layout: &CHILD,
+                kinds: CHILD_KINDS,
+            }),
+        ),
+        field(20, Omission::Never, None),
+    ];
+    const LAYOUT: Layout = Layout {
+        names: &names_in::<_, _, [u8; OWN_NAMES.len() + CHILD_NAMES.len()]>(&OWN_NAMES, FIELDS),
+        fields: &places::<_, _, [FieldLayout; 4]>(
+            (OWN_NAMES.len(), &name_places::<3>(OWN_KEYS)),
+            FIELDS,
+            &[],
+        ),
+    };
+
+    const fn field(
+        at: usize,
+        omission: Omission,
+        entries: Option<Table<EncKind>>,
+    ) -> Field<EncKind, Order> {
+        Field {
+            name: "",
+            at,
+            omission,
+            coding: Coding {
+                kind: u32::ENCODE,
+                depth: 0,
+                facts: Order::Any,
+                entries,
+                counted: false,
+                skips: false,
+            },
+        }
+    }
+
+    #[test]
+    fn a_flattened_layout_follows_its_struct_in_names_and_in_offsets() {
+        let items: [&[u8]; 4] = [b"\x62ab", b"\x61x", b"\x20", b"\x61c"];
+        for (at, item) in (0..).zip(items) {
+            assert_eq!(LAYOUT.name_item(at), item);
+        }
+        assert_eq!(
+            [0, 1, 2, 3].map(|at| {
+                let place: FieldLayout = LAYOUT.fields[at];
+                (place.offset, place.omit_if_absent)
+            }),
+            [(0, false), (10, false), (14, true), (20, false)]
+        );
+    }
+
+    #[test]
+    fn a_flattened_field_brings_its_kinds_into_its_place() {
+        const KINDS: [&EncKind; 4] = kinds(FIELDS, &[]);
+        for (kind, expected) in
+            KINDS
+                .into_iter()
+                .zip([u32::ENCODE, u8::ENCODE, bool::ENCODE, u32::ENCODE])
+        {
+            assert!(core::ptr::eq(kind, expected));
+        }
+    }
 }

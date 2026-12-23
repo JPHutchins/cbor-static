@@ -4,11 +4,13 @@ mod choice;
 mod coded;
 mod direct;
 mod enums;
+mod glue;
 mod nested;
 mod params;
 mod shadows;
 mod sizes;
 mod structs;
+mod variants;
 mod withs;
 
 use proc_macro2::{Ident, TokenStream};
