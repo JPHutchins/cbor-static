@@ -167,3 +167,16 @@ const fn counts(keys: Keys, field: usize, required: bool) -> bool {
     !reserved(identifier(keys.layout.names, keys.layout.fields[field]))
         && (!required || keys.kinds[field].default_fn().is_none())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{MapKeys, keyed_names};
+
+    #[test]
+    fn a_layouts_names_are_its_leads_then_what_each_map_accepts() {
+        assert_eq!(
+            keyed_names::<4>(&[7, 8], &[(MapKeys::Open, None), (MapKeys::Unkeyed, None)]),
+            [7, 8, 1, 0]
+        );
+    }
+}
