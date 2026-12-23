@@ -10,8 +10,6 @@ pub use narrow::Narrow;
 
 use narrow::{ARRAY, BOOL, BYTES, FLOAT, MAP, NINT, NULL_CLASS, OTHER_SIMPLE, TAG, TEXT, UINT};
 
-use crate::keys::copied;
-
 /// A set of initial-byte classes; within the tag class, a few tag numbers, any, or the ones no
 /// earlier variant of an untagged enum takes.
 ///
@@ -174,20 +172,22 @@ impl Lead {
     /// little-endian bytes.
     #[must_use]
     pub const fn to_wide_bytes(self) -> [u8; Self::WIDE_LEN] {
+        use crate::keys::copied;
+
         let (count, numbers) = match self.tags {
             Tags::Any => (0, [0; Self::TAG_SET_CAP]),
             Tags::Rest => (u8::MAX, [0; Self::TAG_SET_CAP]),
             Tags::Set { len, numbers } => (len, numbers),
         };
-        numbers_written(
-            copied(
-                copied([0; Self::WIDE_LEN], 0, &self.classes.to_le_bytes()),
-                2,
-                &[count],
-            ),
-            numbers,
-            0,
-        )
+        let mut bytes = [0; Self::WIDE_LEN];
+        let mut end = copied(&mut bytes, 0, &self.classes.to_le_bytes());
+        end = copied(&mut bytes, end, &[count]);
+        let mut at = 0;
+        while at < Self::TAG_SET_CAP {
+            end = copied(&mut bytes, end, &numbers[at].to_le_bytes());
+            at += 1;
+        }
+        bytes
     }
 
     /// Whether an item whose head starts with `initial`, with argument `arg`, starts the lead
@@ -301,22 +301,6 @@ const fn narrow_from(leads: &[Lead], at: usize) -> bool {
 /// Whether a lead of `leads` other than the `but`th, from the `at`th, takes tags.
 const fn another_tags(leads: &[Lead], but: usize, at: usize) -> bool {
     at < leads.len() && ((at != but && leads[at].has_tag()) || another_tags(leads, but, at + 1))
-}
-
-const fn numbers_written(
-    bytes: [u8; Lead::WIDE_LEN],
-    numbers: [u64; Lead::TAG_SET_CAP],
-    at: usize,
-) -> [u8; Lead::WIDE_LEN] {
-    if at == Lead::TAG_SET_CAP {
-        bytes
-    } else {
-        numbers_written(
-            copied(bytes, 3 + 8 * at, &numbers[at].to_le_bytes()),
-            numbers,
-            at + 1,
-        )
-    }
 }
 
 #[cfg(test)]
@@ -527,6 +511,23 @@ mod tests {
     fn a_narrow_lead_round_trips_its_bytes() {
         let lead = Lead::tagged(u64::MAX).union(Lead::MAP).narrow();
         assert_eq!(Narrow::from_le_bytes(lead.to_le_bytes()), lead);
+    }
+
+    #[test]
+    fn a_wide_entry_is_its_classes_then_how_many_tags_and_each() {
+        let bytes = Lead::tagged(1000).union(Lead::tagged(18)).to_wide_bytes();
+        let (written, unused) = bytes.split_at(19);
+        assert_eq!(
+            written,
+            [
+                Lead::TAG.classes.to_le_bytes().as_slice(),
+                &[2],
+                &18_u64.to_le_bytes(),
+                &1000_u64.to_le_bytes(),
+            ]
+            .concat()
+        );
+        assert!(unused.iter().all(|&byte| byte == 0));
     }
 
     #[test]

@@ -14,7 +14,7 @@ use crate::engine::{
     DECODE_MAP_OTHER, DECODE_MAP_OTHER_CHOICE, DecOps, EncOps, get, offset, set,
 };
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, FieldLayout, Layout, Storage};
+use crate::schema::{DecKind, FieldLayout, Layout, Storage, head_before};
 use crate::wire::{Head, Major};
 
 /// An entry's identifier on the wire.
@@ -50,8 +50,13 @@ pub const fn names_len(keys: &[Key]) -> usize {
 /// At compile time, when `N` is not [`names_len`].
 #[must_use]
 pub const fn names<const N: usize>(keys: &[Key]) -> [u8; N] {
-    assert!(N == names_len(keys), "cbor-static: names_len mismatch");
-    written(keys, [0; N], 0)
+    let (mut blob, mut at, mut key) = ([0; N], 0, 0);
+    while key < keys.len() {
+        at = item(&keys[key], &mut blob, at);
+        key += 1;
+    }
+    assert!(N == at, "cbor-static: names_len mismatch");
+    blob
 }
 
 /// The layout of entry `index` of `keys`, `offset` bytes into its parent.
@@ -133,8 +138,7 @@ pub const fn distinct(layout: &Layout) -> bool {
         let name = identifier(layout.names, layout.fields[a]);
         let mut b = a + 1;
         while b < layout.fields.len() {
-            let other = identifier(layout.names, layout.fields[b]);
-            if !reserved(name) && name.len() == other.len() && holds(other, 0, name) {
+            if named(layout, b, name) && !reserved(name) {
                 return false;
             }
             b += 1;
@@ -144,9 +148,14 @@ pub const fn distinct(layout: &Layout) -> bool {
     true
 }
 
-pub(crate) const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
-    use crate::schema::head_before;
+pub(crate) const fn named(layout: &Layout, index: usize, name: &[u8]) -> bool {
+    let place = layout.fields[index];
+    let before = head_before(place.name_len);
+    before + place.name_len as usize == name.len()
+        && holds(layout.names, place.name_at as usize - before, name)
+}
 
+pub(crate) const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
     let name_at = place.name_at as usize;
     names
         .split_at(name_at + place.name_len as usize)
@@ -164,12 +173,14 @@ const fn precedes(a: &[u8], b: &[u8], length_first: bool) -> bool {
 }
 
 const fn bytewise_less(a: &[u8], b: &[u8]) -> bool {
-    match (a.split_first(), b.split_first()) {
-        (Some((x, a)), Some((y, b))) if *x == *y => bytewise_less(a, b),
-        (Some((x, _)), Some((y, _))) => *x < *y,
-        (None, b) => b.is_some(),
-        (Some(_), None) => false,
+    let mut at = 0;
+    while at < a.len() && at < b.len() {
+        if a[at] != b[at] {
+            return a[at] < b[at];
+        }
+        at += 1;
     }
+    a.len() < b.len()
 }
 
 /// The decode ops for a map of `layout`'s entries: matching only the key kinds they name, an integer
@@ -284,7 +295,6 @@ pub const fn encode_ops(layout: &Layout) -> &'static EncOps {
 /// The entry of `layout`'s `other` field, if it has one, found as the engine runs, so without the
 /// const helpers' panics.
 pub(crate) fn other_field(layout: &Layout) -> Option<u8> {
-    const OTHER: [u8; names_len(&[Key::Other])] = names(&[Key::Other]);
     (0..layout.fields.len())
         .filter_map(|at| u8::try_from(at).ok())
         .find(|&at| layout.name_item(at) == OTHER)
@@ -304,8 +314,7 @@ pub const fn holds_other(layout: Option<&Layout>) -> bool {
 const fn other(layout: &Layout) -> bool {
     let (mut found, mut at) = (false, 0);
     while at < layout.fields.len() {
-        let name = identifier(layout.names, layout.fields[at]);
-        if named(name, &Key::Other) {
+        if named(layout, at, &OTHER) {
             assert!(
                 !found,
                 "cbor-static: a struct takes one `other` field, its flattened fields' included"
@@ -319,14 +328,11 @@ const fn other(layout: &Layout) -> bool {
 
 /// Whether `name` is a `skip`ped or an `other` field's, which no key can match.
 pub(crate) const fn reserved(name: &[u8]) -> bool {
-    named(name, &Key::Skipped) || named(name, &Key::Other)
+    matches!(name.as_array(), Some(&(SKIPPED | OTHER)))
 }
 
-/// Whether `name` is the identifier of `reserved`, a two-byte text no key can match.
-const fn named(name: &[u8], reserved: &Key) -> bool {
-    let keys = core::slice::from_ref(reserved);
-    name.len() == names_len(keys) && holds(name, 0, &names::<2>(keys))
-}
+pub(crate) const SKIPPED: [u8; item_len(&Key::Skipped)] = names(&[Key::Skipped]);
+pub(crate) const OTHER: [u8; item_len(&Key::Other)] = names(&[Key::Other]);
 
 /// Whether an entry of `layout` is named by the text `name`. An internally tagged enum's tag shares
 /// its payload's map, so no payload field may be keyed like it.
@@ -357,20 +363,31 @@ const fn names_from(layout: &Layout, head: &[u8], name: &[u8], index: usize) -> 
 }
 
 /// Whether `blob` holds `bytes` from `at`.
-pub(crate) const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
-    match bytes.split_first() {
-        None => true,
-        Some((&byte, rest)) => at < blob.len() && blob[at] == byte && holds(blob, at + 1, rest),
+const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
+    let mut byte = 0;
+    while byte < bytes.len() {
+        if at + byte >= blob.len() || blob[at + byte] != bytes[byte] {
+            return false;
+        }
+        byte += 1;
     }
+    true
 }
 
 const fn head(key: &Key) -> Option<Head> {
+    match argument(key) {
+        Some((major, arg)) => Some(Head::new(major, arg)),
+        None => None,
+    }
+}
+
+const fn argument(key: &Key) -> Option<(Major, u64)> {
     match *key {
-        Key::Text(text) => Some(Head::new(Major::Text, text.len() as u64)),
-        Key::Int(int) if int < 0 => Some(Head::new(Major::Nint, !int.cast_unsigned())),
-        Key::Int(int) => Some(Head::new(Major::Uint, int.cast_unsigned())),
-        Key::Tag(tag) => Some(Head::new(Major::Tag, tag)),
-        Key::Skipped | Key::Other => Some(Head::new(Major::Text, 1)),
+        Key::Text(text) => Some((Major::Text, text.len() as u64)),
+        Key::Int(int) if int < 0 => Some((Major::Nint, !int.cast_unsigned())),
+        Key::Int(int) => Some((Major::Uint, int.cast_unsigned())),
+        Key::Tag(tag) => Some((Major::Tag, tag)),
+        Key::Skipped | Key::Other => Some((Major::Text, 1)),
         Key::Lead(_) | Key::Wide(_) | Key::None => None,
     }
 }
@@ -387,8 +404,10 @@ const fn payload(key: &Key) -> &[u8] {
 }
 
 const fn head_len(key: &Key) -> usize {
-    match head(key) {
-        Some(head) => head.as_bytes().len(),
+    use crate::sizes::head_len;
+
+    match argument(key) {
+        Some((_, arg)) => head_len(arg),
         None => 0,
     }
 }
@@ -412,39 +431,33 @@ const fn name_len(key: &Key) -> usize {
     item_len(key) - prefix(key)
 }
 
-const fn written<const N: usize>(keys: &[Key], blob: [u8; N], at: usize) -> [u8; N] {
-    match keys.split_first() {
-        None => blob,
-        Some((key, rest)) => written(rest, item(key, blob, at), at + item_len(key)),
-    }
-}
-
-const fn item<const N: usize>(key: &Key, blob: [u8; N], at: usize) -> [u8; N] {
+/// Returns where the item ends.
+const fn item(key: &Key, blob: &mut [u8], at: usize) -> usize {
     match (key, head(key)) {
         (Key::Lead(lead), _) => copied(blob, at, &lead.narrow().to_le_bytes()),
         (Key::Wide(lead), _) => copied(blob, at, &lead.to_wide_bytes()),
-        (_, Some(head)) => copied(
-            copied(blob, at, head.as_bytes()),
-            at + head_len(key),
-            payload(key),
-        ),
-        (_, None) => blob,
+        (_, Some(head)) => {
+            let at = copied(blob, at, head.as_bytes());
+            copied(blob, at, payload(key))
+        }
+        (_, None) => at,
     }
 }
 
-pub(crate) const fn copied<const N: usize>(blob: [u8; N], at: usize, bytes: &[u8]) -> [u8; N] {
-    match bytes.split_first() {
-        None => blob,
-        Some((&byte, rest)) => {
-            let mut next = blob;
-            next[at] = byte;
-            copied(next, at + 1, rest)
-        }
+/// Returns where `bytes` end.
+pub(crate) const fn copied(blob: &mut [u8], at: usize, bytes: &[u8]) -> usize {
+    let mut byte = 0;
+    while byte < bytes.len() {
+        blob[at + byte] = bytes[byte];
+        byte += 1;
     }
+    at + byte
 }
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::{Key, field, names, names_len, sorted};
     use crate::lead::Lead;
     use crate::schema::Layout;
@@ -484,6 +497,45 @@ mod tests {
     }
 
     #[test]
+    fn a_name_of_the_greatest_length_is_written_at_compile_time() {
+        const LONGEST: &str = match core::str::from_utf8(&[b'a'; 255]) {
+            Ok(name) => name,
+            Err(_) => "",
+        };
+        const BLOB: [u8; 257] = names(&[Key::Text(LONGEST)]);
+
+        assert_eq!(BLOB.split_at(2), (&[0x78, 0xff][..], LONGEST.as_bytes()));
+    }
+
+    #[test]
+    #[should_panic(expected = "names_len mismatch")]
+    fn a_blob_longer_than_its_identifiers_is_refused() {
+        let _: [u8; 3] = names(&[Key::Text("a")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn a_blob_shorter_than_its_identifiers_is_refused() {
+        let _: [u8; 1] = names(&[Key::Text("a")]);
+    }
+
+    #[rstest]
+    #[case::skipped(Key::Skipped, true)]
+    #[case::other(Key::Other, true)]
+    #[case::one_byte_of_text(Key::Text("a"), false)]
+    #[case::two_bytes_of_text(Key::Text("ab"), false)]
+    #[case::no_text(Key::Text(""), false)]
+    #[case::an_integer(Key::Int(0x61), false)]
+    fn only_skipped_and_other_entries_are_reserved(#[case] key: Key, #[case] expected: bool) {
+        use super::{item, item_len, reserved};
+
+        let mut blob = [0; 3];
+        let end = item(&key, &mut blob, 0);
+        assert_eq!(end, item_len(&key));
+        assert_eq!(reserved(&blob[..end]), expected);
+    }
+
+    #[test]
     fn only_a_text_entry_names_a_text() {
         assert!(super::names_text(Some(&LAYOUT), "id"));
         assert!(super::names_text(Some(&LAYOUT), "a twenty-four byte name!"));
@@ -507,6 +559,44 @@ mod tests {
             (LAYOUT.fields[1].offset, LAYOUT.fields[1].omit_if_absent),
             (4, true)
         );
+    }
+
+    #[rstest]
+    fn an_entry_is_named_by_its_own_item_alone(
+        #[values(0, 1, 2, 3, 4)] entry: u8,
+        #[values(0, 1, 2, 3, 4)] item: u8,
+    ) {
+        use super::named;
+
+        assert_eq!(
+            named(&LAYOUT, usize::from(entry), LAYOUT.name_item(item)),
+            entry == item
+        );
+    }
+
+    #[rstest]
+    #[case::the_whole_item(b"\x62id", true)]
+    #[case::the_item_cut_short(b"\x62i", false)]
+    #[case::the_item_and_the_next_one(b"\x62id\x20", false)]
+    #[case::the_text_without_its_head(b"id", false)]
+    fn an_entry_is_named_by_a_whole_item(#[case] name: &[u8], #[case] expected: bool) {
+        use super::named;
+
+        assert_eq!(named(&LAYOUT, 0, name), expected);
+    }
+
+    #[rstest]
+    #[case::at_its_end(1, b"bc", true)]
+    #[case::one_byte_past_its_end(2, b"cd", false)]
+    #[case::another_byte(0, b"ac", false)]
+    fn a_blob_holds_only_what_is_in_it(
+        #[case] at: usize,
+        #[case] bytes: &[u8],
+        #[case] expected: bool,
+    ) {
+        use super::holds;
+
+        assert_eq!(holds(b"abc", at, bytes), expected);
     }
 
     #[test]
