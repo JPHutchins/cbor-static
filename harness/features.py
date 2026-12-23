@@ -6,8 +6,8 @@ per-type flash is its fixture's delta against a reference fixture that lacks onl
 import csv
 import tomllib
 from functools import cache
-from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final, NamedTuple
+lazy from pathlib import Path
 
 from cyclopts import App, Parameter
 
@@ -119,23 +119,15 @@ def fixture_name(template: str, count: int) -> str:
 	return f"feature-{template}-n{count}"
 
 
-def built(excluded: frozenset[str] = frozenset()) -> tuple[Path, ...]:
-	"""The ELFs `cost` built for every feature but the `excluded` templates, and its reference, each
-	once, where a run built them.
-	"""
+def declared(excluded: frozenset[str] = frozenset()) -> tuple[Path, ...]:
 	return tuple(
-		filter(
-			Path.is_file,
-			dict.fromkeys(
-				elf_path(
-					target_dir(feature.cargo_features), GATE_TARGET, profile, fixture_name(template, count)
-				)
-				for feature in FEATURES
-				if feature.template not in excluded
-				for template in (feature.template, feature.reference)
-				for count in COUNTS
-				for profile in PROFILES
-			),
+		dict.fromkeys(
+			elf_path(target_dir(feature.cargo_features), GATE_TARGET, profile, fixture_name(template, count))
+			for feature in FEATURES
+			for template in (feature.template, feature.reference)
+			if template not in excluded
+			for count in COUNTS
+			for profile in PROFILES
 		)
 	)
 

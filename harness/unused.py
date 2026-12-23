@@ -139,12 +139,12 @@ def check() -> Unused:
 	)
 
 
-def gate(targets: tuple[str, ...] = (GATE_TARGET,)) -> tuple[Path, ...]:
-	"""Every swept cbor-static ELF of `targets`."""
+def gate() -> tuple[Path, ...]:
+	"""Every swept cbor-static ELF of the gate's target."""
 	return tuple(
 		measured_elf(m)
 		for m in load()
-		if m.backend in {variant.name for variant in VARIANTS} and m.target in targets
+		if m.backend in {variant.name for variant in VARIANTS} and m.target == GATE_TARGET
 	)
 
 

@@ -15,6 +15,7 @@ from harness.elf import sizes
 from harness.generate import crate_name, render_crate
 from harness.llvm import rustc
 from harness.locks import Lock
+from harness.model import SHAPES
 
 if TYPE_CHECKING:
 	from collections.abc import Mapping
@@ -136,11 +137,28 @@ def elf_label(elf: Path) -> str:
 
 
 def measured_elf(m: Measurement) -> Path:
+	return swept_elf(BACKENDS[m.backend], m.shape, m.target, m.profile, m.message_count)
+
+
+def swept(backends: tuple[Backend, ...], targets: tuple[str, ...]) -> tuple[Path, ...]:
+	"""
+	>>> [len(swept((CBOR_STATIC, BACKENDS["postcard"]), (target,))) for target in SWEPT]
+	[48, 24]
+	"""
+	return tuple(
+		swept_elf(backend, shape, target, profile, count)
+		for target in targets
+		for backend in backends
+		if backend.name in SWEPT[target]
+		for shape in SHAPES
+		for profile in PROFILES
+		for count in COUNTS
+	)
+
+
+def swept_elf(backend: Backend, shape: str, target: str, profile: str, count: int) -> Path:
 	return elf_path(
-		target_dir(m.backend, m.shape, m.target),
-		m.target,
-		m.profile,
-		crate_name(m.shape, BACKENDS[m.backend], m.message_count),
+		target_dir(backend.name, shape, target), target, profile, crate_name(shape, backend, count)
 	)
 
 
