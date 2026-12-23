@@ -6,7 +6,8 @@ pub type FieldPtrFn = unsafe fn(*const u8, u8) -> *const u8;
 pub type SomeFn = unsafe fn(*const u8) -> *const u8;
 pub type WriteFn = unsafe fn(*mut u8);
 /// Sets a sequence's length to `len`, committing the elements before it, and returns the slot of
-/// element `len`, or null at capacity.
+/// element `len`, or null at capacity. A call that commits elements reserves no slot, so on the heap
+/// it may return null where the next call, for the same `len`, does not.
 pub type AtFn = unsafe fn(*mut u8, usize) -> *mut u8;
 /// A sequence's first element and its length.
 pub type ViewFn = unsafe fn(*const u8) -> (*const u8, usize);

@@ -13,18 +13,20 @@ use core::ptr;
 use super::limited::{Bound, within};
 use crate::error::ErrorKind;
 
-/// Commits the `len` elements before slot `len`, then returns that slot, reserving it first when
-/// the vector is full; null at `MAX` elements, before reserving anything, or when it cannot be
-/// reserved.
+/// Commits the `len` elements before slot `len`, then returns that slot. When the vector is full,
+/// a call that finds them committed already reserves the slot first, and one that commits any
+/// returns null, since no element may follow. Null too at `MAX` elements, before reserving
+/// anything, or when the slot cannot be reserved.
 ///
 /// # Safety
 /// `vec` points to a valid `Vec<T, A>`, whose first `len` elements, up to its capacity, are
 /// initialized.
 pub unsafe fn at<T, A: Allocator, MAX: Bound>(vec: *mut u8, len: usize) -> *mut u8 {
     let vec = unsafe { &mut *vec.cast::<Vec<T, A>>() };
+    let committing = vec.len() < len;
     unsafe { vec.set_len(len) };
     if MAX::MOST.is_some_and(|most| len >= most)
-        || vec.len() == vec.capacity() && vec.try_reserve(1).is_err()
+        || len == vec.capacity() && (committing || vec.try_reserve(1).is_err())
     {
         return ptr::null_mut();
     }
