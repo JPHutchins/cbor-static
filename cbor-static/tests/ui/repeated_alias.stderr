@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
  --> tests/ui/repeated_alias.rs:9:10
   |
 9 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |          ^^^^^^^^^^^^^^^^^ not coded as `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
   |
   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
 help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Splices<T>`
@@ -14,11 +14,11 @@ help: the trait `cbor_static::__private::description::Coded<cbor_static::__priva
   |                                  unsatisfied requirement introduced here: `VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>: cbor_static::__private::ArrayForm<cbor_static::__private::description::Encoding>`
   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
  --> tests/ui/repeated_alias.rs:9:10
   |
 9 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |          ^^^^^^^^^^^^^^^^^ not coded as `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
   |
   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
 help: `cbor_static::__private::description::Splices<T>` implements trait `cbor_static::__private::description::Coded<D>`
@@ -32,11 +32,11 @@ help: `cbor_static::__private::description::Splices<T>` implements trait `cbor_s
   | |__________________^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`
   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
   --> tests/ui/repeated_alias.rs:14:10
    |
 14 |     ead: Eads,
-   |          ^^^^ unsatisfied trait bound
+   |          ^^^^ not coded as `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
    |
    = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
 help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Splices<T>`
@@ -61,11 +61,11 @@ help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::descr
    |          ^^^^^^^^^^^^^^^^^
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
   --> tests/ui/repeated_alias.rs:14:10
    |
 14 |     ead: Eads,
-   |          ^^^^ unsatisfied trait bound
+   |          ^^^^ not coded as `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
    |
    = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Splices<VecInner<Ead, usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<Ead>; 2]>>>`
 help: `cbor_static::__private::description::Splices<T>` implements trait `cbor_static::__private::description::Coded<D>`

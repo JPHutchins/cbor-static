@@ -34,11 +34,11 @@ help: the trait `cbor_static::__private::Flat<cbor_static::__private::descriptio
    |          ^^^^^^^^^^^^^^^^^
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `cbor_static::__private::description::Flattens<Command>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
  --> tests/ui/positional_index_flattened.rs:8:10
   |
 8 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |          ^^^^^^^^^^^^^^^^^ not coded as `cbor_static::__private::description::Flattens<Command>`
   |
   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Flattens<Command>`
 help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Flattens<T>`
@@ -86,11 +86,11 @@ help: the trait `cbor_static::__private::Flat<cbor_static::__private::descriptio
    |          ^^^^^^^^^^^^^^^^^
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `cbor_static::__private::description::Flattens<Command>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
  --> tests/ui/positional_index_flattened.rs:8:10
   |
 8 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |          ^^^^^^^^^^^^^^^^^ not coded as `cbor_static::__private::description::Flattens<Command>`
   |
   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Flattens<Command>`
 help: `cbor_static::__private::description::Flattens<T>` implements trait `cbor_static::__private::description::Coded<D>`
@@ -104,11 +104,11 @@ help: `cbor_static::__private::description::Flattens<T>` implements trait `cbor_
   | |___________________^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`
   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `cbor_static::__private::description::Flattens<Command>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
   --> tests/ui/positional_index_flattened.rs:12:14
    |
 12 |     command: Command,
-   |              ^^^^^^^ unsatisfied trait bound
+   |              ^^^^^^^ not coded as `cbor_static::__private::description::Flattens<Command>`
    |
    = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Flattens<Command>`
 help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Flattens<T>`
@@ -119,11 +119,11 @@ help: the trait `cbor_static::__private::description::Coded<cbor_static::__priva
    |                                  |
    |                                  unsatisfied requirement introduced here: `Command: cbor_static::__private::Flat<cbor_static::__private::description::Encoding>`
 
-error[E0277]: the trait bound `cbor_static::__private::description::Flattens<Command>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+error[E0277]: cbor-static: this field's type cannot be coded as its attributes say
   --> tests/ui/positional_index_flattened.rs:12:14
    |
 12 |     command: Command,
-   |              ^^^^^^^ unsatisfied trait bound
+   |              ^^^^^^^ not coded as `cbor_static::__private::description::Flattens<Command>`
    |
    = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Flattens<Command>`
 help: `cbor_static::__private::description::Flattens<T>` implements trait `cbor_static::__private::description::Coded<D>`

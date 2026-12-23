@@ -14,6 +14,10 @@ use crate::schema::{
 };
 use crate::stack::{Level, Unlevel};
 
+#[diagnostic::on_unimplemented(
+    message = "cbor-static: this field's type cannot be coded as its attributes say",
+    label = "not coded as `{Self}`"
+)]
 pub trait Coded<D: Direction> {
     type Stack;
     const CODING: CodingOf<D>;
