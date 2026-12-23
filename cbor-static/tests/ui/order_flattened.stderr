@@ -13,7 +13,7 @@ note: inside `cbor_static::__private::description::encodes::<Sorted, 0>`
  ::: src/description/structs.rs
   |
   | /         require!(
-  | |             T::ORDER.admits(field.coding.facts),
+  | |             T::SHAPE.order.admits(field.coding.facts),
   | |             "cbor-static: `",
   | |             field.name,
   | |             "` does not sort its map keys the same way"

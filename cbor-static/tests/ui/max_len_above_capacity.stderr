@@ -29,8 +29,8 @@ note: erroneous constant encountered
 note: erroneous constant encountered
  --> src/description/structs.rs
   |
-  |         ..folded!(T::FIELDS, Decoded::NONE, |all, field| all
-  |                   ^^^^^^^^^
+  |         denies_unknown: matches!(T::SHAPE.form, Form::Map { deny: true }),
+  |                                  ^^^^^^^^
 
 error[E0080]: evaluation panicked: cbor-static: `max_len` is above the field type's own limit
  --> tests/ui/max_len_above_capacity.rs:1:10

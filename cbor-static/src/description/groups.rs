@@ -70,14 +70,14 @@ pub const fn group_lead<'de, T: Described<Decoding<'de>> + Started<'de, N>, cons
 struct GroupEncoding<T, const N: usize>(PhantomData<T>);
 
 impl<T: Described<Encoding>, const N: usize> GroupEncoding<T, N> {
-    const PLACES: [FieldLayout; N] = regrouped(T::FIELDS, T::TABLE.layout);
+    const PLACES: [FieldLayout; N] = regrouped(T::FIELDS, T::SHAPE.table.layout);
     const ENCODE: &'static EncKind = &EncKind::Struct {
         ops: &ENCODE_SEQUENCE_HEADED,
         layout: &Layout {
             names: &[],
             fields: &Self::PLACES,
         },
-        kinds: T::TABLE.kinds,
+        kinds: T::SHAPE.table.kinds,
         field_ptr: None,
     };
 }
@@ -86,15 +86,15 @@ struct GroupDecoding<'de, T, const N: usize>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: Described<Decoding<'de>> + Started<'de, N>, const N: usize> GroupDecoding<'de, T, N> {
     const NAMES: [[u8; Lead::WIDE_LEN]; N] = wide(&T::HEADS);
-    const PLACES: [FieldLayout; N] = regrouped(T::FIELDS, T::TABLE.layout);
+    const PLACES: [FieldLayout; N] = regrouped(T::FIELDS, T::SHAPE.table.layout);
     const DECODE: &'static DecKind = &DecKind::Struct {
         ops: &DECODE_SEQUENCE_HEADED,
         layout: &Layout {
             names: Self::NAMES.as_flattened(),
             fields: &Self::PLACES,
         },
-        kinds: T::TABLE.kinds,
-        drop: T::GLUE,
+        kinds: T::SHAPE.table.kinds,
+        drop: T::SHAPE.glue,
     };
     /// The heads its first required field, and those before it, start with.
     const LEAD: Lead = {

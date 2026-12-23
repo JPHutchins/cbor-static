@@ -7,8 +7,8 @@ error[E0080]: evaluation panicked: cbor-static: a flattened field's key is also 
 note: inside `cbor_static::__private::description::decodes::<'_, Slot, 0>`
  --> src/description/structs.rs
   |
-  |     checked(T::FORM, T::FIELDS, T::TABLE.layout);
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     checked(T::SHAPE.form, T::FIELDS, T::SHAPE.table.layout);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::description::structs::checked::<cbor_static::__private::DecKind, cbor_static::__private::description::Decoded>`
  --> $RUST/core/src/panic.rs
   |

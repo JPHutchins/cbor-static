@@ -91,8 +91,8 @@ pub const fn field(keys: &[Key], index: usize, at: usize, omit_if_absent: bool) 
 
 /// `key`'s identifier in a blob that holds it from `start`.
 const fn placed(start: usize, key: &Key) -> FieldLayout {
-    let start = start + prefix(key);
-    let len = name_len(key);
+    let (before, len) = (prefix(key), item_len(key));
+    let (start, len) = (start + before, len - before);
     assert!(
         start <= u16::MAX as usize,
         "cbor-static: names exceed 64 KiB"
@@ -428,9 +428,15 @@ const fn payload(key: &Key) -> &[u8] {
 }
 
 const fn head_len(key: &Key) -> usize {
-    match head(key) {
-        Some(head) => head.as_bytes().len(),
-        None => 0,
+    use crate::sizes::head_len;
+
+    match *key {
+        Key::Text(text) => head_len(text.len() as u64),
+        Key::Int(int) if int < 0 => head_len(!int.cast_unsigned()),
+        Key::Int(int) => head_len(int.cast_unsigned()),
+        Key::Tag(tag) => head_len(tag),
+        Key::Skipped | Key::Other => 1,
+        Key::Lead(_) | Key::Wide(_) | Key::None => 0,
     }
 }
 
@@ -447,10 +453,6 @@ const fn prefix(key: &Key) -> usize {
         Key::Int(_) | Key::Tag(_) => 1,
         Key::Lead(_) | Key::Wide(_) | Key::None => 0,
     }
-}
-
-const fn name_len(key: &Key) -> usize {
-    item_len(key) - prefix(key)
 }
 
 /// Writes `key`'s item into `blob` from `at`, and says where it ends.

@@ -7,8 +7,8 @@ error[E0080]: evaluation panicked: cbor-static: an `other` field takes the unkno
 note: inside `cbor_static::__private::description::decodes::<'_, Denying, 0>`
   --> src/description/structs.rs
    |
-   |     let _ = decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS);
-   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     let _ = decode_struct(T::SHAPE.form, T::FIELDS, &T::SHAPE.table, T::SHAPE.leads);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::description::structs::decode_struct`
   --> src/description/structs.rs
    |
@@ -108,8 +108,8 @@ error[E0080]: evaluation panicked: cbor-static: a struct takes one `other` field
 note: inside `cbor_static::__private::description::decodes::<'_, Twice, 0>`
   --> src/description/structs.rs
    |
-   |     let _ = decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS);
-   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     let _ = decode_struct(T::SHAPE.form, T::FIELDS, &T::SHAPE.table, T::SHAPE.leads);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::description::structs::decode_struct`
   --> src/description/structs.rs
    |

@@ -9,9 +9,9 @@ note: inside `cbor_static::__private::description::decodes_enum::<'_, Outcome<Lo
    |
    | /         told_apart(
    | |             T::VARIANTS,
-   | |             T::LEADS,
+   | |             T::SHAPE.leads,
    | |             &EnumDecoding::<'de, T, N>::KEYED,
-   | |             matches!(T::TAGGING, Tagging::ByKeys),
+   | |             matches!(T::SHAPE.tagging, Tagging::ByKeys),
    | |         );
    | |_________^
 note: inside `cbor_static::description::enums::told_apart`

@@ -22,17 +22,23 @@ use crate::stack::deeper;
 
 /// An enum's description in one direction.
 pub trait Enumerated<D: Direction, const N: usize> {
-    const TAGGING: Tagging;
     const VARIANTS: &'static [Variant<D::Kind, D::Facts>; N];
-    const LAYOUT: &'static Layout;
+    const SHAPE: EnumShape;
     /// The layout this direction walks, when its names are not the variants' identifiers.
-    const WALKED: &'static Layout = Self::LAYOUT;
-    const ORDER: Order = Order::Declared;
-    /// The leads the decoder tells the variants of an untagged enum apart by, unless this
-    /// direction cannot name them.
-    const LEADS: Option<LeadNames> = None;
+    const WALKED: &'static Layout = Self::SHAPE.layout;
     /// [`encodes_enum`] or [`decodes_enum`], evaluated where the enum is defined.
     const CHECKED: ();
+}
+
+/// What an enum is besides its variants.
+#[derive(Clone, Copy)]
+pub struct EnumShape {
+    pub tagging: Tagging,
+    pub layout: &'static Layout,
+    pub order: Order,
+    /// The leads the decoder tells the variants of an untagged enum apart by, unless this
+    /// direction cannot name them.
+    pub leads: Option<LeadNames>,
 }
 
 /// How an enum identifies its variant on the wire.
@@ -73,10 +79,14 @@ impl<K, F> Payload<K, F> {
 
 /// How the encoder reads an enum's variant, and in place of the enum's own layout, its fields.
 pub trait Indexed {
-    const INDEX: IndexFn;
-    const FIELD_PTR: Option<FieldPtrFn>;
+    const READS: Reads;
+}
+
+pub struct Reads {
+    pub index: IndexFn,
+    pub field_ptr: Option<FieldPtrFn>,
     /// A `by_keys` enum's ops, over its decoder's narrow and whole leads.
-    const KEYED: Option<[&'static EncOps; 2]> = None;
+    pub keyed: Option<[&'static EncOps; 2]>,
 }
 
 /// How the decoder makes each variant of its payload.
@@ -105,16 +115,16 @@ pub const fn encodes_enum<T: Enumerated<Encoding, N>, const N: usize>() {
     folded!(T::VARIANTS, (), |all, variant| {
         if let Payload::Newtype(Coding { facts, kind, .. }) = &variant.payload {
             require!(
-                T::ORDER.admits(*facts),
+                T::SHAPE.order.admits(*facts),
                 "cbor-static: `",
                 variant.name,
                 "` does not sort its map keys the same way"
             );
-            joins_tag(T::TAGGING, kind.layout());
+            joins_tag(T::SHAPE.tagging, kind.layout());
         }
         all
     });
-    match (T::TAGGING, T::LEADS) {
+    match (T::SHAPE.tagging, T::SHAPE.leads) {
         (Tagging::ByKeys, leads) => assert!(
             !claimed(leads),
             "cbor-static: a `by_keys` enum's variants hold no `AnyTag`"
@@ -143,16 +153,16 @@ pub const fn decodes_enum<
 >() {
     folded!(T::VARIANTS, (), |all, variant| {
         if let Payload::Newtype(Coding { kind, .. }) = &variant.payload {
-            joins_tag(T::TAGGING, kind.layout());
+            joins_tag(T::SHAPE.tagging, kind.layout());
         }
         all
     });
-    if let Tagging::Untagged | Tagging::ByKeys = T::TAGGING {
+    if let Tagging::Untagged | Tagging::ByKeys = T::SHAPE.tagging {
         told_apart(
             T::VARIANTS,
-            T::LEADS,
+            T::SHAPE.leads,
             &EnumDecoding::<'de, T, N>::KEYED,
-            matches!(T::TAGGING, Tagging::ByKeys),
+            matches!(T::SHAPE.tagging, Tagging::ByKeys),
         );
     }
 }
@@ -208,7 +218,7 @@ pub const fn enum_facts<'de, T: Enumerated<Decoding<'de>, N>, const N: usize>() 
     Decoded {
         contiguous: facts.contiguous
             || matches!(
-                T::TAGGING,
+                T::SHAPE.tagging,
                 Tagging::Internal(_) | Tagging::Adjacent | Tagging::ByKeys
             ),
         ..facts
@@ -231,21 +241,26 @@ impl<T: Enumerated<Encoding, N> + Indexed, const N: usize> EnumEncoding<T, N> {
     };
     const CODING: CodingOf<Encoding> = Coding {
         kind: &EncKind::Enum {
-            ops: encode_enum(T::TAGGING, T::VARIANTS, T::LEADS, T::KEYED),
-            layout: if claimed(T::LEADS) {
+            ops: encode_enum(
+                T::SHAPE.tagging,
+                T::VARIANTS,
+                T::SHAPE.leads,
+                T::READS.keyed,
+            ),
+            layout: if claimed(T::SHAPE.leads) {
                 T::WALKED
             } else {
-                T::LAYOUT
+                T::SHAPE.layout
             },
             payloads: &Self::PAYLOADS,
-            index: T::INDEX,
-            field_ptr: T::FIELD_PTR,
+            index: T::READS.index,
+            field_ptr: T::READS.field_ptr,
         },
         depth: {
             let () = T::CHECKED;
-            depth(T::TAGGING, T::VARIANTS)
+            depth(T::SHAPE.tagging, T::VARIANTS)
         },
-        facts: match (T::ORDER, T::TAGGING) {
+        facts: match (T::SHAPE.order, T::SHAPE.tagging) {
             (order @ (Order::Bytewise | Order::LengthFirst), _) => order,
             (_, Tagging::Internal(_) | Tagging::Adjacent) => Order::Declared,
             _ => folded!(T::VARIANTS, Order::Any, |all, variant| {
@@ -288,7 +303,7 @@ impl<'de, T: Enumerated<Decoding<'de>, N> + Assembled<'de, N>, const N: usize>
         let mut keyed = [(MapKeys::Unkeyed, None); N];
         let mut at = 0;
         while at < N {
-            keyed[at] = match (&T::VARIANTS[at].payload, T::LEADS) {
+            keyed[at] = match (&T::VARIANTS[at].payload, T::SHAPE.leads) {
                 (Payload::Map(Coding { kind, .. }), _) => (MapKeys::Open, Some(*kind)),
                 (Payload::Newtype(Coding { kind, facts, .. }), Some(names)) => (
                     map_keys(Some(*kind), names.leads[at], facts.denies_unknown),
@@ -304,14 +319,14 @@ impl<'de, T: Enumerated<Decoding<'de>, N> + Assembled<'de, N>, const N: usize>
     };
     const CODING: CodingOf<Decoding<'de>> = Coding {
         kind: &DecKind::Enum {
-            ops: decode_enum(T::TAGGING, T::VARIANTS, T::LEADS),
+            ops: decode_enum(T::SHAPE.tagging, T::VARIANTS, T::SHAPE.leads),
             layout: T::WALKED,
             variants: &Self::PAYLOADS,
             drop: drop_fn::<T>(),
         },
         depth: {
             let () = T::CHECKED;
-            depth(T::TAGGING, T::VARIANTS)
+            depth(T::SHAPE.tagging, T::VARIANTS)
         },
         facts: enum_facts::<'de, T, N>(),
         entries: None,
@@ -508,12 +523,12 @@ pub const fn led_by_keys<
     const WIDE: usize,
 >() -> Layout {
     Layout {
-        names: if narrow(T::LEADS) {
+        names: if narrow(T::SHAPE.leads) {
             &KeyedNames::<'de, T, N, NARROW>::NAMES
         } else {
             &KeyedNames::<'de, T, N, WIDE>::NAMES
         },
-        fields: T::LAYOUT.fields,
+        fields: T::SHAPE.layout.fields,
     }
 }
 
@@ -522,7 +537,7 @@ struct KeyedNames<'de, T, const N: usize, const LEN: usize>(PhantomData<(&'de ()
 impl<'de, T: Enumerated<Decoding<'de>, N> + Assembled<'de, N>, const N: usize, const LEN: usize>
     KeyedNames<'de, T, N, LEN>
 {
-    const NAMES: [u8; LEN] = match T::LEADS {
+    const NAMES: [u8; LEN] = match T::SHAPE.leads {
         Some(leads) => keyed_names(
             leads.chosen(LEN == (Narrow::ENCODED_LEN + 1) * N),
             &EnumDecoding::<'de, T, N>::KEYED,

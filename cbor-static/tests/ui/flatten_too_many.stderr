@@ -7,8 +7,8 @@ error[E0080]: evaluation panicked: cbor-static: a struct has at most 64 entries,
 note: inside `cbor_static::__private::description::encodes::<Whole, 0>`
   --> src/description/structs.rs
    |
-   |     checked(T::FORM, T::FIELDS, T::TABLE.layout);
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     checked(T::SHAPE.form, T::FIELDS, T::SHAPE.table.layout);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::description::structs::checked::<cbor_static::__private::EncKind, cbor_static::__private::Order>`
   --> $RUST/core/src/panic.rs
    |

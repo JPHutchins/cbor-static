@@ -56,5 +56,5 @@ note: erroneous constant encountered
 note: erroneous constant encountered
  --> src/description/structs.rs
   |
-  |         ..folded!(T::FIELDS, Decoded::NONE, |all, field| all
-  |                   ^^^^^^^^^
+  |         denies_unknown: matches!(T::SHAPE.form, Form::Map { deny: true }),
+  |                                  ^^^^^^^^

@@ -27,8 +27,8 @@ note: erroneous constant encountered
 note: erroneous constant encountered
  --> src/description/structs.rs
   |
-  |         ..folded!(T::FIELDS, Decoded::NONE, |all, field| all
-  |                   ^^^^^^^^^
+  |         denies_unknown: matches!(T::SHAPE.form, Form::Map { deny: true }),
+  |                                  ^^^^^^^^
 
 error[E0080]: evaluation panicked: cbor-static: a flattened enum is not zero-sized, since its variants' entries are told apart by its place
  --> tests/ui/flatten_choice_zero_sized.rs:1:10

@@ -125,12 +125,12 @@ impl Enumeration<'_> {
         let this = quote!(<Self as __d::Enumerated<#direction, #count>>);
         let leads = self
             .leads(which)
-            .map(|leads| quote!(const LEADS: Option<__d::LeadNames> = Some(#leads);));
+            .map_or_else(|| quote!(None), |leads| quote!(Some(#leads)));
         let walked = match (form, which) {
             (EnumForm::Untagged { by_keys: true }, Trait::Decode) => {
                 Some(quote!(__d::led_by_keys::<'de, Self, #count, { (__p::Narrow::ENCODED_LEN + 1) * #count }, { (__p::Lead::WIDE_LEN + 1) * #count }>()))
             }
-            (EnumForm::Untagged { .. }, _) => Some(quote!(__d::led(#this::LEADS, #this::LAYOUT))),
+            (EnumForm::Untagged { .. }, _) => Some(quote!(__d::led(#this::SHAPE.leads, #this::SHAPE.layout))),
             _ => None,
         }
         .map(|walked| quote!(const WALKED: &'static __p::Layout = &const { #walked };));
@@ -158,20 +158,22 @@ impl Enumeration<'_> {
                 stack: self.stack(which),
                 lead: quote!(__d::any_lead::<'de, Self, #count>()),
                 mode: *mode,
-                extras: choice::choice(form, variants, &quote!(#this::LAYOUT), which),
+                extras: choice::choice(form, variants, &quote!(#this::SHAPE.layout), which),
             },
         );
         quote! {
             #(#described)*
             impl #generics __d::Enumerated<#direction, #count> for #ident #named #bounds {
-                const TAGGING: __d::Tagging = #tagging;
                 const VARIANTS: &'static [__d::Variant<<#direction as __d::Direction>::Kind, <#direction as __d::Direction>::Facts>; #count] = &[#(#payloads),*];
-                const LAYOUT: &'static __p::Layout = &const { __p::Layout {
-                    names: &#names,
-                    fields: &const { __d::variant_places::<_, _, #entries>(#tagging, #places, #this::VARIANTS) },
-                } };
-                const ORDER: __p::Order = #order;
-                #leads
+                const SHAPE: __d::EnumShape = __d::EnumShape {
+                    tagging: #tagging,
+                    layout: &__p::Layout {
+                        names: &#names,
+                        fields: &const { __d::variant_places::<_, _, #entries>(#tagging, #places, #this::VARIANTS) },
+                    },
+                    order: #order,
+                    leads: #leads,
+                };
                 #walked
                 const CHECKED: () = { #mirrored #checked };
             }
@@ -376,28 +378,24 @@ impl Enumeration<'_> {
         let keyed = match (self.form, self.directions) {
             (EnumForm::Untagged { by_keys: true }, Directions::Both) => {
                 let decoder = super::by_keys::decoder(self.item);
-                Some(quote! {
-                    const KEYED: Option<[&'static __d::EncOps; 2]> = Some([
-                        &__p::KeysEncoding::<#decoder, true>::OPS,
-                        &__p::KeysEncoding::<#decoder, false>::OPS,
-                    ]);
-                })
+                quote!(Some([
+                    &__p::KeysEncoding::<#decoder, true>::OPS,
+                    &__p::KeysEncoding::<#decoder, false>::OPS,
+                ]))
             }
             (EnumForm::Untagged { by_keys: true }, Directions::Encode | Directions::Decode) => {
-                Some(
-                    quote!(::core::compile_error!("cbor-static: a `by_keys` enum derives `Cbor`, both directions in one derive, so that encoding refuses a map whose keys a variant before its own accepts");),
-                )
+                quote!(::core::compile_error!(
+                    "cbor-static: a `by_keys` enum derives `Cbor`, both directions in one derive, so that encoding refuses a map whose keys a variant before its own accepts"
+                ))
             }
-            _ => None,
+            _ => quote!(None),
         };
         let (ident, named) = (&self.item.ident, &self.params.named);
         let codec = codec_generics(self.item, Trait::Encode);
         let (generics, _, bounds) = codec.split_for_impl();
         quote! {
             impl #generics __d::Indexed for #ident #named #bounds {
-                const INDEX: __d::IndexFn = #index;
-                const FIELD_PTR: Option<__d::FieldPtrFn> = #field_ptr;
-                #keyed
+                const READS: __d::Reads = __d::Reads { index: #index, field_ptr: #field_ptr, keyed: #keyed };
             }
         }
     }

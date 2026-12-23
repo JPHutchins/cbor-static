@@ -183,7 +183,7 @@ pub fn description(
     let sorted = (*mode != Mode::Declared && container.map).then(|| {
         quote! {
             const SORTED: &'static [u8] = __p::as_slice(&const {
-                __d::arrangement::<_, _, #bytes, #places>(#this::NAMES, (#names.len(), &#own), #this::FIELDS, #order)
+                __d::arrangement::<_, _, #bytes, #places>(#all_names, (#names.len(), &#own), #this::FIELDS, #order)
             });
         }
     });
@@ -193,23 +193,24 @@ pub fn description(
     };
     let leads = leads
         .as_ref()
-        .map(|leads| quote!(const LEADS: Option<__d::LeadNames> = Some(#leads);));
+        .map_or_else(|| quote!(None), |leads| quote!(Some(#leads)));
     quote! {
         impl #generics __d::Described<#direction, #index> for #ident #named #bounds {
-            const FORM: __d::Form = __d::Form::#form;
             const FIELDS: __d::FieldsOf<#direction> = &[#(#described),*];
-            const NAMES: &'static [u8] = #all_names;
-            const TABLE: __d::Table<<#direction as __d::Direction>::Kind> = __d::Table {
-                layout: &const { __p::Layout {
-                    names: #this::NAMES,
-                    fields: __p::as_slice(&const { __d::places::<_, _, #places>((#names.len(), &#own), #this::FIELDS, #this::SORTED) }),
-                } },
-                kinds: __p::as_slice(&const { __d::kinds::<_, _, #kinds>(#this::FIELDS, #this::SORTED) }),
-            };
-            const ORDER: __p::Order = #order;
-            const GLUE: <#direction as __d::Direction>::Glue = #glue;
             #sorted
-            #leads
+            const SHAPE: __d::Shape<#direction> = __d::Shape {
+                form: __d::Form::#form,
+                table: __d::Table {
+                    layout: &__p::Layout {
+                        names: #all_names,
+                        fields: __p::as_slice(&const { __d::places::<_, _, #places>((#names.len(), &#own), #this::FIELDS, #this::SORTED) }),
+                    },
+                    kinds: __p::as_slice(&const { __d::kinds::<_, _, #kinds>(#this::FIELDS, #this::SORTED) }),
+                },
+                order: #order,
+                glue: #glue,
+                leads: #leads,
+            };
             const CHECKED: () = #checked;
         }
     }

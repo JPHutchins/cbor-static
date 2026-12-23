@@ -123,9 +123,13 @@ pub(crate) fn counted(
 #[doc(hidden)]
 #[must_use]
 pub const fn head_len(arg: u64) -> usize {
-    use crate::wire::{Head, Major};
-
-    Head::new(Major::Uint, arg).as_bytes().len()
+    match arg {
+        0..=23 => 1,
+        24..=0xff => 2,
+        0x100..=0xffff => 3,
+        0x1_0000..=0xffff_ffff => 5,
+        _ => 9,
+    }
 }
 
 /// The longest encoding of a container of `count` items, each at most `each` bytes long.

@@ -19,22 +19,25 @@ use crate::stack::deeper;
 
 /// A struct's description in one direction, or that of variant `V`'s fields.
 pub trait Described<D: Direction, const V: u8 = 0> {
-    const FORM: Form;
     const FIELDS: FieldsOf<D>;
-    /// Its keys, then those of each struct it flattens, encoded.
-    const NAMES: &'static [u8];
-    const TABLE: Table<D::Kind>;
-    /// The order it writes its own map in.
-    const ORDER: Order = Order::Declared;
-    const GLUE: D::Glue;
     /// The order its fields go on the wire in, when it sorts them by key.
     const SORTED: &'static [u8] = &[];
+    const SHAPE: Shape<D>;
     /// [`encodes`] or [`decodes`], evaluated where the type is defined, so that what it refuses is
     /// reported there.
     const CHECKED: ();
+}
+
+/// What a struct is besides its fields.
+pub struct Shape<D: Direction> {
+    pub form: Form,
+    pub table: Table<D::Kind>,
+    /// The order it writes its own map in.
+    pub order: Order,
+    pub glue: D::Glue,
     /// The leads the decoder of a head-decided sequence tells its fields apart by, unless this
     /// direction cannot name them.
-    const LEADS: Option<LeadNames> = None;
+    pub leads: Option<LeadNames>,
 }
 
 /// How fields are laid out on the wire.
@@ -83,18 +86,23 @@ impl<K> Table<K> {
 /// # Panics
 /// At compile time, naming them.
 pub const fn encodes<T: Described<Encoding, V>, const V: u8>() {
-    checked(T::FORM, T::FIELDS, T::TABLE.layout);
-    let _ = encode_struct(T::FORM, T::FIELDS, T::TABLE.layout, T::LEADS);
+    checked(T::SHAPE.form, T::FIELDS, T::SHAPE.table.layout);
+    let _ = encode_struct(
+        T::SHAPE.form,
+        T::FIELDS,
+        T::SHAPE.table.layout,
+        T::SHAPE.leads,
+    );
     folded!(T::FIELDS, (), |all, field| {
         require!(
-            T::ORDER.admits(field.coding.facts),
+            T::SHAPE.order.admits(field.coding.facts),
             "cbor-static: `",
             field.name,
             "` does not sort its map keys the same way"
         );
         all
     });
-    if matches!(T::FORM, Form::Sequence) && counted(T::FIELDS) && T::LEADS.is_none() {
+    if matches!(T::SHAPE.form, Form::Sequence) && counted(T::FIELDS) && T::SHAPE.leads.is_none() {
         holds_no_any_tag(after_counted(T::FIELDS), SEQUENCE_UNCHECKED);
     }
 }
@@ -104,9 +112,9 @@ pub const fn encodes<T: Described<Encoding, V>, const V: u8>() {
 /// # Panics
 /// At compile time, naming them.
 pub const fn decodes<'de, T: Described<Decoding<'de>, V>, const V: u8>() {
-    checked(T::FORM, T::FIELDS, T::TABLE.layout);
-    let _ = decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS);
-    if let (Form::Sequence, Some(names)) = (T::FORM, T::LEADS) {
+    checked(T::SHAPE.form, T::FIELDS, T::SHAPE.table.layout);
+    let _ = decode_struct(T::SHAPE.form, T::FIELDS, &T::SHAPE.table, T::SHAPE.leads);
+    if let (Form::Sequence, Some(names)) = (T::SHAPE.form, T::SHAPE.leads) {
         disjoint(T::FIELDS, names.leads, false);
     }
 }
@@ -129,7 +137,7 @@ pub const fn struct_decoding<'de, T: Described<Decoding<'de>, V>, const V: u8>()
 #[must_use]
 pub const fn struct_facts<'de, T: Described<Decoding<'de>, V>, const V: u8>() -> Decoded {
     Decoded {
-        denies_unknown: matches!(T::FORM, Form::Map { deny: true }),
+        denies_unknown: matches!(T::SHAPE.form, Form::Map { deny: true }),
         ..folded!(T::FIELDS, Decoded::NONE, |all, field| all
             .beside(field.coding.facts))
     }
@@ -138,23 +146,28 @@ pub const fn struct_facts<'de, T: Described<Decoding<'de>, V>, const V: u8>() ->
 struct StructEncoding<T, const V: u8 = 0>(PhantomData<T>);
 
 impl<T: Described<Encoding, V>, const V: u8> StructEncoding<T, V> {
-    const LED: &'static Layout = &led(T::LEADS, T::FIELDS, T::TABLE.layout);
+    const LED: &'static Layout = &led(T::SHAPE.leads, T::FIELDS, T::SHAPE.table.layout);
     const CODING: CodingOf<Encoding> = Coding {
         kind: &EncKind::Struct {
-            ops: encode_struct(T::FORM, T::FIELDS, T::TABLE.layout, T::LEADS),
-            layout: if claimed(T::LEADS) {
+            ops: encode_struct(
+                T::SHAPE.form,
+                T::FIELDS,
+                T::SHAPE.table.layout,
+                T::SHAPE.leads,
+            ),
+            layout: if claimed(T::SHAPE.leads) {
                 Self::LED
             } else {
-                T::TABLE.layout
+                T::SHAPE.table.layout
             },
-            kinds: T::TABLE.kinds,
-            field_ptr: T::GLUE,
+            kinds: T::SHAPE.table.kinds,
+            field_ptr: T::SHAPE.glue,
         },
         depth: {
             let () = T::CHECKED;
             1 + deepest(T::FIELDS)
         },
-        facts: match (T::FORM, T::ORDER) {
+        facts: match (T::SHAPE.form, T::SHAPE.order) {
             (Form::Map { .. }, order) | (_, order @ (Order::Bytewise | Order::LengthFirst)) => {
                 order
             }
@@ -170,17 +183,17 @@ impl<T: Described<Encoding, V>, const V: u8> StructEncoding<T, V> {
 struct StructDecoding<'de, T, const V: u8 = 0>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: Described<Decoding<'de>, V>, const V: u8> StructDecoding<'de, T, V> {
-    const LED: &'static Layout = &led(T::LEADS, T::FIELDS, T::TABLE.layout);
+    const LED: &'static Layout = &led(T::SHAPE.leads, T::FIELDS, T::SHAPE.table.layout);
     const CODING: CodingOf<Decoding<'de>> = Coding {
         kind: &DecKind::Struct {
-            ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
-            layout: if T::LEADS.is_some() {
+            ops: decode_struct(T::SHAPE.form, T::FIELDS, &T::SHAPE.table, T::SHAPE.leads),
+            layout: if T::SHAPE.leads.is_some() {
                 Self::LED
             } else {
-                T::TABLE.layout
+                T::SHAPE.table.layout
             },
-            kinds: T::TABLE.kinds,
-            drop: T::GLUE,
+            kinds: T::SHAPE.table.kinds,
+            drop: T::SHAPE.glue,
         },
         depth: {
             let () = T::CHECKED;

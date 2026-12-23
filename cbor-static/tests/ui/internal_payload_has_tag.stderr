@@ -7,8 +7,8 @@ error[E0080]: evaluation panicked: cbor-static: a field of the payload is keyed 
 note: inside `cbor_static::__private::description::encodes_enum::<Event, 1>`
  --> src/description/enums.rs
   |
-  |             joins_tag(T::TAGGING, kind.layout());
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |             joins_tag(T::SHAPE.tagging, kind.layout());
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::description::enums::joins_tag`
  --> $RUST/core/src/panic.rs
   |
