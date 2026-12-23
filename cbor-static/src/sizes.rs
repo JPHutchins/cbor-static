@@ -123,9 +123,9 @@ pub(crate) fn counted(
 #[doc(hidden)]
 #[must_use]
 pub const fn head_len(arg: u64) -> usize {
-    use crate::wire::{Head, Major};
+    use crate::wire::preferred;
 
-    Head::new(Major::Uint, arg).as_bytes().len()
+    1 + preferred(arg).1
 }
 
 /// The longest encoding of a container of `count` items, each at most `each` bytes long.
@@ -246,5 +246,32 @@ mod bounded {
 
     impl<K: MaxEncodedLen, V: MaxEncodedLen, const N: usize> MaxEncodedLen for LinearMap<K, V, N> {
         const MAX_ENCODED_LEN: usize = container_len(N, K::MAX_ENCODED_LEN + V::MAX_ENCODED_LEN);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    #[rstest]
+    fn a_heads_length_is_what_is_written(
+        #[values(
+            0,
+            23,
+            24,
+            0xff,
+            0x100,
+            0xffff,
+            0x1_0000,
+            0xffff_ffff,
+            0x1_0000_0000,
+            u64::MAX
+        )]
+        arg: u64,
+    ) {
+        use super::head_len;
+        use crate::wire::{Head, Major};
+
+        assert_eq!(head_len(arg), Head::new(Major::Uint, arg).as_bytes().len());
     }
 }

@@ -370,12 +370,19 @@ pub(crate) const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
 }
 
 const fn head(key: &Key) -> Option<Head> {
+    match argument(key) {
+        Some((major, arg)) => Some(Head::new(major, arg)),
+        None => None,
+    }
+}
+
+const fn argument(key: &Key) -> Option<(Major, u64)> {
     match *key {
-        Key::Text(text) => Some(Head::new(Major::Text, text.len() as u64)),
-        Key::Int(int) if int < 0 => Some(Head::new(Major::Nint, !int.cast_unsigned())),
-        Key::Int(int) => Some(Head::new(Major::Uint, int.cast_unsigned())),
-        Key::Tag(tag) => Some(Head::new(Major::Tag, tag)),
-        Key::Skipped | Key::Other => Some(Head::new(Major::Text, 1)),
+        Key::Text(text) => Some((Major::Text, text.len() as u64)),
+        Key::Int(int) if int < 0 => Some((Major::Nint, !int.cast_unsigned())),
+        Key::Int(int) => Some((Major::Uint, int.cast_unsigned())),
+        Key::Tag(tag) => Some((Major::Tag, tag)),
+        Key::Skipped | Key::Other => Some((Major::Text, 1)),
         Key::Lead(_) | Key::Wide(_) | Key::None => None,
     }
 }
@@ -392,8 +399,10 @@ const fn payload(key: &Key) -> &[u8] {
 }
 
 const fn head_len(key: &Key) -> usize {
-    match head(key) {
-        Some(head) => head.as_bytes().len(),
+    use crate::sizes::head_len;
+
+    match argument(key) {
+        Some((_, arg)) => head_len(arg),
         None => 0,
     }
 }
