@@ -2,25 +2,6 @@ error[E0080]: evaluation panicked: cbor-static: a flattened collection's element
  --> $RUST/core/src/panic.rs
   |
   |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
-  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<u8 as cbor_static::Decode<'_>>::GROUP_LEAD` failed here
-  |
- ::: src/schema/mod.rs
-  |
-  |         panic!("cbor-static: a flattened collection's elements are `array` structs");
-  |         ---------------------------------------------------------------------------- in this macro invocation
-
-note: erroneous constant encountered
- --> tests/ui/repeated_not_a_group.rs:1:10
-  |
-1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^
-  |
-  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements are `array` structs
- --> $RUST/core/src/panic.rs
-  |
-  |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<u8 as cbor_static::Decode<'_>>::GROUP_DECODE` failed here
   |
  ::: src/schema/mod.rs
@@ -33,6 +14,38 @@ note: erroneous constant encountered
   |
   |         elem: T::GROUP_DECODE,
   |               ^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |         kind: &DecKind::repeated(T::SPLICED_DECODE),
+  |                                  ^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> tests/ui/repeated_not_a_group.rs:6:13
+  |
+6 |     labels: heapless::Vec<u8, 2>,
+  |             ^^^^^^^^
+
+note: erroneous constant encountered
+ --> tests/ui/repeated_not_a_group.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
+  |                                         ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements are `array` structs
  --> $RUST/core/src/panic.rs
@@ -50,3 +63,32 @@ note: erroneous constant encountered
   |
   |         elem: T::GROUP_ENCODE,
   |               ^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |     const CODING: CodingOf<Encoding> = encoded(T::SPLICED_ENCODE, T::MAX_DEPTH, T::ORDER);
+  |                                                ^^^^^^^^^^^^^^^^^
+
+error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements are `array` structs
+ --> $RUST/core/src/panic.rs
+  |
+  |         $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<u8 as cbor_static::Decode<'_>>::GROUP_LEAD` failed here
+  |
+ ::: src/schema/mod.rs
+  |
+  |         panic!("cbor-static: a flattened collection's elements are `array` structs");
+  |         ---------------------------------------------------------------------------- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/bounded.rs
+  |
+  |     const SPLICED_LEAD: Lead = T::GROUP_LEAD;
+  |                                ^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |     const LEAD: Lead = T::SPLICED_LEAD;
+  |                        ^^^^^^^^^^^^^^^

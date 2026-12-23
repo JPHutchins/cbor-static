@@ -191,13 +191,6 @@ pub enum Len {
     Between(Expr, Expr),
 }
 
-impl Field {
-    /// How its type is written: as its byte string under `bytes`, and checked by its bound.
-    pub const fn coding(&self) -> (bool, Option<&Bound>) {
-        (self.bytes, self.bound.as_ref())
-    }
-}
-
 pub struct Variant {
     pub ident: Ident,
     pub name: String,

@@ -1,14 +1,9 @@
 error[E0080]: evaluation panicked: cbor-static: `max_len` is above the field type's own limit
- --> tests/ui/max_len_above_capacity.rs:1:10
-  |
-1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Name>::ENCODE::{constant#0}` failed inside this call
-  |
-note: inside `cbor_static::__private::encode_limited::<StringInner<usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<u8>; 4]>>, 8>`
  --> src/limits.rs
   |
-  |     allowed::<T, N>();
-  |     ^^^^^^^^^^^^^^^^^
+  |             allowed::<String<CAP, L>, N>();
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `cbor_static::limits::bounded::<impl cbor_static::__private::LimitedDecode<'_> for cbor_static::__private::Limited<heapless::string::StringInner<usize, heapless::vec::storage::VecStorageInner<[std::mem::MaybeUninit<u8>; 4]>>, 8>>::DECODE` failed inside this call
+  |
 note: inside `cbor_static::limits::allowed::<StringInner<usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<u8>; 4]>>, 8>`
  --> $RUST/core/src/panic.rs
   |
@@ -31,12 +26,29 @@ note: erroneous constant encountered
   |
   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
+  |                                         ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
 error[E0080]: evaluation panicked: cbor-static: `max_len` is above the field type's own limit
+ --> tests/ui/max_len_above_capacity.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Encoding> for Name>::FIELDS::{constant#0}` failed inside this call
+  |
+note: inside `cbor_static::__private::encode_limited::<StringInner<usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<u8>; 4]>>, 8>`
  --> src/limits.rs
   |
-  |             allowed::<String<CAP, L>, N>();
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `cbor_static::limits::bounded::<impl cbor_static::__private::LimitedDecode<'_> for cbor_static::__private::Limited<heapless::string::StringInner<usize, heapless::vec::storage::VecStorageInner<[std::mem::MaybeUninit<u8>; 4]>>, 8>>::DECODE` failed inside this call
-  |
+  |     allowed::<T, N>();
+  |     ^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::limits::allowed::<StringInner<usize, heapless::vec::storage::VecStorageInner<[MaybeUninit<u8>; 4]>>, 8>`
  --> $RUST/core/src/panic.rs
   |

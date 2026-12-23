@@ -2,7 +2,45 @@ error[E0080]: evaluation panicked: cbor-static: a flattened collection's element
  --> tests/ui/repeated_element_splices.rs:8:10
   |
 8 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_LEAD` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_DECODE` failed inside this call
+  |
+note: inside `cbor_static::__private::description::decodes_group::<'_, Ead, 2>`
+ --> src/description/groups.rs
+  |
+  |     flattens_none(T::FIELDS);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::groups::flattens_none::<cbor_static::__private::DecKind, cbor_static::__private::description::Decoded>`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/groups.rs
+  |
+  | /     assert!(
+  | |         !folded!(fields, false, |any, field| any
+  | |             || field.coding.entries.is_some()),
+  | |         "cbor-static: a flattened collection's elements flatten no struct"
+  | |     );
+  | |_____- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/bounded.rs
+  |
+  |         elem: T::GROUP_DECODE,
+  |               ^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |         kind: &DecKind::repeated(T::SPLICED_DECODE),
+  |                                  ^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+  --> tests/ui/repeated_element_splices.rs:21:10
+   |
+21 |     ead: heapless::Vec<Ead, 2>,
+   |          ^^^^^^^^
 
 note: erroneous constant encountered
   --> tests/ui/repeated_element_splices.rs:16:10
@@ -12,26 +50,52 @@ note: erroneous constant encountered
    |
    = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements flatten no struct
- --> tests/ui/repeated_element_splices.rs:8:10
+note: erroneous constant encountered
+ --> src/description/structs.rs
   |
-8 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_DECODE` failed here
+  |             ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
+  |                                         ^^^^^^^^^
 
 note: erroneous constant encountered
- --> src/bounded.rs
+ --> src/description/structs.rs
   |
-  |         elem: T::GROUP_DECODE,
-  |               ^^^^^^^^^^^^^^^
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements flatten no struct
  --> tests/ui/repeated_element_splices.rs:8:10
   |
 8 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Ead>::GROUP_ENCODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Ead>::GROUP_ENCODE` failed inside this call
+  |
+note: inside `cbor_static::__private::description::encodes_group::<Ead>`
+ --> src/description/groups.rs
+  |
+  |     flattens_none(T::FIELDS);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::groups::flattens_none::<cbor_static::__private::EncKind, cbor_static::__private::Order>`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/groups.rs
+  |
+  | /     assert!(
+  | |         !folded!(fields, false, |any, field| any
+  | |             || field.coding.entries.is_some()),
+  | |         "cbor-static: a flattened collection's elements flatten no struct"
+  | |     );
+  | |_____- in this macro invocation
 
 note: erroneous constant encountered
  --> src/bounded.rs
   |
   |         elem: T::GROUP_ENCODE,
   |               ^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |     const CODING: CodingOf<Encoding> = encoded(T::SPLICED_ENCODE, T::MAX_DEPTH, T::ORDER);
+  |                                                ^^^^^^^^^^^^^^^^^

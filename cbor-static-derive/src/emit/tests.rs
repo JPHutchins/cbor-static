@@ -30,8 +30,8 @@ fn after_unsafe(input: &DeriveInput) -> Vec<String> {
         .collect()
 }
 
-/// The descriptor const fns that assert (`field`, `names`) or size a blob (`names_len`).
-const DESCRIPTOR_FNS: [&str; 3] = ["field", "names", "names_len"];
+/// The descriptor const fns that assert (`name_places`, `names`) or size a blob (`names_len`).
+const DESCRIPTOR_FNS: [&str; 3] = ["name_places", "names", "names_len"];
 
 /// Every `__p::` call to one of [`DESCRIPTOR_FNS`], and whether an enclosing `const { }` block
 /// holds it.
@@ -230,14 +230,7 @@ fn every_descriptor_const_fn_call_is_in_an_inline_const_block() {
 
 /// The identifiers that only a field with `default`, `default = "path"` or `skip` brings into
 /// derive output.
-const FALLBACK_IDENTS: [&str; 6] = [
-    "defaulted",
-    "skipped",
-    "ENCODE_SKIPPED",
-    "write_default",
-    "write_made",
-    "MakeDefault",
-];
+const FALLBACK_IDENTS: [&str; 5] = ["defaulted", "Skips", "Made", "write_made", "MakeDefault"];
 
 fn fallback_idents(input: &DeriveInput) -> Vec<String> {
     leaves(expanded(input))

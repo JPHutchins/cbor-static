@@ -59,6 +59,7 @@ unsafe impl<T: Encode, A: Allocator> Encode for Vec<T, A> {
 #[allow(unsafe_code)]
 unsafe impl<'de, T: Decode<'de>, A: Allocator + Default> Decode<'de> for Vec<T, A> {
     const DECODE: &'static DecKind = &sequence::<T, A, 0, Unbounded>();
+    const SPLICED_LEAD: Lead = T::GROUP_LEAD;
     const SPLICED_DECODE: &'static DecKind = &DecKind::Seq {
         ops: &SPLICED_HEAP,
         begin: new_in::<T, A>,

@@ -2,40 +2,43 @@ error[E0080]: evaluation panicked: cbor-static: a `sequence` struct that flatten
   --> tests/ui/sequence_flatten_and_tail.rs:14:10
    |
 14 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::SequenceDecode<'_> for Message>::DECODE` failed here
+   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'_>> for Message>::CHECKED` failed inside this call
+   |
+note: inside `cbor_static::__private::description::decodes::<'_, Message, 0>`
+  --> src/description/structs.rs
+   |
+   |     checked(T::FORM, T::FIELDS, T::TABLE.layout);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::structs::checked::<cbor_static::__private::DecKind, cbor_static::__private::description::Decoded>`
+  --> $RUST/core/src/panic.rs
+   |
+   |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+   |
+  ::: src/description/structs.rs
+   |
+   | / ...   assert!(
+   | | ...       !(flattens && counted),
+   | | ...       "cbor-static: a `sequence` struct that flattens a struct takes no field the next item's head decides: no `Option` omitt...
+   | | ...   );
+   | |_______- in this macro invocation
 
 note: erroneous constant encountered
- --> src/engine/sequence.rs
+ --> src/description/structs.rs
   |
-  |     const { may_be_empty(T::DECODE) }.then_some(())?;
-  |                          ^^^^^^^^^
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
 
 note: erroneous constant encountered
- --> src/engine/sequence.rs
+ --> src/description/structs.rs
   |
-  |     const { may_be_empty(T::DECODE) }.then_some(())?;
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
- --> src/engine/sequence.rs
-  |
-  |     let DecKind::Struct { layout, kinds, .. } = T::DECODE else {
-  |                                                 ^^^^^^^^^
-
-note: the above error was encountered while instantiating `fn cbor_static::engine::sequence::no_items::<'_, Message>`
- --> $RUST/core/src/ops/function.rs
-  |
-  |     extern "rust-call" fn call_once(self, args: Args) -> Self::Output;
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/sequence.rs
-  |
-  |     const DECODE: &'static DecKind = T::DECODE;
-  |                                      ^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/mod.rs
-  |
-  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
-  |                                       ^^^^^^^^^
+  --> tests/ui/sequence_flatten_and_tail.rs:14:10
+   |
+14 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   |
+   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

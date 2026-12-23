@@ -2,46 +2,46 @@ error[E0080]: evaluation panicked: cbor-static: `range` holds no value
  --> tests/ui/range_empty.rs:6:20
   |
 6 |     #[cbor(range = 9..=3)]
-  |                    ^ evaluation of `<_::<impl cbor_static::Decode<'de> for Backwards>::DECODE::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
+  |                    ^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Backwards>::FIELDS::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
 
 error[E0080]: evaluation panicked: cbor-static: `range` holds no value
   --> tests/ui/range_empty.rs:12:20
    |
 12 |     #[cbor(range = 5..5)]
-   |                    ^ evaluation of `<_::<impl cbor_static::Decode<'de> for HalfOpen>::DECODE::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
+   |                    ^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for HalfOpen>::FIELDS::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
 
 error[E0080]: evaluation panicked: cbor-static: `range` holds no value
   --> tests/ui/range_empty.rs:18:20
    |
 18 |     #[cbor(range = 3..=-3)]
-   |                    ^ evaluation of `<_::<impl cbor_static::Decode<'de> for Negated>::DECODE::__Pattern as cbor_static::__private::Admits<i8>>::admits::_` failed here
+   |                    ^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Negated>::FIELDS::__Pattern as cbor_static::__private::Admits<i8>>::admits::_` failed here
 
 error[E0080]: evaluation panicked: cbor-static: `range` holds no value
   --> tests/ui/range_empty.rs:24:20
    |
 24 |     #[cbor(range = ..0)]
-   |                    ^ evaluation of `<_::<impl cbor_static::Decode<'de> for BelowTheLeast>::DECODE::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
+   |                    ^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for BelowTheLeast>::FIELDS::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
 
 error[E0080]: evaluation panicked: cbor-static: `range` holds no value
   --> tests/ui/range_empty.rs:30:20
    |
 30 |     #[cbor(range = 9..=LAST)]
-   |                    ^ evaluation of `<_::<impl cbor_static::Decode<'de> for Named>::DECODE::__Pattern as cbor_static::__private::Admits<std::option::Option<u8>>>::admits::_` failed here
+   |                    ^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Named>::FIELDS::__Pattern as cbor_static::__private::Admits<std::option::Option<u8>>>::admits::_` failed here
 
 error[E0080]: evaluation panicked: cbor-static: `range` holds no value
   --> tests/ui/range_empty.rs:36:20
    |
 36 |     #[cbor(range = 9..=TOP)]
-   |                    ^ evaluation of `<_::<impl cbor_static::Decode<'de> for Static>::DECODE::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
+   |                    ^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Static>::FIELDS::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
 
 error[E0080]: evaluation panicked: cbor-static: `range` holds no value
   --> tests/ui/range_empty.rs:42:20
    |
 42 |     #[cbor(range = 200..=b'a')]
-   |                    ^^^ evaluation of `<_::<impl cbor_static::Decode<'de> for Bytes>::DECODE::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
+   |                    ^^^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Bytes>::FIELDS::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
 
 error[E0080]: evaluation panicked: cbor-static: `range` holds no value
   --> tests/ui/range_empty.rs:48:21
    |
 48 |     #[cbor(range = ((9)..=(3)))]
-   |                     ^^^ evaluation of `<_::<impl cbor_static::Encode for Encoded>::ENCODE::{constant#0}::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here
+   |                     ^^^ evaluation of `<_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Encoding> for Encoded>::FIELDS::{constant#0}::__Pattern as cbor_static::__private::Admits<u8>>::admits::_` failed here

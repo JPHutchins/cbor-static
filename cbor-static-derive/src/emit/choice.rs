@@ -5,7 +5,8 @@
 use proc_macro2::{Literal, TokenStream};
 use quote::quote;
 
-use super::{Params, Placed, Trait, derives, params};
+use super::structs::derived;
+use super::{Trait, codec_generics};
 use crate::Directions;
 use crate::model::{EnumForm, Item, Payload, Variant};
 
@@ -34,39 +35,36 @@ pub fn flats(
     if !keyed(form, variants) {
         return TokenStream::new();
     }
-    let Params {
-        declared,
-        named,
-        bounds,
-        ..
-    } = params(item);
     let ident = &item.ident;
     let count = variants.len();
-    [
-        (Trait::Encode, quote!(__p::Encoding)),
-        (Trait::Decode, quote!(__p::Decoding)),
-    ]
-    .into_iter()
-    .filter(|(which, _)| derives(directions, *which))
-    .map(|(_, direction)| {
-        quote! {
-            impl #declared __p::Flat<#direction> for #ident #named #bounds {
-                type Entries<__CborX: Copy + 'static> = [__CborX; #count];
-                type Names = [u8; LAYOUT_NAMES.len()];
+    derived(directions)
+        .map(|which| {
+            let direction = which.direction();
+            let codec = codec_generics(item, which);
+            let (generics, _, bounds) = codec.split_for_impl();
+            let (_, named, _) = item.generics.split_for_impl();
+            quote! {
+                impl #generics __p::Flat<#direction> for #ident #named #bounds {
+                    type Entries<__CborX: Copy + 'static> = [__CborX; #count];
+                    type Names = [u8; LAYOUT_NAMES.len()];
+                }
+                impl #generics __p::Keyed<#direction> for #ident #named #bounds {}
             }
-            impl #declared __p::Keyed<#direction> for #ident #named #bounds {}
-        }
-    })
-    .collect()
+        })
+        .collect()
 }
 
 /// A keyed enum's `CHOICE` in the direction `which`: its layout with every entry at the enum's own
 /// offset, and each variant's kinds.
-pub fn choice(form: &EnumForm, variants: &[Variant], own: &Placed, which: Trait) -> TokenStream {
+pub fn choice(
+    form: &EnumForm,
+    variants: &[Variant],
+    layout: &TokenStream,
+    which: Trait,
+) -> TokenStream {
     if !keyed(form, variants) {
         return TokenStream::new();
     }
-    let Placed { reference, .. } = own;
     let count = variants.len();
     let indices =
         (0..count).map(|index| Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX)));
@@ -92,8 +90,8 @@ pub fn choice(form: &EnumForm, variants: &[Variant], own: &Placed, which: Trait)
             __p::Choice {
             layout: &const {
                 __p::Layout {
-                    names: (#reference).names,
-                    fields: __p::as_slice(&const { __p::chosen_fields::<#count>(#reference) }),
+                    names: (#layout).names,
+                    fields: __p::as_slice(&const { __p::chosen_fields::<#count>(#layout) }),
                 }
             },
             variants: &const { [#(#plains),*] },

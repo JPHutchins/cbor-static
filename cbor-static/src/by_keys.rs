@@ -54,30 +54,18 @@ impl MapKeys {
     }
 }
 
-/// A decoder layout's names: the variants' `leads`, then each one's `keys`.
-///
-/// ```
-/// use cbor_static::__private::{MapKeys, keyed_names};
-///
-/// assert_eq!(keyed_names::<4>(&[7, 8], &[MapKeys::Open, MapKeys::Unkeyed]), [7, 8, 1, 0]);
-/// ```
+/// A decoder layout's names: the variants' `leads`, then what each one's map accepts.
 ///
 /// # Panics
-/// At compile time, when `N` is not their total length.
+/// At compile time, when `N` is shorter than both.
 #[must_use]
-pub const fn keyed_names<const N: usize>(leads: &[u8], keys: &[MapKeys]) -> [u8; N] {
-    assert!(
-        N == leads.len() + keys.len(),
-        "cbor-static: a lead and a key set per variant"
-    );
+pub const fn keyed_names<const N: usize>(leads: &[u8], variants: &[Variant<'_>]) -> [u8; N] {
+    use crate::keys::copied;
+
     let mut names = [0; N];
-    let mut at = 0;
-    while at < N {
-        names[at] = if at < leads.len() {
-            leads[at]
-        } else {
-            keys[at - leads.len()] as u8
-        };
+    let (mut end, mut at) = (copied(&mut names, 0, leads), 0);
+    while at < variants.len() {
+        end = copied(&mut names, end, &[variants[at].0 as u8]);
         at += 1;
     }
     names

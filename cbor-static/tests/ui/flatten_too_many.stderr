@@ -2,7 +2,38 @@ error[E0080]: evaluation panicked: cbor-static: a struct has at most 64 entries,
   --> tests/ui/flatten_too_many.rs:37:10
    |
 37 | #[derive(cbor_static::Encode, Default)]
-   |          ^^^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Whole>::ENCODE` failed here
+   |          ^^^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Encoding> for Whole>::CHECKED` failed inside this call
+   |
+note: inside `cbor_static::__private::description::encodes::<Whole, 0>`
+  --> src/description/structs.rs
+   |
+   |     checked(T::FORM, T::FIELDS, T::TABLE.layout);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::structs::checked::<cbor_static::__private::EncKind, cbor_static::__private::Order>`
+  --> $RUST/core/src/panic.rs
+   |
+   |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+   |
+  ::: src/description/structs.rs
+   |
+   | /             assert!(
+   | |                 layout.fields.len() <= 64,
+   | |                 "cbor-static: a struct has at most 64 entries, those of its flattened fields included"
+   | |             );
+   | |_____________- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructEncoding::<T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
  --> src/engine/mod.rs
@@ -21,3 +52,21 @@ note: the above error was encountered while instantiating `fn Encoder::<'_, Whol
   |
   |     match Encoder::new(value).resume(out)? {
   |           ^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)
+  |                                                                 ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

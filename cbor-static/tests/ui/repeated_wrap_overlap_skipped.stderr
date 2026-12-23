@@ -2,7 +2,30 @@ error[E0080]: evaluation panicked: cbor-static: `value` and `label` after it can
  --> tests/ui/repeated_wrap_overlap_skipped.rs:1:10
   |
 1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_DECODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_DECODE` failed inside this call
+  |
+note: inside `cbor_static::__private::description::decodes_group::<'_, Ead, 3>`
+ --> src/description/groups.rs
+  |
+  |     disjoint(T::FIELDS, &T::HEADS, true);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::leads::disjoint`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_display(&$arg);
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/leads.rs
+  |
+  | /                 require!(
+  | |                     leads[at].dispatches_before(leads[later]),
+  | |                     "cbor-static: `",
+  | |                     fields[at].name,
+... |
+  | |                     "` is present"
+  | |                 );
+  | |_________________- in this macro invocation
+  = note: this error originates in the derive macro `cbor_static::Cbor` which comes from the expansion of the macro `require` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 note: erroneous constant encountered
  --> src/bounded.rs
@@ -11,9 +34,33 @@ note: erroneous constant encountered
   |               ^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |         kind: &DecKind::repeated(T::SPLICED_DECODE),
+  |                                  ^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+  --> tests/ui/repeated_wrap_overlap_skipped.rs:16:10
+   |
+16 |     ead: heapless::Vec<Ead, 2>,
+   |          ^^^^^^^^
+
+note: erroneous constant encountered
   --> tests/ui/repeated_wrap_overlap_skipped.rs:11:10
    |
 11 | #[derive(cbor_static::Cbor)]
    |          ^^^^^^^^^^^^^^^^^
    |
    = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
+  |                                         ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

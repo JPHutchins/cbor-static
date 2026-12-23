@@ -2,7 +2,30 @@ error[E0080]: evaluation panicked: cbor-static: an `AnyTag` after an untagged en
  --> tests/ui/any_tag_untagged_generic.rs:3:10
   |
 3 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Stamp<u8>>::ENCODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Enumerated<cbor_static::__private::description::Encoding, 2> for Stamp<u8>>::CHECKED` failed inside this call
+  |
+note: inside `cbor_static::__private::description::encodes_enum::<Stamp<u8>, 2>`
+ --> $RUST/core/src/panic.rs
+  |
+  |         $crate::panicking::panic_display(&$arg);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/enums.rs
+  |
+  |                     assert!(!holds_any_tag(kind), "{}", UNTAGGED_UNCHECKED);
+  |                     ------------------------------------------------------- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/description/enums.rs
+  |
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/enums.rs
+  |
+  |     EnumEncoding::<T, N>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
  --> src/engine/mod.rs
@@ -21,3 +44,21 @@ note: the above error was encountered while instantiating `fn Encoder::<'_, Stam
   |
   |     match Encoder::new(value).resume(out)? {
   |           ^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)
+  |                                                                 ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -2,7 +2,36 @@ error[E0080]: evaluation panicked: cbor-static: `rest` does not sort its map key
  --> tests/ui/order_other.rs:1:10
   |
 1 | #[derive(cbor_static::Encode)]
-  |          ^^^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Sorted<'_>>::ENCODE` failed here
+  |          ^^^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Encoding> for Sorted<'_>>::CHECKED` failed inside this call
+  |
+note: inside `cbor_static::__private::description::encodes::<Sorted<'_>, 0>`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_display(&$arg);
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/structs.rs
+  |
+  | /         require!(
+  | |             T::ORDER.admits(field.coding.facts),
+  | |             "cbor-static: `",
+  | |             field.name,
+  | |             "` does not sort its map keys the same way"
+  | |         );
+  | |_________- in this macro invocation
+  = note: this error originates in the derive macro `cbor_static::Encode` which comes from the expansion of the macro `require` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructEncoding::<T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
  --> src/engine/mod.rs
@@ -21,3 +50,21 @@ note: the above error was encountered while instantiating `fn Encoder::<'_, Sort
   |
   |     match Encoder::new(value).resume(out)? {
   |           ^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)
+  |                                                                 ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -2,8 +2,18 @@ error[E0080]: evaluation panicked: cbor-static: an `other` field takes the unkno
   --> tests/ui/other_flattened.rs:10:10
    |
 10 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Denying>::DECODE` failed inside this call
+   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'_>> for Denying>::CHECKED` failed inside this call
    |
+note: inside `cbor_static::__private::description::decodes::<'_, Denying, 0>`
+  --> src/description/structs.rs
+   |
+   |     let _ = decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::structs::decode_struct`
+  --> src/description/structs.rs
+   |
+   |         (Form::Map { deny }, ..) => flat_map_ops(table.layout, table.kinds, deny),
+   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::__private::flat_map_ops`
   --> src/keys.rs
    |
@@ -30,23 +40,41 @@ note: inside `cbor_static::keys::of_maps`
    | |_________- in this macro invocation
 
 note: erroneous constant encountered
- --> src/engine/mod.rs
+ --> src/description/structs.rs
   |
-  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
-  |                                       ^^^^^^^^^
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn Decoder::<'_, '_, Denying>::new`
- --> src/lib.rs
+note: erroneous constant encountered
+ --> src/description/structs.rs
   |
-  |     whole(&mut Decoder::new(slot), input)
-  |                ^^^^^^^^^^^^^^^^^^
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+  --> tests/ui/other_flattened.rs:10:10
+   |
+10 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   |
+   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0080]: evaluation panicked: cbor-static: a struct takes one `other` field, its flattened fields' included
   --> tests/ui/other_flattened.rs:18:10
    |
 18 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Twice>::DECODE` failed inside this call
+   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'_>> for Twice>::CHECKED` failed inside this call
    |
+note: inside `cbor_static::__private::description::decodes::<'_, Twice, 0>`
+  --> src/description/structs.rs
+   |
+   |     let _ = decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::structs::decode_struct`
+  --> src/description/structs.rs
+   |
+   |         (Form::Map { deny }, ..) => flat_map_ops(table.layout, table.kinds, deny),
+   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: inside `cbor_static::__private::flat_map_ops`
   --> src/keys.rs
    |
@@ -77,8 +105,10 @@ note: inside `cbor_static::keys::other`
    | |             );
    | |_____________- in this macro invocation
 
-note: the above error was encountered while instantiating `fn Decoder::<'_, '_, Twice>::new`
- --> src/lib.rs
-  |
-  |     whole(&mut Decoder::new(slot), input)
-  |                ^^^^^^^^^^^^^^^^^^
+note: erroneous constant encountered
+  --> tests/ui/other_flattened.rs:18:10
+   |
+18 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   |
+   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

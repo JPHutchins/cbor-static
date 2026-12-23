@@ -144,7 +144,7 @@ pub(crate) use sequence::{sequenced, sequenced_slot};
 pub(crate) use skip::Skip;
 #[cfg(any(test, feature = "serde"))]
 pub(crate) use skip::item_len;
-pub use storage::{as_slice, filled, gathered, get, set};
+pub use storage::{as_slice, filled, gathered, get, placed, set};
 use strict::STRICT;
 pub(crate) use strict::StrictOps;
 #[cfg(any(feature = "heapless", feature = "alloc"))]

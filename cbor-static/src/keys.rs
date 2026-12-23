@@ -14,7 +14,7 @@ use crate::engine::{
     DECODE_MAP_OTHER, DECODE_MAP_OTHER_CHOICE, DecOps, EncOps, get, offset, set,
 };
 use crate::lead::{Lead, Narrow};
-use crate::schema::{DecKind, FieldLayout, Layout, Storage};
+use crate::schema::{DecKind, FieldLayout, Layout, Storage, head_before};
 use crate::wire::{Head, Major};
 
 /// An entry's identifier on the wire.
@@ -35,6 +35,23 @@ pub enum Key {
     Other,
 }
 
+/// Where each of `keys`' identifiers lies in [`names`], at the start of its parent and always
+/// written.
+///
+/// # Panics
+/// As [`field`].
+#[must_use]
+pub const fn name_places<const N: usize>(keys: &[Key]) -> [FieldLayout; N] {
+    let mut places = [placed(0, &Key::None); N];
+    let (mut start, mut at) = (0, 0);
+    while at < N {
+        places[at] = placed(start, &keys[at]);
+        start += item_len(&keys[at]);
+        at += 1;
+    }
+    places
+}
+
 /// The total length of `keys`' pre-encoded identifiers.
 #[must_use]
 pub const fn names_len(keys: &[Key]) -> usize {
@@ -51,7 +68,12 @@ pub const fn names_len(keys: &[Key]) -> usize {
 #[must_use]
 pub const fn names<const N: usize>(keys: &[Key]) -> [u8; N] {
     assert!(N == names_len(keys), "cbor-static: names_len mismatch");
-    written(keys, [0; N], 0)
+    let (mut blob, mut at, mut key) = ([0; N], 0, 0);
+    while key < keys.len() {
+        at = item(&keys[key], &mut blob, at);
+        key += 1;
+    }
+    blob
 }
 
 /// The layout of entry `index` of `keys`, `offset` bytes into its parent.
@@ -60,8 +82,17 @@ pub const fn names<const N: usize>(keys: &[Key]) -> [u8; N] {
 /// At compile time, when the blob outgrows `u16` or a name outgrows `u8`.
 #[must_use]
 pub const fn field(keys: &[Key], index: usize, at: usize, omit_if_absent: bool) -> FieldLayout {
-    let start = names_len(keys.split_at(index).0) + prefix(&keys[index]);
-    let len = name_len(&keys[index]);
+    FieldLayout {
+        offset: offset(at),
+        omit_if_absent,
+        ..placed(names_len(keys.split_at(index).0), &keys[index])
+    }
+}
+
+/// `key`'s identifier in a blob that holds it from `start`.
+const fn placed(start: usize, key: &Key) -> FieldLayout {
+    let start = start + prefix(key);
+    let len = name_len(key);
     assert!(
         start <= u16::MAX as usize,
         "cbor-static: names exceed 64 KiB"
@@ -71,12 +102,12 @@ pub const fn field(keys: &[Key], index: usize, at: usize, omit_if_absent: bool) 
         "cbor-static: a name exceeds 255 bytes"
     );
     FieldLayout {
-        offset: offset(at),
+        offset: 0,
         #[expect(clippy::cast_possible_truncation, reason = "asserted above")]
         name_at: start as u16,
         #[expect(clippy::cast_possible_truncation, reason = "asserted above")]
         name_len: len as u8,
-        omit_if_absent,
+        omit_if_absent: false,
     }
 }
 
@@ -133,8 +164,10 @@ pub const fn distinct(layout: &Layout) -> bool {
         let name = identifier(layout.names, layout.fields[a]);
         let mut b = a + 1;
         while b < layout.fields.len() {
-            let other = identifier(layout.names, layout.fields[b]);
-            if !reserved(name) && name.len() == other.len() && holds(other, 0, name) {
+            if layout.fields[a].name_len == layout.fields[b].name_len
+                && holds(identifier(layout.names, layout.fields[b]), 0, name)
+                && !reserved(name)
+            {
                 return false;
             }
             b += 1;
@@ -145,8 +178,6 @@ pub const fn distinct(layout: &Layout) -> bool {
 }
 
 pub(crate) const fn identifier(names: &[u8], place: FieldLayout) -> &[u8] {
-    use crate::schema::head_before;
-
     let name_at = place.name_at as usize;
     names
         .split_at(name_at + place.name_len as usize)
@@ -242,10 +273,13 @@ const CHOICE_MAPS: Maps = [
 const fn of_maps(maps: &Maps, layout: &Layout, deny: bool) -> &'static DecOps {
     let (mut int, mut text, mut at) = (false, false, 0);
     while at < layout.fields.len() {
-        let name = identifier(layout.names, layout.fields[at]);
-        match Major::of(name[0]) {
+        let place = layout.fields[at];
+        match Major::of(layout.names[place.name_at as usize - head_before(place.name_len)]) {
             Major::Uint | Major::Nint => int = true,
-            Major::Text => text |= !reserved(name),
+            Major::Text => {
+                text |= !named(layout.names, place, &Key::Skipped)
+                    && !named(layout.names, place, &Key::Other);
+            }
             Major::Bytes | Major::Array | Major::Map | Major::Tag | Major::Simple => {}
         }
         at += 1;
@@ -304,8 +338,7 @@ pub const fn holds_other(layout: Option<&Layout>) -> bool {
 const fn other(layout: &Layout) -> bool {
     let (mut found, mut at) = (false, 0);
     while at < layout.fields.len() {
-        let name = identifier(layout.names, layout.fields[at]);
-        if named(name, &Key::Other) {
+        if named(layout.names, layout.fields[at], &Key::Other) {
             assert!(
                 !found,
                 "cbor-static: a struct takes one `other` field, its flattened fields' included"
@@ -319,13 +352,14 @@ const fn other(layout: &Layout) -> bool {
 
 /// Whether `name` is a `skip`ped or an `other` field's, which no key can match.
 pub(crate) const fn reserved(name: &[u8]) -> bool {
-    named(name, &Key::Skipped) || named(name, &Key::Other)
+    matches!(name, [0x61, 0xfe..=0xff])
 }
 
-/// Whether `name` is the identifier of `reserved`, a two-byte text no key can match.
-const fn named(name: &[u8], reserved: &Key) -> bool {
-    let keys = core::slice::from_ref(reserved);
-    name.len() == names_len(keys) && holds(name, 0, &names::<2>(keys))
+/// Whether `place` is named by `reserved`, a two-byte text no key can match.
+const fn named(names: &[u8], place: FieldLayout, reserved: &Key) -> bool {
+    place.name_len == 1
+        && names[place.name_at as usize] == payload(reserved)[0]
+        && names[place.name_at as usize - 1] == 0x61
 }
 
 /// Whether an entry of `layout` is named by the text `name`. An internally tagged enum's tag shares
@@ -358,10 +392,17 @@ const fn names_from(layout: &Layout, head: &[u8], name: &[u8], index: usize) -> 
 
 /// Whether `blob` holds `bytes` from `at`.
 pub(crate) const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
-    match bytes.split_first() {
-        None => true,
-        Some((&byte, rest)) => at < blob.len() && blob[at] == byte && holds(blob, at + 1, rest),
+    if at + bytes.len() > blob.len() {
+        return false;
     }
+    let mut byte = 0;
+    while byte < bytes.len() {
+        if blob[at + byte] != bytes[byte] {
+            return false;
+        }
+        byte += 1;
+    }
+    true
 }
 
 const fn head(key: &Key) -> Option<Head> {
@@ -412,35 +453,27 @@ const fn name_len(key: &Key) -> usize {
     item_len(key) - prefix(key)
 }
 
-const fn written<const N: usize>(keys: &[Key], blob: [u8; N], at: usize) -> [u8; N] {
-    match keys.split_first() {
-        None => blob,
-        Some((key, rest)) => written(rest, item(key, blob, at), at + item_len(key)),
-    }
-}
-
-const fn item<const N: usize>(key: &Key, blob: [u8; N], at: usize) -> [u8; N] {
+/// Writes `key`'s item into `blob` from `at`, and says where it ends.
+const fn item(key: &Key, blob: &mut [u8], at: usize) -> usize {
     match (key, head(key)) {
         (Key::Lead(lead), _) => copied(blob, at, &lead.narrow().to_le_bytes()),
         (Key::Wide(lead), _) => copied(blob, at, &lead.to_wide_bytes()),
-        (_, Some(head)) => copied(
-            copied(blob, at, head.as_bytes()),
-            at + head_len(key),
-            payload(key),
-        ),
-        (_, None) => blob,
+        (_, Some(head)) => {
+            let at = copied(blob, at, head.as_bytes());
+            copied(blob, at, payload(key))
+        }
+        (_, None) => at,
     }
 }
 
-pub(crate) const fn copied<const N: usize>(blob: [u8; N], at: usize, bytes: &[u8]) -> [u8; N] {
-    match bytes.split_first() {
-        None => blob,
-        Some((&byte, rest)) => {
-            let mut next = blob;
-            next[at] = byte;
-            copied(next, at + 1, rest)
-        }
+/// Copies `bytes` into `blob` from `at`, and says where they end.
+pub(crate) const fn copied(blob: &mut [u8], at: usize, bytes: &[u8]) -> usize {
+    let mut byte = 0;
+    while byte < bytes.len() {
+        blob[at + byte] = bytes[byte];
+        byte += 1;
     }
+    at + byte
 }
 
 #[cfg(test)]

@@ -2,7 +2,35 @@ error[E0080]: evaluation panicked: cbor-static: an `AnyTag` after a field the ne
  --> tests/ui/any_tag_sequence_generic.rs:3:10
   |
 3 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::SequenceEncode for Stamped<u8>>::ENCODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Encoding> for Stamped<u8>>::CHECKED` failed inside this call
+  |
+note: inside `cbor_static::__private::description::encodes::<Stamped<u8>, 0>`
+ --> src/description/structs.rs
+  |
+  |         holds_no_any_tag(after_counted(T::FIELDS), SEQUENCE_UNCHECKED);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::leads::holds_no_any_tag`
+ --> $RUST/core/src/panic.rs
+  |
+  |         $crate::panicking::panic_display(&$arg);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/leads.rs
+  |
+  |         assert!(!holds_any_tag(field.coding.kind), "{}", why);
+  |         ----------------------------------------------------- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructEncoding::<T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
  --> src/engine/sequence.rs
@@ -27,3 +55,27 @@ note: the above error was encountered while instantiating `fn Encoder::<'_, cbor
   |
   |     match Encoder::new(value).resume(out)? {
   |           ^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/sequence.rs
+  |
+  |     const MAX_DEPTH: usize = T::MAX_DEPTH;
+  |                              ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)
+  |                                                                 ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

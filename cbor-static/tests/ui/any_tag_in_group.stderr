@@ -2,13 +2,44 @@ error[E0080]: evaluation panicked: cbor-static: a flattened collection's element
  --> tests/ui/any_tag_in_group.rs:3:10
   |
 3 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Ead>::GROUP_ENCODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Ead>::GROUP_ENCODE` failed inside this call
+  |
+note: inside `cbor_static::__private::description::encodes_group::<Ead>`
+ --> src/description/groups.rs
+  |
+  | /     holds_no_any_tag(
+  | |         T::FIELDS,
+  | |         "cbor-static: a flattened collection's elements hold no `AnyTag`, whose encoding could not refuse the tag numbers the fie...
+  | |     );
+  | |_____^
+note: inside `cbor_static::description::leads::holds_no_any_tag`
+ --> $RUST/core/src/panic.rs
+  |
+  |         $crate::panicking::panic_display(&$arg);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/leads.rs
+  |
+  |         assert!(!holds_any_tag(field.coding.kind), "{}", why);
+  |         ----------------------------------------------------- in this macro invocation
 
 note: erroneous constant encountered
  --> src/bounded.rs
   |
   |         elem: T::GROUP_ENCODE,
   |               ^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |     const CODING: CodingOf<Encoding> = encoded(T::SPLICED_ENCODE, T::MAX_DEPTH, T::ORDER);
+  |                                                ^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+  --> tests/ui/any_tag_in_group.rs:15:10
+   |
+15 |     ead: heapless::Vec<Ead, 2>,
+   |          ^^^^^^^^
 
 note: erroneous constant encountered
   --> tests/ui/any_tag_in_group.rs:10:10

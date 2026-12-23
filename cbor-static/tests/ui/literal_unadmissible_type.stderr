@@ -28,7 +28,7 @@ error[E0277]: `range` and `literal` do not take this field's type
 1 | #[derive(cbor_static::Cbor)]
   |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
   |
-  = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<char, _::<impl Decode<'de> for Initial>::DECODE::__Pattern>`
+  = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<char, _::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Initial>::FIELDS::__Pattern>`
   = help: the following other types implement trait `cbor_static::__private::AdmittedDecode<'de>`:
             cbor_static::__private::Admitted<&[u8], M>
             cbor_static::__private::Admitted<&str, M>

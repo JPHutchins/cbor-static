@@ -179,15 +179,15 @@ impl Lead {
             Tags::Rest => (u8::MAX, [0; Self::TAG_SET_CAP]),
             Tags::Set { len, numbers } => (len, numbers),
         };
-        numbers_written(
-            copied(
-                copied([0; Self::WIDE_LEN], 0, &self.classes.to_le_bytes()),
-                2,
-                &[count],
-            ),
-            numbers,
-            0,
-        )
+        let mut bytes = [0; Self::WIDE_LEN];
+        let mut end = copied(&mut bytes, 0, &self.classes.to_le_bytes());
+        end = copied(&mut bytes, end, &[count]);
+        let mut at = 0;
+        while at < Self::TAG_SET_CAP {
+            end = copied(&mut bytes, end, &numbers[at].to_le_bytes());
+            at += 1;
+        }
+        bytes
     }
 
     /// Whether an item whose head starts with `initial`, with argument `arg`, starts the lead
@@ -301,22 +301,6 @@ const fn narrow_from(leads: &[Lead], at: usize) -> bool {
 /// Whether a lead of `leads` other than the `but`th, from the `at`th, takes tags.
 const fn another_tags(leads: &[Lead], but: usize, at: usize) -> bool {
     at < leads.len() && ((at != but && leads[at].has_tag()) || another_tags(leads, but, at + 1))
-}
-
-const fn numbers_written(
-    bytes: [u8; Lead::WIDE_LEN],
-    numbers: [u64; Lead::TAG_SET_CAP],
-    at: usize,
-) -> [u8; Lead::WIDE_LEN] {
-    if at == Lead::TAG_SET_CAP {
-        bytes
-    } else {
-        numbers_written(
-            copied(bytes, 3 + 8 * at, &numbers[at].to_le_bytes()),
-            numbers,
-            at + 1,
-        )
-    }
 }
 
 #[cfg(test)]

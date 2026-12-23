@@ -2,7 +2,19 @@ error[E0080]: evaluation panicked: cbor-static: a flattened enum is not zero-siz
  --> tests/ui/flatten_choice_zero_sized.rs:1:10
   |
 1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Only>::CHOICE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Only>::CHOICE` failed here
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |             layout: Choice::layout(T::CHOICE, T::DECODE.layout()),
+  |                                    ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> tests/ui/flatten_choice_zero_sized.rs:9:11
+  |
+9 |     only: Only,
+  |           ^^^^
 
 note: erroneous constant encountered
  --> tests/ui/flatten_choice_zero_sized.rs:6:10
@@ -12,8 +24,26 @@ note: erroneous constant encountered
   |
   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
+  |                                         ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
 error[E0080]: evaluation panicked: cbor-static: a flattened enum is not zero-sized, since its variants' entries are told apart by its place
  --> tests/ui/flatten_choice_zero_sized.rs:1:10
   |
 1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Only>::CHOICE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Only>::CHOICE` failed here
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |             layout: Choice::layout(T::CHOICE, T::ENCODE.layout()),
+  |                                    ^^^^^^^^^

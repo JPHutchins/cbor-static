@@ -20,11 +20,5 @@ error[E0277]: the trait bound `&'a Arena: Default` is not satisfied
 16 |     values: Vec<u16, &'a Arena>,
    |             ^^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `&'a Arena`
    |
-help: the trait `Decode<'_>` is conditionally implemented for `Vec<T, A>`
-  --> src/allocated.rs
-   |
-   | unsafe impl<'de, T: Decode<'de>, A: Allocator + Default> Decode<'de> for Vec<T, A> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-------^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   |                                                 |
-   |                                                 unsatisfied requirement introduced here: `&'a Arena: Default`
-   = note: required for `Vec<u16, &'a Arena>` to implement `Decode<'de>`
+   = note: required for `Vec<u16, &'a Arena>` to implement `Decode<'_>`
+   = note: required for `Vec<u16, &'a Arena>` to implement `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>`

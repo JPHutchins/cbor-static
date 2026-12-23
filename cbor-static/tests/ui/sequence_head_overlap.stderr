@@ -2,7 +2,42 @@ error[E0080]: evaluation panicked: cbor-static: `middle` and `last` after it can
  --> tests/ui/sequence_head_overlap.rs:1:10
   |
 1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::SequenceDecode<'_> for Counted>::DECODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'_>> for Counted>::CHECKED` failed inside this call
+  |
+note: inside `cbor_static::__private::description::decodes::<'_, Counted, 0>`
+ --> src/description/structs.rs
+  |
+  |         disjoint(T::FIELDS, names.leads, false);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::leads::disjoint`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_display(&$arg);
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/leads.rs
+  |
+  | /                 require!(
+  | |                     leads[at].dispatches_before(leads[later]),
+  | |                     "cbor-static: `",
+  | |                     fields[at].name,
+... |
+  | |                     "` is present"
+  | |                 );
+  | |_________________- in this macro invocation
+  = note: this error originates in the derive macro `cbor_static::Cbor` which comes from the expansion of the macro `require` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/structs.rs
+  |
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
  --> tests/ui/sequence_head_overlap.rs:1:10

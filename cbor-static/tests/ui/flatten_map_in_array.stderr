@@ -1,37 +1,35 @@
 error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
- --> tests/ui/flatten_map_in_array.rs:6:10
-  |
-6 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ flattened here
-  |
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is not implemented for `Map`
- --> tests/ui/flatten_map_in_array.rs:2:1
-  |
-2 | struct Map {
-  | ^^^^^^^^^^
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is implemented for `FlattensAMap`
- --> tests/ui/flatten_map_in_array.rs:6:10
-  |
-6 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^
-  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+  --> tests/ui/flatten_map_in_array.rs:10:10
+   |
+10 |     map: Map,
+   |          ^^^ flattened here
+   |
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::description::Encoding>` is not implemented for `Map`
+  --> tests/ui/flatten_map_in_array.rs:2:1
+   |
+ 2 | struct Map {
+   | ^^^^^^^^^^
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::description::Encoding>` is implemented for `FlattensAMap`
+  --> tests/ui/flatten_map_in_array.rs:6:10
+   |
+ 6 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^
+   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
+error[E0277]: the trait bound `cbor_static::__private::description::Splices<Map>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
  --> tests/ui/flatten_map_in_array.rs:6:10
   |
 6 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ flattened here
+  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
   |
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is not implemented for `Map`
- --> tests/ui/flatten_map_in_array.rs:2:1
+  = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Splices<Map>`
+help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Splices<T>`
+ --> src/description/coded.rs
   |
-2 | struct Map {
-  | ^^^^^^^^^^
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is implemented for `FlattensAMap`
- --> tests/ui/flatten_map_in_array.rs:6:10
-  |
-6 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^
+  | impl<T: Encode<Stack: Unlevel> + ArrayForm<Encoding>> Coded<Encoding> for Splices<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-------------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |                                  |
+  |                                  unsatisfied requirement introduced here: `Map: cbor_static::__private::ArrayForm<cbor_static::__private::description::Encoding>`
   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
@@ -40,32 +38,82 @@ error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form s
 10 |     map: Map,
    |          ^^^ flattened here
    |
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is not implemented for `Map`
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::description::Decoding<'de>>` is not implemented for `Map`
   --> tests/ui/flatten_map_in_array.rs:2:1
    |
  2 | struct Map {
    | ^^^^^^^^^^
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Encoding>` is implemented for `FlattensAMap`
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::description::Decoding<'de>>` is implemented for `FlattensAMap`
   --> tests/ui/flatten_map_in_array.rs:6:10
    |
  6 | #[derive(cbor_static::Cbor)]
    |          ^^^^^^^^^^^^^^^^^
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
+error[E0277]: the trait bound `cbor_static::__private::description::Splices<Map>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+ --> tests/ui/flatten_map_in_array.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+  = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Splices<Map>`
+help: `cbor_static::__private::description::Splices<T>` implements trait `cbor_static::__private::description::Coded<D>`
+ --> src/description/coded.rs
+  |
+  |   impl<T: Encode<Stack: Unlevel> + ArrayForm<Encoding>> Coded<Encoding> for Splices<T> {
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>`
+...
+  | / impl<'de, T: Decode<'de, Stack: Unlevel> + ArrayForm<Decoding<'de>>> Coded<Decoding<'de>>
+  | |     for Splices<T>
+  | |__________________^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `cbor_static::__private::description::Splices<Map>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
   --> tests/ui/flatten_map_in_array.rs:10:10
    |
 10 |     map: Map,
-   |          ^^^ flattened here
+   |          ^^^ unsatisfied trait bound
    |
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is not implemented for `Map`
-  --> tests/ui/flatten_map_in_array.rs:2:1
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Splices<Map>`
+help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Splices<T>`
+  --> src/description/coded.rs
    |
- 2 | struct Map {
-   | ^^^^^^^^^^
-help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::Decoding>` is implemented for `FlattensAMap`
-  --> tests/ui/flatten_map_in_array.rs:6:10
+   | impl<T: Encode<Stack: Unlevel> + ArrayForm<Encoding>> Coded<Encoding> for Splices<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-------------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |                                  |
+   |                                  unsatisfied requirement introduced here: `Map: cbor_static::__private::ArrayForm<cbor_static::__private::description::Encoding>`
+
+error[E0277]: cbor-static: `Map` is not an array-form struct, so an array-form struct cannot flatten it
+ --> tests/ui/flatten_map_in_array.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ flattened here
+  |
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::description::Decoding<'de>>` is not implemented for `Map`
+ --> tests/ui/flatten_map_in_array.rs:2:1
+  |
+2 | struct Map {
+  | ^^^^^^^^^^
+help: the trait `cbor_static::__private::ArrayForm<cbor_static::__private::description::Decoding<'de>>` is implemented for `FlattensAMap`
+ --> tests/ui/flatten_map_in_array.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `cbor_static::__private::description::Splices<Map>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+  --> tests/ui/flatten_map_in_array.rs:10:10
    |
- 6 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^
-   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+10 |     map: Map,
+   |          ^^^ unsatisfied trait bound
+   |
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Splices<Map>`
+help: `cbor_static::__private::description::Splices<T>` implements trait `cbor_static::__private::description::Coded<D>`
+  --> src/description/coded.rs
+   |
+   |   impl<T: Encode<Stack: Unlevel> + ArrayForm<Encoding>> Coded<Encoding> for Splices<T> {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>`
+...
+   | / impl<'de, T: Decode<'de, Stack: Unlevel> + ArrayForm<Decoding<'de>>> Coded<Decoding<'de>>
+   | |     for Splices<T>
+   | |__________________^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`

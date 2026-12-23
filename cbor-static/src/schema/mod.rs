@@ -307,6 +307,10 @@ pub unsafe trait Decode<'de>: Sized {
     #[doc(hidden)]
     const GROUP_LEAD: Lead =
         panic!("cbor-static: a flattened collection's elements are `array` structs");
+    /// The heads a collection's groups can start with.
+    #[doc(hidden)]
+    const SPLICED_LEAD: Lead =
+        panic!("cbor-static: a flattened field holds a `Vec` of `array` structs");
     /// As [`Encode::SPLICED_ENCODE`]: groups as long as the next item's head starts one.
     #[doc(hidden)]
     const SPLICED_DECODE: &'static DecKind =
@@ -463,11 +467,6 @@ pub trait Other: sealed::Other {
     label = "an internally tagged enum's newtype variant must wrap a map-form struct"
 )]
 pub trait MapForm<Direction> {}
-
-/// [`MapForm`]'s directions: each derive implements it for the one it derives, so a type that
-/// derives `Encode` and `Decode` separately implements it once per direction.
-pub enum Encoding {}
-pub enum Decoding {}
 
 /// Compiles only for a [`MapForm`] type in `Direction`.
 pub const fn map_form<T: MapForm<Direction>, Direction>() {}

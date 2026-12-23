@@ -28,24 +28,53 @@ error: cbor-static: an `other` field takes no other field attribute but `max_len
 35 |     #[cbor(other, rename = "rest")]
    |     ^
 
-error[E0277]: the trait bound `u32: cbor_static::Other` is not satisfied
+error[E0277]: the trait bound `cbor_static::__private::description::Captures<u32>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
   --> tests/ui/other_misplaced.rs:39:10
    |
 39 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::Other` is not implemented for `u32`
+   |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
-help: the following other types implement trait `cbor_static::Other`
-  --> src/engine/raw/other.rs
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Captures<u32>`
+help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Captures<T>`
+  --> src/description/coded.rs
    |
-   | impl Other for Skipped {
-   | ^^^^^^^^^^^^^^^^^^^^^^ `Skipped`
-...
-   |     impl<'de, const N: usize, L: LenType> Other for Vec<RawEntry<'de>, N, L> {
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `heapless::vec::VecInner<RawEntry<'de>, L, heapless::vec::storage::VecStorageInner<[MaybeUninit<RawEntry<'de>>; N]>>`
-...
-   |     impl<'de, A: Allocator + Default> Other for Vec<RawEntry<'de>, A> {
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<RawEntry<'de>, A>`
+   | impl<T: Other> Coded<Encoding> for Captures<T> {
+   | ^^^^^^^^-----^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         |
+   |         unsatisfied requirement introduced here: `u32: cbor_static::Other`
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `cbor_static::__private::description::Captures<u32>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+  --> tests/ui/other_misplaced.rs:39:10
+   |
+39 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Captures<u32>`
+help: `cbor_static::__private::description::Captures<T>` implements trait `cbor_static::__private::description::Coded<D>`
+  --> src/description/coded.rs
+   |
+   | impl<T: Other> Coded<Encoding> for Captures<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>`
+...
+   | impl<'de, T: Other> Coded<Decoding<'de>> for Captures<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`
+   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `cbor_static::__private::description::Captures<u32>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
+  --> tests/ui/other_misplaced.rs:42:14
+   |
+42 |     unknown: u32,
+   |              ^^^ unsatisfied trait bound
+   |
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Captures<u32>`
+help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Captures<T>`
+  --> src/description/coded.rs
+   |
+   | impl<T: Other> Coded<Encoding> for Captures<T> {
+   | ^^^^^^^^-----^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         |
+   |         unsatisfied requirement introduced here: `u32: cbor_static::Other`
 
 error[E0277]: the trait bound `u32: cbor_static::Other` is not satisfied
   --> tests/ui/other_misplaced.rs:42:14
@@ -64,3 +93,24 @@ help: the following other types implement trait `cbor_static::Other`
 ...
    |     impl<'de, A: Allocator + Default> Other for Vec<RawEntry<'de>, A> {
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<RawEntry<'de>, A>`
+note: required by a bound in `cbor_static::__private::description::Captures`
+  --> src/description/coded.rs
+   |
+   | pub struct Captures<T: Other>(PhantomData<T>);
+   |                        ^^^^^ required by this bound in `Captures`
+
+error[E0277]: the trait bound `cbor_static::__private::description::Captures<u32>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+  --> tests/ui/other_misplaced.rs:42:14
+   |
+42 |     unknown: u32,
+   |              ^^^ unsatisfied trait bound
+   |
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Captures<u32>`
+help: `cbor_static::__private::description::Captures<T>` implements trait `cbor_static::__private::description::Coded<D>`
+  --> src/description/coded.rs
+   |
+   | impl<T: Other> Coded<Encoding> for Captures<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>`
+...
+   | impl<'de, T: Other> Coded<Decoding<'de>> for Captures<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`

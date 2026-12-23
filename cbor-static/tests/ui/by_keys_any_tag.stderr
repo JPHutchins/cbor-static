@@ -2,7 +2,34 @@ error[E0080]: evaluation panicked: cbor-static: a `by_keys` enum's variants hold
   --> tests/ui/by_keys_any_tag.rs:13:10
    |
 13 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Outcome>::ENCODE` failed here
+   |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Enumerated<cbor_static::__private::description::Encoding, 3> for Outcome>::CHECKED` failed inside this call
+   |
+note: inside `cbor_static::__private::description::encodes_enum::<Outcome, 3>`
+  --> $RUST/core/src/panic.rs
+   |
+   |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+   |
+  ::: src/description/enums.rs
+   |
+   |           (Tagging::ByKeys, leads) => assert!(
+   |  _____________________________________-
+   | |             !claimed(leads),
+   | |             "cbor-static: a `by_keys` enum's variants hold no `AnyTag`"
+   | |         ),
+   | |_________- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/description/enums.rs
+  |
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/enums.rs
+  |
+  |     EnumEncoding::<T, N>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
  --> src/engine/mod.rs
@@ -21,3 +48,21 @@ note: the above error was encountered while instantiating `fn Encoder::<'_, Outc
   |
   |     match Encoder::new(value).resume(out)? {
   |           ^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)
+  |                                                                 ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

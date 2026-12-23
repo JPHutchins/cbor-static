@@ -47,7 +47,7 @@ error[E0277]: `range` and `literal` do not take this field's type
 1 | #[derive(cbor_static::Cbor)]
   |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
   |
-  = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<f64, _::<impl Decode<'de> for Reading>::DECODE::__Pattern>`
+  = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<f64, _::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Reading>::FIELDS::__Pattern>`
   = help: the following other types implement trait `cbor_static::__private::AdmittedDecode<'de>`:
             cbor_static::__private::Admitted<&[u8], M>
             cbor_static::__private::Admitted<&str, M>
@@ -114,7 +114,7 @@ error[E0277]: `range` and `literal` do not take this field's type
 13 | #[derive(cbor_static::Cbor)]
    |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
-   = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<char, _::<impl Decode<'de> for Letter>::DECODE::__Pattern>`
+   = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<char, _::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Letter>::FIELDS::__Pattern>`
    = help: the following other types implement trait `cbor_static::__private::AdmittedDecode<'de>`:
              cbor_static::__private::Admitted<&[u8], M>
              cbor_static::__private::Admitted<&str, M>
@@ -193,7 +193,7 @@ error[E0277]: `range` and `literal` do not take this field's type
 19 | #[derive(cbor_static::Cbor)]
    |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
-   = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<f32, _::<impl Decode<'de> for Whole>::DECODE::__Pattern>`
+   = help: the trait `cbor_static::__private::AdmittedDecode<'de>` is not implemented for `cbor_static::__private::Admitted<f32, _::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'de>> for Whole>::FIELDS::__Pattern>`
    = help: the following other types implement trait `cbor_static::__private::AdmittedDecode<'de>`:
              cbor_static::__private::Admitted<&[u8], M>
              cbor_static::__private::Admitted<&str, M>

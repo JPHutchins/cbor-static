@@ -2,7 +2,39 @@ error[E0080]: evaluation panicked: cbor-static: a flattened collection's element
  --> tests/ui/repeated_all_omissible.rs:1:10
   |
 1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_LEAD` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_DECODE` failed inside this call
+  |
+note: inside `cbor_static::__private::description::decodes_group::<'_, Ead, 1>`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/groups.rs
+  |
+  | /     assert!(
+  | |         folded!(T::FIELDS, false, |any, field| any || written(field)),
+  | |         "cbor-static: a flattened collection's elements need a field they always write"
+  | |     );
+  | |_____- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/bounded.rs
+  |
+  |         elem: T::GROUP_DECODE,
+  |               ^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/coded.rs
+  |
+  |         kind: &DecKind::repeated(T::SPLICED_DECODE),
+  |                                  ^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+  --> tests/ui/repeated_all_omissible.rs:13:10
+   |
+13 |     ead: heapless::Vec<Ead, 2>,
+   |          ^^^^^^^^
 
 note: erroneous constant encountered
  --> tests/ui/repeated_all_omissible.rs:8:10
@@ -12,14 +44,14 @@ note: erroneous constant encountered
   |
   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements need a field they always write
- --> tests/ui/repeated_all_omissible.rs:1:10
+note: erroneous constant encountered
+ --> src/description/structs.rs
   |
-1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Ead>::GROUP_DECODE` failed here
+  |             ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
+  |                                         ^^^^^^^^^
 
 note: erroneous constant encountered
- --> src/bounded.rs
+ --> src/description/structs.rs
   |
-  |         elem: T::GROUP_DECODE,
-  |               ^^^^^^^^^^^^^^^
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

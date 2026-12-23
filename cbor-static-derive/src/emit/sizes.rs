@@ -6,8 +6,9 @@ use proc_macro2::TokenStream;
 use quote::{ToTokens as _, quote, quote_spanned};
 use syn::spanned::Spanned as _;
 
+use super::enums::variant_keys;
 use super::params::bounded;
-use super::{Trait, derives, forms, key};
+use super::{Trait, derives, key};
 use crate::Directions;
 use crate::model::{Bound, EnumForm, Field, Item, Key, Len, Payload, Shape, StructForm, Variant};
 
@@ -39,7 +40,7 @@ pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
         Shape::Enum { variants, form, .. } => largest(
             variants
                 .iter()
-                .zip(forms::variant_keys(form, variants))
+                .zip(variant_keys(form, variants))
                 .map(|(variant, name)| variant_len(form, variant, &quote!(__p::key_len(&#name)))),
         ),
     };

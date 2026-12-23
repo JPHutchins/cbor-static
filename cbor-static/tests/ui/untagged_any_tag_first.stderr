@@ -2,7 +2,52 @@ error[E0080]: evaluation panicked: cbor-static: untagged variants `Other` and `E
  --> tests/ui/untagged_any_tag_first.rs:1:10
   |
 1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Stamp>::DECODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Enumerated<cbor_static::__private::description::Decoding<'_>, 2> for Stamp>::CHECKED` failed inside this call
+  |
+note: inside `cbor_static::__private::description::decodes_enum::<'_, Stamp, 2>`
+ --> src/description/enums.rs
+  |
+  | /         told_apart(
+  | |             T::VARIANTS,
+  | |             T::LEADS,
+  | |             &EnumDecoding::<'de, T, N>::KEYED,
+  | |             matches!(T::TAGGING, Tagging::ByKeys),
+  | |         );
+  | |_________^
+note: inside `cbor_static::description::enums::told_apart`
+ --> src/description/enums.rs
+  |
+  |     pairs(variants, leads, keyed, by_keys, false);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::enums::pairs`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_display(&$arg);
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/enums.rs
+  |
+  | /                 require!(
+  | |                     leads[a].dispatches_before(leads[b])
+  | |                         || (by_keys && keyed[a].0.keyed() && keyed[b].0.keyed()),
+  | |                     "cbor-static: untagged variants `",
+... |
+  | |                     "` can start with the same item"
+  | |                 );
+  | |_________________- in this macro invocation
+  = note: this error originates in the derive macro `cbor_static::Cbor` which comes from the expansion of the macro `require` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+ --> src/description/enums.rs
+  |
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/description/enums.rs
+  |
+  |     EnumDecoding::<'de, T, N>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
  --> tests/ui/untagged_any_tag_first.rs:1:10

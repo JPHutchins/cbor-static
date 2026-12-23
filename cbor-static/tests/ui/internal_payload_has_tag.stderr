@@ -2,22 +2,46 @@ error[E0080]: evaluation panicked: cbor-static: a field of the payload is keyed 
  --> tests/ui/internal_payload_has_tag.rs:6:10
   |
 6 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Encode for Event>::ENCODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Enumerated<cbor_static::__private::description::Decoding<'_>, 1> for Event>::CHECKED` failed inside this call
+  |
+note: inside `cbor_static::__private::description::decodes_enum::<'_, Event, 1>`
+ --> src/description/enums.rs
+  |
+  |             joins_tag(T::TAGGING, kind.layout());
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::enums::joins_tag`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_display(&$arg);
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/enums.rs
+  |
+  | /         require!(
+  | |             !names_text(layout, tag),
+  | |             "cbor-static: a field of the payload is keyed like the enum's tag, `",
+  | |             tag,
+  | |             "`"
+  | |         );
+  | |_________- in this macro invocation
+  = note: this error originates in the derive macro `cbor_static::Cbor` which comes from the expansion of the macro `require` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 note: erroneous constant encountered
- --> src/engine/mod.rs
+ --> src/description/enums.rs
   |
-  |                 None => encode::State::new(T::ENCODE, ptr::from_ref(value).cast()),
-  |                                            ^^^^^^^^^
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
 
 note: erroneous constant encountered
- --> src/engine/mod.rs
+ --> src/description/enums.rs
   |
-  |                     encode::State::deterministic(T::ENCODE, ptr::from_ref(value).cast(), ops)
-  |                                                  ^^^^^^^^^
+  |     EnumDecoding::<'de, T, N>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn Encoder::<'_, Event>::new`
- --> src/lib.rs
+note: erroneous constant encountered
+ --> tests/ui/internal_payload_has_tag.rs:6:10
   |
-  |     match Encoder::new(value).resume(out)? {
-  |           ^^^^^^^^^^^^^^^^^^^
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

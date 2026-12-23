@@ -2,16 +2,43 @@ error[E0080]: evaluation panicked: cbor-static: a flattened field's key is also 
  --> tests/ui/flatten_choice_collision.rs:9:10
   |
 9 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::Decode<'_> for Slot>::DECODE` failed here
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Described<cbor_static::__private::description::Decoding<'_>> for Slot>::CHECKED` failed inside this call
+  |
+note: inside `cbor_static::__private::description::decodes::<'_, Slot, 0>`
+ --> src/description/structs.rs
+  |
+  |     checked(T::FORM, T::FIELDS, T::TABLE.layout);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: inside `cbor_static::description::structs::checked::<cbor_static::__private::DecKind, cbor_static::__private::description::Decoded>`
+ --> $RUST/core/src/panic.rs
+  |
+  |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+  |
+ ::: src/description/structs.rs
+  |
+  | /             assert!(
+  | |                 distinct(layout),
+  | |                 "cbor-static: a flattened field's key is also another entry's"
+  | |             );
+  | |_____________- in this macro invocation
 
 note: erroneous constant encountered
- --> src/engine/mod.rs
+ --> src/description/structs.rs
   |
-  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
-  |                                       ^^^^^^^^^
+  |             let () = T::CHECKED;
+  |                      ^^^^^^^^^^
 
-note: the above error was encountered while instantiating `fn Decoder::<'_, '_, Slot>::new`
- --> src/lib.rs
+note: erroneous constant encountered
+ --> src/description/structs.rs
   |
-  |     whole(&mut Decoder::new(slot), input)
-  |                ^^^^^^^^^^^^^^^^^^
+  |     StructDecoding::<'de, T, V>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> tests/ui/flatten_choice_collision.rs:9:10
+  |
+9 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

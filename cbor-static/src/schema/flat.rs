@@ -4,6 +4,7 @@
 //! traits vouch for; this module gives only the shapes of the arrays they are copied into, so that
 //! a generic child needs no length the compiler cannot name.
 
+use crate::description::{Described, Direction};
 use crate::engine::offset;
 use crate::schema::{FieldLayout, Layout};
 
@@ -15,6 +16,11 @@ pub trait Storage<X>: Copy + sealed::Storage {
 
 impl<X: Copy, const N: usize> Storage<X> for [X; N] {
     const LEN: usize = N;
+}
+
+/// Rows of bytes, laid out one after another.
+impl<const WIDTH: usize, const N: usize> Storage<u8> for [[u8; WIDTH]; N] {
+    const LEN: usize = WIDTH * N;
 }
 
 /// Two storages side by side, which `repr(C)` lays out as one array.
@@ -157,17 +163,14 @@ pub const fn chosen_fields<const N: usize>(layout: &Layout) -> [FieldLayout; N] 
 }
 
 /// An array-form struct's elements, which an array-form struct flattening it splices into its own:
-/// the storage of one value per element, its flattened children's included, whether its element
-/// count decides its omissible `Option`s, and whether it has a `skip`ped field, which would sit
-/// among its parent's elements. The derive implements it in each direction it derives.
+/// the storage of one value per element, its flattened children's included. The derive implements it
+/// in each direction it derives.
 #[diagnostic::on_unimplemented(
     message = "cbor-static: `{Self}` is not an array-form struct, so an array-form struct cannot flatten it",
     label = "flattened here"
 )]
-pub trait ArrayForm<Direction> {
+pub trait ArrayForm<D: Direction>: Described<D> {
     type Entries<X: Copy + 'static>: Storage<X> + 'static;
-    const COUNTED: bool;
-    const SKIPS: bool;
 }
 
 /// A run of a flattening struct's entries, in declaration order: one of its own, placed in its own

@@ -1,10 +1,10 @@
 error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
-  --> tests/ui/flatten_choice_internal.rs:12:10
+  --> tests/ui/flatten_choice_internal.rs:15:12
    |
-12 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^ flattened here
+15 |     state: State,
+   |            ^^^^^ flattened here
    |
-help: the trait `cbor_static::__private::Flat<cbor_static::__private::Encoding>` is not implemented for `State`
+help: the trait `cbor_static::__private::Flat<cbor_static::__private::description::Encoding>` is not implemented for `State`
   --> tests/ui/flatten_choice_internal.rs:8:1
    |
  8 | enum State {
@@ -19,13 +19,29 @@ help: the following other types implement trait `cbor_static::__private::Flat<Di
    |          ^^^^^^^^^^^^^^^^^ `Slot`
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
+error[E0277]: the trait bound `cbor_static::__private::description::Flattens<State>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
   --> tests/ui/flatten_choice_internal.rs:12:10
    |
 12 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^ flattened here
+   |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
-help: the trait `cbor_static::__private::Flat<cbor_static::__private::Decoding>` is not implemented for `State`
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Flattens<State>`
+help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Flattens<T>`
+  --> src/description/coded.rs
+   |
+   | impl<T: Encode<Stack: Unlevel> + Flat<Encoding>> Coded<Encoding> for Flattens<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^--------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |                                  |
+   |                                  unsatisfied requirement introduced here: `State: cbor_static::__private::Flat<cbor_static::__private::description::Encoding>`
+   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
+  --> tests/ui/flatten_choice_internal.rs:15:12
+   |
+15 |     state: State,
+   |            ^^^^^ flattened here
+   |
+help: the trait `cbor_static::__private::Flat<cbor_static::__private::description::Decoding<'de>>` is not implemented for `State`
   --> tests/ui/flatten_choice_internal.rs:8:1
    |
  8 | enum State {
@@ -39,3 +55,74 @@ help: the following other types implement trait `cbor_static::__private::Flat<Di
 12 | #[derive(cbor_static::Cbor)]
    |          ^^^^^^^^^^^^^^^^^ `Slot`
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `cbor_static::__private::description::Flattens<State>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+  --> tests/ui/flatten_choice_internal.rs:12:10
+   |
+12 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Flattens<State>`
+help: `cbor_static::__private::description::Flattens<T>` implements trait `cbor_static::__private::description::Coded<D>`
+  --> src/description/coded.rs
+   |
+   |   impl<T: Encode<Stack: Unlevel> + Flat<Encoding>> Coded<Encoding> for Flattens<T> {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>`
+...
+   | / impl<'de, T: Decode<'de, Stack: Unlevel> + Flat<Decoding<'de>>> Coded<Decoding<'de>>
+   | |     for Flattens<T>
+   | |___________________^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`
+   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `cbor_static::__private::description::Flattens<State>: cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not satisfied
+  --> tests/ui/flatten_choice_internal.rs:15:12
+   |
+15 |     state: State,
+   |            ^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is not implemented for `cbor_static::__private::description::Flattens<State>`
+help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>` is conditionally implemented for `cbor_static::__private::description::Flattens<T>`
+  --> src/description/coded.rs
+   |
+   | impl<T: Encode<Stack: Unlevel> + Flat<Encoding>> Coded<Encoding> for Flattens<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^--------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |                                  |
+   |                                  unsatisfied requirement introduced here: `State: cbor_static::__private::Flat<cbor_static::__private::description::Encoding>`
+
+error[E0277]: cbor-static: `State` is not a map-form struct, nor an externally tagged or `index` enum whose every variant is one key and one value, so a map-form struct cannot flatten it
+  --> tests/ui/flatten_choice_internal.rs:12:10
+   |
+12 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^ flattened here
+   |
+help: the trait `cbor_static::__private::Flat<cbor_static::__private::description::Decoding<'de>>` is not implemented for `State`
+  --> tests/ui/flatten_choice_internal.rs:8:1
+   |
+ 8 | enum State {
+   | ^^^^^^^^^^
+help: the following other types implement trait `cbor_static::__private::Flat<Direction>`
+  --> tests/ui/flatten_choice_internal.rs:1:10
+   |
+ 1 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^ `Size`
+...
+12 | #[derive(cbor_static::Cbor)]
+   |          ^^^^^^^^^^^^^^^^^ `Slot`
+   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `cbor_static::__private::description::Flattens<State>: cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not satisfied
+  --> tests/ui/flatten_choice_internal.rs:15:12
+   |
+15 |     state: State,
+   |            ^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'de>>` is not implemented for `cbor_static::__private::description::Flattens<State>`
+help: `cbor_static::__private::description::Flattens<T>` implements trait `cbor_static::__private::description::Coded<D>`
+  --> src/description/coded.rs
+   |
+   |   impl<T: Encode<Stack: Unlevel> + Flat<Encoding>> Coded<Encoding> for Flattens<T> {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Encoding>`
+...
+   | / impl<'de, T: Decode<'de, Stack: Unlevel> + Flat<Decoding<'de>>> Coded<Decoding<'de>>
+   | |     for Flattens<T>
+   | |___________________^ `cbor_static::__private::description::Coded<cbor_static::__private::description::Decoding<'_>>`

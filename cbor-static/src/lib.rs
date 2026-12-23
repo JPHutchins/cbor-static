@@ -283,6 +283,7 @@ mod bounded;
 mod bounded_len;
 mod by_keys;
 mod containers;
+mod description;
 pub mod deterministic;
 mod direct;
 #[cfg(feature = "embedded-io")]
@@ -471,6 +472,9 @@ fn not_whole(fed: Result<Fed, Error>, input: &[u8]) -> Error {
 
 #[doc(hidden)]
 pub mod __private {
+    pub mod description {
+        pub use crate::description::*;
+    }
     pub mod direct {
         pub use crate::direct::{Items, Reader, Variant, Writer};
     }
@@ -479,6 +483,7 @@ pub mod __private {
         Admissible, Admits, Admitted, AdmittedDecode, Ranged, encode_admitted, literal, ranged,
     };
     pub use crate::by_keys::{holds_chosen, keyed_names, map_keys, map_variants, shadows};
+    pub use crate::description::{Decoding, Encoding};
     pub use crate::engine::{
         BYTEWISE, ChosenDecoding, ChosenEncoding, DECODE_ADJACENT, DECODE_ARRAY, DECODE_CBOR_TAG,
         DECODE_COUNTED, DECODE_EXTERNAL, DECODE_INDEX, DECODE_INDEX_POSITIONAL, DECODE_INTERNAL,
@@ -497,8 +502,8 @@ pub mod __private {
     };
     pub use crate::keys::item_len as key_len;
     pub use crate::keys::{
-        Key, distinct, encode_ops, field, flat_map_ops, holds_other, map_ops, names, names_len,
-        names_text, permuted, sorted,
+        Key, distinct, encode_ops, field, flat_map_ops, holds_other, map_ops, name_places, names,
+        names_len, names_text, permuted, sorted,
     };
     pub use crate::lead::{Lead, Narrow};
     pub use crate::limits::{
@@ -509,9 +514,9 @@ pub mod __private {
     };
     pub use crate::resumable::resumable;
     pub use crate::schema::{
-        ArrayForm, Assemble, Choice, Concat, DecKind, DecVariant, Decoding, EncKind, Encoding,
-        EnumGlue, FieldLayout, Flat, Keyed, Layout, MakeDefault, MapForm, Order, Other, Run,
-        chosen_fields, entries, flattened, holds_omissible, holds_written, map_form, regrouped,
+        ArrayForm, Assemble, Choice, Concat, DecKind, DecVariant, EncKind, EnumGlue, FieldLayout,
+        Flat, Keyed, Layout, MakeDefault, MapForm, Order, Other, Run, chosen_fields, entries,
+        flattened, holds_omissible, holds_written, map_form, regrouped,
     };
     pub use crate::sizes::{ByteCapacity, container_len, head_len, larger};
     pub use crate::stack::{Level, Unlevel, Widest, deeper, nests_within};

@@ -64,6 +64,26 @@ pub const fn set<X: Copy, S: Storage<X>>(storage: &mut S, at: usize, x: X) {
     unsafe { core::ptr::from_mut(storage).cast::<X>().add(at).write(x) };
 }
 
+/// Sets the elements of `storage` from `at` on to `xs`, and says where they end.
+///
+/// # Panics
+/// At compile time, past the end.
+pub const fn placed<X: Copy, S: Storage<X>>(storage: &mut S, at: usize, xs: &[X]) -> usize {
+    let end = at + xs.len();
+    assert!(
+        end <= len::<X, S>(),
+        "cbor-static: more entries than their storage"
+    );
+    unsafe {
+        core::ptr::copy_nonoverlapping(
+            xs.as_ptr(),
+            core::ptr::from_mut(storage).cast::<X>().add(at),
+            xs.len(),
+        );
+    };
+    end
+}
+
 /// `storage`'s elements.
 #[must_use]
 pub const fn as_slice<X, S: Storage<X>>(storage: &S) -> &[X] {
