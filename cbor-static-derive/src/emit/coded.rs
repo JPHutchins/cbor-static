@@ -204,7 +204,18 @@ pub fn stack(fields: &[Field], container: Container) -> TokenStream {
     )
 }
 
+/// The stack `field` takes. A public type's `Stack` may not name a private type, so one that the
+/// derive makes for a `with` or `skip`ped field is not asked for its own.
 pub fn stack_of(field: &Field, index: usize, container: Container) -> TokenStream {
+    if matches!(field.key, Key::Skipped) {
+        return quote!(());
+    }
+    if field.with_module.is_some() {
+        return match container.which {
+            Trait::Encode => quote!(__p::Level<()>),
+            Trait::Decode => quote!(()),
+        };
+    }
     let (coded, direction) = (coded(field, index, container), container.which.direction());
     quote_spanned!(field.ty.span()=> <#coded as __d::Coded<#direction>>::Stack)
 }

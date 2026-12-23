@@ -640,3 +640,30 @@ fn a_with_field_may_be_of_a_type_parameter() {
         b"\xa1\x65value\x82\xf5\x20",
     );
 }
+
+const fn one() -> u8 {
+    1
+}
+
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+pub struct Public {
+    #[cbor(with = pair)]
+    pub raw: (u8, u8),
+    #[serde(default = "one")]
+    pub count: u8,
+}
+
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+pub struct PublicNewtype(#[cbor(with = pair)] pub (u8, u8));
+
+#[test]
+fn a_public_type_may_hold_a_with_field() {
+    golden_contiguous(
+        &Public {
+            raw: (1, 2),
+            count: 3,
+        },
+        b"\xa2\x63raw\x42\x01\x02\x65count\x03",
+    );
+    golden_contiguous(&PublicNewtype((1, 2)), b"\x42\x01\x02");
+}
