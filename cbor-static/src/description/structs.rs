@@ -125,6 +125,16 @@ pub const fn struct_decoding<'de, T: Described<Decoding<'de>, V>, const V: u8>()
     StructDecoding::<'de, T, V>::CODING
 }
 
+/// What a container needs to know of `T`, whether or not `T` can be decoded.
+#[must_use]
+pub const fn struct_facts<'de, T: Described<Decoding<'de>, V>, const V: u8>() -> Decoded {
+    Decoded {
+        denies_unknown: matches!(T::FORM, Form::Map { deny: true }),
+        ..folded!(T::FIELDS, Decoded::NONE, |all, field| all
+            .beside(field.coding.facts))
+    }
+}
+
 struct StructEncoding<T, const V: u8 = 0>(PhantomData<T>);
 
 impl<T: Described<Encoding, V>, const V: u8> StructEncoding<T, V> {
@@ -176,11 +186,7 @@ impl<'de, T: Described<Decoding<'de>, V>, const V: u8> StructDecoding<'de, T, V>
             let () = T::CHECKED;
             1 + deepest(T::FIELDS)
         },
-        facts: Decoded {
-            denies_unknown: matches!(T::FORM, Form::Map { deny: true }),
-            ..folded!(T::FIELDS, Decoded::NONE, |all, field| all
-                .beside(field.coding.facts))
-        },
+        facts: struct_facts::<'de, T, V>(),
         entries: None,
         counted: false,
         skips: false,

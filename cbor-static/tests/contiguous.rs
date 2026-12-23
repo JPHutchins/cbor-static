@@ -112,7 +112,7 @@ struct Unit;
 
 #[derive(Cbor)]
 struct Flattening<'a> {
-    seq: u32,
+    id: u32,
     #[serde(flatten)]
     inner: Borrowed<'a>,
 }

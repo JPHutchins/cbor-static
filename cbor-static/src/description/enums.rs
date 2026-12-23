@@ -196,6 +196,25 @@ pub const fn enum_decoding<
     EnumDecoding::<'de, T, N>::CODING
 }
 
+/// As [`super::struct_facts`], for an enum.
+#[must_use]
+pub const fn enum_facts<'de, T: Enumerated<Decoding<'de>, N>, const N: usize>() -> Decoded {
+    let facts = folded!(T::VARIANTS, Decoded::NONE, |all, variant| {
+        match variant.payload.coding() {
+            Some(coding) => all.beside(coding.facts),
+            None => all,
+        }
+    });
+    Decoded {
+        contiguous: facts.contiguous
+            || matches!(
+                T::TAGGING,
+                Tagging::Internal(_) | Tagging::Adjacent | Tagging::ByKeys
+            ),
+        ..facts
+    }
+}
+
 struct EnumEncoding<T, const N: usize>(PhantomData<T>);
 
 impl<T: Enumerated<Encoding, N> + Indexed, const N: usize> EnumEncoding<T, N> {
@@ -294,22 +313,7 @@ impl<'de, T: Enumerated<Decoding<'de>, N> + Assembled<'de, N>, const N: usize>
             let () = T::CHECKED;
             depth(T::TAGGING, T::VARIANTS)
         },
-        facts: {
-            let facts = folded!(T::VARIANTS, Decoded::NONE, |all, variant| {
-                match variant.payload.coding() {
-                    Some(coding) => all.beside(coding.facts),
-                    None => all,
-                }
-            });
-            Decoded {
-                contiguous: facts.contiguous
-                    || matches!(
-                        T::TAGGING,
-                        Tagging::Internal(_) | Tagging::Adjacent | Tagging::ByKeys
-                    ),
-                ..facts
-            }
-        },
+        facts: enum_facts::<'de, T, N>(),
         entries: None,
         counted: false,
         skips: false,

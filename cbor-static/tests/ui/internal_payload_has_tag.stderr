@@ -2,9 +2,9 @@ error[E0080]: evaluation panicked: cbor-static: a field of the payload is keyed 
  --> tests/ui/internal_payload_has_tag.rs:6:10
   |
 6 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Enumerated<cbor_static::__private::description::Decoding<'_>, 1> for Event>::CHECKED` failed inside this call
+  |          ^^^^^^^^^^^^^^^^^ evaluation of `_::<impl cbor_static::__private::description::Enumerated<cbor_static::__private::description::Encoding, 1> for Event>::CHECKED` failed inside this call
   |
-note: inside `cbor_static::__private::description::decodes_enum::<'_, Event, 1>`
+note: inside `cbor_static::__private::description::encodes_enum::<Event, 1>`
  --> src/description/enums.rs
   |
   |             joins_tag(T::TAGGING, kind.layout());
@@ -35,13 +35,41 @@ note: erroneous constant encountered
 note: erroneous constant encountered
  --> src/description/enums.rs
   |
-  |     EnumDecoding::<'de, T, N>::CODING
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     EnumEncoding::<T, N>::CODING
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
- --> tests/ui/internal_payload_has_tag.rs:6:10
+ --> src/engine/mod.rs
   |
-6 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^
+  |                 None => encode::State::new(T::ENCODE, ptr::from_ref(value).cast()),
+  |                                            ^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
   |
-  = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |                     encode::State::deterministic(T::ENCODE, ptr::from_ref(value).cast(), ops)
+  |                                                  ^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn Encoder::<'_, Event>::new`
+ --> src/lib.rs
+  |
+  |     match Encoder::new(value).resume(out)? {
+  |           ^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         encode::resume(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH), out)
+  |                                                                 ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -154,6 +154,7 @@ impl Enumeration<'_> {
             which,
             &Impl {
                 walk,
+                facts: quote!(__d::enum_facts::<'de, Self, #count>()),
                 stack: self.stack(which),
                 lead: quote!(__d::any_lead::<'de, Self, #count>()),
                 mode: *mode,

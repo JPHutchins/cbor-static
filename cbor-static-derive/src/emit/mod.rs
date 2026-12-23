@@ -58,10 +58,11 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
     }
 }
 
-/// A codec trait impl's items: `walk` holds the coding the library builds, `lead` is `Decode`'s
-/// alone, and `extras` are consts only some forms have.
+/// A codec trait impl's items: `walk` holds the coding the library builds, `facts` and `lead` are
+/// `Decode`'s alone, and `extras` are consts only some forms have.
 struct Impl {
     walk: TokenStream,
+    facts: TokenStream,
     stack: TokenStream,
     lead: TokenStream,
     mode: Mode,
@@ -84,6 +85,7 @@ fn impls(
     which: Trait,
     Impl {
         walk,
+        facts,
         stack,
         lead,
         mode,
@@ -112,7 +114,7 @@ fn impls(
         const DECODE: &'static __p::DecKind = #walk.kind;
         type Stack = #stack;
         const MAX_DEPTH: usize = #walk.depth;
-        const NESTED_DECODERS: usize = #walk.facts.nested;
+        const NESTED_DECODERS: usize = #facts.nested;
     };
     let sequence = matches!(
         item.shape,
@@ -148,8 +150,8 @@ fn impls(
                 #decoded
                 type OptionStack = __p::Level<Self::Stack>;
                 const LEAD: __p::Lead = #lead;
-                const CONTIGUOUS: bool = #walk.facts.contiguous;
-                const DENIES_UNKNOWN: bool = #walk.facts.denies_unknown;
+                const CONTIGUOUS: bool = #facts.contiguous;
+                const DENIES_UNKNOWN: bool = #facts.denies_unknown;
                 #extras #direct
             }
         },

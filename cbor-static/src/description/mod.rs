@@ -21,13 +21,13 @@ pub use coded::{
 };
 pub use enums::{
     Assembled, Enumerated, Indexed, Payload, Tagging, Variant, assembles, decodes_enum,
-    encodes_enum, enum_decoding, enum_encoding, led, led_by_keys, variant_places,
+    encodes_enum, enum_decoding, enum_encoding, enum_facts, led, led_by_keys, variant_places,
 };
 pub use groups::{decodes_group, encodes_group, group_decoding, group_encoding, group_lead};
 pub use leads::{LeadNames, Started, any_lead};
 pub use structs::{
     Described, Form, Omission, Table, arrangement, decodes, encodes, kinds, names_in, places,
-    struct_decoding, struct_encoding,
+    struct_decoding, struct_encoding, struct_facts,
 };
 pub use wraps::{Wraps, decodes_wrapped, encodes_wrapped, wrap_decoding, wrap_encoding};
 

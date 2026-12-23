@@ -52,12 +52,52 @@ note: erroneous constant encountered
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 note: erroneous constant encountered
-  --> tests/ui/other_flattened.rs:10:10
-   |
-10 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^
-   |
-   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+ --> src/engine/mod.rs
+  |
+  |             state: decode::State::new(T::DECODE, slot.as_mut_ptr().cast()),
+  |                                       ^^^^^^^^^
+
+note: the above error was encountered while instantiating `fn Decoder::<'_, '_, Denying>::new`
+ --> src/lib.rs
+  |
+  |     whole(&mut Decoder::new(slot), input)
+  |                ^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |             frames(&mut self.stack, T::MAX_DEPTH),
+  |                                     ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         decode::abandon(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH));
+  |                                                                  ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |                                          ^^^^^^^^^^^^
+
+note: erroneous constant encountered
+ --> src/engine/mod.rs
+  |
+  |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0080]: evaluation panicked: cbor-static: a struct takes one `other` field, its flattened fields' included
   --> tests/ui/other_flattened.rs:18:10
@@ -105,10 +145,8 @@ note: inside `cbor_static::keys::other`
    | |             );
    | |_____________- in this macro invocation
 
-note: erroneous constant encountered
-  --> tests/ui/other_flattened.rs:18:10
-   |
-18 | #[derive(cbor_static::Cbor)]
-   |          ^^^^^^^^^^^^^^^^^
-   |
-   = note: this note originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+note: the above error was encountered while instantiating `fn Decoder::<'_, '_, Twice>::new`
+ --> src/lib.rs
+  |
+  |     whole(&mut Decoder::new(slot), input)
+  |                ^^^^^^^^^^^^^^^^^^

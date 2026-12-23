@@ -38,14 +38,8 @@ note: erroneous constant encountered
 note: erroneous constant encountered
  --> src/description/structs.rs
   |
-  |             ops: decode_struct(T::FORM, T::FIELDS, &T::TABLE, T::LEADS),
-  |                                         ^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/description/structs.rs
-  |
-  |     StructDecoding::<'de, T, V>::CODING
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |         ..folded!(T::FIELDS, Decoded::NONE, |all, field| all
+  |                   ^^^^^^^^^
 
 error[E0080]: evaluation panicked: cbor-static: a flattened collection's elements are `array` structs
  --> $RUST/core/src/panic.rs

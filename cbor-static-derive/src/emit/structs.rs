@@ -95,6 +95,7 @@ pub fn structure(
             which,
             &Impl {
                 walk,
+                facts: quote!(__d::struct_facts::<'de, Self, 0>()),
                 stack: stack(fields, container),
                 lead: match form {
                     StructForm::Map { .. } => quote!(__p::Lead::MAP),
@@ -375,6 +376,7 @@ pub fn transparent(
             which,
             &Impl {
                 walk,
+                facts: quote!(<Self as __d::Wraps<#direction>>::FIELD.coding.facts),
                 stack,
                 lead,
                 mode,

@@ -82,18 +82,6 @@ note: erroneous constant encountered
 note: erroneous constant encountered
  --> src/engine/mod.rs
   |
-  |         const { assert!(crate::stack::nests_within(T::NESTED_DECODERS)) };
-  |                                                    ^^^^^^^^^^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/mod.rs
-  |
-  |         const { assert!(crate::stack::nests_within(T::NESTED_DECODERS)) };
-  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/mod.rs
-  |
   |         decode::abandon(&mut self.state, frames(&mut self.stack, T::MAX_DEPTH));
   |                                                                  ^^^^^^^^^^^^
 
@@ -108,15 +96,3 @@ note: erroneous constant encountered
   |
   |         const { assert!(fits::<T::Stack>(T::MAX_DEPTH)) };
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/mod.rs
-  |
-  |         const { assert!(crate::stack::nests_within(T::NESTED_DECODERS)) };
-  |                                                    ^^^^^^^^^^^^^^^^^^
-
-note: erroneous constant encountered
- --> src/engine/mod.rs
-  |
-  |         const { assert!(crate::stack::nests_within(T::NESTED_DECODERS)) };
-  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
