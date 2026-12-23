@@ -50,8 +50,13 @@ pub const fn names_len(keys: &[Key]) -> usize {
 /// At compile time, when `N` is not [`names_len`].
 #[must_use]
 pub const fn names<const N: usize>(keys: &[Key]) -> [u8; N] {
-    assert!(N == names_len(keys), "cbor-static: names_len mismatch");
-    written(keys, [0; N], 0)
+    let (mut blob, mut at, mut key) = ([0; N], 0, 0);
+    while key < keys.len() {
+        at = item(&keys[key], &mut blob, at);
+        key += 1;
+    }
+    assert!(N == at, "cbor-static: names_len mismatch");
+    blob
 }
 
 /// The layout of entry `index` of `keys`, `offset` bytes into its parent.
@@ -412,35 +417,27 @@ const fn name_len(key: &Key) -> usize {
     item_len(key) - prefix(key)
 }
 
-const fn written<const N: usize>(keys: &[Key], blob: [u8; N], at: usize) -> [u8; N] {
-    match keys.split_first() {
-        None => blob,
-        Some((key, rest)) => written(rest, item(key, blob, at), at + item_len(key)),
-    }
-}
-
-const fn item<const N: usize>(key: &Key, blob: [u8; N], at: usize) -> [u8; N] {
+/// Returns where the item ends.
+const fn item(key: &Key, blob: &mut [u8], at: usize) -> usize {
     match (key, head(key)) {
         (Key::Lead(lead), _) => copied(blob, at, &lead.narrow().to_le_bytes()),
         (Key::Wide(lead), _) => copied(blob, at, &lead.to_wide_bytes()),
-        (_, Some(head)) => copied(
-            copied(blob, at, head.as_bytes()),
-            at + head_len(key),
-            payload(key),
-        ),
-        (_, None) => blob,
+        (_, Some(head)) => {
+            let at = copied(blob, at, head.as_bytes());
+            copied(blob, at, payload(key))
+        }
+        (_, None) => at,
     }
 }
 
-pub(crate) const fn copied<const N: usize>(blob: [u8; N], at: usize, bytes: &[u8]) -> [u8; N] {
-    match bytes.split_first() {
-        None => blob,
-        Some((&byte, rest)) => {
-            let mut next = blob;
-            next[at] = byte;
-            copied(next, at + 1, rest)
-        }
+/// Returns where `bytes` end.
+pub(crate) const fn copied(blob: &mut [u8], at: usize, bytes: &[u8]) -> usize {
+    let mut byte = 0;
+    while byte < bytes.len() {
+        blob[at + byte] = bytes[byte];
+        byte += 1;
     }
+    at + byte
 }
 
 #[cfg(test)]
@@ -481,6 +478,29 @@ mod tests {
             ]
             .concat()
         );
+    }
+
+    #[test]
+    fn a_name_of_the_greatest_length_is_written_at_compile_time() {
+        const LONGEST: &str = match core::str::from_utf8(&[b'a'; 255]) {
+            Ok(name) => name,
+            Err(_) => "",
+        };
+        const BLOB: [u8; 257] = names(&[Key::Text(LONGEST)]);
+
+        assert_eq!(BLOB.split_at(2), (&[0x78, 0xff][..], LONGEST.as_bytes()));
+    }
+
+    #[test]
+    #[should_panic(expected = "names_len mismatch")]
+    fn a_blob_longer_than_its_identifiers_is_refused() {
+        let _: [u8; 3] = names(&[Key::Text("a")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn a_blob_shorter_than_its_identifiers_is_refused() {
+        let _: [u8; 1] = names(&[Key::Text("a")]);
     }
 
     #[test]
