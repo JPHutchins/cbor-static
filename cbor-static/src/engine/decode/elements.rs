@@ -25,10 +25,13 @@ fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) 
     let DecKind::Array { len, .. } = state.target.kind else {
         return Err(ErrorKind::Unsupported);
     };
-    match (header.major, entries(header)?) {
-        (Major::Array, count) if count == UNTIL_BREAK || length(count) == Ok(*len) => {
-            open(state, frames, Phase::Value, count)
-        }
+    match header.major {
+        Major::Array => match entries(header)? {
+            count if count == UNTIL_BREAK || length(count) == Ok(*len) => {
+                open(state, frames, Phase::Value, count)
+            }
+            _ => Err(ErrorKind::TypeMismatch),
+        },
         _ => Err(ErrorKind::TypeMismatch),
     }
 }
