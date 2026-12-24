@@ -79,11 +79,6 @@ const fn is_name(expr: &Expr) -> bool {
     matches!(expr, Expr::Path(_))
 }
 
-/// The check of a `literal` field's `value`.
-pub fn literal(literal: &Expr) -> TokenStream {
-    quote!(__p::literal(__value).is_none_or(|__leaf| *__leaf == (#literal)))
-}
-
 /// The kind of a `ty` field under `range` or `literal`: to encode, its own kind, `own`, behind
 /// `check`; to decode, its type's leaf, which then checks the value.
 pub fn admitted(

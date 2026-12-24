@@ -8,9 +8,9 @@ use super::claims::{self, Claims, Encoded};
 use super::headed::{Leads, decode_layout, group};
 use super::splice::array_forms;
 use super::{
-    Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
-    field_decode, field_encode, field_kind, field_stack, generic, helpers, impls, joined, key,
-    layout, level, ordered, params, part_order, static_type, via, withs,
+    Body, Only, Placed, Site, Trait, admitted, arranged, codecs, field_child, field_kind,
+    field_kinds, fields_level, flat, generic, helpers, joined, key, layout, marker_impls, ordered,
+    params, part_orders, static_type, via, withs,
 };
 use crate::Directions;
 use crate::model::{Field, Item, Key, Mode, StructForm, Unknown};
@@ -51,57 +51,35 @@ pub fn structure(
         ),
         (&encode_ops, &layout),
     );
-    let encode = impls(item, directions, Trait::Encode, |path| {
-        let (stack, depth) = level(
-            fields
-                .iter()
-                .map(|field| field_stack(field, Trait::Encode, path)),
-        );
-        let kinds = arranged(
-            &name,
-            sort,
-            fields.iter().map(|field| field_encode(field, site, path)),
-        );
-        let parts = fields
-            .iter()
-            .filter_map(|field| Some((member_name(field), part_order(field, path)?)));
-        let checks = admitted(mode, parts.clone());
-        Body {
-            group: group(form, fields, &placed, (Trait::Encode, path)),
-            kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: None } }),
-            stack,
-            depth,
-            lead: lead.clone(),
-            order: match form {
-                StructForm::Map { .. } => ordered(mode),
-                StructForm::Array | StructForm::Sequence => {
-                    joined(mode, parts.map(|(_, part)| part))
+    let codecs = codecs(item, directions, |which| {
+        let (stack, depth) = fields_level(fields, which);
+        let kinds = arranged(&name, sort, &field_kinds(fields, site, which));
+        let group = group(form, fields, &placed, which);
+        match which {
+            Trait::Encode => {
+                let parts = part_orders(fields);
+                let checks = admitted(mode, parts.clone());
+                Body {
+                    group,
+                    kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: None } }),
+                    stack,
+                    depth,
+                    only: Only::Encode(match form {
+                        StructForm::Map { .. } => ordered(mode),
+                        StructForm::Array | StructForm::Sequence => joined(mode, parts),
+                    }),
                 }
-            },
-        }
-    });
-    let decode = impls(item, directions, Trait::Decode, |path| {
-        let (stack, depth) = level(
-            fields
-                .iter()
-                .map(|field| field_stack(field, Trait::Decode, path)),
-        );
-        let kinds = arranged(
-            &name,
-            sort,
-            fields
-                .iter()
-                .enumerate()
-                .map(|(index, field)| field_decode(field, index, site, path)),
-        );
-        let Leads { prelude, layout } = decode_layout(form, fields, (&layout, &placed), path);
-        Body {
-            group: group(form, fields, &placed, (Trait::Decode, path)),
-            kind: quote!(&{ #prelude __p::DecKind::Struct { ops: #decode_ops, layout: #layout, kinds: #kinds, drop: __p::drop_fn::<Self>() } }),
-            stack,
-            depth,
-            lead,
-            order: Order::default(),
+            }
+            Trait::Decode => {
+                let Leads { prelude, layout } = decode_layout(form, fields, (&layout, &placed));
+                Body {
+                    group,
+                    kind: quote!(&{ #prelude __p::DecKind::Struct { ops: #decode_ops, layout: #layout, kinds: #kinds, drop: __p::drop_fn::<Self>() } }),
+                    stack,
+                    depth,
+                    only: Only::Decode { lead: lead.clone() },
+                }
+            }
         }
     });
     let forms = form_impls(item, fields, form, directions);
@@ -110,8 +88,7 @@ pub fn structure(
         #layout_consts
         #forms
         #helpers
-        #encode
-        #decode
+        #codecs
     }
 }
 
@@ -147,9 +124,17 @@ fn form_impls(
     directions: Directions,
 ) -> TokenStream {
     let labels = labels(fields);
-    let map_form = map_forms(item, fields, form, directions);
-    let array_form = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
-    quote!(#labels #map_form #array_form)
+    let impls = match form {
+        StructForm::Map { .. } => marker_impls(item, directions, |_| {
+            [
+                (quote!(MapForm), TokenStream::new()),
+                (quote!(Flat), flat(fields.len())),
+            ]
+        }),
+        StructForm::Array => array_forms(item, fields, directions),
+        StructForm::Sequence => TokenStream::new(),
+    };
+    quote!(#labels #impls)
 }
 
 /// A unit struct, as `()`, or a newtype or `transparent` struct, as its `field`: the wrapped
@@ -173,114 +158,65 @@ pub fn transparent(
             )
         },
     );
+    let fields = field.map_or_default(core::slice::from_ref);
     let (bytes, _) = coding;
     let with = field.is_some_and(|field| field.with_module.is_some());
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
-    let via = |which| field.and_then(|field| via(field, site, which));
     let wraps = quote!(assert!(
         __p::wraps::<Self, #ty>(#offset),
         "cbor-static: a unit or newtype struct must be laid out as what it wraps"
     ););
-    let encode = impls(item, directions, Trait::Encode, |path| {
-        let (stack, depth) = field_child(&ty, (bytes, with), (Trait::Encode, path));
+    let codecs = codecs(item, directions, |which| {
+        let (stack, depth) = field_child(&ty, (bytes, with), which);
         let kind = field_kind(
             &ty,
             coding,
-            via(Trait::Encode).as_ref(),
-            Trait::Encode,
-            path,
+            field.and_then(|field| via(field, site, which)).as_ref(),
+            which,
         );
-        let part = field.and_then(|field| part_order(field, path));
-        let checks = admitted(
-            mode,
-            field
-                .zip(part.clone())
-                .map(|(field, part)| (member_name(field), part))
-                .into_iter(),
-        );
-        Body {
-            group: TokenStream::new(),
-            kind: quote!({ #wraps #checks #kind }),
-            stack,
-            depth,
-            lead: TokenStream::new(),
-            order: joined(mode, part.into_iter()),
-        }
-    });
-    let decode = impls(item, directions, Trait::Decode, |path| {
-        let (stack, depth) = field_child(&ty, (bytes, with), (Trait::Decode, path));
-        let kind = field_kind(
-            &ty,
-            coding,
-            via(Trait::Decode).as_ref(),
-            Trait::Decode,
-            path,
-        );
-        Body {
-            group: TokenStream::new(),
-            kind: quote!({
-                #wraps
-                if ::core::mem::needs_drop::<Self>() {
-                    &#kind.dropped_by(__p::drop_fn::<Self>())
-                } else {
-                    #kind
+        match which {
+            Trait::Encode => {
+                let parts = part_orders(fields);
+                let checks = admitted(mode, parts.clone());
+                Body {
+                    kind: quote!({ #wraps #checks #kind }),
+                    stack,
+                    depth,
+                    only: Only::Encode(joined(mode, parts)),
+                    group: TokenStream::new(),
                 }
-            }),
-            stack,
-            depth,
-            lead: match (bytes, with) {
-                (_, true) => quote!(__p::Lead::ANY),
-                (true, false) => quote!(__p::Lead::BYTES),
-                (false, false) => quote!(<#ty as #path>::LEAD),
+            }
+            Trait::Decode => Body {
+                kind: quote!({
+                    #wraps
+                    if ::core::mem::needs_drop::<Self>() {
+                        &#kind.dropped_by(__p::drop_fn::<Self>())
+                    } else {
+                        #kind
+                    }
+                }),
+                stack,
+                depth,
+                only: Only::Decode {
+                    lead: match (bytes, with) {
+                        (_, true) => quote!(__p::Lead::ANY),
+                        (true, false) => quote!(__p::Lead::BYTES),
+                        (false, false) => {
+                            let path = which.path();
+                            quote!(<#ty as #path>::LEAD)
+                        }
+                    },
+                },
+                group: TokenStream::new(),
             },
-            order: Order::default(),
         }
     });
-    let withs = withs(
-        item,
-        &item.ident,
-        field.map_or_default(core::slice::from_ref),
-        directions,
-    );
+    let withs = withs(item, &item.ident, fields, directions);
     quote! {
         #withs
-        #encode
-        #decode
+        #codecs
     }
-}
-
-/// A map-form struct's `MapForm` and `Flat` impls in each direction it derives.
-fn map_forms(
-    item: &Item,
-    fields: &[Field],
-    form: StructForm,
-    directions: Directions,
-) -> TokenStream {
-    let Params {
-        declared,
-        named,
-        bounds,
-        ..
-    } = params(item);
-    let ident = &item.ident;
-    let count = fields.len();
-    [
-        (Trait::Encode, quote!(__p::Encoding)),
-        (Trait::Decode, quote!(__p::Decoding)),
-    ]
-    .into_iter()
-    .filter(|(which, _)| matches!(form, StructForm::Map { .. }) && derives(directions, *which))
-    .map(|(_, direction)| {
-        quote! {
-            impl #declared __p::MapForm<#direction> for #ident #named #bounds {}
-            impl #declared __p::Flat<#direction> for #ident #named #bounds {
-                type Entries<__CborX: Copy + 'static> = [__CborX; #count];
-                type Names = [u8; LAYOUT_NAMES.len()];
-            }
-        }
-    })
-    .collect()
 }
 
 /// What a struct's form chooses: its encode ops, its decode ops (for a map, those its layout's
@@ -360,9 +296,4 @@ fn labels(fields: &[Field]) -> Option<TokenStream> {
     labels.first().map(|label| {
         quote!(const _: fn(#label) = |__label| match __label { #(#label::#variants)|* => {} };)
     })
-}
-
-/// A field's name, for a diagnostic.
-fn member_name(field: &Field) -> String {
-    field.member.to_token_stream().to_string()
 }

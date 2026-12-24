@@ -4,6 +4,7 @@ mod choice;
 mod claims;
 mod contiguous;
 mod direct;
+mod direction;
 mod enums;
 mod flatten;
 mod forms;
@@ -22,15 +23,10 @@ use quote::{ToTokens, format_ident, quote};
 
 use crate::Directions;
 use crate::model::{Bound, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
-use order::{Order, admitted, joined, ordered, part_order};
+use direction::{Trait, derives, each, flat, marker_impls};
+use order::{Order, admitted, joined, ordered, part_orders};
 use params::{Params, codec_generics, generic, params};
 use withs::{Site, via, withs};
-
-#[derive(Clone, Copy)]
-enum Trait {
-    Encode,
-    Decode,
-}
 
 pub fn item(item: &Item, directions: Directions) -> TokenStream {
     let body = match &item.shape {
@@ -78,38 +74,41 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
     }
 }
 
-/// A codec trait impl's items: `kind` is the descriptor's `&'static` expression, `lead` is
-/// `Decode`'s alone, `order` is `Encode`'s alone, and `group` goes in either.
+/// A codec trait impl's items: `kind` is the descriptor's `&'static` expression, and `group` goes in
+/// either direction's.
 struct Body {
     kind: TokenStream,
     stack: TokenStream,
     depth: TokenStream,
-    lead: TokenStream,
-    order: Order,
+    only: Only,
     /// Consts only some forms have: an `array` struct's group, which a flattened collection of it
     /// reads, and a keyed enum's choice, which a map-form struct flattening it reads.
     group: TokenStream,
 }
 
-/// Whether `directions` derives `which`. Each derive expands alone, so an impl of a trait other than
-/// the codec traits goes with the one direction that uses it, or `#[derive(Encode, Decode)]` would
-/// implement it twice (E0119).
-const fn derives(directions: Directions, which: Trait) -> bool {
-    matches!(
-        (which, directions),
-        (Trait::Encode, Directions::Encode | Directions::Both)
-            | (Trait::Decode, Directions::Decode | Directions::Both)
-    )
+/// The items that one direction's impl alone has.
+enum Only {
+    Encode(Order),
+    Decode { lead: TokenStream },
 }
 
-/// The `Encode` or `Decode` impl, when `directions` asks for it, around the body built from the
-/// trait path.
-fn impls(
-    item: &Item,
-    directions: Directions,
-    which: Trait,
-    body: impl FnOnce(&TokenStream) -> Body,
-) -> TokenStream {
+/// The item's `Encode` and `Decode` impls, those that `directions` asks for, each around its body.
+fn codecs(item: &Item, directions: Directions, body: impl Fn(Trait) -> Body) -> TokenStream {
+    each(directions, |which| codec(item, body(which)))
+}
+
+fn codec(item: &Item, body: Body) -> TokenStream {
+    let Body {
+        kind,
+        stack,
+        depth,
+        only,
+        group,
+    } = body;
+    let which = match only {
+        Only::Encode(_) => Trait::Encode,
+        Only::Decode { .. } => Trait::Decode,
+    };
     let ident = &item.ident;
     let Params { named, .. } = params(item);
     let ty = quote!(#ident #named);
@@ -123,16 +122,8 @@ fn impls(
             ..
         }
     );
-    match (which, directions) {
-        (Trait::Encode, Directions::Encode | Directions::Both) => {
-            let Body {
-                kind,
-                stack,
-                depth,
-                order: Order { order, selects },
-                group,
-                ..
-            } = body(&quote!(::cbor_static::Encode));
+    match only {
+        Only::Encode(Order { order, selects }) => {
             let order = order.map(|order| quote!(const ORDER: __p::Order = #order;));
             let selects = selects.map(|ops| {
                 quote!(const DETERMINISTIC: ::core::option::Option<&'static __p::DeterministicOps> = ::core::option::Option::Some(&#ops);)
@@ -165,15 +156,7 @@ fn impls(
                 }
             }
         }
-        (Trait::Decode, Directions::Decode | Directions::Both) => {
-            let Body {
-                kind,
-                stack,
-                depth,
-                lead,
-                group,
-                ..
-            } = body(&quote!(::cbor_static::Decode<'de>));
+        Only::Decode { lead } => {
             let nested = nested::nested(&item.shape);
             if sequence {
                 return quote! {
@@ -207,7 +190,6 @@ fn impls(
                 }
             }
         }
-        _ => TokenStream::new(),
     }
 }
 
@@ -287,7 +269,7 @@ fn sorted(name: &Ident) -> Ident {
 }
 
 /// The kinds of layout `name`'s entries, given in declaration order, in the layout's order.
-fn arranged(name: &Ident, mode: Mode, kinds: impl Iterator<Item = TokenStream>) -> TokenStream {
+fn arranged(name: &Ident, mode: Mode, kinds: &[TokenStream]) -> TokenStream {
     match mode {
         Mode::Declared => quote!(&[#(#kinds),*]),
         Mode::Bytewise | Mode::LengthFirst => {
@@ -336,6 +318,10 @@ fn widest(children: &[(TokenStream, TokenStream)]) -> (TokenStream, TokenStream)
     }
 }
 
+fn fields_level(fields: &[Field], which: Trait) -> (TokenStream, TokenStream) {
+    level(fields.iter().map(|field| field_stack(field, which)))
+}
+
 fn child(ty: &impl ToTokens, path: &TokenStream) -> (TokenStream, TokenStream) {
     (
         quote!(<#ty as #path>::Stack),
@@ -349,17 +335,17 @@ fn child(ty: &impl ToTokens, path: &TokenStream) -> (TokenStream, TokenStream) {
 fn field_child(
     ty: &impl ToTokens,
     (bytes, with): (bool, bool),
-    (which, path): (Trait, &TokenStream),
+    which: Trait,
 ) -> (TokenStream, TokenStream) {
     match (bytes, with, which) {
         (_, true, Trait::Encode) => (quote!(__p::Level<()>), quote!(1)),
         (true, false, Trait::Encode) | (_, true, Trait::Decode) => (quote!(()), quote!(0)),
-        (false, false, _) => child(ty, path),
+        (false, false, _) => child(ty, &which.path()),
         (true, false, Trait::Decode) => child(ty, &quote!(::cbor_static::ByteString)),
     }
 }
 
-/// A field's descriptor under `which` trait at `path`: its type's own, or with `#[cbor(bytes)]`,
+/// A field's descriptor under `which` trait: its type's own, or with `#[cbor(bytes)]`,
 /// its byte string's; under `min_len` or `max_len`, one that bounds its length too, and under
 /// `range` or `literal`, one that checks its value; for a `with` field, the one its module is
 /// called through, `via`.
@@ -368,19 +354,17 @@ fn field_kind(
     (bytes, bound): (bool, Option<&Bound>),
     via: Option<&TokenStream>,
     which: Trait,
-    path: &TokenStream,
 ) -> TokenStream {
     match (which, bytes, bound) {
         _ if let Some(via) = via => match which {
             Trait::Encode => quote!(__p::WithEncoding::<#via>::ENCODE),
             Trait::Decode => quote!(__p::WithDecoding::<'de, #via>::DECODE),
         },
-        (Trait::Encode, false, None) => quote!(<#ty as #path>::ENCODE),
-        (Trait::Decode, false, None) => quote!(<#ty as #path>::DECODE),
+        (_, false, None) => which.descriptor(ty),
         (Trait::Encode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::ENCODE_BYTES),
         (Trait::Decode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::DECODE_BYTES),
         (Trait::Encode, bytes, Some(Bound::Len(len))) => {
-            let own = field_kind(ty, (bytes, None), None, which, path);
+            let own = field_kind(ty, (bytes, None), None, which);
             match len {
                 Len::AtMost(max_len) => {
                     quote!(&const { __p::encode_limited::<#ty, { #max_len }>(#own) })
@@ -411,12 +395,13 @@ fn field_kind(
         }
         (_, bytes, Some(Bound::Range(range))) => {
             admitted::admitted(ty, &admitted::ranged(ty, range), which, || {
-                field_kind(ty, (bytes, None), None, which, path)
+                field_kind(ty, (bytes, None), None, which)
             })
         }
         (_, bytes, Some(Bound::Literal(literal))) => {
-            admitted::admitted(ty, &admitted::literal(literal), which, || {
-                field_kind(ty, (bytes, None), None, which, path)
+            let check = quote!(__p::literal(__value).is_none_or(|__leaf| *__leaf == (#literal)));
+            admitted::admitted(ty, &check, which, || {
+                field_kind(ty, (bytes, None), None, which)
             })
         }
     }
@@ -449,8 +434,8 @@ fn captured(field: &Field) -> TokenStream {
 /// A named field's stack and depth under `which` trait: a `skip`ped field's take none, a flattened
 /// field's are its type's below its own frame, whose place its struct's frame takes, and an `other`
 /// field takes a frame only to write its entries back.
-fn field_stack(field: &Field, which: Trait, path: &TokenStream) -> (TokenStream, TokenStream) {
-    let ty = &field.ty;
+fn field_stack(field: &Field, which: Trait) -> (TokenStream, TokenStream) {
+    let (ty, path) = (&field.ty, which.path());
     match (&field.key, which) {
         (Key::Skipped, _) | (Key::Other, Trait::Decode) => (quote!(()), quote!(0)),
         (Key::Other, Trait::Encode) => (
@@ -461,23 +446,33 @@ fn field_stack(field: &Field, which: Trait, path: &TokenStream) -> (TokenStream,
             quote!(<<#ty as #path>::Stack as __p::Unlevel>::Children),
             quote!(<#ty as #path>::MAX_DEPTH - 1),
         ),
-        (Key::Repeated, _) => child(ty, path),
-        (Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position, _) => field_child(
-            ty,
-            (field.bytes, field.with_module.is_some()),
-            (which, path),
-        ),
+        (Key::Repeated, _) => child(ty, &path),
+        (Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position, _) => {
+            field_child(ty, (field.bytes, field.with_module.is_some()), which)
+        }
     }
+}
+
+/// The descriptors of `site`'s `fields` in the direction `which`.
+fn field_kinds(fields: &[Field], site: Site, which: Trait) -> Vec<TokenStream> {
+    fields
+        .iter()
+        .enumerate()
+        .map(|(index, field)| match which {
+            Trait::Encode => field_encode(field, site),
+            Trait::Decode => field_decode(field, index, site),
+        })
+        .collect()
 }
 
 /// A named field's descriptor for encoding: [`field_kind`]'s, for a `skip`ped field one that is
 /// always absent, or for a flattened `Vec`, its elements' groups.
-fn field_encode(field: &Field, site: Site, path: &TokenStream) -> TokenStream {
+fn field_encode(field: &Field, site: Site) -> TokenStream {
     match field.key {
         Key::Skipped => quote!(&__p::ENCODE_SKIPPED),
         Key::Repeated => {
             let ty = &field.ty;
-            quote!(<#ty as #path>::SPLICED_ENCODE)
+            quote!(<#ty as ::cbor_static::Encode>::SPLICED_ENCODE)
         }
         Key::Other => {
             let captured = captured(field);
@@ -489,7 +484,6 @@ fn field_encode(field: &Field, site: Site, path: &TokenStream) -> TokenStream {
                 field.coding(),
                 via(field, site, Trait::Encode).as_ref(),
                 Trait::Encode,
-                path,
             )
         }
     }
@@ -498,7 +492,7 @@ fn field_encode(field: &Field, site: Site, path: &TokenStream) -> TokenStream {
 /// A named field's descriptor for decoding: [`field_kind`]'s behind the default the field is given,
 /// or for a `skip`ped field, the default alone; a flattened `Vec` is its elements' groups. `site` and `index` name the field's `MakeDefault`
 /// type for `default = "path"`, as [`makers`] defines it.
-fn field_decode(field: &Field, index: usize, site: Site, path: &TokenStream) -> TokenStream {
+fn field_decode(field: &Field, index: usize, site: Site) -> TokenStream {
     let ty = &field.ty;
     let write = match &field.fallback {
         Fallback::Type => None,
@@ -518,11 +512,12 @@ fn field_decode(field: &Field, index: usize, site: Site, path: &TokenStream) -> 
             quote!(<#captured>::DECODE_OTHER)
         }
         (Key::Repeated, _) => {
+            let path = Trait::Decode.path();
             quote!(&const { __p::DecKind::repeated(<#ty as #path>::SPLICED_DECODE) })
         }
-        (_, None) => field_kind(ty, field.coding(), via.as_ref(), Trait::Decode, path),
+        (_, None) => field_kind(ty, field.coding(), via.as_ref(), Trait::Decode),
         (_, Some(write)) => {
-            let kind = field_kind(ty, field.coding(), via.as_ref(), Trait::Decode, path);
+            let kind = field_kind(ty, field.coding(), via.as_ref(), Trait::Decode);
             quote!(&const { __p::DecKind::defaulted(#kind, #write) })
         }
     }

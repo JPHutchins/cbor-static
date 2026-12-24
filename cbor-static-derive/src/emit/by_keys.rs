@@ -5,7 +5,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::claims::Encoded;
-use super::forms::{Walked, variant_lead};
+use super::forms::{Walked, variant_leads};
 use crate::model::{EnumForm, Item, Payload, Shape, StructForm, Unknown, Variant};
 
 /// `Decode::DENIES_UNKNOWN` for a map-form struct that rejects the keys it does not name, and for
@@ -39,10 +39,7 @@ pub fn walk(
     path: &TokenStream,
     fields: &TokenStream,
 ) -> Walked {
-    let leads: Vec<TokenStream> = variants
-        .iter()
-        .map(|variant| variant_lead(variant, path))
-        .collect();
+    let leads = variant_leads(variants, path);
     let keys: Vec<TokenStream> = variants
         .iter()
         .zip(payloads)
@@ -122,7 +119,7 @@ fn map_keys(
 }
 
 /// Each pair of `variants`, the earlier first, with their places.
-fn pairs(variants: &[Variant]) -> impl Iterator<Item = ((&Variant, usize), (&Variant, usize))> {
+pub fn pairs(variants: &[Variant]) -> impl Iterator<Item = ((&Variant, usize), (&Variant, usize))> {
     variants.iter().enumerate().flat_map(move |(a_at, a)| {
         variants
             .iter()
@@ -154,10 +151,7 @@ pub fn encoded(
     decoder: &TokenStream,
     (_, layout): (&TokenStream, &TokenStream),
 ) -> Encoded {
-    let leads: Vec<TokenStream> = variants
-        .iter()
-        .map(|variant| variant_lead(variant, &quote!(::cbor_static::Decode<'static>)))
-        .collect();
+    let leads = variant_leads(variants, &quote!(::cbor_static::Decode<'static>));
     Encoded {
         prelude: quote! {
             assert!(!(false #(|| #leads.holds_other_tags())*), "cbor-static: a `by_keys` enum's variants hold no `AnyTag`");

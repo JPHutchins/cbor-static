@@ -28,21 +28,16 @@ pub fn decode_layout(
     form: StructForm,
     fields: &[Field],
     (layout, placed): (&TokenStream, &TokenStream),
-    path: &TokenStream,
 ) -> Leads {
     match form {
         StructForm::Sequence if fields.iter().any(|field| field.counted) => {
-            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, path)).collect();
-            let decided = fields
-                .iter()
-                .zip(&leads)
-                .filter(|(field, _)| field.counted)
-                .map(|(_, lead)| quote!(#lead.holds_tags()));
+            let leads = field_leads(fields, &Trait::Decode.path());
+            let narrow = narrow(fields, &leads);
             let disjoint = disjoint(fields, &leads, false);
             Leads {
                 prelude: quote! {
                     #(#disjoint)*
-                    let __narrow = !(#(#decided)||*);
+                    let __narrow = #narrow;
                 },
                 layout: lead_layout(&leads, placed),
             }
@@ -66,7 +61,7 @@ pub fn group(
     form: StructForm,
     fields: &[Field],
     placed: &TokenStream,
-    (which, path): (Trait, &TokenStream),
+    which: Trait,
 ) -> TokenStream {
     let omissible = fields
         .iter()
@@ -82,7 +77,7 @@ pub fn group(
                     __p::EncKind::Struct {
                         ops: &__p::ENCODE_SEQUENCE_HEADED,
                         layout: &__p::Layout { names: &[], fields: #regrouped },
-                        kinds: <Self as #path>::ENCODE.kinds(),
+                        kinds: <Self as ::cbor_static::Encode>::ENCODE.kinds(),
                         field_ptr: None,
                     }
                 };
@@ -99,10 +94,11 @@ pub fn group(
             }
         }
         (StructForm::Array, Trait::Decode) => {
-            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, path)).collect();
+            let path = Trait::Decode.path();
+            let leads = field_leads(fields, &path);
             let disjoint = disjoint(fields, &leads, true);
             let layout = wide_layout(&leads, &regrouped);
-            let starts = reached(fields.iter().map(|field| (field, lead(field, path)))).fold(
+            let starts = reached(fields.iter().zip(&leads)).fold(
                 quote!(__p::Lead::NONE),
                 |all, (_, lead)| quote!(#all.union(#lead)),
             );
@@ -179,9 +175,24 @@ fn reached<'a, T>(
         })
 }
 
+/// Whether the narrow forms of a sequence's `leads` tell its fields apart: no lead that decides
+/// whether a field is present holds a set of tag numbers.
+pub fn narrow(fields: &[Field], leads: &[TokenStream]) -> TokenStream {
+    let decided = fields
+        .iter()
+        .zip(leads)
+        .filter(|(field, _)| field.counted)
+        .map(|(_, lead)| quote!(#lead.holds_tags()));
+    quote!(!(#(#decided)||*))
+}
+
+pub fn field_leads(fields: &[Field], path: &TokenStream) -> Vec<TokenStream> {
+    fields.iter().map(|field| lead(field, path)).collect()
+}
+
 /// The heads a field's item can start with: a head-decided `Option`'s are its value's, and a
 /// flattened collection's are its elements' group's.
-pub fn lead(field: &Field, path: &TokenStream) -> TokenStream {
+fn lead(field: &Field, path: &TokenStream) -> TokenStream {
     match (&field.key, field.with_module.is_some(), field.bytes) {
         (Key::Skipped, ..) => quote!(__p::Lead::NONE),
         (Key::Repeated, ..) => {

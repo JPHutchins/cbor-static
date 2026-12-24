@@ -9,12 +9,9 @@ use syn::Type;
 use super::{Placed, Trait, text_key};
 use crate::model::{EnumForm, Payload, Variant};
 
-pub struct Ops {
-    pub encode: TokenStream,
-    pub decode: TokenStream,
-}
-
-pub fn ops(form: &EnumForm, spliced: bool) -> Ops {
+/// The ops of `form` in the direction `which`, an `index` enum's as it splices its positional
+/// variants' fields or not.
+pub fn ops(form: &EnumForm, spliced: bool, which: Trait) -> TokenStream {
     let (encode, decode) = match form {
         EnumForm::External => (quote!(__p::ENCODE_EXTERNAL), quote!(__p::DECODE_EXTERNAL)),
         EnumForm::Untagged { .. } => (quote!(__p::ENCODE_UNTAGGED), quote!(__p::DECODE_UNTAGGED)),
@@ -27,7 +24,10 @@ pub fn ops(form: &EnumForm, spliced: bool) -> Ops {
         EnumForm::Internal { .. } => (quote!(__p::ENCODE_INTERNAL), quote!(__p::DECODE_INTERNAL)),
         EnumForm::Adjacent { .. } => (quote!(__p::ENCODE_ADJACENT), quote!(__p::DECODE_ADJACENT)),
     };
-    Ops { encode, decode }
+    match which {
+        Trait::Encode => encode,
+        Trait::Decode => decode,
+    }
 }
 
 /// How the layout identifies each variant. An untagged variant's classes depend on its payload
@@ -86,34 +86,20 @@ pub fn extras(form: &EnumForm) -> Vec<TokenStream> {
 }
 
 /// What a newtype variant's payload type must be under `form`, checked at compile time for the
-/// direction its impl derives (`Encode` or `Decode`, at `path`): an internally tagged payload joins
+/// direction its impl derives: an internally tagged payload joins
 /// the tag entry to its own entries, so it must be a map-form struct, none of whose keys is the tag,
 /// and with no `other` field to take the tag entry.
-pub fn newtype_check(
-    form: &EnumForm,
-    ty: &Type,
-    which: Trait,
-    path: &TokenStream,
-) -> Option<TokenStream> {
+pub fn newtype_check(form: &EnumForm, ty: &Type, which: Trait) -> Option<TokenStream> {
     let EnumForm::Internal { tag } = form else {
         return None;
     };
-    let (direction, kind) = match which {
-        Trait::Encode => (
-            quote!(Encoding),
-            quote!(__p::EncKind::layout(<#ty as #path>::ENCODE)),
-        ),
-        Trait::Decode => (
-            quote!(Decoding),
-            quote!(__p::DecKind::layout(<#ty as #path>::DECODE)),
-        ),
-    };
+    let (direction, layout) = (which.marker(), which.layout(ty));
     let message =
         format!("cbor-static: a field of the payload is keyed like the enum's tag, `{tag}`");
     Some(quote! {
-        __p::map_form::<#ty, __p::#direction>();
-        assert!(!__p::names_text(#kind, #tag), #message);
-        assert!(!__p::holds_other(#kind), "cbor-static: an internally tagged enum's payload takes no `other` field");
+        __p::map_form::<#ty, #direction>();
+        assert!(!__p::names_text(#layout, #tag), #message);
+        assert!(!__p::holds_other(#layout), "cbor-static: an internally tagged enum's payload takes no `other` field");
     })
 }
 
@@ -139,9 +125,7 @@ pub fn lead(form: &EnumForm, variants: &[Variant], path: &TokenStream) -> TokenS
                 .map(|tag| quote!(__p::Lead::tagged(#tag))),
         ),
         EnumForm::Internal { .. } | EnumForm::Adjacent { .. } => quote!(__p::Lead::MAP),
-        EnumForm::Untagged { .. } => {
-            union(variants.iter().map(|variant| variant_lead(variant, path)))
-        }
+        EnumForm::Untagged { .. } => union(variant_leads(variants, path).into_iter()),
     }
 }
 
@@ -162,7 +146,9 @@ pub fn decode_walk(
     path: &TokenStream,
     (ops, own): (&TokenStream, &Placed),
 ) -> Walked {
-    let by_keys = match form {
+    use super::by_keys;
+
+    let keyed = match form {
         EnumForm::Untagged { by_keys } => *by_keys,
         EnumForm::External
         | EnumForm::Index
@@ -176,28 +162,20 @@ pub fn decode_walk(
             };
         }
     };
-    if by_keys {
-        return super::by_keys::walk(variants, payloads, path, &own.fields);
+    if keyed {
+        return by_keys::walk(variants, payloads, path, &own.fields);
     }
     let fields = &own.fields;
-    let leads: Vec<TokenStream> = variants
-        .iter()
-        .map(|variant| variant_lead(variant, path))
-        .collect();
-    let disjoint = variants
-        .iter()
-        .zip(&leads)
-        .enumerate()
-        .flat_map(|(at, (a, a_lead))| {
-            variants.iter().zip(&leads).skip(at + 1).map(move |(b, b_lead)| {
-                let message = format!(
-                    "cbor-static: untagged variants `{a}` and `{b}` can start with the same item",
-                    a = a.ident,
-                    b = b.ident
-                );
-                quote!(assert!(#a_lead.dispatches_before(#b_lead), #message);)
-            })
-        });
+    let leads = variant_leads(variants, path);
+    let disjoint = by_keys::pairs(variants).map(|((a, a_at), (b, b_at))| {
+        let (a_lead, b_lead) = (&leads[a_at], &leads[b_at]);
+        let message = format!(
+            "cbor-static: untagged variants `{a}` and `{b}` can start with the same item",
+            a = a.ident,
+            b = b.ident
+        );
+        quote!(assert!(#a_lead.dispatches_before(#b_lead), #message);)
+    });
     Walked {
         prelude: quote! {
             #(#disjoint)*
@@ -230,8 +208,15 @@ pub fn wide_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
     quote!(&__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #fields })
 }
 
+pub fn variant_leads(variants: &[Variant], path: &TokenStream) -> Vec<TokenStream> {
+    variants
+        .iter()
+        .map(|variant| variant_lead(variant, path))
+        .collect()
+}
+
 /// The classes of initial byte an untagged variant starts with.
-pub fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
+fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
     match &variant.payload {
         Payload::Unit => quote!(__p::Lead::NULL),
         Payload::Newtype(field) if field.with_module.is_some() => quote!(__p::Lead::ANY),

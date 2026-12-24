@@ -36,12 +36,12 @@ pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
         }
         Shape::Unit => null(),
         Shape::Newtype { field, .. } => value(field),
-        Shape::Enum { variants, form, .. } => largest(
-            variants
-                .iter()
-                .zip(forms::variant_keys(form, variants))
-                .map(|(variant, name)| variant_len(form, variant, &quote!(__p::key_len(&#name)))),
-        ),
+        Shape::Enum { variants, form, .. } => variants
+            .iter()
+            .zip(forms::variant_keys(form, variants))
+            .map(|(variant, name)| variant_len(form, variant, &quote!(__p::key_len(&#name))))
+            .reduce(|largest, len| quote!(__p::larger(#largest, #len)))
+            .unwrap_or_else(null),
     };
     let ident = &item.ident;
     let generics = bounded(
@@ -56,12 +56,6 @@ pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
             const MAX_ENCODED_LEN: usize = #len;
         }
     }
-}
-
-/// The largest of `lens`, nested two at a time.
-fn largest(lens: impl Iterator<Item = TokenStream>) -> TokenStream {
-    lens.reduce(|a, b| quote!(__p::larger(#a, #b)))
-        .unwrap_or_else(null)
 }
 
 /// A variant's longest encoding under `form`, whose encoded identifier is `name`.
@@ -139,9 +133,9 @@ fn entry(field: &Field) -> Option<(TokenStream, TokenStream)> {
 /// A map-form type's entries joined to another map: as many as its kinds, or one of a keyed enum's
 /// variants, and its bound but for its own head, which is at least one byte.
 fn flattened(ty: &TokenStream, field: &Field) -> (TokenStream, TokenStream) {
-    let own = bound(ty, field);
+    let (own, kinds) = (bound(ty, field), Trait::Encode.kinds(ty));
     (
-        quote!(__p::Choice::entries(<#ty as ::cbor_static::Encode>::CHOICE, __p::EncKind::kinds(<#ty as ::cbor_static::Encode>::ENCODE).len())),
+        quote!(__p::Choice::entries(<#ty as ::cbor_static::Encode>::CHOICE, #kinds.len())),
         quote!((#own - 1)),
     )
 }

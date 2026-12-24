@@ -7,7 +7,7 @@ use syn::Member;
 use syn::ext::IdentExt as _;
 
 use super::params::{Params, codec_generics, params};
-use super::{Trait, derives};
+use super::{Trait, each};
 use crate::Directions;
 use crate::model::{Field, Item};
 
@@ -50,41 +50,37 @@ pub fn withs(item: &Item, owner: &Ident, fields: &[Field], directions: Direction
     fields
         .iter()
         .filter_map(|field| Some((field, field.with_module.as_ref()?)))
-        .flat_map(|(field, module)| {
-            [Trait::Encode, Trait::Decode]
-                .into_iter()
-                .filter(|which| derives(directions, *which))
-                .map(move |which| (field, module, which))
-        })
-        .map(|(field, module, which)| {
-            let (name, ty) = (with_marker(owner, &field.member, which), &field.ty);
-            let called = match which {
-                Trait::Encode => quote! {
-                    impl #encode_generics __p::WithEncode for #name #named #encode_bounds {
-                        type Value = #ty;
-                        fn encode(
-                            value: &#ty,
-                            writer: &mut ::cbor_static::TokenWriter<'_>,
-                        ) -> ::core::result::Result<(), ::cbor_static::Error> {
-                            #module::encode(value, writer)
+        .map(|(field, module)| {
+            each(directions, |which| {
+                let (name, ty) = (with_marker(owner, &field.member, which), &field.ty);
+                let called = match which {
+                    Trait::Encode => quote! {
+                        impl #encode_generics __p::WithEncode for #name #named #encode_bounds {
+                            type Value = #ty;
+                            fn encode(
+                                value: &#ty,
+                                writer: &mut ::cbor_static::TokenWriter<'_>,
+                            ) -> ::core::result::Result<(), ::cbor_static::Error> {
+                                #module::encode(value, writer)
+                            }
                         }
-                    }
-                },
-                Trait::Decode => quote! {
-                    impl #decode_generics __p::WithDecode<'de> for #name #named #decode_bounds {
-                        type Value = #ty;
-                        fn decode(
-                            tokens: &mut ::cbor_static::Tokens<'de>,
-                        ) -> ::core::result::Result<#ty, ::cbor_static::Error> {
-                            #module::decode(tokens)
+                    },
+                    Trait::Decode => quote! {
+                        impl #decode_generics __p::WithDecode<'de> for #name #named #decode_bounds {
+                            type Value = #ty;
+                            fn decode(
+                                tokens: &mut ::cbor_static::Tokens<'de>,
+                            ) -> ::core::result::Result<#ty, ::cbor_static::Error> {
+                                #module::decode(tokens)
+                            }
                         }
-                    }
-                },
-            };
-            quote! {
-                struct #name #declared #bounds { #marker }
-                #called
-            }
+                    },
+                };
+                quote! {
+                    struct #name #declared #bounds { #marker }
+                    #called
+                }
+            })
         })
         .collect()
 }

@@ -1,5 +1,5 @@
 use syn::spanned::Spanned as _;
-use syn::{Ident, Member, Type};
+use syn::{Ident, Member};
 
 use crate::model::attrs::FieldAttrs;
 use crate::model::{Fallback, Field, Key, StructForm};
@@ -32,7 +32,7 @@ pub fn flattened(
             }
         ),
         form,
-        collection(&field.ty),
+        super::is_named(&field.ty, "Vec"),
     ) {
         (false, ..) => Err(syn::Error::new(
             field.span(),
@@ -42,31 +42,15 @@ pub fn flattened(
             Err(syn::Error::new(field.ty.span(), REPEATED_LAST))
         }
         (true, StructForm::Sequence, true) => Ok(Field {
-            member: Member::Named(ident),
-            ty: field.ty.clone(),
-            key: Key::Repeated,
             fallback: Fallback::Default,
             omit_if_absent: true,
             counted: true,
-            bytes: false,
-            bound: None,
-            with_module: None,
+            ..Field::plain(Member::Named(ident), &field.ty, Key::Repeated)
         }),
-        (true, _, false) => Ok(Field {
-            member: Member::Named(ident),
-            ty: field.ty.clone(),
-            key: Key::Flattened,
-            fallback: Fallback::Type,
-            omit_if_absent: false,
-            counted: false,
-            bytes: false,
-            bound: None,
-            with_module: None,
-        }),
+        (true, _, false) => Ok(Field::plain(
+            Member::Named(ident),
+            &field.ty,
+            Key::Flattened,
+        )),
     }
-}
-
-/// Whether `ty` is spelled as a `Vec`, heapless or alloc, which a `flatten` field repeats.
-fn collection(ty: &Type) -> bool {
-    matches!(ty, Type::Path(path) if path.path.segments.last().is_some_and(|s| s.ident == "Vec"))
 }

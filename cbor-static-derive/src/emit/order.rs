@@ -8,7 +8,6 @@ use crate::model::{Field, Key, Mode};
 
 /// What an `Encode` impl says about key order: the `Order` its type commits to, unless it
 /// is the trait's `Any`, and the deterministic ops a root of this type selects.
-#[derive(Default)]
 pub struct Order {
     pub order: Option<TokenStream>,
     pub selects: Option<TokenStream>,
@@ -35,14 +34,14 @@ fn order_of(mode: Mode) -> TokenStream {
     quote!(__p::Order::#order)
 }
 
-/// The `Order` of a type that writes no map of its own: its parts', or in a key order other
+/// The `Order` of a type that writes no map of its own: its named parts', or in a key order other
 /// than declaration order, that one.
-pub fn joined(mode: Mode, parts: impl Iterator<Item = TokenStream>) -> Order {
+pub fn joined(mode: Mode, parts: impl Iterator<Item = (String, TokenStream)>) -> Order {
     match mode {
         Mode::Declared => Order {
             order: Some(parts.fold(
                 quote!(__p::Order::Any),
-                |all, part| quote!(#all.join(#part)),
+                |all, (_, part)| quote!(#all.join(#part)),
             )),
             selects: None,
         },
@@ -65,9 +64,20 @@ pub fn admitted(mode: Mode, parts: impl Iterator<Item = (String, TokenStream)>) 
         .collect()
 }
 
+pub fn part_orders(fields: &[Field]) -> impl Iterator<Item = (String, TokenStream)> + Clone {
+    use quote::ToTokens as _;
+
+    fields.iter().filter_map(|field| {
+        Some((
+            field.member.to_token_stream().to_string(),
+            part_order(field)?,
+        ))
+    })
+}
+
 /// A field's `Order` as a part of its container: a `skip`ped field is never written, a
 /// `#[cbor(bytes)]` field is a byte string, and a `with` field's module commits to no order.
-pub fn part_order(field: &Field, path: &TokenStream) -> Option<TokenStream> {
+fn part_order(field: &Field) -> Option<TokenStream> {
     let ty = &field.ty;
     match field.key {
         Key::Skipped => None,
@@ -78,7 +88,7 @@ pub fn part_order(field: &Field, path: &TokenStream) -> Option<TokenStream> {
         | Key::Label { .. }
         | Key::Position
         | Key::Flattened
-        | Key::Repeated => Some(quote!(<#ty as #path>::ORDER)),
+        | Key::Repeated => Some(quote!(<#ty as ::cbor_static::Encode>::ORDER)),
         Key::Other => Some(quote!(<#ty as __p::Other>::ORDER)),
     }
 }

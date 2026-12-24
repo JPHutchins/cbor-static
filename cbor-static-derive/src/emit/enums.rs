@@ -1,17 +1,29 @@
 use proc_macro2::{Literal, TokenStream};
-use quote::{ToTokens, format_ident, quote};
+use quote::{format_ident, quote};
 use syn::Ident;
 
 use super::choice;
 use super::claims::{self, Claims, Encoded};
 use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow, shadowed};
 use super::{
-    Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
-    field_decode, field_encode, field_kind, field_stack, forms, generic, impls, joined, key,
-    layout, level, ordered, params, part_order, sorted, via, withs,
+    Body, Only, Params, Placed, Site, Trait, admitted, arranged, codecs, derives, field_child,
+    field_kind, field_kinds, fields_level, forms, generic, joined, key, layout, level, ordered,
+    params, part_orders, sorted, via, withs,
 };
 use crate::Directions;
 use crate::model::{EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
+
+/// An enum, as the impls and types the derive writes for it read it.
+struct Enum<'a> {
+    item: &'a Item,
+    variants: &'a [Variant],
+    form: &'a EnumForm,
+    repr: Repr,
+    mode: Mode,
+    shadows: Vec<Option<Shadow>>,
+    /// Its parameters as its types name them.
+    named: &'a TokenStream,
+}
 
 pub fn enumeration(
     item: &Item,
@@ -20,7 +32,6 @@ pub fn enumeration(
     form: &EnumForm,
     directions: Directions,
 ) -> TokenStream {
-    let ops = forms::ops(form, spliced(form, variants));
     let ident = &item.ident;
     let params = params(item);
     let inline = generic(item);
@@ -29,13 +40,21 @@ pub fn enumeration(
     } else {
         item.lifetime.as_ref().map_or_default(|_| quote!(<'static>))
     };
-    let shadows: Vec<Option<Shadow>> = variants
-        .iter()
-        .map(|variant| shadow(ident, variant, repr, &params))
-        .collect();
+    let enumerated = Enum {
+        item,
+        variants,
+        form,
+        repr,
+        mode,
+        shadows: variants
+            .iter()
+            .map(|variant| shadow(ident, variant, repr, &params))
+            .collect(),
+        named: &params.named,
+    };
     let mirror_check = (repr == Repr::CU8).then(|| mirrored(ident, &placed_in));
     let mirror_definition = (repr == Repr::CU8).then(|| {
-        let definition = mirror(ident, &shadows, &params);
+        let definition = mirror(ident, &enumerated.shadows, &params);
         let check = (!inline).then(|| quote!(const _: () = { #mirror_check };));
         quote!(#definition #check)
     });
@@ -45,67 +64,26 @@ pub fn enumeration(
         repr,
         offsets,
     };
-    let enum_layout = layout(
-        &format_ident!("LAYOUT"),
-        variants
-            .iter()
-            .zip(&shadows)
-            .zip(forms::variant_keys(form, variants))
-            .map(|((variant, shadow), key)| {
-                let offset = shadow
-                    .as_ref()
-                    .filter(|_| {
-                        matches!(variant.payload, Payload::Newtype(_)) && repr != Repr::Rust
-                    })
-                    .map_or_else(
-                        || quote!(0),
-                        |s| placement.offset(&variant.ident, &s.ident, None),
-                    );
-                (key, offset, spliced(form, core::slice::from_ref(variant)))
-            })
-            .chain(
-                forms::extras(form)
-                    .into_iter()
-                    .map(|key| (key, quote!(0), false)),
-            ),
-        Mode::Declared,
-        inline,
-    );
-    let payload_layouts = payload_layouts(variants, &shadows, &placement, (mode, inline));
     let layouts = Layouts {
-        own: &enum_layout,
-        payloads: &payload_layouts,
-        checks: &mirror_check.filter(|_| inline).unwrap_or_default(),
+        own: enumerated.own_layout(&placement, inline),
+        payloads: enumerated.payload_layouts(&placement, inline),
+        checks: mirror_check.filter(|_| inline).unwrap_or_default(),
     };
-    let definitions = shadows.iter().flatten().map(|s| &s.definition);
-    let payload_consts = payload_layouts
+    let definitions = enumerated.shadows.iter().flatten().map(|s| &s.definition);
+    let payload_consts = layouts
+        .payloads
         .iter()
         .flatten()
         .map(|placed| &placed.consts);
-    let enum_consts = &enum_layout.consts;
-    let glue = (repr == Repr::Rust).then(|| glue(item, variants, &shadows, (directions, mode)));
-    let encode = impls(item, directions, Trait::Encode, |path| {
-        encode_kind(
-            (ident, &params.named),
-            variants,
-            (repr, mode),
-            (
-                form,
-                &Claims::of(item, directions, &quote!(::cbor_static::Decode<'static>)),
-            ),
-            (&ops.encode, &layouts),
-            path,
-        )
-    });
-    let decode = impls(item, directions, Trait::Decode, |path| {
-        decode_kind(
-            (ident, &params.named),
-            variants,
-            &shadows,
-            (repr, mode),
-            (form, &layouts),
-            path,
-        )
+    let enum_consts = &layouts.own.consts;
+    let glue =
+        (repr == Repr::Rust).then(|| glue(item, variants, &enumerated.shadows, (directions, mode)));
+    let codecs = codecs(item, directions, |which| match which {
+        Trait::Encode => enumerated.encode(
+            &layouts,
+            &Claims::of(item, directions, &quote!(::cbor_static::Decode<'static>)),
+        ),
+        Trait::Decode => enumerated.decode(&layouts),
     });
     let withs = payload_withs(item, variants, directions);
     let flats = choice::flats(item, form, variants, directions);
@@ -117,8 +95,7 @@ pub fn enumeration(
         #glue
         #withs
         #flats
-        #encode
-        #decode
+        #codecs
     }
 }
 
@@ -128,51 +105,22 @@ fn payload_withs(item: &Item, variants: &[Variant], directions: Directions) -> T
     variants
         .iter()
         .map(|variant| {
-            let fields = match &variant.payload {
-                Payload::Unit => &[],
-                Payload::Newtype(field) => core::slice::from_ref(field.as_ref()),
-                Payload::Struct(fields) | Payload::Positional(fields) => fields.as_slice(),
-            };
-            withs(item, &owner(&item.ident, variant), fields, directions)
-        })
-        .collect()
-}
-
-/// Each struct or positional variant's layout, its fields placed in its shadow, a struct
-/// variant's sorted in `mode`.
-fn payload_layouts(
-    variants: &[Variant],
-    shadows: &[Option<Shadow>],
-    placement: &Placement,
-    (mode, inline): (Mode, bool),
-) -> Vec<Option<Placed>> {
-    variants
-        .iter()
-        .zip(shadows)
-        .map(|(variant, shadow)| match (&variant.payload, shadow) {
-            (Payload::Struct(fields) | Payload::Positional(fields), Some(s)) => Some(layout(
-                &layout_ident(&variant.ident),
-                fields.iter().map(|field| {
-                    (
-                        key(&field.key),
-                        placement.offset(&variant.ident, &s.ident, Some(&field.member)),
-                        field.omit_if_absent,
-                    )
-                }),
-                fields_order(&variant.payload, mode),
-                inline,
-            )),
-            _ => None,
+            withs(
+                item,
+                &owner(&item.ident, variant),
+                variant.payload.fields(),
+                directions,
+            )
         })
         .collect()
 }
 
 /// Where an enum's impls find its layouts: its own, its struct variants', and the checks a layout
 /// built in the impl needs there.
-struct Layouts<'a> {
-    own: &'a Placed,
-    payloads: &'a [Option<Placed>],
-    checks: &'a TokenStream,
+struct Layouts {
+    own: Placed,
+    payloads: Vec<Option<Placed>>,
+    checks: TokenStream,
 }
 
 /// The glue a Rust-repr enum's encoding (`EnumGlue`) and decoding (`Assemble`) go through, each with
@@ -268,209 +216,275 @@ fn glue(
     }
 }
 
-fn encode_kind(
-    (ident, named): (&Ident, &TokenStream),
-    variants: &[Variant],
-    (repr, mode): (Repr, Mode),
-    (form, claims): (&EnumForm, &Claims),
-    (ops, layouts): (&TokenStream, &Layouts),
-    path: &TokenStream,
-) -> Body {
-    let glue = (repr == Repr::Rust).then(|| quote!(Some(__p::field_ptr_of::<Self>)));
-    let field_ptr = glue.clone().unwrap_or_else(|| quote!(None));
-    let index = glue
-        .as_ref()
-        .map_or_else(|| quote!(__p::index_tag), |_| quote!(__p::index_of::<Self>));
-    let payloads = variants.iter().zip(layouts.payloads).map(|(variant, placed)| match (&variant.payload, placed) {
-        (Payload::Newtype(field), _) => {
-            let check = forms::newtype_check(form, &field.ty, Trait::Encode, path);
-            let kind = field_kind(
-                &field.ty,
-                field.coding(),
-                via(field, Site::new(&owner(ident, variant), named), Trait::Encode).as_ref(),
-                Trait::Encode,
-                path,
-            );
-            quote!(Some({ #check #kind }))
-        }
-        (Payload::Struct(fields), Some(Placed { reference, .. })) => {
-            let name = layout_ident(&variant.ident);
-            let owner = owner(ident, variant);
-            let kinds = arranged(&name, mode, fields.iter().map(|field| field_encode(field, Site::new(&owner, named), path)));
-            quote!(Some(&__p::EncKind::Struct { ops: &__p::ENCODE_MAP, layout: #reference, kinds: #kinds, field_ptr: #field_ptr }))
-        }
-        (Payload::Positional(fields), Some(Placed { reference, .. })) => {
-            let owner = owner(ident, variant);
-            let kinds = fields.iter().map(|field| field_encode(field, Site::new(&owner, named), path));
-            let ops = match (spliced(form, variants), fields.iter().any(|field| field.counted)) {
-                (true, false) => quote!(__p::ENCODE_INDEXED),
-                (true, true) => quote!(__p::ENCODE_INDEXED_COUNTED),
-                (false, false) => quote!(__p::ENCODE_ARRAY),
-                (false, true) => quote!(__p::ENCODE_COUNTED),
-            };
-            quote!(Some(&__p::EncKind::Struct { ops: &#ops, layout: #reference, kinds: &[#(#kinds),*], field_ptr: #field_ptr }))
-        }
-        (Payload::Unit | Payload::Struct(_) | Payload::Positional(_), _) => quote!(None),
-    });
-    let (stack, depth) = stack(variants, (Trait::Encode, path), false);
-    let parts = variants.iter().flat_map(|variant| match &variant.payload {
-        Payload::Unit => Vec::new(),
-        Payload::Newtype(field) => part_order(field, path)
-            .map(|part| (variant.ident.to_string(), part))
-            .into_iter()
-            .collect(),
-        Payload::Struct(fields) | Payload::Positional(fields) => fields
-            .iter()
-            .filter_map(|field| {
-                Some((
-                    format!(
-                        "{variant}::{member}",
-                        variant = variant.ident,
-                        member = field.member.to_token_stream()
-                    ),
-                    part_order(field, path)?,
-                ))
+impl Enum<'_> {
+    fn encode(&self, layouts: &Layouts, claims: &Claims) -> Body {
+        let Self {
+            variants,
+            form,
+            repr,
+            mode,
+            ..
+        } = *self;
+        let (index, field_ptr) = if repr == Repr::Rust {
+            (
+                quote!(__p::index_of::<Self>),
+                quote!(Some(__p::field_ptr_of::<Self>)),
+            )
+        } else {
+            (quote!(__p::index_tag), quote!(None))
+        };
+        let payloads = self.payloads(layouts, Trait::Encode, &quote!(field_ptr: #field_ptr));
+        let (stack, depth) = stack(variants, Trait::Encode, false);
+        let parts = variants.iter().flat_map(|variant| {
+            part_orders(variant.payload.fields()).map(|(member, part)| {
+                let name = match &variant.payload {
+                    Payload::Newtype(_) => variant.ident.to_string(),
+                    Payload::Unit | Payload::Struct(_) | Payload::Positional(_) => {
+                        format!("{variant}::{member}", variant = variant.ident)
+                    }
+                };
+                (name, part)
             })
-            .collect(),
-    });
-    let Encoded {
-        prelude,
-        ops,
-        layout,
-    } = claims::untagged(form, variants, claims, (ops, &layouts.own.reference));
-    let checks: TokenStream = [
-        admitted(mode, parts.clone()),
-        layouts.checks.clone(),
-        prelude,
-    ]
-    .into_iter()
-    .collect();
-    let kind = quote!(__p::EncKind::Enum { ops: #ops, layout: #layout, payloads: &[#(#payloads),*], index: #index, field_ptr: #field_ptr });
-    Body {
-        group: choice::choice(form, variants, layouts.own, Trait::Encode),
-        kind: if checks.is_empty() {
-            quote!(&#kind)
-        } else {
-            quote!(&{ #checks #kind })
-        },
-        stack,
-        depth,
-        lead: TokenStream::new(),
-        order: if variants
+        });
+        let Encoded {
+            prelude,
+            ops,
+            layout,
+        } = claims::untagged(
+            form,
+            variants,
+            claims,
+            (
+                &forms::ops(form, spliced(form, variants), Trait::Encode),
+                &layouts.own.reference,
+            ),
+        );
+        let admitted = admitted(mode, parts.clone());
+        let mirrored = &layouts.checks;
+        let checks = quote!(#admitted #mirrored #prelude);
+        let kind = quote!(__p::EncKind::Enum { ops: #ops, layout: #layout, payloads: &[#(#payloads),*], index: #index, field_ptr: #field_ptr });
+        let writes_a_map = matches!(form, EnumForm::Internal { .. } | EnumForm::Adjacent { .. })
+            || variants
+                .iter()
+                .any(|variant| matches!(variant.payload, Payload::Struct(_)));
+        Body {
+            group: choice::choice(form, variants, &layouts.own, Trait::Encode),
+            kind: if checks.is_empty() {
+                quote!(&#kind)
+            } else {
+                quote!(&{ #checks #kind })
+            },
+            stack,
+            depth,
+            only: Only::Encode(if writes_a_map {
+                ordered(mode)
+            } else {
+                joined(mode, parts)
+            }),
+        }
+    }
+
+    fn decode(&self, layouts: &Layouts) -> Body {
+        let Self {
+            variants,
+            form,
+            repr,
+            ..
+        } = *self;
+        let payloads = self.payloads(layouts, Trait::Decode, &quote!(drop: None));
+        let entries = payloads.iter().enumerate().map(|(index, payload)| {
+            let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
+            let assemble = match repr {
+                Repr::Rust => quote!(__p::assemble::<Self, #index>),
+                Repr::U8 | Repr::CU8 => quote!(__p::write_tag::<#index>),
+            };
+            quote!(__p::DecVariant { payload: #payload, assemble: #assemble })
+        });
+        let fits = self
+            .shadows
             .iter()
-            .any(|variant| matches!(variant.payload, Payload::Struct(_)))
-            || matches!(form, EnumForm::Internal { .. } | EnumForm::Adjacent { .. })
-        {
-            ordered(mode)
-        } else {
-            joined(mode, parts.map(|(_, part)| part))
-        },
+            .flatten()
+            .filter(|_| repr == Repr::Rust)
+            .map(|s| {
+                let shadow = &s.ty;
+                quote! {
+                    assert!(
+                        ::core::mem::size_of::<#shadow>() <= ::core::mem::size_of::<Self>()
+                            && ::core::mem::align_of::<#shadow>()
+                                <= ::core::mem::align_of::<Self>(),
+                        "cbor-static: a variant payload does not fit its enum; add #[repr(C, u8)]",
+                    );
+                }
+            });
+        let (stack, depth) = stack(variants, Trait::Decode, unit_payload_frames(form));
+        let path = Trait::Decode.path();
+        let forms::Walked {
+            prelude,
+            ops,
+            layout,
+        } = forms::decode_walk(
+            form,
+            (variants, &payloads),
+            &path,
+            (
+                &forms::ops(form, spliced(form, variants), Trait::Decode),
+                &layouts.own,
+            ),
+        );
+        let checks = &layouts.checks;
+        Body {
+            group: choice::choice(form, variants, &layouts.own, Trait::Decode),
+            kind: quote!(&{
+                #(#fits)*
+                #checks
+                #prelude
+                __p::DecKind::Enum { ops: #ops, layout: #layout, variants: &[#(#entries),*], drop: __p::drop_fn::<Self>() }
+            }),
+            stack,
+            depth,
+            only: Only::Decode {
+                lead: forms::lead(form, variants, &path),
+            },
+        }
+    }
+
+    /// The enum's own layout: an entry per variant, at its payload's offset if it is a newtype's in a
+    /// primitive `repr`, then its form's others.
+    fn own_layout(&self, placement: &Placement, inline: bool) -> Placed {
+        layout(
+            &format_ident!("LAYOUT"),
+            self.variants
+                .iter()
+                .zip(&self.shadows)
+                .zip(forms::variant_keys(self.form, self.variants))
+                .map(|((variant, shadow), key)| {
+                    let offset = match (&variant.payload, shadow) {
+                        (Payload::Newtype(_), Some(s)) if self.repr != Repr::Rust => {
+                            placement.offset(&variant.ident, &s.ident, None)
+                        }
+                        _ => quote!(0),
+                    };
+                    (
+                        key,
+                        offset,
+                        spliced(self.form, core::slice::from_ref(variant)),
+                    )
+                })
+                .chain(
+                    forms::extras(self.form)
+                        .into_iter()
+                        .map(|key| (key, quote!(0), false)),
+                ),
+            Mode::Declared,
+            inline,
+        )
+    }
+
+    /// Each struct or positional variant's layout, its fields placed in its shadow, a struct
+    /// variant's sorted in the enum's key order.
+    fn payload_layouts(&self, placement: &Placement, inline: bool) -> Vec<Option<Placed>> {
+        self.variants
+            .iter()
+            .zip(&self.shadows)
+            .map(|(variant, shadow)| match (&variant.payload, shadow) {
+                (Payload::Struct(fields) | Payload::Positional(fields), Some(s)) => Some(layout(
+                    &layout_ident(&variant.ident),
+                    fields.iter().map(|field| {
+                        (
+                            key(&field.key),
+                            placement.offset(&variant.ident, &s.ident, Some(&field.member)),
+                            field.omit_if_absent,
+                        )
+                    }),
+                    fields_order(&variant.payload, self.mode),
+                    inline,
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Each variant's payload descriptor in the direction `which`, if it has one, a struct's ending
+    /// in `last`.
+    fn payloads(&self, layouts: &Layouts, which: Trait, last: &TokenStream) -> Vec<TokenStream> {
+        self.variants
+            .iter()
+            .zip(&layouts.payloads)
+            .map(|(variant, placed)| {
+                let owner = owner(&self.item.ident, variant);
+                let site = Site::new(&owner, self.named);
+                let described = |fields: &[Field], layout: &TokenStream, ops: TokenStream| {
+                    let kind = which.kind();
+                    let kinds = arranged(
+                        &layout_ident(&variant.ident),
+                        fields_order(&variant.payload, self.mode),
+                        &field_kinds(fields, site, which),
+                    );
+                    quote!(Some(&#kind::Struct {
+                        ops: #ops,
+                        layout: #layout,
+                        kinds: #kinds,
+                        #last
+                    }))
+                };
+                match (&variant.payload, placed) {
+                    (Payload::Newtype(field), _) => {
+                        let check = forms::newtype_check(self.form, &field.ty, which);
+                        let kind = field_kind(
+                            &field.ty,
+                            field.coding(),
+                            via(field, site, which).as_ref(),
+                            which,
+                        );
+                        quote!(Some({ #check #kind }))
+                    }
+                    (Payload::Struct(fields), Some(Placed { reference, .. })) => {
+                        described(fields, reference, map_ops(reference, which))
+                    }
+                    (Payload::Positional(fields), Some(Placed { reference, .. })) => {
+                        described(fields, reference, self.positional_ops(fields, which))
+                    }
+                    (Payload::Unit, _) | (Payload::Struct(_) | Payload::Positional(_), None) => {
+                        quote!(None)
+                    }
+                }
+            })
+            .collect()
+    }
+
+    fn positional_ops(&self, fields: &[Field], which: Trait) -> TokenStream {
+        match (
+            which,
+            spliced(self.form, self.variants),
+            fields.iter().any(|field| field.counted),
+        ) {
+            (Trait::Encode, true, false) => quote!(&__p::ENCODE_INDEXED),
+            (Trait::Encode, true, true) => quote!(&__p::ENCODE_INDEXED_COUNTED),
+            (Trait::Encode, false, false) => quote!(&__p::ENCODE_ARRAY),
+            (Trait::Encode, false, true) => quote!(&__p::ENCODE_COUNTED),
+            (Trait::Decode, _, true) => quote!(&__p::DECODE_COUNTED),
+            (Trait::Decode, _, false) => quote!(&__p::DECODE_ARRAY),
+        }
     }
 }
 
-fn decode_kind(
-    (ident, named): (&Ident, &TokenStream),
-    variants: &[Variant],
-    shadows: &[Option<Shadow>],
-    (repr, mode): (Repr, Mode),
-    (form, layouts): (&EnumForm, &Layouts),
-    path: &TokenStream,
-) -> Body {
-    let ops = forms::ops(form, spliced(form, variants)).decode;
-    let payloads: Vec<TokenStream> = variants.iter().zip(layouts.payloads).map(|(variant, placed)| {
-        match (&variant.payload, placed) {
-            (Payload::Newtype(field), _) => {
-                let check = forms::newtype_check(form, &field.ty, Trait::Decode, path);
-                let kind = field_kind(
-                    &field.ty,
-                    field.coding(),
-                    via(field, Site::new(&owner(ident, variant), named), Trait::Decode).as_ref(),
-                    Trait::Decode,
-                    path,
-                );
-                quote!(Some({ #check #kind }))
-            }
-            (Payload::Struct(fields), Some(Placed { reference, .. })) => {
-                let name = layout_ident(&variant.ident);
-                let owner = owner(ident, variant);
-                let kinds = arranged(&name, mode, fields.iter().enumerate().map(|(index, field)| field_decode(field, index, Site::new(&owner, named), path)));
-                quote!(Some(&__p::DecKind::Struct { ops: __p::map_ops(#reference, false), layout: #reference, kinds: #kinds, drop: None }))
-            }
-            (Payload::Positional(fields), Some(Placed { reference, .. })) => {
-                let owner = owner(ident, variant);
-                let kinds = fields.iter().enumerate().map(|(index, field)| field_decode(field, index, Site::new(&owner, named), path));
-                let ops = if fields.iter().any(|field| field.counted) {
-                    quote!(__p::DECODE_COUNTED)
-                } else {
-                    quote!(__p::DECODE_ARRAY)
-                };
-                quote!(Some(&__p::DecKind::Struct { ops: &#ops, layout: #reference, kinds: &[#(#kinds),*], drop: None }))
-            }
-            (Payload::Unit | Payload::Struct(_) | Payload::Positional(_), _) => quote!(None),
-        }
-    }).collect();
-    let entries = payloads.iter().enumerate().map(|(index, payload)| {
-        let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
-        let assemble = match repr {
-            Repr::Rust => quote!(__p::assemble::<Self, #index>),
-            Repr::U8 | Repr::CU8 => quote!(__p::write_tag::<#index>),
-        };
-        quote!(__p::DecVariant { payload: #payload, assemble: #assemble })
-    });
-    let fits = shadows
-        .iter()
-        .flatten()
-        .filter(|_| repr == Repr::Rust)
-        .map(|s| {
-            let shadow = &s.ty;
-            quote! {
-                assert!(
-                    ::core::mem::size_of::<#shadow>() <= ::core::mem::size_of::<Self>()
-                        && ::core::mem::align_of::<#shadow>() <= ::core::mem::align_of::<Self>(),
-                    "cbor-static: a variant payload does not fit its enum; add #[repr(C, u8)]",
-                );
-            }
-        });
-    let (stack, depth) = stack(variants, (Trait::Decode, path), unit_payload_frames(form));
-    let forms::Walked {
-        prelude,
-        ops,
-        layout,
-    } = forms::decode_walk(form, (variants, &payloads), path, (&ops, layouts.own));
-    let checks = layouts.checks;
-    Body {
-        group: choice::choice(form, variants, layouts.own, Trait::Decode),
-        kind: quote!(&{
-            #(#fits)*
-            #checks
-            #prelude
-            __p::DecKind::Enum { ops: #ops, layout: #layout, variants: &[#(#entries),*], drop: __p::drop_fn::<Self>() }
-        }),
-        stack,
-        depth,
-        lead: forms::lead(form, variants, path),
-        order: Order::default(),
+fn map_ops(layout: &TokenStream, which: Trait) -> TokenStream {
+    match which {
+        Trait::Encode => quote!(&__p::ENCODE_MAP),
+        Trait::Decode => quote!(__p::map_ops(#layout, false)),
     }
 }
 
 /// One level per enum frame, over each variant's payload. A unit variant has none, unless
 /// `unit_frames`: an internally tagged unit variant decodes through an empty payload map.
-fn stack(
-    variants: &[Variant],
-    (which, path): (Trait, &TokenStream),
-    unit_frames: bool,
-) -> (TokenStream, TokenStream) {
+fn stack(variants: &[Variant], which: Trait, unit_frames: bool) -> (TokenStream, TokenStream) {
     level(variants.iter().map(|variant| match &variant.payload {
         Payload::Unit if unit_frames => level(core::iter::empty()),
         Payload::Unit => (quote!(()), quote!(0)),
-        Payload::Newtype(field) => field_child(
-            &field.ty,
-            (field.bytes, field.with_module.is_some()),
-            (which, path),
-        ),
-        Payload::Struct(fields) | Payload::Positional(fields) => {
-            level(fields.iter().map(|field| field_stack(field, which, path)))
+        Payload::Newtype(field) => {
+            field_child(&field.ty, (field.bytes, field.with_module.is_some()), which)
         }
+        Payload::Struct(fields) | Payload::Positional(fields) => fields_level(fields, which),
     }))
 }
 
