@@ -415,7 +415,8 @@ fn field_kind(
             })
         }
         (_, bytes, Some(Bound::Literal(literal))) => {
-            admitted::admitted(ty, &admitted::literal(literal), which, || {
+            let check = quote!(__p::literal(__value).is_none_or(|__leaf| *__leaf == (#literal)));
+            admitted::admitted(ty, &check, which, || {
                 field_kind(ty, (bytes, None), None, which, path)
             })
         }
