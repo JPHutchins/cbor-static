@@ -10,8 +10,10 @@
 
 mod common;
 
-use cbor_static::{Cbor, ErrorKind, from_slice, to_slice};
-use common::{encode, golden};
+use std::fmt::Debug;
+
+use cbor_static::{Cbor, Decode, Encode, ErrorKind};
+use common::golden;
 use rstest::rstest;
 
 const LAYOUT: usize = 3;
@@ -19,6 +21,30 @@ const LAYOUT_KEYS: [u8; 3] = [0; 3];
 const LAYOUT_NAMES: [u8; 3] = [0; 3];
 const LAYOUT_SORTED: [u8; 3] = [0; 3];
 const LAYOUT_ON_KEYS: [u8; 3] = [0; 3];
+
+fn assert_coded_or_refused<T: Encode + for<'de> Decode<'de> + Debug + PartialEq>(
+    made: &T,
+    bytes: &[u8],
+    coded: Result<(), ErrorKind>,
+) {
+    use cbor_static::{from_slice, to_slice};
+
+    let mut out = [0; 32];
+    assert_eq!(
+        to_slice(made, &mut out)
+            .map(|len| &out[..len])
+            .map_err(|error| error.kind),
+        coded.map(|()| bytes)
+    );
+    assert_eq!(
+        from_slice::<T>(bytes).as_ref().map_err(|error| error.kind),
+        coded.map(|()| made)
+    );
+}
+
+fn array_counting_to(len: u8) -> Vec<u8> {
+    core::iter::once(0x80 + len).chain(1..=len).collect()
+}
 
 macro_rules! bounded {
     ($name:ident, $limit:expr) => {
@@ -47,25 +73,32 @@ bounded!(BySorted, LAYOUT_SORTED.len());
 #[case::keys(ByKeys::from)]
 #[case::names(ByNames::from)]
 #[case::sorted(BySorted::from)]
-fn a_length_is_bounded_by_the_users_constant<T: From<Vec<u8>> + cbor_static::Encode>(
+fn a_length_is_bounded_by_the_users_constant<
+    T: From<Vec<u8>> + Encode + for<'de> Decode<'de> + Debug + PartialEq,
+>(
     #[case] made: fn(Vec<u8>) -> T,
+    #[values(2, 3, 4)] len: u8,
 ) {
-    let mut out = [0; 16];
-    for (len, written) in [
-        (2, Err(ErrorKind::OutOfRange)),
-        (3, Ok(7)),
-        (4, Err(ErrorKind::LimitExceeded)),
-    ] {
-        assert_eq!(
-            to_slice(&made(vec![0; len]), &mut out).map_err(|error| error.kind),
-            written,
-            "{len} items"
-        );
-    }
+    use std::cmp::Ordering;
+
+    assert_coded_or_refused(
+        &made((1..=len).collect()),
+        &[b"\xa1\x61a".as_slice(), &array_counting_to(len)].concat(),
+        match len.cmp(&3) {
+            Ordering::Less => Err(ErrorKind::OutOfRange),
+            Ordering::Equal => Ok(()),
+            Ordering::Greater => Err(ErrorKind::LimitExceeded),
+        },
+    );
 }
 
-#[test]
-fn a_variants_length_is_bounded_by_the_users_constant() {
+#[rstest]
+#[case::at_the_limit(3, Ok(()))]
+#[case::above(4, Err(ErrorKind::LimitExceeded))]
+fn a_variants_length_is_bounded_by_the_users_constant(
+    #[case] len: u8,
+    #[case] coded: Result<(), ErrorKind>,
+) {
     #[derive(Cbor, Debug, PartialEq)]
     enum Switch {
         ON {
@@ -74,8 +107,13 @@ fn a_variants_length_is_bounded_by_the_users_constant() {
         },
     }
 
-    let on = Switch::ON { a: vec![1, 2, 3] };
-    assert_eq!(from_slice(&encode(&on)), Ok(on));
+    assert_coded_or_refused(
+        &Switch::ON {
+            a: (1..=len).collect(),
+        },
+        &[b"\xa1\x62ON\xa1\x61a".as_slice(), &array_counting_to(len)].concat(),
+        coded,
+    );
 }
 
 #[test]
@@ -102,7 +140,7 @@ fn an_arrays_length_is_the_users_constant() {
 }
 
 #[test]
-fn a_value_is_checked_against_the_users_constant() {
+fn a_range_and_a_literal_admit_the_users_constant() {
     #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
     struct Checked {
         #[cbor(range = 0..=LAYOUT_NAMES.len())]
@@ -120,6 +158,45 @@ fn a_value_is_checked_against_the_users_constant() {
     );
 }
 
+#[rstest]
+#[case::at_the_limit(3, Ok(()))]
+#[case::above(4, Err(ErrorKind::OutOfRange))]
+fn a_range_ends_at_the_users_constant(#[case] ranged: u8, #[case] coded: Result<(), ErrorKind>) {
+    #[derive(Cbor, Debug, PartialEq)]
+    struct Ranged {
+        #[cbor(range = 0..=LAYOUT_NAMES.len())]
+        ranged: usize,
+    }
+
+    assert_coded_or_refused(
+        &Ranged {
+            ranged: ranged.into(),
+        },
+        &[b"\xa1\x66ranged".as_slice(), &[ranged]].concat(),
+        coded,
+    );
+}
+
+#[rstest]
+#[case::below(2, Err(ErrorKind::OutOfRange))]
+#[case::equal(3, Ok(()))]
+#[case::above(4, Err(ErrorKind::OutOfRange))]
+fn a_literal_is_the_users_constant(#[case] literal: u8, #[case] coded: Result<(), ErrorKind>) {
+    #[derive(Cbor, Debug, PartialEq)]
+    struct Literal {
+        #[cbor(literal = LAYOUT_NAMES.len())]
+        literal: usize,
+    }
+
+    assert_coded_or_refused(
+        &Literal {
+            literal: literal.into(),
+        },
+        &[b"\xa1\x67literal".as_slice(), &[literal]].concat(),
+        coded,
+    );
+}
+
 #[test]
 fn a_discriminant_is_the_users_constant() {
     #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
@@ -131,30 +208,55 @@ fn a_discriminant_is_the_users_constant() {
     golden(&Level::High, b"\x03");
 }
 
-#[test]
-fn a_flattening_structs_length_is_bounded_by_the_users_constants() {
-    const layout: usize = 2;
-    const kinds: usize = 3;
+macro_rules! flattening {
+    ($name:ident, $(#[$form:meta])?, $before:literal, $after:literal) => {
+        #[rstest]
+        #[case::below(1, Err(ErrorKind::OutOfRange))]
+        #[case::at_the_minimum(2, Ok(()))]
+        #[case::at_the_limit(3, Ok(()))]
+        #[case::above(4, Err(ErrorKind::LimitExceeded))]
+        fn $name(#[case] len: u8, #[case] coded: Result<(), ErrorKind>) {
+            const layout: usize = 2;
+            const kinds: usize = 3;
 
-    #[derive(Cbor, Debug, PartialEq)]
-    struct Inner {
-        b: u8,
-    }
+            #[derive(Cbor, Debug, PartialEq)]
+            $(#[$form])?
+            struct Inner {
+                b: u8,
+            }
 
-    #[derive(Cbor, Debug, PartialEq)]
-    struct Outer {
-        #[cbor(min_len = layout, max_len = kinds)]
-        a: Vec<u8>,
-        #[serde(flatten)]
-        inner: Inner,
-    }
+            #[derive(Cbor, Debug, PartialEq)]
+            $(#[$form])?
+            struct Outer {
+                #[cbor(min_len = layout, max_len = kinds)]
+                a: Vec<u8>,
+                #[serde(flatten)]
+                inner: Inner,
+            }
 
-    let outer = Outer {
-        a: vec![1, 2, 3],
-        inner: Inner { b: 4 },
+            assert_coded_or_refused(
+                &Outer {
+                    a: (1..=len).collect(),
+                    inner: Inner { b: 4 },
+                },
+                &[$before.as_slice(), &array_counting_to(len), $after].concat(),
+                coded,
+            );
+        }
     };
-    assert_eq!(from_slice(&encode(&outer)), Ok(outer));
 }
+
+flattening!(
+    a_flattening_maps_length_is_bounded_by_the_users_constants,,
+    b"\xa2\x61a",
+    b"\x61b\x04"
+);
+flattening!(
+    a_flattening_arrays_length_is_bounded_by_the_users_constants,
+    #[cbor(array)],
+    b"\x82",
+    b"\x04"
+);
 
 #[test]
 fn a_variant_may_be_named_as_a_part_of_a_layout() {
@@ -173,8 +275,10 @@ fn a_variant_may_be_named_as_a_part_of_a_layout() {
     golden(&Part::SORTED { a: 1 }, b"\xa1\x66SORTED\xa1\x61a\x01");
 }
 
-#[test]
-fn a_payload_is_not_compared_with_a_constant_of_its_type() {
+mod beside_a_text {
+    use cbor_static::Cbor;
+    use rstest::rstest;
+
     const value: &str = "x";
 
     #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
@@ -189,22 +293,26 @@ fn a_payload_is_not_compared_with_a_constant_of_its_type() {
         },
     }
 
-    for (msg, bytes) in [
-        (Msg::Text("yy"), b"\xa1\x64Text\x62yy".as_slice()),
-        (Msg::Text(value), b"\xa1\x64Text\x61x"),
-        (
-            Msg::Named { text: "yy" },
-            b"\xa1\x65Named\xa1\x64text\x62yy",
-        ),
-        (Msg::Listed { text: "yy" }, b"\xa1\x66Listed\x81\x62yy"),
-    ] {
+    #[rstest]
+    #[case::newtype(Msg::Text("yy"), b"\xa1\x64Text\x62yy")]
+    #[case::the_constant(Msg::Text(value), b"\xa1\x64Text\x61x")]
+    #[case::named(Msg::Named { text: "yy" }, b"\xa1\x65Named\xa1\x64text\x62yy")]
+    #[case::listed(Msg::Listed { text: "yy" }, b"\xa1\x66Listed\x81\x62yy")]
+    fn a_payload_is_not_compared_with_the_constant(
+        #[case] msg: Msg<'static>,
+        #[case] bytes: &'static [u8],
+    ) {
+        use cbor_static::from_slice;
+
+        use super::common::encode;
+
         assert_eq!(encode(&msg), bytes);
         assert_eq!(from_slice(bytes), Ok(msg));
     }
 }
 
 mod pair {
-    use cbor_static::{Error, ErrorKind, Token, TokenWriter, Tokens};
+    use cbor_static::{Error, Token, TokenWriter, Tokens};
 
     #[expect(
         clippy::trivially_copy_pass_by_ref,
@@ -215,6 +323,8 @@ mod pair {
     }
 
     pub fn decode(input: &mut Tokens<'_>) -> Result<(u8, u8), Error> {
+        use cbor_static::ErrorKind;
+
         match input.next() {
             Some(Ok(Token::Bytes(&[a, b]))) => Ok((a, b)),
             Some(Err(error)) => Err(error),
@@ -228,13 +338,15 @@ macro_rules! coded_beside {
         mod $name {
             use cbor_static::Cbor;
 
-            use super::common::{golden, golden_contiguous};
-            use super::pair;
+            use super::common::golden;
 
             const $name: u8 = 9;
 
             #[test]
             fn a_field_through_a_module() {
+                use super::common::golden_contiguous;
+                use super::pair;
+
                 #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
                 struct Through {
                     #[cbor(with = pair)]

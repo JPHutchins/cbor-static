@@ -196,7 +196,7 @@
 //! # `repr(packed)`
 //!
 //! A packed struct derives only when rustc knows that it is aligned for each of its fields, as one
-//! of bytes is. It doesn't know that of a generic `T`, nor of a `[u8; N]` with a generic `N`:
+//! of bytes is. One packed to a single byte is refused when it holds a `u32`:
 //!
 //! ```compile_fail,E0793
 //! #[derive(cbor_static::Cbor)]
@@ -204,6 +204,18 @@
 //! struct Frame {
 //!     kind: u8,
 //!     len: u32,
+//! }
+//! ```
+//!
+//! So is any packed struct with a field of a generic type `T`, or of `[u8; N]` with a generic `N`,
+//! whose alignment rustc doesn't know:
+//!
+//! ```compile_fail,E0793
+//! #[derive(cbor_static::Cbor)]
+//! #[repr(C, packed)]
+//! struct Frame<const N: usize> {
+//!     kind: u8,
+//!     data: [u8; N],
 //! }
 //! ```
 //!
