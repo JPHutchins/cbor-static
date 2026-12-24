@@ -287,10 +287,14 @@ fn text_key(name: &str) -> TokenStream {
 }
 
 fn key(key: &Key) -> TokenStream {
+    use quote::quote_spanned;
+
     match key {
         Key::Text(text) => text_key(text),
         Key::Int(int) => quote!(__p::Key::Int(#int)),
-        Key::Label { label, variant } => quote!(__p::Key::Int(#label::#variant as i64)),
+        Key::Label { label, variant } => {
+            quote_spanned!(located(variant)=> __p::label::<#label>(#label::#variant as i128))
+        }
         Key::Position | Key::Flattened | Key::Repeated => quote!(__p::Key::None),
         Key::Other => quote!(__p::Key::Other),
         Key::Skipped => quote!(__p::Key::Skipped),

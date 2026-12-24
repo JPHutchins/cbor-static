@@ -153,6 +153,45 @@ fn enum_keyed_structs_use_the_label_discriminants() {
 }
 
 #[test]
+fn the_smallest_and_largest_i64_are_labels() {
+    #[repr(i64)]
+    enum Label {
+        Least = i64::MIN,
+        Most = i64::MAX,
+    }
+
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[cbor(keys = Label)]
+    struct Labelled {
+        least: u8,
+        most: u8,
+    }
+
+    golden(
+        &Labelled { least: 1, most: 2 },
+        b"\xa2\x3b\x7f\xff\xff\xff\xff\xff\xff\xff\x01\x1b\x7f\xff\xff\xff\xff\xff\xff\xff\x02",
+    );
+}
+
+#[test]
+fn a_label_enum_may_be_aligned_wider_than_its_labels() {
+    #[repr(align(16))]
+    enum Label {
+        Alg = 1,
+        Crv = -1,
+    }
+
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[cbor(keys = Label)]
+    struct Labelled {
+        alg: u8,
+        crv: u8,
+    }
+
+    golden(&Labelled { alg: 7, crv: 1 }, b"\xa2\x01\x07\x20\x01");
+}
+
+#[test]
 fn mixed_keys_match_text_and_integers_apart() {
     let mixed = Mixed {
         x: 1,
