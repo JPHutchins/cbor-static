@@ -21,7 +21,7 @@ pub fn structure(
     (form, mode): (StructForm, Mode),
     directions: Directions,
 ) -> TokenStream {
-    let name = format_ident!("LAYOUT");
+    let name = format_ident!("__LAYOUT");
     let sort = match form {
         StructForm::Map { .. } => mode,
         StructForm::Array | StructForm::Sequence => Mode::Declared,

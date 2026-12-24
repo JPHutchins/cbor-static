@@ -352,7 +352,7 @@ impl Enum<'_> {
     /// primitive `repr`, then its form's others.
     fn own_layout(&self, placement: &Placement, inline: bool) -> Placed {
         layout(
-            &format_ident!("LAYOUT"),
+            &format_ident!("__LAYOUT"),
             self.variants
                 .iter()
                 .zip(&self.shadows)
@@ -507,5 +507,5 @@ const fn unit_payload_frames(form: &EnumForm) -> bool {
 }
 
 fn layout_ident(variant: &Ident) -> Ident {
-    format_ident!("LAYOUT_{variant}", variant = variant)
+    format_ident!("__{variant}_LAYOUT", variant = variant)
 }

@@ -5,7 +5,7 @@ error[E0080]: evaluation panicked: cbor-static: an integer key is from -92233720
   |          ----------------- in this derive macro expansion
 ...
 9 |     id: u8,
-  |     ^^ evaluation of `_::LAYOUT_KEYS` failed here
+  |     ^^ evaluation of `_::__LAYOUT_KEYS` failed here
   |
   = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
@@ -24,7 +24,7 @@ error[E0080]: evaluation panicked: cbor-static: an integer key is from -92233720
    |          ----------------- in this derive macro expansion
 ...
 20 |     id: u8,
-   |     ^^ evaluation of `_::LAYOUT_KEYS` failed here
+   |     ^^ evaluation of `_::__LAYOUT_KEYS` failed here
    |
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
@@ -43,7 +43,7 @@ error[E0080]: evaluation panicked: cbor-static: a `keys` enum is of at most 64 b
    |          ----------------- in this derive macro expansion
 ...
 33 |     id: u8,
-   |     ^^ evaluation of `_::LAYOUT_KEYS` failed here
+   |     ^^ evaluation of `_::__LAYOUT_KEYS` failed here
    |
    = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
 
