@@ -9,12 +9,9 @@ use syn::Type;
 use super::{Placed, Trait, text_key};
 use crate::model::{EnumForm, Payload, Variant};
 
-pub struct Ops {
-    pub encode: TokenStream,
-    pub decode: TokenStream,
-}
-
-pub fn ops(form: &EnumForm, spliced: bool) -> Ops {
+/// The ops of `form` in the direction `which`, an `index` enum's as it splices its positional
+/// variants' fields or not.
+pub fn ops(form: &EnumForm, spliced: bool, which: Trait) -> TokenStream {
     let (encode, decode) = match form {
         EnumForm::External => (quote!(__p::ENCODE_EXTERNAL), quote!(__p::DECODE_EXTERNAL)),
         EnumForm::Untagged { .. } => (quote!(__p::ENCODE_UNTAGGED), quote!(__p::DECODE_UNTAGGED)),
@@ -27,7 +24,10 @@ pub fn ops(form: &EnumForm, spliced: bool) -> Ops {
         EnumForm::Internal { .. } => (quote!(__p::ENCODE_INTERNAL), quote!(__p::DECODE_INTERNAL)),
         EnumForm::Adjacent { .. } => (quote!(__p::ENCODE_ADJACENT), quote!(__p::DECODE_ADJACENT)),
     };
-    Ops { encode, decode }
+    match which {
+        Trait::Encode => encode,
+        Trait::Decode => decode,
+    }
 }
 
 /// How the layout identifies each variant. An untagged variant's classes depend on its payload
