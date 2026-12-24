@@ -1,5 +1,5 @@
 use syn::spanned::Spanned as _;
-use syn::{Ident, Member, Type};
+use syn::{Ident, Member};
 
 use crate::model::attrs::FieldAttrs;
 use crate::model::{Fallback, Field, Key, StructForm};
@@ -32,7 +32,7 @@ pub fn flattened(
             }
         ),
         form,
-        collection(&field.ty),
+        super::is_named(&field.ty, "Vec"),
     ) {
         (false, ..) => Err(syn::Error::new(
             field.span(),
@@ -64,9 +64,4 @@ pub fn flattened(
             with_module: None,
         }),
     }
-}
-
-/// Whether `ty` is spelled as a `Vec`, heapless or alloc, which a `flatten` field repeats.
-fn collection(ty: &Type) -> bool {
-    matches!(ty, Type::Path(path) if path.path.segments.last().is_some_and(|s| s.ident == "Vec"))
 }

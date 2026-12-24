@@ -28,7 +28,7 @@ pub fn fields_of<'a>(
             let attrs = attrs::parse(&field.attrs)?
                 .into_iter()
                 .try_fold(FieldAttrs::default(), FieldAttrs::with)?;
-            let is_option = is_option(&field.ty);
+            let is_option = is_named(&field.ty, "Option");
             if attrs.skip_if_none && !is_option {
                 return Err(syn::Error::new(
                     field.span(),
@@ -514,8 +514,9 @@ fn ungrouped(ty: &Type) -> &Type {
     }
 }
 
-fn is_option(ty: &Type) -> bool {
-    matches!(ty, Type::Path(path) if path.path.segments.last().is_some_and(|s| s.ident == "Option"))
+/// Whether `ty` is spelled as a `name`, whatever its module: a `Vec` is heapless or alloc.
+fn is_named(ty: &Type, name: &str) -> bool {
+    matches!(ty, Type::Path(path) if path.path.segments.last().is_some_and(|s| s.ident == name))
 }
 
 pub fn check_name(name: &str, span: Span) -> syn::Result<()> {
