@@ -58,11 +58,19 @@ pub fn variant_keys(form: &EnumForm, variants: &[Variant]) -> Vec<TokenStream> {
 /// before, starting from 0. Each is the last one written plus a count, so the tokens grow
 /// linearly with the variants.
 fn discriminants(variants: &[Variant]) -> Vec<TokenStream> {
+    use crate::model::Repr;
+
     variants
         .iter()
         .scan(None, |last: &mut Option<(TokenStream, i64)>, variant| {
             let (base, after) = match (&variant.discriminant, last.take()) {
-                (Some(written), _) => (quote!((#written) as i64), 0),
+                (Some((repr, written)), _) => {
+                    let ty = match repr {
+                        Repr::Rust => quote!(isize),
+                        Repr::U8 | Repr::CU8 => quote!(u8),
+                    };
+                    (quote!(::core::convert::identity::<#ty>(#written) as i64), 0)
+                }
                 (None, Some((base, after))) => (base, after + 1),
                 (None, None) => (quote!(0), 0),
             };

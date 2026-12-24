@@ -223,3 +223,48 @@ fn a_struct_of_64_fields_derives_and_round_trips() {
     assert_eq!(bytes[bytes.len() - 5..], *b"\x63f63\x09");
     assert_eq!(decode::<Widest>(&bytes), Ok(widest));
 }
+
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+#[repr(C, packed)]
+struct PackedBytes<T> {
+    kind: u8,
+    mac: [u8; 3],
+    #[serde(skip)]
+    of: core::marker::PhantomData<T>,
+}
+
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+#[repr(C, packed(4))]
+struct PackedAsWide {
+    kind: u8,
+    len: u32,
+}
+
+#[test]
+fn a_packed_struct_aligned_for_its_fields_round_trips() {
+    golden(
+        &PackedBytes::<u32> {
+            kind: 1,
+            mac: [2, 3, 4],
+            of: core::marker::PhantomData,
+        },
+        b"\xa2\x64kind\x01\x63mac\x83\x02\x03\x04",
+    );
+    golden(
+        &PackedAsWide { kind: 1, len: 2 },
+        b"\xa2\x64kind\x01\x63len\x02",
+    );
+}
+
+#[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+struct BoundedBySelf<T>
+where
+    Self: Sized,
+{
+    a: T,
+}
+
+#[test]
+fn a_bound_may_name_the_struct_as_self() {
+    golden(&BoundedBySelf { a: 1_u8 }, b"\xa1\x61a\x01");
+}

@@ -14,6 +14,7 @@ use syn::{
 pub use attrs::ungrouped;
 use attrs::{Positional, StructAttrs};
 use enums::enumeration;
+pub use fields::first_argument;
 use fields::{bare, fields_of, holds, lone, positional};
 
 const MAX_FIELDS: usize = 64;
@@ -219,8 +220,9 @@ pub struct Variant {
     /// Whether the variant names itself with `rename`.
     pub renamed: bool,
     pub cbor_tag: Option<u64>,
-    /// The discriminant written as `= expr`; others follow the one before, as in Rust.
-    pub discriminant: Option<Expr>,
+    /// The discriminant written as `= expr`, in the `repr` that gives it its type; others follow the
+    /// one before, as in Rust.
+    pub discriminant: Option<(Repr, Expr)>,
     pub payload: Payload,
     /// The payload's fields as declared, which a primitive-`repr` enum lays out in that order
     /// whatever order `payload` writes them in.
@@ -526,24 +528,9 @@ fn flattens_no_parameter(generics: &Generics, shape: &Shape) -> syn::Result<()> 
 
 /// Whether `ty` is the type parameter `param`, or an `Option` of it.
 fn names_parameter(ty: &Type, param: &Ident) -> bool {
-    use syn::{GenericArgument, PathArguments};
+    use fields::is_named;
 
-    match ty {
-        Type::Path(path) if path.qself.is_none() => {
-            path.path.is_ident(param)
-                || path.path.segments.last().is_some_and(|segment| {
-                    segment.ident == "Option"
-                        && matches!(
-                            &segment.arguments,
-                            PathArguments::AngleBracketed(arguments)
-                                if arguments.args.len() == 1
-                                    && matches!(
-                                        arguments.args.first(),
-                                        Some(GenericArgument::Type(inner)) if names_parameter(inner, param)
-                                    )
-                        )
-                })
-        }
-        _ => false,
-    }
+    matches!(fields::ungrouped(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident(param))
+        || (is_named(ty, "Option")
+            && first_argument(ty).is_some_and(|inner| names_parameter(inner, param)))
 }

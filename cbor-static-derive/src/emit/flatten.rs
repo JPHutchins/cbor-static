@@ -39,10 +39,10 @@ pub fn flattening(
                 let admitted = admitted(mode, part_orders(fields));
                 Body {
                     kind: quote!(&{
-                        let layout: &'static __p::Layout = #layout;
+                        let __layout: &'static __p::Layout = #layout;
                         #checks
                         #admitted
-                        __p::EncKind::Struct { ops: __p::encode_ops(layout), layout, kinds: #kinds, field_ptr: None }
+                        __p::EncKind::Struct { ops: __p::encode_ops(__layout), layout: __layout, kinds: #kinds, field_ptr: None }
                     }),
                     stack,
                     depth,
@@ -54,10 +54,10 @@ pub fn flattening(
                 let deny = matches!(unknown, Unknown::Deny);
                 Body {
                     kind: quote!(&{
-                        let layout: &'static __p::Layout = #layout;
-                        let kinds: &'static [&'static __p::DecKind] = #kinds;
+                        let __layout: &'static __p::Layout = #layout;
+                        let __kinds: &'static [&'static __p::DecKind] = #kinds;
                         #checks
-                        __p::DecKind::Struct { ops: __p::flat_map_ops(layout, kinds, #deny), layout, kinds, drop: __p::drop_fn::<Self>() }
+                        __p::DecKind::Struct { ops: __p::flat_map_ops(__layout, __kinds, #deny), layout: __layout, kinds: __kinds, drop: __p::drop_fn::<Self>() }
                     }),
                     stack,
                     depth,
@@ -71,8 +71,8 @@ pub fn flattening(
     });
     let helpers = helpers(item, fields, &params, directions);
     quote! {
-        const LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
-        const LAYOUT_NAMES: [u8; const { __p::names_len(LAYOUT_KEYS) }] = const { __p::names(LAYOUT_KEYS) };
+        const __LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
+        const __LAYOUT_NAMES: [u8; const { __p::names_len(__LAYOUT_KEYS) }] = const { __p::names(__LAYOUT_KEYS) };
         #flats
         #helpers
         #codecs
@@ -85,7 +85,7 @@ fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
     marker_impls(item, directions, |direction| {
         let entries = storage(fields, &quote!(__p::Flat<#direction>), &quote!(__CborX));
         let names = fields.iter().filter(|field| flattened(field)).fold(
-            quote!([u8; LAYOUT_NAMES.len()]),
+            quote!([u8; __LAYOUT_NAMES.len()]),
             |names, field| {
                 let ty = &field.ty;
                 quote!(__p::Concat<#names, <#ty as __p::Flat<#direction>>::Names>)
@@ -116,7 +116,7 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
         .iter()
         .filter(|field| flattened(field))
         .map(|field| entries_layout(field, which));
-    let names = quote!(__p::gathered::<u8, #flat::Names>(&[&LAYOUT_NAMES #(, #children.names)*]));
+    let names = quote!(__p::gathered::<u8, #flat::Names>(&[&__LAYOUT_NAMES #(, #children.names)*]));
     let runs = runs(
         fields,
         |field| entries_layout(field, which),
@@ -126,8 +126,7 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
         let (ty, kinds) = (&field.ty, which.kinds(&field.ty));
         quote!(__p::Choice::kinds(<#ty as #path>::CHOICE, #kinds))
     });
-    let entries =
-        quote!(__p::entries::<#flat::Entries<__p::FieldLayout>>(LAYOUT_NAMES.len(), &[#(#runs),*]));
+    let entries = quote!(__p::entries::<#flat::Entries<__p::FieldLayout>>(__LAYOUT_NAMES.len(), &[#(#runs),*]));
     let kinds = quote!(__p::gathered::<#reference, #flat::Entries<#reference>>(&[#(#kinds),*]));
     let (entries, kinds) = match mode {
         Mode::Declared => (entries, kinds),
@@ -142,8 +141,8 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
     };
     Built {
         checks: quote! {
-            assert!(layout.fields.len() <= 64, "cbor-static: a struct has at most 64 entries, those of its flattened fields included");
-            assert!(__p::distinct(layout), "cbor-static: a flattened field's key is also another entry's");
+            assert!(__layout.fields.len() <= 64, "cbor-static: a struct has at most 64 entries, those of its flattened fields included");
+            assert!(__p::distinct(__layout), "cbor-static: a flattened field's key is also another entry's");
         },
         layout: quote!(&const { __p::Layout { names: __p::as_slice(&const { #names }), fields: __p::as_slice(&const { #entries }) } }),
         kinds: quote!(__p::as_slice(&const { #kinds })),
@@ -169,7 +168,7 @@ pub fn runs(
                 *own += 1;
                 let omissible = omissible(field);
                 quote!(__p::Run::Own(__p::field(
-                    LAYOUT_KEYS,
+                    __LAYOUT_KEYS,
                     #index,
                     ::core::mem::offset_of!(Self, #member),
                     #omissible

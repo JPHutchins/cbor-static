@@ -152,17 +152,17 @@ fn glue(
         let name = &variant.ident;
         match &variant.payload {
             Payload::Unit => vec![],
-            Payload::Newtype(_) => vec![quote!((Self::#name(value), 0) => ::core::ptr::from_ref(value).cast())],
+            Payload::Newtype(_) => vec![quote!((Self::#name(__value @ _), 0) => ::core::ptr::from_ref(__value).cast())],
             Payload::Struct(fields) | Payload::Positional(fields) => fields
                 .iter()
                 .enumerate()
                 .map(|(index, Field { member, .. })| {
                     let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
                     match fields_order(&variant.payload, mode) {
-                        Mode::Declared => quote!((Self::#name { #member: value, .. }, #index) => ::core::ptr::from_ref(value).cast()),
+                        Mode::Declared => quote!((Self::#name { #member: __value @ _, .. }, #index) => ::core::ptr::from_ref(__value).cast()),
                         Mode::Bytewise | Mode::LengthFirst => {
                             let order = sorted(&layout_ident(name));
-                            quote!((Self::#name { #member: value, .. }, field) if #order.get(usize::from(field)) == Some(&#index) => ::core::ptr::from_ref(value).cast())
+                            quote!((Self::#name { #member: __value @ _, .. }, __field) if #order.get(usize::from(__field)) == Some(&#index) => ::core::ptr::from_ref(__value).cast())
                         }
                     }
                 })
@@ -177,21 +177,21 @@ fn glue(
             let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
             let name = &variant.ident;
             let (shadow_ty, build) = match (&variant.payload, shadow) {
-                (Payload::Newtype(_), Some(s)) => (s.ty.clone(), quote!(Self::#name(shadow))),
+                (Payload::Newtype(_), Some(s)) => (s.ty.clone(), quote!(Self::#name(__shadow))),
                 (Payload::Struct(fields) | Payload::Positional(fields), Some(s)) => {
                     let moves = fields.iter().map(|Field { member, .. }| {
                         let in_shadow = shadowed(member);
-                        quote!(#member: shadow.#in_shadow)
+                        quote!(#member: __shadow.#in_shadow)
                     });
                     (s.ty.clone(), quote!(Self::#name { #(#moves),* }))
                 }
-                _ => (quote!(()), quote!({ let () = shadow; Self::#name })),
+                _ => (quote!(()), quote!({ let () = __shadow; Self::#name })),
             };
             quote! {
                 #[automatically_derived]
                 impl #declared __p::Assemble<#index> for #ident #named #bounds {
                     type Shadow = #shadow_ty;
-                    fn assemble(shadow: Self::Shadow) -> Self { #build }
+                    fn assemble(__shadow: Self::Shadow) -> Self { #build }
                 }
             }
         });
@@ -200,8 +200,8 @@ fn glue(
             #[automatically_derived]
             impl #declared __p::EnumGlue for #ident #named #bounds {
                 fn variant_index(&self) -> u8 { match self { #(#indices),* } }
-                fn field_ptr(&self, field: u8) -> *const u8 {
-                    match (self, field) { #(#pointers,)* _ => ::core::ptr::null() }
+                fn field_ptr(&self, __field: u8) -> *const u8 {
+                    match (self, __field) { #(#pointers,)* _ => ::core::ptr::null() }
                 }
             }
         }
@@ -352,7 +352,7 @@ impl Enum<'_> {
     /// primitive `repr`, then its form's others.
     fn own_layout(&self, placement: &Placement, inline: bool) -> Placed {
         layout(
-            &format_ident!("LAYOUT"),
+            &format_ident!("__LAYOUT"),
             self.variants
                 .iter()
                 .zip(&self.shadows)
@@ -507,5 +507,5 @@ const fn unit_payload_frames(form: &EnumForm) -> bool {
 }
 
 fn layout_ident(variant: &Ident) -> Ident {
-    format_ident!("LAYOUT_{variant}", variant = variant)
+    format_ident!("__{variant}_LAYOUT", variant = variant)
 }

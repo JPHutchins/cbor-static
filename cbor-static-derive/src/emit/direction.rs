@@ -106,6 +106,6 @@ pub const fn derives(directions: Directions, which: Trait) -> bool {
 pub fn flat(count: usize) -> TokenStream {
     quote! {
         type Entries<__CborX: Copy + 'static> = [__CborX; #count];
-        type Names = [u8; LAYOUT_NAMES.len()];
+        type Names = [u8; __LAYOUT_NAMES.len()];
     }
 }

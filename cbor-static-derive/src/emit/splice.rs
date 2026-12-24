@@ -22,7 +22,7 @@ pub fn splicing(
     (form, mode): (StructForm, Mode),
     directions: Directions,
 ) -> TokenStream {
-    let written = (form == StructForm::Sequence).then(|| written(&quote!(layout)));
+    let written = (form == StructForm::Sequence).then(|| written(&quote!(__layout)));
     let own_keys = fields
         .iter()
         .filter(|field| !flattened(field))
@@ -46,11 +46,11 @@ pub fn splicing(
                 Body {
                     group,
                     kind: quote!(&{
-                        let layout: &'static __p::Layout = #layout;
+                        let __layout: &'static __p::Layout = #layout;
                         #checks
                         #written
                         #admitted
-                        __p::EncKind::Struct { ops: #ops, layout, kinds: #kinds, field_ptr: None, }
+                        __p::EncKind::Struct { ops: #ops, layout: __layout, kinds: #kinds, field_ptr: None, }
                     }),
                     stack,
                     depth,
@@ -60,10 +60,10 @@ pub fn splicing(
             Trait::Decode => Body {
                 group,
                 kind: quote!(&{
-                    let layout: &'static __p::Layout = #layout;
+                    let __layout: &'static __p::Layout = #layout;
                     #checks
                     #written
-                    __p::DecKind::Struct { ops: #ops, layout, kinds: #kinds, drop: __p::drop_fn::<Self>(), }
+                    __p::DecKind::Struct { ops: #ops, layout: __layout, kinds: #kinds, drop: __p::drop_fn::<Self>(), }
                 }),
                 stack,
                 depth,
@@ -76,7 +76,7 @@ pub fn splicing(
     let helpers = helpers(item, fields, &params, directions);
     let forms = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
     quote! {
-        const LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
+        const __LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
         #helpers
         #codecs
         #forms
@@ -189,7 +189,7 @@ fn built(fields: &[Field], site: Site, which: Trait) -> Built {
     });
     Built {
         checks: quote! {
-            assert!(layout.fields.len() <= 64, "cbor-static: a struct has at most 64 fields, those of its flattened fields included");
+            assert!(__layout.fields.len() <= 64, "cbor-static: a struct has at most 64 fields, those of its flattened fields included");
             #(#children)*
         },
         layout: quote!(&const { __p::Layout { names: &[], fields: __p::as_slice(&const { #entries }) } }),

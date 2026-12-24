@@ -497,8 +497,8 @@ pub mod __private {
     };
     pub use crate::keys::item_len as key_len;
     pub use crate::keys::{
-        Key, distinct, encode_ops, field, flat_map_ops, holds_other, map_ops, names, names_len,
-        names_text, permuted, sorted,
+        Key, distinct, encode_ops, field, flat_map_ops, holds_other, label, map_ops, names,
+        names_len, names_text, permuted, sorted,
     };
     pub use crate::lead::{Lead, Narrow};
     pub use crate::limits::{

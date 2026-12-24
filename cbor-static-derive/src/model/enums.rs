@@ -15,10 +15,11 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
     let attrs = attrs::parse(item_attrs)?
         .into_iter()
         .try_fold(EnumAttrs::default(), EnumAttrs::with)?;
+    let repr = repr(item_attrs)?;
     let variants = data
         .variants
         .iter()
-        .map(|each| variant(each, attrs.rename_all))
+        .map(|each| variant(each, attrs.rename_all, repr))
         .collect::<syn::Result<Vec<_>>>()?;
     distinct::names(&variants)?;
     let form = form(attrs.form, &variants)?;
@@ -33,7 +34,7 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
     tag_keys(&form, &variants)?;
     joined_payloads(&form, &variants)?;
     mapped_payloads(&form, &variants)?;
-    let repr = tables_or_glue(repr(item_attrs)?, &variants);
+    let repr = tables_or_glue(repr, &variants);
     Ok(Shape::Enum {
         offsets: offsets(attrs.offset_of_enum, repr)?,
         order: order(&form, attrs.order)?,

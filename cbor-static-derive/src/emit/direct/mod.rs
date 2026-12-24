@@ -142,7 +142,7 @@ fn decode(covered: &Covered) -> TokenStream {
                 quote! {
                     let mut __items = __reader.array()?;
                     #read
-                    ::core::result::Result::Ok(value)
+                    ::core::result::Result::Ok(__value)
                 },
                 TokenStream::new(),
             )
@@ -156,11 +156,11 @@ fn decode(covered: &Covered) -> TokenStream {
         ),
         Covered::Newtype(Field { member, ty, .. }) => (
             quote! {
-                <#ty as ::cbor_static::Decode<'de>>::direct_read(__reader).map(|value| Self { #member: value })
+                <#ty as ::cbor_static::Decode<'de>>::direct_read(__reader).map(|__value| Self { #member: __value })
             },
             quote! {
                 fn direct_absent() -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
-                    <#ty as ::cbor_static::Decode<'de>>::direct_absent().map(|value| Self { #member: value })
+                    <#ty as ::cbor_static::Decode<'de>>::direct_absent().map(|__value| Self { #member: __value })
                 }
             },
         ),
@@ -178,11 +178,11 @@ fn decode(covered: &Covered) -> TokenStream {
                     },
                     Arm::Newtype(Field { member, ty, .. }) => quote! {
                         __p::direct::Variant::Payload(#index, mut __items) => {
-                            let value = Self::#ident {
+                            let __value = Self::#ident {
                                 #member: __items.payload(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read)?,
                             };
                             __items.finish(__reader)?;
-                            ::core::result::Result::Ok(value)
+                            ::core::result::Result::Ok(__value)
                         }
                     },
                     Arm::Keyed(fields) => {
@@ -192,9 +192,9 @@ fn decode(covered: &Covered) -> TokenStream {
                         );
                         quote! {
                             __p::direct::Variant::Payload(#index, mut __items) => {
-                                let value = __items.payload(__reader, |__reader| { #read })?;
+                                let __value = __items.payload(__reader, |__reader| { #read })?;
                                 __items.finish(__reader)?;
-                                ::core::result::Result::Ok(value)
+                                ::core::result::Result::Ok(__value)
                             }
                         }
                     }
@@ -205,7 +205,7 @@ fn decode(covered: &Covered) -> TokenStream {
                                 let mut __fields = __items.fields(__reader);
                                 #read
                                 __items.finish(__reader)?;
-                                ::core::result::Result::Ok(value)
+                                ::core::result::Result::Ok(__value)
                             }
                         }
                     }
@@ -241,7 +241,7 @@ fn encode(covered: &Covered) -> TokenStream {
                     .iter()
                     .map(|Field { member, .. }| quote!(&self.#member))
                     .collect::<Vec<_>>(),
-                &quote!(writer.array(len)?;),
+                &quote!(__writer.array(__len)?;),
             ),
             TokenStream::new(),
         ),
@@ -256,7 +256,7 @@ fn encode(covered: &Covered) -> TokenStream {
             TokenStream::new(),
         ),
         Covered::Newtype(Field { member, .. }) => (
-            quote!(::cbor_static::Encode::direct_write(&self.#member, writer)),
+            quote!(::cbor_static::Encode::direct_write(&self.#member, __writer)),
             quote! {
                 fn direct_absent(&self) -> bool {
                     ::cbor_static::Encode::direct_absent(&self.#member)
@@ -264,22 +264,22 @@ fn encode(covered: &Covered) -> TokenStream {
             },
         ),
         Covered::Unit => (
-            quote!(::cbor_static::Encode::direct_write(&(), writer)),
+            quote!(::cbor_static::Encode::direct_write(&(), __writer)),
             TokenStream::new(),
         ),
         Covered::Index(variants) => {
             let arms = variants.iter().map(|(index, Variant { ident, .. }, arm)| {
                 let index = u8::try_from(*index).unwrap_or(u8::MAX);
-                let head = |len| quote!(writer.variant_array(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index, #len)?;);
+                let head = |len| quote!(__writer.variant_array(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index, #len)?;);
                 let head_two = head(quote!(2));
                 match arm {
                     Arm::Unit => quote! {
-                        Self::#ident => writer.variant(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index),
+                        Self::#ident => __writer.variant(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index),
                     },
                     Arm::Newtype(Field { member, .. }) => quote! {
-                        Self::#ident { #member: value } => {
+                        Self::#ident { #member: __value } => {
                             #head_two
-                            ::cbor_static::Encode::direct_write(value, writer)
+                            ::cbor_static::Encode::direct_write(__value, __writer)
                         }
                     },
                     Arm::Keyed(fields) => {
@@ -299,7 +299,7 @@ fn encode(covered: &Covered) -> TokenStream {
                     Arm::Positional(fields) => {
                         let members = fields.kept.iter().map(|field| &field.member);
                         let bindings = bindings(fields.kept.len());
-                        let write = fields.write(&bindings, &head(quote!(1 + len)));
+                        let write = fields.write(&bindings, &head(quote!(1 + __len)));
                         quote! {
                             Self::#ident { #(#members: #bindings,)* .. } => { #write }
                         }
@@ -311,7 +311,7 @@ fn encode(covered: &Covered) -> TokenStream {
     };
     quote! {
         const DIRECT_ENCODE: bool = true #(&& <#tys as ::cbor_static::Encode>::DIRECT_ENCODE)*;
-        fn direct_write(&self, writer: &mut __p::direct::Writer<'_>) -> ::core::result::Result<(), ::cbor_static::ErrorKind> {
+        fn direct_write(&self, __writer: &mut __p::direct::Writer<'_>) -> ::core::result::Result<(), ::cbor_static::ErrorKind> {
             #body
         }
         #absent
@@ -319,7 +319,7 @@ fn encode(covered: &Covered) -> TokenStream {
 }
 
 impl Positional<'_> {
-    /// Reads the fields from `items` into `value`, built by `ctor`, and ends `items`.
+    /// Reads the fields from `items` into `__value`, built by `ctor`, and ends `items`.
     fn read(&self, ctor: &TokenStream, items: &Ident) -> TokenStream {
         let reads = self.kept.iter().map(|field| {
             let Field { member, ty, .. } = field;
@@ -337,12 +337,12 @@ impl Positional<'_> {
             quote!(finish_before_skipped)
         };
         quote! {
-            let value = #ctor { #(#reads,)* #(#defaults,)* };
+            let __value = #ctor { #(#reads,)* #(#defaults,)* };
             #items.#finish(__reader)?;
         }
     }
 
-    /// Writes `head`, which names the count of fields as `len`, then the kept fields, each
+    /// Writes `head`, which names the count of fields as `__len`, then the kept fields, each
     /// reached by its expression in `values`, up to the last present trailing `Option`.
     fn write(&self, values: &[TokenStream], head: &TokenStream) -> TokenStream {
         let fixed = self
@@ -360,15 +360,15 @@ impl Positional<'_> {
                 quote!(if !::cbor_static::Encode::direct_absent(#value) { #len } else)
             });
         let writes = values.iter().enumerate().map(|(index, value)| {
-            let write = quote!(::cbor_static::Encode::direct_write(#value, writer)?;);
+            let write = quote!(::cbor_static::Encode::direct_write(#value, __writer)?;);
             if index < fixed {
                 write
             } else {
-                quote!(if len > #index { #write })
+                quote!(if __len > #index { #write })
             }
         });
         quote! {
-            let len: usize = #(#lengths)* { #fixed };
+            let __len: usize = #(#lengths)* { #fixed };
             #head
             #(#writes)*
             ::core::result::Result::Ok(())

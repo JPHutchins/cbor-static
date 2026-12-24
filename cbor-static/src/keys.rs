@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! Entry identifiers pre-encoded at compile time into one blob per layout, so that a key known
-//! only to const evaluation (`Label::Alg as i64`) costs the same as a literal.
+//! only to const evaluation (`Label::Alg`) costs the same as a literal.
 //!
 //! An entry's `name_at`/`name_len` follow one rule for every identifier the encoder writes: its
 //! item spans `name_at - h .. name_at + name_len`, where `h` is 1, or 2 once `name_len` reaches
@@ -33,6 +33,26 @@ pub enum Key {
     Skipped,
     /// An `other` field's, another such byte: the entries no key matches go to it.
     Other,
+}
+
+/// The key a variant of the C-like enum `Label` names, from its `discriminant`.
+///
+/// # Panics
+/// At compile time, when the label is no integer key. `as i128` has made the upper half of a
+/// `repr(u128)` negative, so `discriminant` alone can't tell.
+#[must_use]
+#[track_caller]
+pub const fn label<Label>(discriminant: i128) -> Key {
+    assert!(
+        size_of::<core::mem::Discriminant<Label>>() < size_of::<i128>(),
+        "cbor-static: a `keys` enum is of at most 64 bits"
+    );
+    assert!(
+        i64::MIN as i128 <= discriminant && discriminant <= i64::MAX as i128,
+        "cbor-static: an integer key is from -9223372036854775808 to 9223372036854775807"
+    );
+    #[expect(clippy::cast_possible_truncation, reason = "asserted above")]
+    Key::Int(discriminant as i64)
 }
 
 /// The total length of `keys`' pre-encoded identifiers.

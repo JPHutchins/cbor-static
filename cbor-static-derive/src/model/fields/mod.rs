@@ -5,7 +5,10 @@ use proc_macro2::{Span, TokenStream};
 use quote::format_ident;
 use syn::ext::IdentExt;
 use syn::spanned::Spanned as _;
-use syn::{Attribute, FieldsUnnamed, Ident, Index, Member, Path, Type};
+use syn::{
+    Attribute, FieldsUnnamed, GenericArgument, Ident, Index, Member, Path, PathArguments,
+    PathSegment, Type,
+};
 
 use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role};
 use super::case::Case;
@@ -351,8 +354,6 @@ fn borrowed(field: &syn::Field, borrow: Option<&[String]>) -> syn::Result<()> {
 /// another module may name another type; rustc refuses the recursion through a raw view this
 /// misses.
 pub fn holds(ty: &Type, ident: &Ident) -> bool {
-    use syn::{GenericArgument, PathArguments};
-
     const HOLDERS: [&str; 14] = [
         "Option",
         "Nullable",
@@ -489,7 +490,7 @@ fn is_byte_slice(ty: &Type) -> bool {
 }
 
 /// `ty` without the parentheses, or the invisible group a macro's `$t:ty` adds, around it.
-fn ungrouped(ty: &Type) -> &Type {
+pub fn ungrouped(ty: &Type) -> &Type {
     match ty {
         Type::Group(group) => ungrouped(&group.elem),
         Type::Paren(paren) => ungrouped(&paren.elem),
@@ -498,8 +499,26 @@ fn ungrouped(ty: &Type) -> &Type {
 }
 
 /// Whether `ty` is spelled as a `name`, whatever its module: a `Vec` is heapless or alloc.
-fn is_named(ty: &Type, name: &str) -> bool {
-    matches!(ty, Type::Path(path) if path.path.segments.last().is_some_and(|s| s.ident == name))
+pub fn is_named(ty: &Type, name: &str) -> bool {
+    last_segment(ty).is_some_and(|segment| segment.ident == name)
+}
+
+/// The first type argument of `ty`: the `T` of `Option<T>` or of `Vec<T, N>`.
+pub fn first_argument(ty: &Type) -> Option<&Type> {
+    match &last_segment(ty)?.arguments {
+        PathArguments::AngleBracketed(arguments) => match arguments.args.first()? {
+            GenericArgument::Type(inner) => Some(inner),
+            _ => None,
+        },
+        PathArguments::None | PathArguments::Parenthesized(_) => None,
+    }
+}
+
+fn last_segment(ty: &Type) -> Option<&PathSegment> {
+    match ungrouped(ty) {
+        Type::Path(path) => path.path.segments.last(),
+        _ => None,
+    }
 }
 
 pub fn check_name(name: &str, span: Span) -> syn::Result<()> {
