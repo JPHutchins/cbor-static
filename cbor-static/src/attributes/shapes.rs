@@ -193,6 +193,20 @@
 //! let _ = cbor_static::to_slice(&Parent { child: Child { x: 1, cached: 0 }, y: 2 }, &mut [0u8; 8]);
 //! ```
 //!
+//! # `repr(packed)`
+//!
+//! A packed struct derives only when rustc knows that it is aligned for each of its fields, as one
+//! of bytes is. It doesn't know that of a generic `T`, nor of a `[u8; N]` with a generic `N`:
+//!
+//! ```compile_fail,E0793
+//! #[derive(cbor_static::Cbor)]
+//! #[repr(C, packed)]
+//! struct Frame {
+//!     kind: u8,
+//!     len: u32,
+//! }
+//! ```
+//!
 //! # `skip_serializing_if = "Option::is_none"` in an `array` struct
 //!
 //! An `array` struct's `Option` fields are null when absent, and absent ones at its end are left

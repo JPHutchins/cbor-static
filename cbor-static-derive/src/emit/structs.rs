@@ -219,6 +219,45 @@ pub fn transparent(
     }
 }
 
+/// A borrow of each field, which rustc refuses (E0793) in a struct packed below its field's
+/// alignment, since the engine reads and writes a field through a pointer aligned for it.
+pub fn aligned(item: &Item) -> Option<TokenStream> {
+    use quote::quote_spanned;
+    use syn::{Index, Member};
+
+    use super::{Params, located};
+    use crate::model::Shape;
+
+    let ident = &item.ident;
+    let Params {
+        declared,
+        named,
+        bounds,
+        ..
+    } = params(item);
+    let borrows = match &item.shape {
+        Shape::Struct { .. } | Shape::Newtype { .. } => {
+            item.shape.fields().into_iter().map(|field| {
+                let span = located(&field.ty);
+                let member = match field.member.clone() {
+                    Member::Named(name) => Member::Named(name),
+                    Member::Unnamed(Index { index, .. }) => Member::Unnamed(Index { index, span }),
+                };
+                quote_spanned!(span=> let _ = &__value.#member;)
+            })
+        }
+        Shape::Unit | Shape::Enum { .. } => return None,
+    };
+    Some(quote! {
+        trait __Aligned {
+            fn __aligned(__value: &Self);
+        }
+        impl #declared __Aligned for #ident #named #bounds {
+            fn __aligned(__value: &Self) { #(#borrows)* }
+        }
+    })
+}
+
 /// What a struct's form chooses: its encode ops, its decode ops (for a map, those its layout's
 /// keys need; for an array, whether its element count decides its omissible fields; for a
 /// sequence, whether the next item's head does), and the class of its first byte.

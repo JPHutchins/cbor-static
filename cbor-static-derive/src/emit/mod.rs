@@ -18,8 +18,9 @@ mod splice;
 mod structs;
 mod withs;
 
-use proc_macro2::{Ident, TokenStream};
+use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, format_ident, quote};
+use syn::spanned::Spanned;
 
 use crate::Directions;
 use crate::model::{Bound, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
@@ -63,6 +64,7 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
     };
     let max_encoded_len = sizes::max_encoded_len(item, directions);
     let nests = nested::checked(item, directions);
+    let aligned = structs::aligned(item);
     quote! {
         #[allow(non_camel_case_types, non_upper_case_globals, dead_code, clippy::all, clippy::pedantic)]
         const _: () = {
@@ -70,6 +72,7 @@ pub fn item(item: &Item, directions: Directions) -> TokenStream {
             #body
             #max_encoded_len
             #nests
+            #aligned
         };
     }
 }
@@ -292,6 +295,11 @@ fn key(key: &Key) -> TokenStream {
         Key::Other => quote!(__p::Key::Other),
         Key::Skipped => quote!(__p::Key::Skipped),
     }
+}
+
+/// The place of `written` in the source, for an error in tokens that the derive writes itself.
+fn located(written: &impl Spanned) -> Span {
+    Span::call_site().located_at(written.span())
 }
 
 /// One stack level over `children`: `(Level<Widest<…>>, 1 + deeper(…))`, the children's stacks
