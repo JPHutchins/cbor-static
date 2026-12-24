@@ -28,11 +28,11 @@ pub fn decode_layout(
     form: StructForm,
     fields: &[Field],
     (layout, placed): (&TokenStream, &TokenStream),
-    path: &TokenStream,
 ) -> Leads {
     match form {
         StructForm::Sequence if fields.iter().any(|field| field.counted) => {
-            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, path)).collect();
+            let path = Trait::Decode.path();
+            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, &path)).collect();
             let decided = fields
                 .iter()
                 .zip(&leads)
@@ -66,7 +66,7 @@ pub fn group(
     form: StructForm,
     fields: &[Field],
     placed: &TokenStream,
-    (which, path): (Trait, &TokenStream),
+    which: Trait,
 ) -> TokenStream {
     let omissible = fields
         .iter()
@@ -82,7 +82,7 @@ pub fn group(
                     __p::EncKind::Struct {
                         ops: &__p::ENCODE_SEQUENCE_HEADED,
                         layout: &__p::Layout { names: &[], fields: #regrouped },
-                        kinds: <Self as #path>::ENCODE.kinds(),
+                        kinds: <Self as ::cbor_static::Encode>::ENCODE.kinds(),
                         field_ptr: None,
                     }
                 };
@@ -99,10 +99,11 @@ pub fn group(
             }
         }
         (StructForm::Array, Trait::Decode) => {
-            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, path)).collect();
+            let path = Trait::Decode.path();
+            let leads: Vec<TokenStream> = fields.iter().map(|field| lead(field, &path)).collect();
             let disjoint = disjoint(fields, &leads, true);
             let layout = wide_layout(&leads, &regrouped);
-            let starts = reached(fields.iter().map(|field| (field, lead(field, path)))).fold(
+            let starts = reached(fields.iter().zip(&leads)).fold(
                 quote!(__p::Lead::NONE),
                 |all, (_, lead)| quote!(#all.union(#lead)),
             );

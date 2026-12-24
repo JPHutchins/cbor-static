@@ -3,15 +3,15 @@
 //! time, as map form's are, so the engine sees one positional struct. Every array-form struct
 //! implements `ArrayForm`, which names the shapes those copies take.
 
-use proc_macro2::{Literal, TokenStream};
+use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-use super::flatten::{child_layout, flattened, name, storage};
+use super::flatten::{child_layout, flattened, kind_runs, runs, storage};
 use super::headed::spliced_group;
 use super::structs::written;
 use super::{
-    Body, Order, Site, Trait, admitted, field_decode, field_encode, field_stack, helpers, impls,
-    joined, level, marker_impls, params, part_order,
+    Body, Only, Site, Trait, admitted, codecs, fields_level, helpers, joined, marker_impls, params,
+    part_orders,
 };
 use crate::Directions;
 use crate::model::{Field, Item, Key, Mode, StructForm};
@@ -29,87 +29,48 @@ pub fn splicing(
         .map(|_| quote!(__p::Key::None));
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
-    let encode = impls(item, directions, Trait::Encode, |path| {
-        let (stack, depth) = level(
-            fields
-                .iter()
-                .map(|field| field_stack(field, Trait::Encode, path)),
-        );
-        let parts = fields
-            .iter()
-            .filter_map(|field| Some((name(field), part_order(field, path)?)));
+    let codecs = codecs(item, directions, |which| {
+        let (stack, depth) = fields_level(fields, which);
         let Built {
             checks,
             layout,
             kinds,
             counted,
-        } = built(
-            fields,
-            (&quote!(__p::Encoding), Trait::Encode),
-            (
-                quote!(&'static __p::EncKind),
-                kinds(fields, site, (Trait::Encode, path)),
-            ),
-        );
-        let ordered = admitted(mode, parts.clone());
-        let ops = ops(form, Trait::Encode, &counted);
-        Body {
-            group: spliced_group(form, Trait::Encode),
-            kind: quote!(&{
-                let layout: &'static __p::Layout = #layout;
-                #checks
-                #written
-                #ordered
-                __p::EncKind::Struct {
-                    ops: #ops,
-                    layout,
-                    kinds: #kinds,
-                    field_ptr: None,
+        } = built(fields, site, which);
+        let ops = ops(form, which, &counted);
+        let group = spliced_group(form, which);
+        match which {
+            Trait::Encode => {
+                let parts = part_orders(fields);
+                let admitted = admitted(mode, parts.clone());
+                Body {
+                    group,
+                    kind: quote!(&{
+                        let layout: &'static __p::Layout = #layout;
+                        #checks
+                        #written
+                        #admitted
+                        __p::EncKind::Struct { ops: #ops, layout, kinds: #kinds, field_ptr: None, }
+                    }),
+                    stack,
+                    depth,
+                    only: Only::Encode(joined(mode, parts)),
                 }
-            }),
-            stack,
-            depth,
-            lead: TokenStream::new(),
-            order: joined(mode, parts.map(|(_, part)| part)),
-        }
-    });
-    let decode = impls(item, directions, Trait::Decode, |path| {
-        let (stack, depth) = level(
-            fields
-                .iter()
-                .map(|field| field_stack(field, Trait::Decode, path)),
-        );
-        let Built {
-            checks,
-            layout,
-            kinds,
-            counted,
-        } = built(
-            fields,
-            (&quote!(__p::Decoding), Trait::Decode),
-            (
-                quote!(&'static __p::DecKind),
-                kinds(fields, site, (Trait::Decode, path)),
-            ),
-        );
-        let ops = ops(form, Trait::Decode, &counted);
-        Body {
-            group: spliced_group(form, Trait::Decode),
-            kind: quote!(&{
-                let layout: &'static __p::Layout = #layout;
-                #checks
-                #written
-                __p::DecKind::Struct {
-                    ops: #ops,
-                    layout,
-                    kinds: #kinds,
-                    drop: __p::drop_fn::<Self>(),
-                }
-            }),
-            stack,
-            depth,
-            lead: quote!(__p::Lead::ARRAY),
-            order: Order::default(),
+            }
+            Trait::Decode => Body {
+                group,
+                kind: quote!(&{
+                    let layout: &'static __p::Layout = #layout;
+                    #checks
+                    #written
+                    __p::DecKind::Struct { ops: #ops, layout, kinds: #kinds, drop: __p::drop_fn::<Self>(), }
+                }),
+                stack,
+                depth,
+                only: Only::Decode {
+                    lead: quote!(__p::Lead::ARRAY),
+                },
+            },
         }
     });
     let helpers = helpers(item, fields, &params, directions);
@@ -117,8 +78,7 @@ pub fn splicing(
     quote! {
         const LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
         #helpers
-        #encode
-        #decode
+        #codecs
         #forms
     }
 }
@@ -166,25 +126,6 @@ pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> Tok
     })
 }
 
-/// Each field's run of kinds in the direction `which`: its own, or a flattened field's type's.
-fn kinds(fields: &[Field], site: Site, (which, path): (Trait, &TokenStream)) -> Vec<TokenStream> {
-    fields
-        .iter()
-        .enumerate()
-        .map(|(index, field)| match (flattened(field), which) {
-            (true, which) => which.kinds(&field.ty),
-            (false, Trait::Encode) => {
-                let kind = field_encode(field, site, path);
-                quote!(&[#kind])
-            }
-            (false, Trait::Decode) => {
-                let kind = field_decode(field, index, site, path);
-                quote!(&[#kind])
-            }
-        })
-        .collect()
-}
-
 /// The storage of one `element` per element of `fields`, each flattened field's in its place.
 fn shape(fields: &[Field], direction: &TokenStream, element: &TokenStream) -> TokenStream {
     if fields.iter().any(flattened) {
@@ -215,28 +156,23 @@ struct Built {
     counted: TokenStream,
 }
 
-/// The layout and kinds of `fields` in one direction. Each field of its own is omissible as its
+/// The layout and kinds of `fields` in the direction `which`. Each field of its own is omissible as its
 /// struct's count decides: a counted struct omits its `skip_serializing_if` and `skip`ped fields,
 /// any other its absent `Option`s at the end.
-fn built(
-    fields: &[Field],
-    (direction, which): (&TokenStream, Trait),
-    (kind, kinds): (TokenStream, Vec<TokenStream>),
-) -> Built {
+fn built(fields: &[Field], site: Site, which: Trait) -> Built {
+    let (direction, kind) = (&which.marker(), which.kind());
+    let reference = quote!(&'static #kind);
     let counted = counted(fields, direction);
-    let runs = fields.iter().scan(0usize, |own, field| {
-        let member = &field.member;
-        Some(if flattened(field) {
-            let layout = child_layout(field, which);
-            quote!(__p::Run::Flattened(#layout, ::core::mem::offset_of!(Self, #member)))
-        } else {
-            let index = Literal::usize_unsuffixed(*own);
-            *own += 1;
+    let runs = runs(
+        fields,
+        |field| child_layout(field, which),
+        |field| {
             let when_counted = field.counted || matches!(field.key, Key::Skipped);
             let otherwise = field.omit_if_absent;
-            quote!(__p::Run::Own(__p::field(LAYOUT_KEYS, #index, ::core::mem::offset_of!(Self, #member), if #counted { #when_counted } else { #otherwise })))
-        })
-    });
+            quote!(if #counted { #when_counted } else { #otherwise })
+        },
+    );
+    let kinds = kind_runs(fields, site, which, |field| which.kinds(&field.ty));
     let places = shape(fields, direction, &quote!(__p::FieldLayout));
     let entries = quote!(__p::entries::<#places>(0, &[#(#runs),*]));
     let children = fields.iter().filter(|field| flattened(field)).map(|field| {
@@ -258,8 +194,8 @@ fn built(
         },
         layout: quote!(&const { __p::Layout { names: &[], fields: __p::as_slice(&const { #entries }) } }),
         kinds: {
-            let storage = shape(fields, direction, &kind);
-            quote!(__p::as_slice(&const { __p::gathered::<#kind, #storage>(&[#(#kinds),*]) }))
+            let storage = shape(fields, direction, &reference);
+            quote!(__p::as_slice(&const { __p::gathered::<#reference, #storage>(&[#(#kinds),*]) }))
         },
         counted,
     }

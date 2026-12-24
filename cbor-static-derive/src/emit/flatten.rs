@@ -8,8 +8,8 @@ use proc_macro2::{Literal, TokenStream};
 use quote::{ToTokens, quote};
 
 use super::{
-    Body, Order, Site, Trait, admitted, field_decode, field_encode, field_stack, helpers, impls,
-    key, level, marker_impls, ordered, params, part_order,
+    Body, Only, Site, Trait, admitted, codecs, field_kinds, fields_level, helpers, key,
+    marker_impls, ordered, params, part_orders,
 };
 use crate::Directions;
 use crate::model::{Field, Item, Key, Mode, Unknown};
@@ -25,89 +25,48 @@ pub fn flattening(
         .filter(|field| !flattened(field))
         .map(|field| key(&field.key));
     let params = params(item);
-    let ident = &item.ident;
     let flats = flats(item, fields, directions);
-    let site = Site::new(ident, &params.named);
-    let encode = impls(item, directions, Trait::Encode, |path| {
-        let (stack, depth) = level(
-            fields
-                .iter()
-                .map(|field| field_stack(field, Trait::Encode, path)),
-        );
-        let kinds = fields.iter().map(|field| {
-            let ty = &field.ty;
-            if flattened(field) {
-                quote!(__p::Choice::kinds(<#ty as #path>::CHOICE, __p::EncKind::kinds(<#ty as #path>::ENCODE)))
-            } else {
-                let kind = field_encode(field, site, path);
-                quote!(&[#kind])
-            }
-        });
-        let parts = fields
-            .iter()
-            .filter_map(|field| Some((name(field), part_order(field, path)?)));
+    let site = Site::new(&item.ident, &params.named);
+    let codecs = codecs(item, directions, |which| {
+        let (stack, depth) = fields_level(fields, which);
         let Built {
             checks,
             layout,
             kinds,
-        } = built(
-            fields,
-            (&quote!(__p::Encoding), Trait::Encode),
-            (quote!(&'static __p::EncKind), kinds.collect()),
-            mode,
-        );
-        let checks = [checks, admitted(mode, parts)];
-        Body {
-            group: TokenStream::new(),
-            kind: quote!(&{
-                let layout: &'static __p::Layout = #layout;
-                #(#checks)*
-                __p::EncKind::Struct { ops: __p::encode_ops(layout), layout, kinds: #kinds, field_ptr: None }
-            }),
-            stack,
-            depth,
-            lead: TokenStream::new(),
-            order: ordered(mode),
-        }
-    });
-    let decode = impls(item, directions, Trait::Decode, |path| {
-        let (stack, depth) = level(
-            fields
-                .iter()
-                .map(|field| field_stack(field, Trait::Decode, path)),
-        );
-        let kinds = fields.iter().enumerate().map(|(index, field)| {
-            let ty = &field.ty;
-            if flattened(field) {
-                quote!(__p::Choice::kinds(<#ty as #path>::CHOICE, __p::DecKind::kinds(<#ty as #path>::DECODE)))
-            } else {
-                let kind = field_decode(field, index, site, path);
-                quote!(&[#kind])
+        } = built(fields, site, which, mode);
+        match which {
+            Trait::Encode => {
+                let admitted = admitted(mode, part_orders(fields));
+                Body {
+                    kind: quote!(&{
+                        let layout: &'static __p::Layout = #layout;
+                        #checks
+                        #admitted
+                        __p::EncKind::Struct { ops: __p::encode_ops(layout), layout, kinds: #kinds, field_ptr: None }
+                    }),
+                    stack,
+                    depth,
+                    only: Only::Encode(ordered(mode)),
+                    group: TokenStream::new(),
+                }
             }
-        });
-        let Built {
-            checks,
-            layout,
-            kinds,
-        } = built(
-            fields,
-            (&quote!(__p::Decoding), Trait::Decode),
-            (quote!(&'static __p::DecKind), kinds.collect()),
-            mode,
-        );
-        let deny = matches!(unknown, Unknown::Deny);
-        Body {
-            group: TokenStream::new(),
-            kind: quote!(&{
-                let layout: &'static __p::Layout = #layout;
-                let kinds: &'static [&'static __p::DecKind] = #kinds;
-                #checks
-                __p::DecKind::Struct { ops: __p::flat_map_ops(layout, kinds, #deny), layout, kinds, drop: __p::drop_fn::<Self>() }
-            }),
-            stack,
-            depth,
-            lead: quote!(__p::Lead::MAP),
-            order: Order::default(),
+            Trait::Decode => {
+                let deny = matches!(unknown, Unknown::Deny);
+                Body {
+                    kind: quote!(&{
+                        let layout: &'static __p::Layout = #layout;
+                        let kinds: &'static [&'static __p::DecKind] = #kinds;
+                        #checks
+                        __p::DecKind::Struct { ops: __p::flat_map_ops(layout, kinds, #deny), layout, kinds, drop: __p::drop_fn::<Self>() }
+                    }),
+                    stack,
+                    depth,
+                    only: Only::Decode {
+                        lead: quote!(__p::Lead::MAP),
+                    },
+                    group: TokenStream::new(),
+                }
+            }
         }
     });
     let helpers = helpers(item, fields, &params, directions);
@@ -116,8 +75,7 @@ pub fn flattening(
         const LAYOUT_NAMES: [u8; const { __p::names_len(LAYOUT_KEYS) }] = const { __p::names(LAYOUT_KEYS) };
         #flats
         #helpers
-        #encode
-        #decode
+        #codecs
     }
 }
 
@@ -148,35 +106,29 @@ struct Built {
     kinds: TokenStream,
 }
 
-/// The layout and kinds of `fields` in one direction, each run of kinds given in declaration order:
-/// sorted in a key order other than declaration order.
-fn built(
-    fields: &[Field],
-    (direction, which): (&TokenStream, Trait),
-    (kind, kinds): (TokenStream, Vec<TokenStream>),
-    mode: Mode,
-) -> Built {
+/// The layout and kinds of `fields` in the direction `which`: sorted in a key order other than
+/// declaration order.
+fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
+    let (direction, path, kind) = (which.marker(), which.path(), which.kind());
+    let reference = quote!(&'static #kind);
     let flat = quote!(<Self as __p::Flat<#direction>>);
     let children = fields
         .iter()
         .filter(|field| flattened(field))
         .map(|field| entries_layout(field, which));
     let names = quote!(__p::gathered::<u8, #flat::Names>(&[&LAYOUT_NAMES #(, #children.names)*]));
-    let runs = fields.iter().scan(0usize, |own, field| {
-        let member = &field.member;
-        Some(if flattened(field) {
-            let layout = entries_layout(field, which);
-            quote!(__p::Run::Flattened(#layout, ::core::mem::offset_of!(Self, #member)))
-        } else {
-            let index = Literal::usize_unsuffixed(*own);
-            *own += 1;
-            let omit = field.omit_if_absent;
-            quote!(__p::Run::Own(__p::field(LAYOUT_KEYS, #index, ::core::mem::offset_of!(Self, #member), #omit)))
-        })
+    let runs = runs(
+        fields,
+        |field| entries_layout(field, which),
+        |field| field.omit_if_absent.to_token_stream(),
+    );
+    let kinds = kind_runs(fields, site, which, |field| {
+        let (ty, kinds) = (&field.ty, which.kinds(&field.ty));
+        quote!(__p::Choice::kinds(<#ty as #path>::CHOICE, #kinds))
     });
     let entries =
         quote!(__p::entries::<#flat::Entries<__p::FieldLayout>>(LAYOUT_NAMES.len(), &[#(#runs),*]));
-    let kinds = quote!(__p::gathered::<#kind, #flat::Entries<#kind>>(&[#(#kinds),*]));
+    let kinds = quote!(__p::gathered::<#reference, #flat::Entries<#reference>>(&[#(#kinds),*]));
     let (entries, kinds) = match mode {
         Mode::Declared => (entries, kinds),
         Mode::Bytewise | Mode::LengthFirst => {
@@ -196,6 +148,55 @@ fn built(
         layout: quote!(&const { __p::Layout { names: __p::as_slice(&const { #names }), fields: __p::as_slice(&const { #entries }) } }),
         kinds: quote!(__p::as_slice(&const { #kinds })),
     }
+}
+
+/// Each field's run of layout entries: a flattened field's `child` layout, or its own entry,
+/// omitted when absent as `omissible` says.
+pub fn runs(
+    fields: &[Field],
+    child: impl Fn(&Field) -> TokenStream,
+    omissible: impl Fn(&Field) -> TokenStream,
+) -> Vec<TokenStream> {
+    fields
+        .iter()
+        .scan(0usize, |own, field| {
+            let member = &field.member;
+            Some(if flattened(field) {
+                let layout = child(field);
+                quote!(__p::Run::Flattened(#layout, ::core::mem::offset_of!(Self, #member)))
+            } else {
+                let index = Literal::usize_unsuffixed(*own);
+                *own += 1;
+                let omissible = omissible(field);
+                quote!(__p::Run::Own(__p::field(
+                    LAYOUT_KEYS,
+                    #index,
+                    ::core::mem::offset_of!(Self, #member),
+                    #omissible
+                )))
+            })
+        })
+        .collect()
+}
+
+/// Each field's run of kinds in the direction `which`: a flattened field's `child` ones, or its own.
+pub fn kind_runs(
+    fields: &[Field],
+    site: Site,
+    which: Trait,
+    child: impl Fn(&Field) -> TokenStream,
+) -> Vec<TokenStream> {
+    fields
+        .iter()
+        .zip(field_kinds(fields, site, which))
+        .map(|(field, own)| {
+            if flattened(field) {
+                child(field)
+            } else {
+                quote!(&[#own])
+            }
+        })
+        .collect()
 }
 
 /// The type of one value per entry of `fields`, in declaration order, each flattened field's
@@ -230,8 +231,4 @@ fn entries_layout(field: &Field, which: Trait) -> TokenStream {
 /// Whether a field brings its type's entries into its struct's map.
 pub fn flattened(field: &Field) -> bool {
     matches!(field.key, Key::Flattened)
-}
-
-pub fn name(field: &Field) -> String {
-    field.member.to_token_stream().to_string()
 }

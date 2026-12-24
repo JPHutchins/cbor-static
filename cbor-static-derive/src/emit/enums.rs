@@ -1,14 +1,14 @@
 use proc_macro2::{Literal, TokenStream};
-use quote::{ToTokens, format_ident, quote};
+use quote::{format_ident, quote};
 use syn::Ident;
 
 use super::choice;
 use super::claims::{self, Claims, Encoded};
 use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow, shadowed};
 use super::{
-    Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
-    field_decode, field_encode, field_kind, field_stack, forms, generic, impls, joined, key,
-    layout, level, ordered, params, part_order, sorted, via, withs,
+    Body, Only, Params, Placed, Site, Trait, admitted, arranged, codecs, derives, field_child,
+    field_kind, field_kinds, fields_level, forms, generic, joined, key, layout, level, ordered,
+    params, part_orders, sorted, via, withs,
 };
 use crate::Directions;
 use crate::model::{EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
@@ -84,8 +84,8 @@ pub fn enumeration(
         .map(|placed| &placed.consts);
     let enum_consts = &enum_layout.consts;
     let glue = (repr == Repr::Rust).then(|| glue(item, variants, &shadows, (directions, mode)));
-    let encode = impls(item, directions, Trait::Encode, |path| {
-        encode_kind(
+    let codecs = codecs(item, directions, |which| match which {
+        Trait::Encode => encode_kind(
             (ident, &params.named),
             variants,
             (repr, mode),
@@ -94,18 +94,14 @@ pub fn enumeration(
                 &Claims::of(item, directions, &quote!(::cbor_static::Decode<'static>)),
             ),
             (&ops.encode, &layouts),
-            path,
-        )
-    });
-    let decode = impls(item, directions, Trait::Decode, |path| {
-        decode_kind(
+        ),
+        Trait::Decode => decode_kind(
             (ident, &params.named),
             variants,
             &shadows,
             (repr, mode),
             (form, &layouts),
-            path,
-        )
+        ),
     });
     let withs = payload_withs(item, variants, directions);
     let flats = choice::flats(item, form, variants, directions);
@@ -117,8 +113,7 @@ pub fn enumeration(
         #glue
         #withs
         #flats
-        #encode
-        #decode
+        #codecs
     }
 }
 
@@ -274,7 +269,6 @@ fn encode_kind(
     (repr, mode): (Repr, Mode),
     (form, claims): (&EnumForm, &Claims),
     (ops, layouts): (&TokenStream, &Layouts),
-    path: &TokenStream,
 ) -> Body {
     let glue = (repr == Repr::Rust).then(|| quote!(Some(__p::field_ptr_of::<Self>)));
     let field_ptr = glue.clone().unwrap_or_else(|| quote!(None));
@@ -289,19 +283,18 @@ fn encode_kind(
                 field.coding(),
                 via(field, Site::new(&owner(ident, variant), named), Trait::Encode).as_ref(),
                 Trait::Encode,
-                path,
             );
             quote!(Some({ #check #kind }))
         }
         (Payload::Struct(fields), Some(Placed { reference, .. })) => {
             let name = layout_ident(&variant.ident);
             let owner = owner(ident, variant);
-            let kinds = arranged(&name, mode, fields.iter().map(|field| field_encode(field, Site::new(&owner, named), path)));
+            let kinds = arranged(&name, mode, &field_kinds(fields, Site::new(&owner, named), Trait::Encode));
             quote!(Some(&__p::EncKind::Struct { ops: &__p::ENCODE_MAP, layout: #reference, kinds: #kinds, field_ptr: #field_ptr }))
         }
         (Payload::Positional(fields), Some(Placed { reference, .. })) => {
             let owner = owner(ident, variant);
-            let kinds = fields.iter().map(|field| field_encode(field, Site::new(&owner, named), path));
+            let kinds = field_kinds(fields, Site::new(&owner, named), Trait::Encode);
             let ops = match (spliced(form, variants), fields.iter().any(|field| field.counted)) {
                 (true, false) => quote!(__p::ENCODE_INDEXED),
                 (true, true) => quote!(__p::ENCODE_INDEXED_COUNTED),
@@ -312,26 +305,17 @@ fn encode_kind(
         }
         (Payload::Unit | Payload::Struct(_) | Payload::Positional(_), _) => quote!(None),
     });
-    let (stack, depth) = stack(variants, (Trait::Encode, path), false);
-    let parts = variants.iter().flat_map(|variant| match &variant.payload {
-        Payload::Unit => Vec::new(),
-        Payload::Newtype(field) => part_order(field, path)
-            .map(|part| (variant.ident.to_string(), part))
-            .into_iter()
-            .collect(),
-        Payload::Struct(fields) | Payload::Positional(fields) => fields
-            .iter()
-            .filter_map(|field| {
-                Some((
-                    format!(
-                        "{variant}::{member}",
-                        variant = variant.ident,
-                        member = field.member.to_token_stream()
-                    ),
-                    part_order(field, path)?,
-                ))
-            })
-            .collect(),
+    let (stack, depth) = stack(variants, Trait::Encode, false);
+    let parts = variants.iter().flat_map(|variant| {
+        part_orders(variant.payload.fields()).map(|(member, part)| {
+            let name = match &variant.payload {
+                Payload::Newtype(_) => variant.ident.to_string(),
+                Payload::Unit | Payload::Struct(_) | Payload::Positional(_) => {
+                    format!("{variant}::{member}", variant = variant.ident)
+                }
+            };
+            (name, part)
+        })
     });
     let Encoded {
         prelude,
@@ -355,16 +339,17 @@ fn encode_kind(
         },
         stack,
         depth,
-        lead: TokenStream::new(),
-        order: if variants
-            .iter()
-            .any(|variant| matches!(variant.payload, Payload::Struct(_)))
-            || matches!(form, EnumForm::Internal { .. } | EnumForm::Adjacent { .. })
-        {
-            ordered(mode)
-        } else {
-            joined(mode, parts.map(|(_, part)| part))
-        },
+        only: Only::Encode(
+            if variants
+                .iter()
+                .any(|variant| matches!(variant.payload, Payload::Struct(_)))
+                || matches!(form, EnumForm::Internal { .. } | EnumForm::Adjacent { .. })
+            {
+                ordered(mode)
+            } else {
+                joined(mode, parts)
+            },
+        ),
     }
 }
 
@@ -374,7 +359,6 @@ fn decode_kind(
     shadows: &[Option<Shadow>],
     (repr, mode): (Repr, Mode),
     (form, layouts): (&EnumForm, &Layouts),
-    path: &TokenStream,
 ) -> Body {
     let ops = forms::ops(form, spliced(form, variants)).decode;
     let payloads: Vec<TokenStream> = variants.iter().zip(layouts.payloads).map(|(variant, placed)| {
@@ -386,19 +370,18 @@ fn decode_kind(
                     field.coding(),
                     via(field, Site::new(&owner(ident, variant), named), Trait::Decode).as_ref(),
                     Trait::Decode,
-                    path,
                 );
                 quote!(Some({ #check #kind }))
             }
             (Payload::Struct(fields), Some(Placed { reference, .. })) => {
                 let name = layout_ident(&variant.ident);
                 let owner = owner(ident, variant);
-                let kinds = arranged(&name, mode, fields.iter().enumerate().map(|(index, field)| field_decode(field, index, Site::new(&owner, named), path)));
+                let kinds = arranged(&name, mode, &field_kinds(fields, Site::new(&owner, named), Trait::Decode));
                 quote!(Some(&__p::DecKind::Struct { ops: __p::map_ops(#reference, false), layout: #reference, kinds: #kinds, drop: None }))
             }
             (Payload::Positional(fields), Some(Placed { reference, .. })) => {
                 let owner = owner(ident, variant);
-                let kinds = fields.iter().enumerate().map(|(index, field)| field_decode(field, index, Site::new(&owner, named), path));
+                let kinds = field_kinds(fields, Site::new(&owner, named), Trait::Decode);
                 let ops = if fields.iter().any(|field| field.counted) {
                     quote!(__p::DECODE_COUNTED)
                 } else {
@@ -431,12 +414,17 @@ fn decode_kind(
                 );
             }
         });
-    let (stack, depth) = stack(variants, (Trait::Decode, path), unit_payload_frames(form));
+    let (stack, depth) = stack(variants, Trait::Decode, unit_payload_frames(form));
     let forms::Walked {
         prelude,
         ops,
         layout,
-    } = forms::decode_walk(form, (variants, &payloads), path, (&ops, layouts.own));
+    } = forms::decode_walk(
+        form,
+        (variants, &payloads),
+        &Trait::Decode.path(),
+        (&ops, layouts.own),
+    );
     let checks = layouts.checks;
     Body {
         group: choice::choice(form, variants, layouts.own, Trait::Decode),
@@ -448,29 +436,22 @@ fn decode_kind(
         }),
         stack,
         depth,
-        lead: forms::lead(form, variants, path),
-        order: Order::default(),
+        only: Only::Decode {
+            lead: forms::lead(form, variants, &Trait::Decode.path()),
+        },
     }
 }
 
 /// One level per enum frame, over each variant's payload. A unit variant has none, unless
 /// `unit_frames`: an internally tagged unit variant decodes through an empty payload map.
-fn stack(
-    variants: &[Variant],
-    (which, path): (Trait, &TokenStream),
-    unit_frames: bool,
-) -> (TokenStream, TokenStream) {
+fn stack(variants: &[Variant], which: Trait, unit_frames: bool) -> (TokenStream, TokenStream) {
     level(variants.iter().map(|variant| match &variant.payload {
         Payload::Unit if unit_frames => level(core::iter::empty()),
         Payload::Unit => (quote!(()), quote!(0)),
-        Payload::Newtype(field) => field_child(
-            &field.ty,
-            (field.bytes, field.with_module.is_some()),
-            (which, path),
-        ),
-        Payload::Struct(fields) | Payload::Positional(fields) => {
-            level(fields.iter().map(|field| field_stack(field, which, path)))
+        Payload::Newtype(field) => {
+            field_child(&field.ty, (field.bytes, field.with_module.is_some()), which)
         }
+        Payload::Struct(fields) | Payload::Positional(fields) => fields_level(fields, which),
     }))
 }
 
