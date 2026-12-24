@@ -4,6 +4,7 @@ mod choice;
 mod claims;
 mod contiguous;
 mod direct;
+mod direction;
 mod enums;
 mod flatten;
 mod forms;
@@ -22,15 +23,10 @@ use quote::{ToTokens, format_ident, quote};
 
 use crate::Directions;
 use crate::model::{Bound, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
+use direction::{Trait, derives, each, flat, marker_impls};
 use order::{Order, admitted, joined, ordered, part_order};
 use params::{Params, codec_generics, generic, params};
 use withs::{Site, via, withs};
-
-#[derive(Clone, Copy)]
-enum Trait {
-    Encode,
-    Decode,
-}
 
 pub fn item(item: &Item, directions: Directions) -> TokenStream {
     let body = match &item.shape {
@@ -89,17 +85,6 @@ struct Body {
     /// Consts only some forms have: an `array` struct's group, which a flattened collection of it
     /// reads, and a keyed enum's choice, which a map-form struct flattening it reads.
     group: TokenStream,
-}
-
-/// Whether `directions` derives `which`. Each derive expands alone, so an impl of a trait other than
-/// the codec traits goes with the one direction that uses it, or `#[derive(Encode, Decode)]` would
-/// implement it twice (E0119).
-const fn derives(directions: Directions, which: Trait) -> bool {
-    matches!(
-        (which, directions),
-        (Trait::Encode, Directions::Encode | Directions::Both)
-            | (Trait::Decode, Directions::Decode | Directions::Both)
-    )
 }
 
 /// The `Encode` or `Decode` impl, when `directions` asks for it, around the body built from the

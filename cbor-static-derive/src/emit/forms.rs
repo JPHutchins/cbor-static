@@ -86,34 +86,20 @@ pub fn extras(form: &EnumForm) -> Vec<TokenStream> {
 }
 
 /// What a newtype variant's payload type must be under `form`, checked at compile time for the
-/// direction its impl derives (`Encode` or `Decode`, at `path`): an internally tagged payload joins
+/// direction its impl derives: an internally tagged payload joins
 /// the tag entry to its own entries, so it must be a map-form struct, none of whose keys is the tag,
 /// and with no `other` field to take the tag entry.
-pub fn newtype_check(
-    form: &EnumForm,
-    ty: &Type,
-    which: Trait,
-    path: &TokenStream,
-) -> Option<TokenStream> {
+pub fn newtype_check(form: &EnumForm, ty: &Type, which: Trait) -> Option<TokenStream> {
     let EnumForm::Internal { tag } = form else {
         return None;
     };
-    let (direction, kind) = match which {
-        Trait::Encode => (
-            quote!(Encoding),
-            quote!(__p::EncKind::layout(<#ty as #path>::ENCODE)),
-        ),
-        Trait::Decode => (
-            quote!(Decoding),
-            quote!(__p::DecKind::layout(<#ty as #path>::DECODE)),
-        ),
-    };
+    let (direction, layout) = (which.marker(), which.layout(ty));
     let message =
         format!("cbor-static: a field of the payload is keyed like the enum's tag, `{tag}`");
     Some(quote! {
-        __p::map_form::<#ty, __p::#direction>();
-        assert!(!__p::names_text(#kind, #tag), #message);
-        assert!(!__p::holds_other(#kind), "cbor-static: an internally tagged enum's payload takes no `other` field");
+        __p::map_form::<#ty, #direction>();
+        assert!(!__p::names_text(#layout, #tag), #message);
+        assert!(!__p::holds_other(#layout), "cbor-static: an internally tagged enum's payload takes no `other` field");
     })
 }
 

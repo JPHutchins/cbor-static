@@ -8,8 +8,8 @@ use proc_macro2::{Literal, TokenStream};
 use quote::{ToTokens, quote};
 
 use super::{
-    Body, Order, Params, Site, Trait, admitted, derives, field_decode, field_encode, field_stack,
-    helpers, impls, key, level, ordered, params, part_order,
+    Body, Order, Site, Trait, admitted, field_decode, field_encode, field_stack, helpers, impls,
+    key, level, marker_impls, ordered, params, part_order,
 };
 use crate::Directions;
 use crate::model::{Field, Item, Key, Mode, Unknown};
@@ -52,7 +52,7 @@ pub fn flattening(
             kinds,
         } = built(
             fields,
-            (&quote!(__p::Encoding), Trait::Encode, path),
+            (&quote!(__p::Encoding), Trait::Encode),
             (quote!(&'static __p::EncKind), kinds.collect()),
             mode,
         );
@@ -91,7 +91,7 @@ pub fn flattening(
             kinds,
         } = built(
             fields,
-            (&quote!(__p::Decoding), Trait::Decode, path),
+            (&quote!(__p::Decoding), Trait::Decode),
             (quote!(&'static __p::DecKind), kinds.collect()),
             mode,
         );
@@ -124,20 +124,7 @@ pub fn flattening(
 /// The struct's `Flat` and `MapForm` impls in each direction it derives: the shapes of its entries
 /// and names, its flattened fields' in their places.
 fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
-    let Params {
-        declared,
-        named,
-        bounds,
-        ..
-    } = params(item);
-    let ident = &item.ident;
-    [
-        (Trait::Encode, quote!(__p::Encoding)),
-        (Trait::Decode, quote!(__p::Decoding)),
-    ]
-    .into_iter()
-    .filter(|(which, _)| derives(directions, *which))
-    .map(|(_, direction)| {
+    marker_impls(item, directions, |direction| {
         let entries = storage(fields, &quote!(__p::Flat<#direction>), &quote!(__CborX));
         let names = fields.iter().filter(|field| flattened(field)).fold(
             quote!([u8; LAYOUT_NAMES.len()]),
@@ -146,15 +133,12 @@ fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
                 quote!(__p::Concat<#names, <#ty as __p::Flat<#direction>>::Names>)
             },
         );
-        quote! {
-            impl #declared __p::Flat<#direction> for #ident #named #bounds {
-                type Entries<__CborX: Copy + 'static> = #entries;
-                type Names = #names;
-            }
-            impl #declared __p::MapForm<#direction> for #ident #named #bounds {}
-        }
+        let flat = quote! {
+            type Entries<__CborX: Copy + 'static> = #entries;
+            type Names = #names;
+        };
+        [(quote!(Flat), flat), (quote!(MapForm), TokenStream::new())]
     })
-    .collect()
 }
 
 /// The checks on a struct's built layout, the layout, and its kinds in its order.
@@ -168,7 +152,7 @@ struct Built {
 /// sorted in a key order other than declaration order.
 fn built(
     fields: &[Field],
-    (direction, which, path): (&TokenStream, Trait, &TokenStream),
+    (direction, which): (&TokenStream, Trait),
     (kind, kinds): (TokenStream, Vec<TokenStream>),
     mode: Mode,
 ) -> Built {
@@ -176,12 +160,12 @@ fn built(
     let children = fields
         .iter()
         .filter(|field| flattened(field))
-        .map(|field| entries_layout(field, which, path));
+        .map(|field| entries_layout(field, which));
     let names = quote!(__p::gathered::<u8, #flat::Names>(&[&LAYOUT_NAMES #(, #children.names)*]));
     let runs = fields.iter().scan(0usize, |own, field| {
         let member = &field.member;
         Some(if flattened(field) {
-            let layout = entries_layout(field, which, path);
+            let layout = entries_layout(field, which);
             quote!(__p::Run::Flattened(#layout, ::core::mem::offset_of!(Self, #member)))
         } else {
             let index = Literal::usize_unsuffixed(*own);
@@ -231,26 +215,16 @@ pub fn storage(fields: &[Field], form: &TokenStream, element: &TokenStream) -> T
 }
 
 /// A flattened field's layout, from its type's descriptor in the direction `which`.
-pub fn child_layout(field: &Field, which: Trait, path: &TokenStream) -> TokenStream {
-    let ty = &field.ty;
-    match which {
-        Trait::Encode => quote!(__p::flattened(__p::EncKind::layout(<#ty as #path>::ENCODE))),
-        Trait::Decode => quote!(__p::flattened(__p::DecKind::layout(<#ty as #path>::DECODE))),
-    }
+pub fn child_layout(field: &Field, which: Trait) -> TokenStream {
+    let layout = which.layout(&field.ty);
+    quote!(__p::flattened(#layout))
 }
 
 /// A flattened field's entries' layout, from its type's descriptor in the direction `which`: a
 /// keyed enum's choice, else its struct's.
-fn entries_layout(field: &Field, which: Trait, path: &TokenStream) -> TokenStream {
-    let ty = &field.ty;
-    match which {
-        Trait::Encode => {
-            quote!(__p::Choice::layout(<#ty as #path>::CHOICE, __p::EncKind::layout(<#ty as #path>::ENCODE)))
-        }
-        Trait::Decode => {
-            quote!(__p::Choice::layout(<#ty as #path>::CHOICE, __p::DecKind::layout(<#ty as #path>::DECODE)))
-        }
-    }
+fn entries_layout(field: &Field, which: Trait) -> TokenStream {
+    let (ty, path, layout) = (&field.ty, which.path(), which.layout(&field.ty));
+    quote!(__p::Choice::layout(<#ty as #path>::CHOICE, #layout))
 }
 
 /// Whether a field brings its type's entries into its struct's map.

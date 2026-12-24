@@ -283,7 +283,7 @@ fn encode_kind(
         .map_or_else(|| quote!(__p::index_tag), |_| quote!(__p::index_of::<Self>));
     let payloads = variants.iter().zip(layouts.payloads).map(|(variant, placed)| match (&variant.payload, placed) {
         (Payload::Newtype(field), _) => {
-            let check = forms::newtype_check(form, &field.ty, Trait::Encode, path);
+            let check = forms::newtype_check(form, &field.ty, Trait::Encode);
             let kind = field_kind(
                 &field.ty,
                 field.coding(),
@@ -380,7 +380,7 @@ fn decode_kind(
     let payloads: Vec<TokenStream> = variants.iter().zip(layouts.payloads).map(|(variant, placed)| {
         match (&variant.payload, placed) {
             (Payload::Newtype(field), _) => {
-                let check = forms::newtype_check(form, &field.ty, Trait::Decode, path);
+                let check = forms::newtype_check(form, &field.ty, Trait::Decode);
                 let kind = field_kind(
                     &field.ty,
                     field.coding(),

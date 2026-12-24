@@ -133,9 +133,9 @@ fn entry(field: &Field) -> Option<(TokenStream, TokenStream)> {
 /// A map-form type's entries joined to another map: as many as its kinds, or one of a keyed enum's
 /// variants, and its bound but for its own head, which is at least one byte.
 fn flattened(ty: &TokenStream, field: &Field) -> (TokenStream, TokenStream) {
-    let own = bound(ty, field);
+    let (own, kinds) = (bound(ty, field), Trait::Encode.kinds(ty));
     (
-        quote!(__p::Choice::entries(<#ty as ::cbor_static::Encode>::CHOICE, __p::EncKind::kinds(<#ty as ::cbor_static::Encode>::ENCODE).len())),
+        quote!(__p::Choice::entries(<#ty as ::cbor_static::Encode>::CHOICE, #kinds.len())),
         quote!((#own - 1)),
     )
 }

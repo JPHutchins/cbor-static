@@ -8,9 +8,9 @@ use super::claims::{self, Claims, Encoded};
 use super::headed::{Leads, decode_layout, group};
 use super::splice::array_forms;
 use super::{
-    Body, Order, Params, Placed, Site, Trait, admitted, arranged, derives, field_child,
-    field_decode, field_encode, field_kind, field_stack, generic, helpers, impls, joined, key,
-    layout, level, ordered, params, part_order, static_type, via, withs,
+    Body, Order, Placed, Site, Trait, admitted, arranged, field_child, field_decode, field_encode,
+    field_kind, field_stack, flat, generic, helpers, impls, joined, key, layout, level,
+    marker_impls, ordered, params, part_order, static_type, via, withs,
 };
 use crate::Directions;
 use crate::model::{Field, Item, Key, Mode, StructForm, Unknown};
@@ -147,9 +147,17 @@ fn form_impls(
     directions: Directions,
 ) -> TokenStream {
     let labels = labels(fields);
-    let map_form = map_forms(item, fields, form, directions);
-    let array_form = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
-    quote!(#labels #map_form #array_form)
+    let impls = match form {
+        StructForm::Map { .. } => marker_impls(item, directions, |_| {
+            [
+                (quote!(MapForm), TokenStream::new()),
+                (quote!(Flat), flat(fields.len())),
+            ]
+        }),
+        StructForm::Array => array_forms(item, fields, directions),
+        StructForm::Sequence => TokenStream::new(),
+    };
+    quote!(#labels #impls)
 }
 
 /// A unit struct, as `()`, or a newtype or `transparent` struct, as its `field`: the wrapped
@@ -248,39 +256,6 @@ pub fn transparent(
         #encode
         #decode
     }
-}
-
-/// A map-form struct's `MapForm` and `Flat` impls in each direction it derives.
-fn map_forms(
-    item: &Item,
-    fields: &[Field],
-    form: StructForm,
-    directions: Directions,
-) -> TokenStream {
-    let Params {
-        declared,
-        named,
-        bounds,
-        ..
-    } = params(item);
-    let ident = &item.ident;
-    let count = fields.len();
-    [
-        (Trait::Encode, quote!(__p::Encoding)),
-        (Trait::Decode, quote!(__p::Decoding)),
-    ]
-    .into_iter()
-    .filter(|(which, _)| matches!(form, StructForm::Map { .. }) && derives(directions, *which))
-    .map(|(_, direction)| {
-        quote! {
-            impl #declared __p::MapForm<#direction> for #ident #named #bounds {}
-            impl #declared __p::Flat<#direction> for #ident #named #bounds {
-                type Entries<__CborX: Copy + 'static> = [__CborX; #count];
-                type Names = [u8; LAYOUT_NAMES.len()];
-            }
-        }
-    })
-    .collect()
 }
 
 /// What a struct's form chooses: its encode ops, its decode ops (for a map, those its layout's

@@ -10,8 +10,8 @@ use super::flatten::{child_layout, flattened, name, storage};
 use super::headed::spliced_group;
 use super::structs::written;
 use super::{
-    Body, Order, Params, Site, Trait, admitted, derives, field_decode, field_encode, field_stack,
-    helpers, impls, joined, level, params, part_order,
+    Body, Order, Site, Trait, admitted, field_decode, field_encode, field_stack, helpers, impls,
+    joined, level, marker_impls, params, part_order,
 };
 use crate::Directions;
 use crate::model::{Field, Item, Key, Mode, StructForm};
@@ -45,7 +45,7 @@ pub fn splicing(
             counted,
         } = built(
             fields,
-            (&quote!(__p::Encoding), Trait::Encode, path),
+            (&quote!(__p::Encoding), Trait::Encode),
             (
                 quote!(&'static __p::EncKind),
                 kinds(fields, site, (Trait::Encode, path)),
@@ -86,7 +86,7 @@ pub fn splicing(
             counted,
         } = built(
             fields,
-            (&quote!(__p::Decoding), Trait::Decode, path),
+            (&quote!(__p::Decoding), Trait::Decode),
             (
                 quote!(&'static __p::DecKind),
                 kinds(fields, site, (Trait::Decode, path)),
@@ -153,32 +153,17 @@ fn sequence(counted: &TokenStream, ops: &TokenStream) -> TokenStream {
 /// its flattened fields' in their places, and whether its count decides its omissible fields, its
 /// own or a flattened field's.
 pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
-    let Params {
-        declared,
-        named,
-        bounds,
-        ..
-    } = params(item);
-    let ident = &item.ident;
-    [
-        (Trait::Encode, quote!(__p::Encoding)),
-        (Trait::Decode, quote!(__p::Decoding)),
-    ]
-    .into_iter()
-    .filter(|(which, _)| derives(directions, *which))
-    .map(|(_, direction)| {
-        let entries = shape(fields, &direction, &quote!(__CborX));
-        let counted = counted(fields, &direction);
+    marker_impls(item, directions, |direction| {
+        let entries = shape(fields, direction, &quote!(__CborX));
+        let counted = counted(fields, direction);
         let skips = fields.iter().any(|field| matches!(field.key, Key::Skipped));
-        quote! {
-            impl #declared __p::ArrayForm<#direction> for #ident #named #bounds {
-                type Entries<__CborX: Copy + 'static> = #entries;
-                const COUNTED: bool = #counted;
-                const SKIPS: bool = #skips;
-            }
-        }
+        let array_form = quote! {
+            type Entries<__CborX: Copy + 'static> = #entries;
+            const COUNTED: bool = #counted;
+            const SKIPS: bool = #skips;
+        };
+        [(quote!(ArrayForm), array_form)]
     })
-    .collect()
 }
 
 /// Each field's run of kinds in the direction `which`: its own, or a flattened field's type's.
@@ -186,19 +171,15 @@ fn kinds(fields: &[Field], site: Site, (which, path): (Trait, &TokenStream)) -> 
     fields
         .iter()
         .enumerate()
-        .map(|(index, field)| {
-            let ty = &field.ty;
-            match (flattened(field), which) {
-                (true, Trait::Encode) => quote!(__p::EncKind::kinds(<#ty as #path>::ENCODE)),
-                (true, Trait::Decode) => quote!(__p::DecKind::kinds(<#ty as #path>::DECODE)),
-                (false, Trait::Encode) => {
-                    let kind = field_encode(field, site, path);
-                    quote!(&[#kind])
-                }
-                (false, Trait::Decode) => {
-                    let kind = field_decode(field, index, site, path);
-                    quote!(&[#kind])
-                }
+        .map(|(index, field)| match (flattened(field), which) {
+            (true, which) => which.kinds(&field.ty),
+            (false, Trait::Encode) => {
+                let kind = field_encode(field, site, path);
+                quote!(&[#kind])
+            }
+            (false, Trait::Decode) => {
+                let kind = field_decode(field, index, site, path);
+                quote!(&[#kind])
             }
         })
         .collect()
@@ -239,14 +220,14 @@ struct Built {
 /// any other its absent `Option`s at the end.
 fn built(
     fields: &[Field],
-    (direction, which, path): (&TokenStream, Trait, &TokenStream),
+    (direction, which): (&TokenStream, Trait),
     (kind, kinds): (TokenStream, Vec<TokenStream>),
 ) -> Built {
     let counted = counted(fields, direction);
     let runs = fields.iter().scan(0usize, |own, field| {
         let member = &field.member;
         Some(if flattened(field) {
-            let layout = child_layout(field, which, path);
+            let layout = child_layout(field, which);
             quote!(__p::Run::Flattened(#layout, ::core::mem::offset_of!(Self, #member)))
         } else {
             let index = Literal::usize_unsuffixed(*own);
@@ -260,7 +241,7 @@ fn built(
     let entries = quote!(__p::entries::<#places>(0, &[#(#runs),*]));
     let children = fields.iter().filter(|field| flattened(field)).map(|field| {
         let ty = field.ty.to_token_stream();
-        let layout = child_layout(field, which, path);
+        let layout = child_layout(field, which);
         quote!(assert!(
             !#counted || <#ty as __p::ArrayForm<#direction>>::COUNTED || !__p::holds_omissible(#layout),
             "cbor-static: a struct whose element count decides its omissible fields flattens one whose `Option`s are null or truncated instead"
