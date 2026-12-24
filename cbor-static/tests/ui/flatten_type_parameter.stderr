@@ -3,3 +3,14 @@ error: cbor-static: a type parameter cannot be flattened yet; see https://github
   |
 5 |     body: T,
   |           ^
+
+error: cbor-static: a type parameter cannot be flattened yet; see https://github.com/JPHutchins/cbor-static/issues/25
+  --> tests/ui/flatten_type_parameter.rs:14:19
+   |
+ 8 | macro_rules! envelope {
+...
+14 |             body: $body,
+   |                   ^^^^^
+...
+19 | envelope!(T);
+   | ------------ in this macro invocation

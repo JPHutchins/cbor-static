@@ -5,7 +5,6 @@
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::{GenericArgument, PathArguments, Type};
 
 use super::Trait;
 use super::claims::{GROUPED, unchecked};
@@ -193,41 +192,21 @@ pub fn field_leads(fields: &[Field], path: &TokenStream) -> Vec<TokenStream> {
 /// The heads a field's item can start with: a head-decided `Option`'s are its value's, and a
 /// flattened collection's are its elements' group's.
 fn lead(field: &Field, path: &TokenStream) -> TokenStream {
+    use crate::model::first_argument;
+
     match (&field.key, field.with_module.is_some(), field.bytes) {
         (Key::Skipped, ..) => quote!(__p::Lead::NONE),
         (Key::Repeated, ..) => {
-            let element = first_argument(&field.ty);
+            let element = first_argument(&field.ty).unwrap_or(&field.ty);
             quote!(<#element as #path>::GROUP_LEAD)
         }
         (_, true, _) => quote!(__p::Lead::ANY),
         (_, false, true) => quote!(__p::Lead::BYTES),
         (_, false, false) => {
-            let ty = if field.counted {
-                first_argument(&field.ty)
-            } else {
-                &field.ty
-            };
+            let ty = first_argument(&field.ty)
+                .filter(|_| field.counted)
+                .unwrap_or(&field.ty);
             quote!(<#ty as #path>::LEAD)
         }
-    }
-}
-
-/// The first type argument of `ty`: the `T` of `Option<T>` or of `Vec<T, N>`.
-fn first_argument(ty: &Type) -> &Type {
-    match ty {
-        Type::Path(path) => path
-            .path
-            .segments
-            .last()
-            .and_then(|segment| match &segment.arguments {
-                PathArguments::AngleBracketed(arguments) => arguments.args.first(),
-                PathArguments::None | PathArguments::Parenthesized(_) => None,
-            })
-            .and_then(|argument| match argument {
-                GenericArgument::Type(inner) => Some(inner),
-                _ => None,
-            })
-            .unwrap_or(ty),
-        _ => ty,
     }
 }
