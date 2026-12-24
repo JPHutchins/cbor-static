@@ -146,7 +146,9 @@ pub fn decode_walk(
     path: &TokenStream,
     (ops, own): (&TokenStream, &Placed),
 ) -> Walked {
-    let by_keys = match form {
+    use super::by_keys;
+
+    let keyed = match form {
         EnumForm::Untagged { by_keys } => *by_keys,
         EnumForm::External
         | EnumForm::Index
@@ -160,25 +162,20 @@ pub fn decode_walk(
             };
         }
     };
-    if by_keys {
-        return super::by_keys::walk(variants, payloads, path, &own.fields);
+    if keyed {
+        return by_keys::walk(variants, payloads, path, &own.fields);
     }
     let fields = &own.fields;
     let leads = variant_leads(variants, path);
-    let disjoint = variants
-        .iter()
-        .zip(&leads)
-        .enumerate()
-        .flat_map(|(at, (a, a_lead))| {
-            variants.iter().zip(&leads).skip(at + 1).map(move |(b, b_lead)| {
-                let message = format!(
-                    "cbor-static: untagged variants `{a}` and `{b}` can start with the same item",
-                    a = a.ident,
-                    b = b.ident
-                );
-                quote!(assert!(#a_lead.dispatches_before(#b_lead), #message);)
-            })
-        });
+    let disjoint = by_keys::pairs(variants).map(|((a, a_at), (b, b_at))| {
+        let (a_lead, b_lead) = (&leads[a_at], &leads[b_at]);
+        let message = format!(
+            "cbor-static: untagged variants `{a}` and `{b}` can start with the same item",
+            a = a.ident,
+            b = b.ident
+        );
+        quote!(assert!(#a_lead.dispatches_before(#b_lead), #message);)
+    });
     Walked {
         prelude: quote! {
             #(#disjoint)*

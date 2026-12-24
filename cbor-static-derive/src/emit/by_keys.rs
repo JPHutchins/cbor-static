@@ -119,7 +119,7 @@ fn map_keys(
 }
 
 /// Each pair of `variants`, the earlier first, with their places.
-fn pairs(variants: &[Variant]) -> impl Iterator<Item = ((&Variant, usize), (&Variant, usize))> {
+pub fn pairs(variants: &[Variant]) -> impl Iterator<Item = ((&Variant, usize), (&Variant, usize))> {
     variants.iter().enumerate().flat_map(move |(a_at, a)| {
         variants
             .iter()
