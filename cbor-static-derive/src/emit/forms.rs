@@ -125,9 +125,7 @@ pub fn lead(form: &EnumForm, variants: &[Variant], path: &TokenStream) -> TokenS
                 .map(|tag| quote!(__p::Lead::tagged(#tag))),
         ),
         EnumForm::Internal { .. } | EnumForm::Adjacent { .. } => quote!(__p::Lead::MAP),
-        EnumForm::Untagged { .. } => {
-            union(variants.iter().map(|variant| variant_lead(variant, path)))
-        }
+        EnumForm::Untagged { .. } => union(variant_leads(variants, path).into_iter()),
     }
 }
 
@@ -166,10 +164,7 @@ pub fn decode_walk(
         return super::by_keys::walk(variants, payloads, path, &own.fields);
     }
     let fields = &own.fields;
-    let leads: Vec<TokenStream> = variants
-        .iter()
-        .map(|variant| variant_lead(variant, path))
-        .collect();
+    let leads = variant_leads(variants, path);
     let disjoint = variants
         .iter()
         .zip(&leads)
@@ -216,8 +211,15 @@ pub fn wide_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
     quote!(&__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #fields })
 }
 
+pub fn variant_leads(variants: &[Variant], path: &TokenStream) -> Vec<TokenStream> {
+    variants
+        .iter()
+        .map(|variant| variant_lead(variant, path))
+        .collect()
+}
+
 /// The classes of initial byte an untagged variant starts with.
-pub fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
+fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
     match &variant.payload {
         Payload::Unit => quote!(__p::Lead::NULL),
         Payload::Newtype(field) if field.with_module.is_some() => quote!(__p::Lead::ANY),

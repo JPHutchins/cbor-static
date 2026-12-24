@@ -6,8 +6,8 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::by_keys;
-use super::forms::variant_lead;
-use super::headed::lead;
+use super::forms::variant_leads;
+use super::headed::{field_leads, narrow};
 use super::params::generic;
 use super::static_type;
 use crate::Directions;
@@ -89,10 +89,7 @@ pub fn untagged(
             }
         }
         (EnumForm::Untagged { .. }, Claims::Decoded { decoder }) => {
-            let leads: Vec<TokenStream> = variants
-                .iter()
-                .map(|variant| variant_lead(variant, &quote!(::cbor_static::Decode<'static>)))
-                .collect();
+            let leads = variant_leads(variants, &quote!(::cbor_static::Decode<'static>));
             Encoded {
                 prelude: quote! {
                     let __claims = #(#leads.holds_other_tags())||*;
@@ -148,19 +145,12 @@ pub fn sequence(
     let decided = fields.iter().any(|field| field.counted);
     match (form, claims) {
         (StructForm::Sequence, Claims::Decoded { decoder }) if decided => {
-            let leads: Vec<TokenStream> = fields
-                .iter()
-                .map(|field| lead(field, &quote!(::cbor_static::Decode<'static>)))
-                .collect();
-            let decided = fields
-                .iter()
-                .zip(&leads)
-                .filter(|(field, _)| field.counted)
-                .map(|(_, lead)| quote!(#lead.holds_tags()));
+            let leads = field_leads(fields, &quote!(::cbor_static::Decode<'static>));
+            let narrow = narrow(fields, &leads);
             Encoded {
                 prelude: quote! {
                     let __claims = #(#leads.holds_other_tags())||*;
-                    let __narrow = !(#(#decided)||*);
+                    let __narrow = #narrow;
                 },
                 ops: quote!(if !__claims {
                     #ops
