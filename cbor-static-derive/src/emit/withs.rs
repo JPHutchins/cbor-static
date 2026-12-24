@@ -58,10 +58,10 @@ pub fn withs(item: &Item, owner: &Ident, fields: &[Field], directions: Direction
                         impl #encode_generics __p::WithEncode for #name #named #encode_bounds {
                             type Value = #ty;
                             fn encode(
-                                value: &#ty,
-                                writer: &mut ::cbor_static::TokenWriter<'_>,
+                                __value: &#ty,
+                                __writer: &mut ::cbor_static::TokenWriter<'_>,
                             ) -> ::core::result::Result<(), ::cbor_static::Error> {
-                                #module::encode(value, writer)
+                                #module::encode(__value, __writer)
                             }
                         }
                     },
@@ -69,9 +69,9 @@ pub fn withs(item: &Item, owner: &Ident, fields: &[Field], directions: Direction
                         impl #decode_generics __p::WithDecode<'de> for #name #named #decode_bounds {
                             type Value = #ty;
                             fn decode(
-                                tokens: &mut ::cbor_static::Tokens<'de>,
+                                __tokens: &mut ::cbor_static::Tokens<'de>,
                             ) -> ::core::result::Result<#ty, ::cbor_static::Error> {
-                                #module::decode(tokens)
+                                #module::decode(__tokens)
                             }
                         }
                     },

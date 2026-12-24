@@ -2,10 +2,11 @@
 #![cfg(feature = "alloc")]
 #![expect(
     clippy::upper_case_acronyms,
-    reason = "the names that the derive gave its constants"
+    non_upper_case_globals,
+    reason = "the names that the derive gave its constants and bindings"
 )]
-//! Constants of the user's, named as the derive once named its own beside the user's expressions:
-//! each expression means what it means outside the derive.
+//! Constants of the user's, named as the derive once named its own constants and bindings: each type
+//! codes as it does without them.
 
 mod common;
 
@@ -132,8 +133,6 @@ fn a_discriminant_is_the_users_constant() {
 
 #[test]
 fn a_flattening_structs_length_is_bounded_by_the_users_constants() {
-    #![expect(non_upper_case_globals, reason = "the derive's locals are lower case")]
-
     const layout: usize = 2;
     const kinds: usize = 3;
 
@@ -173,3 +172,143 @@ fn a_variant_may_be_named_as_a_part_of_a_layout() {
     golden(&Part::NAMES { a: 1 }, b"\xa1\x65NAMES\xa1\x61a\x01");
     golden(&Part::SORTED { a: 1 }, b"\xa1\x66SORTED\xa1\x61a\x01");
 }
+
+#[test]
+fn a_payload_is_not_compared_with_a_constant_of_its_type() {
+    const value: &str = "x";
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    enum Msg<'a> {
+        Text(&'a str),
+        Named {
+            text: &'a str,
+        },
+        #[cbor(array)]
+        Listed {
+            text: &'a str,
+        },
+    }
+
+    for (msg, bytes) in [
+        (Msg::Text("yy"), b"\xa1\x64Text\x62yy".as_slice()),
+        (Msg::Text(value), b"\xa1\x64Text\x61x"),
+        (
+            Msg::Named { text: "yy" },
+            b"\xa1\x65Named\xa1\x64text\x62yy",
+        ),
+        (Msg::Listed { text: "yy" }, b"\xa1\x66Listed\x81\x62yy"),
+    ] {
+        assert_eq!(encode(&msg), bytes);
+        assert_eq!(from_slice(bytes), Ok(msg));
+    }
+}
+
+mod pair {
+    use cbor_static::{Error, ErrorKind, Token, TokenWriter, Tokens};
+
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "a module's `encode` takes the signature `with` gives it"
+    )]
+    pub fn encode(bytes: &(u8, u8), out: &mut TokenWriter<'_>) -> Result<(), Error> {
+        out.write(Token::Bytes(&[bytes.0, bytes.1])).map(|_| ())
+    }
+
+    pub fn decode(input: &mut Tokens<'_>) -> Result<(u8, u8), Error> {
+        match input.next() {
+            Some(Ok(Token::Bytes(&[a, b]))) => Ok((a, b)),
+            Some(Err(error)) => Err(error),
+            _ => Err(ErrorKind::TypeMismatch.into()),
+        }
+    }
+}
+
+macro_rules! coded_beside {
+    ($($name:ident)*) => { $(
+        mod $name {
+            use cbor_static::Cbor;
+
+            use super::common::{golden, golden_contiguous};
+            use super::pair;
+
+            const $name: u8 = 9;
+
+            #[test]
+            fn a_field_through_a_module() {
+                #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+                struct Through {
+                    #[cbor(with = pair)]
+                    a: (u8, u8),
+                }
+
+                golden_contiguous(&Through { a: (1, 2) }, b"\xa1\x61a\x42\x01\x02");
+            }
+
+            #[test]
+            fn an_enum() {
+                #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+                #[cbor(deterministic)]
+                enum Named {
+                    Unit,
+                    Newtype(u8),
+                    Struct { b: u8, a: u8 },
+                }
+
+                golden(&Named::Unit, b"\x64Unit");
+                golden(&Named::Newtype(1), b"\xa1\x67Newtype\x01");
+                golden(
+                    &Named::Struct { b: 1, a: 2 },
+                    b"\xa1\x66Struct\xa2\x61a\x02\x61b\x01",
+                );
+            }
+
+            #[test]
+            fn an_index_enum() {
+                #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+                #[cbor(index)]
+                enum Indexed {
+                    Unit,
+                    Newtype(u8),
+                    #[cbor(array)]
+                    Positional { a: u8, b: Option<u8> },
+                    Keyed {
+                        #[cbor(key = 1)]
+                        a: u8,
+                    },
+                }
+
+                golden(&Indexed::Unit, b"\x00");
+                golden(&Indexed::Newtype(1), b"\x82\x01\x01");
+                golden(&Indexed::Positional { a: 1, b: None }, b"\x82\x02\x01");
+                golden(&Indexed::Keyed { a: 1 }, b"\x82\x03\xa1\x01\x01");
+            }
+
+            #[test]
+            fn structs() {
+                #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+                #[cbor(array)]
+                struct Row {
+                    a: u8,
+                    b: Option<u8>,
+                }
+
+                #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+                struct Keyed {
+                    #[cbor(key = 1)]
+                    a: u8,
+                }
+
+                #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+                struct Newtype(u8);
+
+                golden(&Row { a: 1, b: None }, b"\x81\x01");
+                golden(&Keyed { a: 1 }, b"\xa1\x01\x01");
+                golden(&Newtype($name), b"\x09");
+            }
+        }
+    )* };
+}
+
+coded_beside!(value);
+#[cfg(not(miri))]
+coded_beside!(writer len shadow field tokens);

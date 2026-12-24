@@ -41,7 +41,7 @@ impl Keyed<'_> {
         self.kept().map(|(_, field)| &field.ty).collect()
     }
 
-    /// Reads the entries of a map, whose keys `layout` holds, into `value`, built by `ctor`.
+    /// Reads the entries of a map, whose keys `layout` holds, into `__value`, built by `ctor`.
     pub fn read(&self, ctor: &TokenStream, layout: &TokenStream) -> TokenStream {
         let deny = self.deny;
         let slot = |index: &u8| format_ident!("__v{index}");
@@ -64,15 +64,15 @@ impl Keyed<'_> {
         quote! {
             let mut __entries = __reader.map()?;
             #(let mut #slots = ::core::option::Option::None;)*
-            while let ::core::option::Option::Some(__field) = __entries.field::<#deny>(__reader, #layout)? {
+            while let ::core::option::Option::Some(__field @ _) = __entries.field::<#deny>(__reader, #layout)? {
                 match __field {
                     #(#arms)*
                     _ => {}
                 }
             }
-            let value = #ctor { #(#values,)* };
+            let __value = #ctor { #(#values,)* };
             __entries.finish(__reader);
-            ::core::result::Result::Ok(value)
+            ::core::result::Result::Ok(__value)
         }
     }
 
@@ -91,8 +91,8 @@ impl Keyed<'_> {
             .map(|(_, value)| quote!(+ usize::from(!::cbor_static::Encode::direct_absent(#value))));
         let writes = kept.iter().zip(values).map(|((index, field), value)| {
             let write = quote! {
-                writer.key(#layout, #index)?;
-                ::cbor_static::Encode::direct_write(#value, writer)?;
+                __writer.key(#layout, #index)?;
+                ::cbor_static::Encode::direct_write(#value, __writer)?;
             };
             if field.omit_if_absent {
                 quote!(if !::cbor_static::Encode::direct_absent(#value) { #write })
@@ -101,7 +101,7 @@ impl Keyed<'_> {
             }
         });
         quote! {
-            writer.map(#fixed #(#omitted)*)?;
+            __writer.map(#fixed #(#omitted)*)?;
             #(#writes)*
             ::core::result::Result::Ok(())
         }
