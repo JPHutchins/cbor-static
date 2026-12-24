@@ -3,32 +3,18 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::model::{EnumForm, Field, Key, Payload, Shape};
+use crate::model::{EnumForm, Field, Key, Shape};
 
 pub fn contiguous(shape: &Shape) -> TokenStream {
-    match shape {
-        Shape::Enum {
-            form:
-                EnumForm::Internal { .. }
-                | EnumForm::Adjacent { .. }
-                | EnumForm::Untagged { by_keys: true },
-            ..
-        } => quote!(true),
-        Shape::Enum { variants, .. } => {
-            any(variants.iter().flat_map(|variant| match &variant.payload {
-                Payload::Unit => &[],
-                Payload::Newtype(field) => core::slice::from_ref(field.as_ref()),
-                Payload::Struct(fields) | Payload::Positional(fields) => fields.as_slice(),
-            }))
-        }
-        Shape::Struct { fields, .. } => any(fields.iter()),
-        Shape::Newtype { field, .. } => any(core::iter::once(field.as_ref())),
-        Shape::Unit => any(core::iter::empty()),
+    if let Shape::Enum {
+        form:
+            EnumForm::Internal { .. } | EnumForm::Adjacent { .. } | EnumForm::Untagged { by_keys: true },
+        ..
+    } = shape
+    {
+        return quote!(true);
     }
-}
-
-fn any<'a>(fields: impl Iterator<Item = &'a Field>) -> TokenStream {
-    let decoded = fields.filter_map(field);
+    let decoded = shape.fields().into_iter().filter_map(field);
     quote!(false #(|| #decoded)*)
 }
 

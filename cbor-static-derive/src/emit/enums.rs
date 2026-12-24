@@ -128,12 +128,12 @@ fn payload_withs(item: &Item, variants: &[Variant], directions: Directions) -> T
     variants
         .iter()
         .map(|variant| {
-            let fields = match &variant.payload {
-                Payload::Unit => &[],
-                Payload::Newtype(field) => core::slice::from_ref(field.as_ref()),
-                Payload::Struct(fields) | Payload::Positional(fields) => fields.as_slice(),
-            };
-            withs(item, &owner(&item.ident, variant), fields, directions)
+            withs(
+                item,
+                &owner(&item.ident, variant),
+                variant.payload.fields(),
+                directions,
+            )
         })
         .collect()
 }

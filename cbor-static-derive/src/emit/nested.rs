@@ -7,20 +7,10 @@ use crate::Directions;
 use crate::model::{Field, Item, Shape};
 
 pub fn nested(shape: &Shape) -> TokenStream {
-    use crate::model::Payload;
-
-    match shape {
-        Shape::Enum { variants, .. } => {
-            deepest(variants.iter().flat_map(|variant| match &variant.payload {
-                Payload::Unit => &[],
-                Payload::Newtype(field) => core::slice::from_ref(field.as_ref()),
-                Payload::Struct(fields) | Payload::Positional(fields) => fields.as_slice(),
-            }))
-        }
-        Shape::Struct { fields, .. } => deepest(fields.iter()),
-        Shape::Newtype { field, .. } => deepest(core::iter::once(field.as_ref())),
-        Shape::Unit => deepest(core::iter::empty()),
-    }
+    shape.fields().into_iter().filter_map(field).fold(
+        quote!(0),
+        |deepest, nested| quote!(__p::deeper(#deepest, #nested)),
+    )
 }
 
 /// The assert that evaluates a decoded, non-generic item's count where it is defined, so that one
@@ -53,13 +43,6 @@ pub fn checked(item: &Item, directions: Directions) -> Option<TokenStream> {
             );
         )
     })
-}
-
-fn deepest<'a>(fields: impl Iterator<Item = &'a Field>) -> TokenStream {
-    fields.filter_map(field).fold(
-        quote!(0),
-        |deepest, nested| quote!(__p::deeper(#deepest, #nested)),
-    )
 }
 
 /// A field's own: none for a `skip`ped field, which is not decoded, a byte string, which is

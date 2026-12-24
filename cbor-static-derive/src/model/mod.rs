@@ -222,6 +222,31 @@ pub enum Payload {
     Positional(Vec<Field>),
 }
 
+impl Payload {
+    pub fn fields(&self) -> &[Field] {
+        match self {
+            Self::Unit => &[],
+            Self::Newtype(field) => core::slice::from_ref(field.as_ref()),
+            Self::Struct(fields) | Self::Positional(fields) => fields,
+        }
+    }
+}
+
+impl Shape {
+    /// The fields it holds, an enum's those of each variant in turn.
+    pub fn fields(&self) -> Vec<&Field> {
+        match self {
+            Self::Struct { fields, .. } => fields.iter().collect(),
+            Self::Unit => Vec::new(),
+            Self::Newtype { field, .. } => vec![field.as_ref()],
+            Self::Enum { variants, .. } => variants
+                .iter()
+                .flat_map(|variant| variant.payload.fields())
+                .collect(),
+        }
+    }
+}
+
 impl Item {
     pub fn parse(ast: &DeriveInput) -> syn::Result<Self> {
         let shape = match &ast.data {
@@ -287,32 +312,21 @@ impl Item {
 /// `ArrayRef`, E0391 on its count of nested decoders. A `skip`ped field is never coded and a
 /// `with` field's module codes it, so either may hold the type behind a heap pointer.
 fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
-    match shape {
-        Shape::Struct { fields, .. } => fields.iter().collect(),
-        Shape::Unit => Vec::new(),
-        Shape::Newtype { field, .. } => vec![field.as_ref()],
-        Shape::Enum { variants, .. } => variants
-            .iter()
-            .flat_map(|variant| match &variant.payload {
-                Payload::Unit => Vec::new(),
-                Payload::Newtype(field) => vec![field.as_ref()],
-                Payload::Struct(fields) | Payload::Positional(fields) => fields.iter().collect(),
-            })
-            .collect::<Vec<&Field>>(),
-    }
-    .into_iter()
-    .filter(|field| !matches!(field.key, Key::Skipped) && field.with_module.is_none())
-    .find(|field| holds(&field.ty, ident))
-    .map_or(Ok(()), |field| {
-        Err(syn::Error::new(
-            field.ty.span(),
-            format!(
-                "cbor-static: `{ident}` holds itself; a recursive type takes a type parameter at \
-                 the recursive field, in an owned container such as `Option` or a `Vec`, nested \
-                 to the depth it allows and ended by `cbor_static::TooDeep`"
-            ),
-        ))
-    })
+    shape
+        .fields()
+        .into_iter()
+        .filter(|field| !matches!(field.key, Key::Skipped) && field.with_module.is_none())
+        .find(|field| holds(&field.ty, ident))
+        .map_or(Ok(()), |field| {
+            Err(syn::Error::new(
+                field.ty.span(),
+                format!(
+                    "cbor-static: `{ident}` holds itself; a recursive type takes a type parameter \
+                     at the recursive field, in an owned container such as `Option` or a `Vec`, \
+                     nested to the depth it allows and ended by `cbor_static::TooDeep`"
+                ),
+            ))
+        })
 }
 
 fn structure<'a>(
