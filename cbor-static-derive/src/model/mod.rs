@@ -220,8 +220,9 @@ pub struct Variant {
     /// Whether the variant names itself with `rename`.
     pub renamed: bool,
     pub cbor_tag: Option<u64>,
-    /// The discriminant written as `= expr`; others follow the one before, as in Rust.
-    pub discriminant: Option<Expr>,
+    /// The discriminant written as `= expr`, in the `repr` that gives it its type; others follow the
+    /// one before, as in Rust.
+    pub discriminant: Option<(Repr, Expr)>,
     pub payload: Payload,
     /// The payload's fields as declared, which a primitive-`repr` enum lays out in that order
     /// whatever order `payload` writes them in.

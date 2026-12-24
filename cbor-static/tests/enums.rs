@@ -3,7 +3,7 @@
 mod common;
 
 use cbor_static::{Cbor, Epoch, ErrorKind, Tagged};
-use common::{decode, decode_strict, golden, golden_contiguous};
+use common::{decode, decode_strict, encode, golden, golden_contiguous};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
 struct Coord {
@@ -212,6 +212,43 @@ fn indexed_variants_carry_their_rust_discriminants() {
         decode::<Frame>(b"\x82\x01\x07"),
         Err(ErrorKind::TypeMismatch)
     );
+}
+
+#[test]
+fn a_discriminant_has_the_type_of_its_enums_repr() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[repr(u8)]
+    #[cbor(index)]
+    enum Byte {
+        Last = !0,
+        Low = 1,
+    }
+
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[repr(C, u8)]
+    #[cbor(index)]
+    enum Loaded {
+        Data(u32) = !1,
+        Last,
+    }
+
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[cbor(index)]
+    #[expect(
+        clippy::enum_clike_unportable_variant,
+        reason = "the shift follows the width of `isize`"
+    )]
+    enum Word {
+        Low = !0,
+        High = 1 << (isize::BITS - 2),
+    }
+
+    golden(&Byte::Last, b"\x18\xff");
+    golden(&Byte::Low, b"\x01");
+    golden(&Loaded::Data(7), b"\x82\x18\xfe\x07");
+    golden(&Loaded::Last, b"\x18\xff");
+    golden(&Word::Low, b"\x20");
+    assert_eq!(encode(&Word::High), encode(&(1_isize << (isize::BITS - 2))));
 }
 
 #[test]
