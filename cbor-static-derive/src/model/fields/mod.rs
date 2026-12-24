@@ -170,18 +170,12 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
             role: _,
             default,
         } => Ok(Field {
-            member: Member::Named(ident),
-            ty: field.ty.clone(),
-            key: Key::Skipped,
             fallback: match default {
                 Fallback::Type => Fallback::Default,
                 written => written,
             },
             omit_if_absent: true,
-            counted: false,
-            bytes: false,
-            bound: None,
-            with_module: None,
+            ..Field::plain(Member::Named(ident), &field.ty, Key::Skipped)
         }),
         _ => Err(syn::Error::new(
             field.span(),
@@ -218,15 +212,9 @@ fn other(
                 with_module: None,
             },
         ) => Ok(Field {
-            member: Member::Named(ident),
-            ty: field.ty.clone(),
-            key: Key::Other,
-            fallback: Fallback::Type,
             omit_if_absent: true,
-            counted: false,
-            bytes: false,
             bound,
-            with_module: None,
+            ..Field::plain(Member::Named(ident), &field.ty, Key::Other)
         }),
         (StructForm::Map { .. }, _) => Err(syn::Error::new(
             field.span(),
@@ -267,12 +255,6 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
             with_module,
         } => borrowed(field, borrow.as_deref()).and_then(|()| {
             Ok(Field {
-                member,
-                ty: field.ty.clone(),
-                key: Key::Position,
-                fallback: Fallback::Type,
-                omit_if_absent: false,
-                counted: false,
                 with_module: coded_with(field, with_module, [bytes.is_some(), bound.is_some()])?,
                 bytes: as_byte_string(bytes, &field.ty),
                 bound: bounded(
@@ -280,6 +262,7 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
                     (as_byte_string(bytes, &field.ty), &Fallback::Type),
                     bound,
                 )?,
+                ..Field::plain(member, &field.ty, Key::Position)
             })
         }),
         _ => Err(syn::Error::new(

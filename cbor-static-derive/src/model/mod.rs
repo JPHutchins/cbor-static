@@ -192,6 +192,21 @@ pub enum Len {
 }
 
 impl Field {
+    /// A required field of `ty` that none of its other attributes changes.
+    pub fn plain(member: Member, ty: &Type, key: Key) -> Self {
+        Self {
+            member,
+            ty: ty.clone(),
+            key,
+            fallback: Fallback::Type,
+            omit_if_absent: false,
+            counted: false,
+            bytes: false,
+            bound: None,
+            with_module: None,
+        }
+    }
+
     /// How its type is written: as its byte string under `bytes`, and checked by its bound.
     pub const fn coding(&self) -> (bool, Option<&Bound>) {
         (self.bytes, self.bound.as_ref())
