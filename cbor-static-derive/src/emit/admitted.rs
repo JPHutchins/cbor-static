@@ -6,7 +6,7 @@ use quote::{ToTokens, quote};
 use syn::{Expr, ExprRange};
 
 use super::Trait;
-use crate::model::ungrouped;
+use crate::spelling::ungrouped;
 
 /// The check of a `ty` field's `value` under `range`.
 pub fn ranged(ty: &impl ToTokens, range: &ExprRange) -> TokenStream {

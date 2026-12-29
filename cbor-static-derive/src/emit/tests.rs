@@ -1,8 +1,8 @@
 use proc_macro2::{TokenStream, TokenTree};
 use syn::{DeriveInput, parse_quote};
 
-use super::item;
-use crate::model::{Directions, Item};
+use crate::codec;
+use crate::model::Directions;
 
 fn leaves(tokens: TokenStream) -> Vec<TokenTree> {
     tokens
@@ -15,10 +15,7 @@ fn leaves(tokens: TokenStream) -> Vec<TokenTree> {
 }
 
 fn expanded(input: &DeriveInput) -> TokenStream {
-    item(
-        &Item::parse(input).expect("a supported item"),
-        Directions::Both,
-    )
+    codec(input, Directions::Both).expect("a supported item")
 }
 
 fn after_unsafe(input: &DeriveInput) -> Vec<String> {

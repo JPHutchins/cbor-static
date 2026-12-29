@@ -3,7 +3,7 @@
 
 use syn::spanned::Spanned as _;
 
-use super::{Field, Key, Variant};
+use crate::model::{Field, Key, Variant};
 
 /// The first two of `items` that `alike` pairs, in their order.
 pub fn clash<T>(items: &[T], alike: impl Fn(&T, &T) -> bool) -> Option<(&T, &T)> {
@@ -52,17 +52,19 @@ fn shown(key: &Key) -> Option<String> {
     match key {
         Key::Text(text) => Some(format!("{text:?}")),
         Key::Int(int) => Some(int.to_string()),
-        Key::Label { label, variant } => Some(format!(
-            "{label}::{variant}",
-            label = label
-                .segments
-                .iter()
-                .map(|segment| segment.ident.to_string())
-                .collect::<Vec<_>>()
-                .join("::"),
-        )),
+        Key::Label { label, variant } => {
+            Some(format!("{label}::{variant}", label = shown_path(label)))
+        }
         Key::Position | Key::Skipped | Key::Flattened | Key::Repeated | Key::Other => None,
     }
+}
+
+pub fn shown_path(path: &syn::Path) -> String {
+    path.segments
+        .iter()
+        .map(|segment| segment.ident.to_string())
+        .collect::<Vec<_>>()
+        .join("::")
 }
 
 fn member(field: &Field) -> String {

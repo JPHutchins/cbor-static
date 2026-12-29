@@ -22,13 +22,15 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::spanned::Spanned;
 
+use crate::check::Checked;
 use crate::model::{Bound, Directions, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
 use direction::{Trait, derives, each, flat, marker_impls};
 use order::{Order, admitted, joined, ordered, part_orders};
 use params::{Params, codec_generics, generic, params};
 use withs::{Site, via, withs};
 
-pub fn item(item: &Item, directions: Directions) -> TokenStream {
+pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
+    let item = item.item();
     let body = match &item.shape {
         Shape::Struct {
             fields,

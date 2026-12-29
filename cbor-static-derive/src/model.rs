@@ -1,24 +1,9 @@
-mod attrs;
-mod case;
-mod distinct;
-mod enums;
-mod fields;
+//! A type, as its codec needs it known.
 
 use core::ops::Deref;
 
 use proc_macro2::Span;
-use syn::spanned::Spanned as _;
-use syn::{
-    Attribute, Data, DeriveInput, Expr, ExprRange, Generics, Ident, Lifetime, Member, Path, Type,
-};
-
-pub use attrs::ungrouped;
-use attrs::{Positional, StructAttrs};
-use enums::enumeration;
-pub use fields::first_argument;
-use fields::{bare, fields_of, holds, is_named, lone, positional, ungrouped as ungrouped_type};
-
-const MAX_FIELDS: usize = 64;
+use syn::{Expr, ExprRange, Generics, Ident, Lifetime, Member, Path, Type};
 
 /// Which of the codec traits to implement.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -208,6 +193,8 @@ pub struct Fields {
 
 pub struct Variant {
     pub ident: Ident,
+    /// The variant where it was described. A refusal points here, or at `ident` or a field.
+    pub span: Span,
     pub name: String,
     pub cbor_tag: Option<u64>,
     /// The discriminant written as `= expr`; others follow the one before, as in Rust.
@@ -279,6 +266,7 @@ impl Payload {
 
 impl Field {
     /// A required field of `ty` that none of its other attributes changes.
+    #[cfg(test)]
     pub fn plain(member: Member, span: Span, ty: Type, key: Key) -> Self {
         Self {
             member,
@@ -307,6 +295,8 @@ impl Field {
 
     /// Whether its type says that it is absent, as `None`.
     pub(crate) fn absent_as_none(&self) -> bool {
+        use crate::spelling::is_named;
+
         self.with_module.is_none() && is_named(&self.ty, "Option")
     }
 
@@ -387,274 +377,4 @@ impl Deref for Fields {
     fn deref(&self) -> &[Field] {
         &self.wire
     }
-}
-
-impl Item {
-    pub fn parse(ast: &DeriveInput) -> syn::Result<Self> {
-        let shape = match &ast.data {
-            Data::Struct(data) => match &data.fields {
-                syn::Fields::Named(named) => structure(&ast.attrs, named.named.iter())?,
-                syn::Fields::Unnamed(unnamed) => {
-                    let (transparent, order) = tuple_attrs(&ast.attrs)?;
-                    match (
-                        <[Field; 1]>::try_from(positional(unnamed)?),
-                        transparent,
-                        order,
-                    ) {
-                        (Ok([field]), _, order) => Shape::Newtype {
-                            field: Box::new(field),
-                            order: order.unwrap_or_default(),
-                        },
-                        (Err(fields), false, order) => Shape::Struct {
-                            fields: fields.into(),
-                            form: StructForm::Array,
-                            order: order.unwrap_or_default(),
-                        },
-                        (Err(_), true, _) => return Err(not_one_field()),
-                    }
-                }
-                syn::Fields::Unit => {
-                    bare(&ast.attrs, "a unit struct")?;
-                    Shape::Unit
-                }
-            },
-            Data::Enum(data) if data.variants.len() > MAX_FIELDS => {
-                return Err(syn::Error::new(
-                    ast.ident.span(),
-                    "cbor-static: at most 64 variants per enum",
-                ));
-            }
-            Data::Enum(data) => enumeration(&ast.attrs, data)?,
-            Data::Union(data) => {
-                return Err(syn::Error::new(
-                    data.union_token.span,
-                    "cbor-static: unions are unsupported",
-                ));
-            }
-        };
-        holds_not_itself(&ast.ident, &shape)?;
-        flattens_no_parameter(&ast.generics, &shape)?;
-        one_lifetime(&ast.generics)?;
-        Ok(Self {
-            ident: ast.ident.clone(),
-            generics: ast.generics.clone(),
-            shape,
-            max_encoded_len: attrs::parse(&ast.attrs)?
-                .iter()
-                .any(|attr| matches!(attr.value, attrs::Attr::MaxEncodedLen)),
-            streaming: attrs::parse(&ast.attrs)?
-                .iter()
-                .any(|attr| matches!(attr.value, attrs::Attr::Streaming)),
-        })
-    }
-}
-
-/// A type that holds itself has no bounded depth; a bounded one nests a type parameter. The
-/// derive names the field, where rustc would report E0072 or E0275, or, through a raw view such as
-/// `ArrayRef`, E0391 on its count of nested decoders. A `skip`ped field is never coded and a
-/// `with` field's module codes it, so either may hold the type behind a heap pointer.
-fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
-    shape
-        .fields()
-        .into_iter()
-        .filter(|field| !matches!(field.key, Key::Skipped) && field.with_module.is_none())
-        .find(|field| holds(&field.ty, ident))
-        .map_or(Ok(()), |field| {
-            Err(syn::Error::new(
-                field.ty.span(),
-                format!(
-                    "cbor-static: `{ident}` holds itself; a recursive type takes a type parameter \
-                     at the recursive field, in an owned container such as `Option` or a `Vec`, \
-                     nested to the depth it allows and ended by `cbor_static::TooDeep`"
-                ),
-            ))
-        })
-}
-
-fn structure<'a>(
-    attrs: &[Attribute],
-    mut fields: impl ExactSizeIterator<Item = &'a syn::Field>,
-) -> syn::Result<Shape> {
-    let attrs = attrs::parse(attrs)?
-        .into_iter()
-        .try_fold(StructAttrs::default(), StructAttrs::with)?;
-    if attrs.transparent {
-        return transparent(&attrs, &mut fields);
-    }
-    let form = match (
-        attrs.positional,
-        &attrs.keys,
-        attrs.deny_unknown_fields,
-        attrs.rename_all,
-    ) {
-        (Some(Positional::Sequence), None, false, None) => StructForm::Sequence,
-        (Some(Positional::Sequence), ..) => {
-            return Err(syn::Error::new(
-                Span::call_site(),
-                "cbor-static: `sequence` structs take neither `keys`, `deny_unknown_fields` \
-                 nor `rename_all`",
-            ));
-        }
-        (Some(Positional::Array), None, false, None) => StructForm::Array,
-        (Some(Positional::Array), ..) => {
-            return Err(syn::Error::new(
-                Span::call_site(),
-                "cbor-static: `array` structs take neither `keys`, `deny_unknown_fields` \
-                 nor `rename_all`",
-            ));
-        }
-        (None, Some(_), _, Some(_)) => {
-            return Err(syn::Error::new(
-                Span::call_site(),
-                "cbor-static: `keys` names every key, so `rename_all` has nothing to rename",
-            ));
-        }
-        (None, _, deny, _) => StructForm::Map {
-            unknown: if deny { Unknown::Deny } else { Unknown::Skip },
-        },
-    };
-    let fields = fields_of(fields, form, attrs.keys.as_ref(), attrs.rename_all)?;
-    match (
-        form,
-        fields
-            .iter()
-            .filter(|field| matches!(field.key, Key::Other))
-            .collect::<Vec<_>>()
-            .as_slice(),
-    ) {
-        (
-            StructForm::Map {
-                unknown: Unknown::Deny,
-            },
-            [field, ..],
-        ) => Err(syn::Error::new(
-            field.ty.span(),
-            "cbor-static: an `other` field takes the unknown entries `deny_unknown_fields` rejects",
-        )),
-        (_, [_, field, ..]) => Err(syn::Error::new(
-            field.ty.span(),
-            "cbor-static: a struct takes one `other` field",
-        )),
-        _ => Ok(Shape::Struct {
-            fields,
-            form,
-            order: attrs.order.unwrap_or_default(),
-        }),
-    }
-}
-
-/// A named struct with `transparent`: exactly one field, which it is on the wire, and no other
-/// struct attribute.
-fn transparent<'a>(
-    attrs: &StructAttrs,
-    fields: &mut impl ExactSizeIterator<Item = &'a syn::Field>,
-) -> syn::Result<Shape> {
-    match (attrs, fields.len(), fields.next()) {
-        (
-            StructAttrs {
-                keys: None,
-                positional: None,
-                deny_unknown_fields: false,
-                rename_all: None,
-                transparent: true,
-                order,
-            },
-            1,
-            Some(field),
-        ) => {
-            let member = Member::Named(
-                field
-                    .ident
-                    .clone()
-                    .ok_or_else(|| syn::Error::new(field.span(), "unnamed field"))?,
-            );
-            lone(field, member).map(|field| Shape::Newtype {
-                field: Box::new(field),
-                order: order.unwrap_or_default(),
-            })
-        }
-        (_, 1, _) => Err(syn::Error::new(
-            Span::call_site(),
-            "cbor-static: a `transparent` struct takes no other struct attribute",
-        )),
-        _ => Err(not_one_field()),
-    }
-}
-
-/// A tuple struct takes `transparent`, which it already is when it has one field, or a key order.
-fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Option<Mode>)> {
-    match attrs::parse(attrs)?
-        .into_iter()
-        .try_fold(StructAttrs::default(), StructAttrs::with)?
-    {
-        StructAttrs {
-            keys: None,
-            positional: None,
-            deny_unknown_fields: false,
-            rename_all: None,
-            transparent,
-            order,
-        } => Ok((transparent, order)),
-        _ => Err(syn::Error::new(
-            Span::call_site(),
-            "cbor-static: a tuple struct takes only `transparent`, `deterministic`, \
-             `length_first`, `max_encoded_len` or `streaming`",
-        )),
-    }
-}
-
-fn not_one_field() -> syn::Error {
-    syn::Error::new(
-        Span::call_site(),
-        "cbor-static: a `transparent` struct has exactly one field",
-    )
-}
-
-/// A flattened field's entries are copied into its struct's at compile time, into arrays whose
-/// shapes the field's type names; when that type is one of the item's own parameters, stable Rust
-/// cannot borrow them for `'static` (#25).
-fn flattens_no_parameter(generics: &Generics, shape: &Shape) -> syn::Result<()> {
-    let Shape::Struct { fields, .. } = shape else {
-        return Ok(());
-    };
-    fields
-        .iter()
-        .filter(|field| matches!(field.key, Key::Flattened))
-        .find(|field| {
-            generics
-                .type_params()
-                .any(|param| names_parameter(&field.ty, &param.ident))
-        })
-        .map_or(Ok(()), |field| {
-            Err(syn::Error::new(
-                field.ty.span(),
-                "cbor-static: a type parameter cannot be flattened yet; see \
-                 https://github.com/JPHutchins/cbor-static/issues/25",
-            ))
-        })
-}
-
-/// Whether `ty` is the type parameter `param`, or an `Option` of it.
-fn names_parameter(ty: &Type, param: &Ident) -> bool {
-    matches!(ungrouped_type(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident(param))
-        || (is_named(ty, "Option")
-            && first_argument(ty).is_some_and(|inner| names_parameter(inner, param)))
-}
-
-/// Type and const parameters may join the item's one lifetime.
-fn one_lifetime(generics: &Generics) -> syn::Result<()> {
-    use syn::GenericParam;
-
-    generics
-        .params
-        .iter()
-        .try_fold(false, |found, param| match (found, param) {
-            (found, GenericParam::Type(_) | GenericParam::Const(_)) => Ok(found),
-            (false, GenericParam::Lifetime(def)) if def.bounds.is_empty() => Ok(true),
-            (_, GenericParam::Lifetime(other)) => Err(syn::Error::new(
-                other.span(),
-                "cbor-static: at most one unbounded lifetime parameter is supported",
-            )),
-        })
-        .map(drop)
 }

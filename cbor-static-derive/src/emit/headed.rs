@@ -192,7 +192,7 @@ pub fn field_leads(fields: &[Field], path: &TokenStream) -> Vec<TokenStream> {
 /// The heads a field's item can start with: a head-decided `Option`'s are its value's, and a
 /// flattened collection's are its elements' group's.
 fn lead(field: &Field, path: &TokenStream) -> TokenStream {
-    use crate::model::first_argument;
+    use crate::spelling::first_argument;
 
     match (&field.key, field.with_module.is_some(), field.bytes) {
         (Key::Skipped, ..) => quote!(__p::Lead::NONE),

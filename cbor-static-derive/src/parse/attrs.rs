@@ -5,7 +5,9 @@ use proc_macro2::Span;
 use syn::{Attribute, Expr, ExprLit, ExprRange, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
 
 use super::case::{Case, RULES};
-use super::{Bound, Fallback, Len, Mode};
+use crate::check::TAKES_A_RANGE;
+use crate::model::{Bound, Fallback, Len, Mode};
+use crate::spelling::ungrouped;
 
 /// One attribute and where it was written.
 pub struct Spanned<T> {
@@ -444,17 +446,7 @@ fn joined(held: Bound, more: Bound) -> Option<Bound> {
 fn range(meta: &syn::meta::ParseNestedMeta) -> syn::Result<ExprRange> {
     match ungrouped(&meta.value()?.parse()?) {
         Expr::Range(range) if range.start.is_some() || range.end.is_some() => Ok(range.clone()),
-        _ => Err(meta.error("cbor-static: `range` takes a range, such as `range = -24..=23`")),
-    }
-}
-
-/// `expr` out of its parentheses, which a lint would refuse around a constant's whole value, and of
-/// the invisible groups a macro passes an `expr` in.
-pub fn ungrouped(expr: &Expr) -> &Expr {
-    match expr {
-        Expr::Paren(paren) => ungrouped(&paren.expr),
-        Expr::Group(group) => ungrouped(&group.expr),
-        other => other,
+        _ => Err(meta.error(TAKES_A_RANGE)),
     }
 }
 
