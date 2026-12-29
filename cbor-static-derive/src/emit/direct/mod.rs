@@ -94,7 +94,7 @@ fn positional(fields: &[Field]) -> Option<Positional<'_>> {
 
 /// A field coded by its type alone: no `bytes`, bound, `with` or `skip_serializing_if`.
 fn plain(field: &Field) -> bool {
-    matches!(field.key, Key::Position | Key::Skipped) && !field.counted && coded_alone(field)
+    matches!(field.key, Key::Position | Key::Skipped) && !field.counted() && coded_alone(field)
 }
 
 fn coded_alone(field: &Field) -> bool {
@@ -348,7 +348,7 @@ impl Positional<'_> {
         let fixed = self
             .kept
             .iter()
-            .rposition(|field| !field.omit_if_absent)
+            .rposition(|field| !field.omitted_by_place(false))
             .map_or(0, |last| last + 1);
         let lengths = values
             .iter()
@@ -387,8 +387,9 @@ fn bindings(count: usize) -> Vec<TokenStream> {
 }
 
 /// What a field missing from its container holds: its type's value for absent, or its default.
-fn absent(Field { ty, fallback, .. }: &Field) -> TokenStream {
-    match fallback {
+fn absent(field: &Field) -> TokenStream {
+    let ty = &field.ty;
+    match field.fallback() {
         Fallback::Type => quote!(<#ty as ::cbor_static::Decode<'de>>::direct_absent),
         Fallback::Default => {
             quote!(|| ::core::result::Result::Ok(::core::default::Default::default()))
@@ -398,8 +399,8 @@ fn absent(Field { ty, fallback, .. }: &Field) -> TokenStream {
 }
 
 /// A `skip`ped field's value: its default.
-fn skipped(Field { fallback, .. }: &Field) -> TokenStream {
-    match fallback {
+fn skipped(field: &Field) -> TokenStream {
+    match field.fallback() {
         Fallback::Type | Fallback::Default => quote!(::core::default::Default::default()),
         Fallback::Path(path) => quote!(#path()),
     }

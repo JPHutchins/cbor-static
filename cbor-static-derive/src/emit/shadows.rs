@@ -47,14 +47,10 @@ pub fn shadow(ident: &Ident, variant: &Variant, repr: Repr, params: &Params) -> 
             use super::makers;
 
             let makers = makers(&owner(ident, variant), fields, params);
-            let fields = variant
-                .declared
-                .iter()
-                .filter_map(|member| fields.iter().find(|field| field.member == *member))
-                .map(|Field { member, ty, .. }| {
-                    let member = shadowed(member);
-                    quote!(pub #member: #ty,)
-                });
+            let fields = fields.declared().map(|Field { member, ty, .. }| {
+                let member = shadowed(member);
+                quote!(pub #member: #ty,)
+            });
             quote! {
                 #attrs pub struct #name #declared #bounds { #tag #(#fields)* #marker }
                 #makers

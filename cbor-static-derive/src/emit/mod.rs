@@ -22,8 +22,7 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::spanned::Spanned;
 
-use crate::Directions;
-use crate::model::{Bound, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
+use crate::model::{Bound, Directions, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
 use direction::{Trait, derives, each, flat, marker_impls};
 use order::{Order, admitted, joined, ordered, part_orders};
 use params::{Params, codec_generics, generic, params};
@@ -506,7 +505,7 @@ fn field_encode(field: &Field, site: Site) -> TokenStream {
 /// type for `default = "path"`, as [`makers`] defines it.
 fn field_decode(field: &Field, index: usize, site: Site) -> TokenStream {
     let ty = &field.ty;
-    let write = match &field.fallback {
+    let write = match field.fallback() {
         Fallback::Type => None,
         Fallback::Default => Some(quote!(__p::write_default::<#ty>)),
         Fallback::Path(_) => {
@@ -546,7 +545,7 @@ fn makers(owner: &Ident, fields: &[Field], params: &Params) -> TokenStream {
     fields
         .iter()
         .enumerate()
-        .filter_map(|(index, field)| match &field.fallback {
+        .filter_map(|(index, field)| match field.fallback() {
             Fallback::Path(made) => {
                 let (name, ty) = (maker(owner, index), &field.ty);
                 Some(quote! {
@@ -578,8 +577,7 @@ fn helpers(item: &Item, fields: &[Field], params: &Params, directions: Direction
 
 fn static_type(item: &Item) -> TokenStream {
     let ident = &item.ident;
-    item.lifetime
-        .as_ref()
+    item.lifetime()
         .map_or_else(|| quote!(#ident), |_| quote!(#ident<'static>))
 }
 

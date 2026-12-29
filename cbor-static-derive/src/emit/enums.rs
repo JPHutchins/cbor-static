@@ -10,14 +10,18 @@ use super::{
     field_kind, field_kinds, fields_level, forms, generic, joined, key, layout, level, ordered,
     params, part_orders, sorted, via, withs,
 };
-use crate::Directions;
-use crate::model::{EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
+use crate::model::{
+    Directions, EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant, omitted,
+};
 
 /// An enum, as the impls and types the derive writes for it read it.
 struct Enum<'a> {
     item: &'a Item,
     variants: &'a [Variant],
     form: &'a EnumForm,
+    /// The `repr` it is written with, which types its discriminants.
+    written: Repr,
+    /// The `repr` its tables are laid out by, if it has them.
     repr: Repr,
     mode: Mode,
     shadows: Vec<Option<Shadow>>,
@@ -28,22 +32,24 @@ struct Enum<'a> {
 pub fn enumeration(
     item: &Item,
     variants: &[Variant],
-    (repr, offsets, mode): (Repr, Offsets, Mode),
+    (written, offsets, mode): (Repr, Offsets, Mode),
     form: &EnumForm,
     directions: Directions,
 ) -> TokenStream {
     let ident = &item.ident;
     let params = params(item);
+    let repr = written.of_tables(variants);
     let inline = generic(item);
     let placed_in = if inline {
         params.named.clone()
     } else {
-        item.lifetime.as_ref().map_or_default(|_| quote!(<'static>))
+        item.lifetime().map_or_default(|_| quote!(<'static>))
     };
     let enumerated = Enum {
         item,
         variants,
         form,
+        written,
         repr,
         mode,
         shadows: variants
@@ -356,7 +362,10 @@ impl Enum<'_> {
             self.variants
                 .iter()
                 .zip(&self.shadows)
-                .zip(forms::variant_keys(self.form, self.variants))
+                .zip(forms::variant_keys(
+                    self.form,
+                    (self.variants, self.written),
+                ))
                 .map(|((variant, shadow), key)| {
                     let offset = match (&variant.payload, shadow) {
                         (Payload::Newtype(_), Some(s)) if self.repr != Repr::Rust => {
@@ -389,13 +398,19 @@ impl Enum<'_> {
             .map(|(variant, shadow)| match (&variant.payload, shadow) {
                 (Payload::Struct(fields) | Payload::Positional(fields), Some(s)) => Some(layout(
                     &layout_ident(&variant.ident),
-                    fields.iter().map(|field| {
-                        (
-                            key(&field.key),
-                            placement.offset(&variant.ident, &s.ident, Some(&field.member)),
-                            field.omit_if_absent,
-                        )
-                    }),
+                    fields
+                        .iter()
+                        .zip(omitted(
+                            fields,
+                            matches!(variant.payload, Payload::Positional(_)),
+                        ))
+                        .map(|(field, omitted)| {
+                            (
+                                key(&field.key),
+                                placement.offset(&variant.ident, &s.ident, Some(&field.member)),
+                                omitted,
+                            )
+                        }),
                     fields_order(&variant.payload, self.mode),
                     inline,
                 )),
@@ -456,7 +471,7 @@ impl Enum<'_> {
         match (
             which,
             spliced(self.form, self.variants),
-            fields.iter().any(|field| field.counted),
+            fields.iter().any(Field::counted),
         ) {
             (Trait::Encode, true, false) => quote!(&__p::ENCODE_INDEXED),
             (Trait::Encode, true, true) => quote!(&__p::ENCODE_INDEXED_COUNTED),

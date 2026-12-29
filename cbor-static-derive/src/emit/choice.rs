@@ -6,8 +6,7 @@ use proc_macro2::{Literal, TokenStream};
 use quote::quote;
 
 use super::{Placed, Trait, flat, marker_impls};
-use crate::Directions;
-use crate::model::{EnumForm, Item, Payload, Variant};
+use crate::model::{Directions, EnumForm, Item, Payload, Variant};
 
 /// Each variant an entry, its key and its payload: an `index` enum's positional variant has no
 /// payload apart from its key, so it makes the enum not keyed.

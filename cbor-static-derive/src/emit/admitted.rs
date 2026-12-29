@@ -3,13 +3,13 @@
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::Expr;
+use syn::{Expr, ExprRange};
 
 use super::Trait;
 use crate::model::ungrouped;
 
 /// The check of a `ty` field's `value` under `range`.
-pub fn ranged(ty: &impl ToTokens, range: &Expr) -> TokenStream {
+pub fn ranged(ty: &impl ToTokens, range: &ExprRange) -> TokenStream {
     let occupied = occupied(ty, range);
     quote! {
         #occupied
@@ -20,17 +20,17 @@ pub fn ranged(ty: &impl ToTokens, range: &Expr) -> TokenStream {
 /// The assertion that `range` holds a value of a `ty` field, where its bounds are known to be
 /// constants of the field's integer type: a range's bounds share one type, so beside an integer or
 /// byte literal a name is an integer too.
-fn occupied(ty: &impl ToTokens, range: &Expr) -> Option<TokenStream> {
+fn occupied(ty: &impl ToTokens, range: &ExprRange) -> Option<TokenStream> {
     use quote::quote_spanned;
+    use syn::RangeLimits;
     use syn::spanned::Spanned;
-    use syn::{ExprRange, RangeLimits};
 
-    let Expr::Range(ExprRange {
+    let ExprRange {
         start,
         limits,
         end: Some(end),
         ..
-    }) = range
+    } = range
     else {
         return None;
     };

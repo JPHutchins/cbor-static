@@ -5,14 +5,8 @@
 mod emit;
 mod model;
 
+use model::Directions;
 use proc_macro::TokenStream;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Directions {
-    Encode,
-    Decode,
-    Both,
-}
 
 #[proc_macro_derive(Encode, attributes(cbor, serde))]
 pub fn derive_encode(input: TokenStream) -> TokenStream {

@@ -3,8 +3,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::Directions;
-use crate::model::{Field, Item, Shape};
+use crate::model::{Directions, Field, Item, Shape};
 
 pub fn nested(shape: &Shape) -> TokenStream {
     shape.fields().into_iter().filter_map(field).fold(

@@ -4,8 +4,7 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-use crate::Directions;
-use crate::model::Item;
+use crate::model::{Directions, Item};
 
 #[derive(Clone, Copy)]
 pub enum Trait {

@@ -2,8 +2,8 @@
 //! primitive-`repr` tables or from glue.
 
 use proc_macro2::Span;
-use syn::Attribute;
 use syn::spanned::Spanned as _;
+use syn::{Attribute, Ident};
 
 use super::attrs::{self, EnumAttrs, FormAttrs};
 use super::case::Case;
@@ -16,14 +16,16 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
         .into_iter()
         .try_fold(EnumAttrs::default(), EnumAttrs::with)?;
     let repr = repr(item_attrs)?;
-    let variants = data
+    let (variants, renamed): (Vec<Variant>, Vec<Option<Ident>>) = data
         .variants
         .iter()
-        .map(|each| variant(each, attrs.rename_all, repr))
-        .collect::<syn::Result<Vec<_>>>()?;
+        .map(|each| variant(each, attrs.rename_all))
+        .collect::<syn::Result<Vec<_>>>()?
+        .into_iter()
+        .unzip();
     distinct::names(&variants)?;
     let form = form(attrs.form, &variants)?;
-    names_written(&form, attrs.rename_all, &variants)?;
+    names_written(&form, attrs.rename_all, renamed.iter().flatten().next())?;
     if let EnumForm::Internal { tag } | EnumForm::Adjacent { tag, .. } = &form {
         check_name(tag, Span::call_site())?;
     }
@@ -34,9 +36,8 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
     tag_keys(&form, &variants)?;
     joined_payloads(&form, &variants)?;
     mapped_payloads(&form, &variants)?;
-    let repr = tables_or_glue(repr, &variants);
     Ok(Shape::Enum {
-        offsets: offsets(attrs.offset_of_enum, repr)?,
+        offsets: offsets(attrs.offset_of_enum, repr.of_tables(&variants))?,
         order: order(&form, attrs.order)?,
         repr,
         variants,
@@ -149,18 +150,14 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
 fn names_written(
     form: &EnumForm,
     rename_all: Option<Case>,
-    variants: &[Variant],
+    renamed: Option<&Ident>,
 ) -> syn::Result<()> {
-    match (
-        form,
-        rename_all,
-        variants.iter().find(|variant| variant.renamed),
-    ) {
+    match (form, rename_all, renamed) {
         (EnumForm::External | EnumForm::Internal { .. } | EnumForm::Adjacent { .. }, ..)
         | (_, None, None) => Ok(()),
         (EnumForm::Index | EnumForm::CborTag | EnumForm::Untagged { .. }, _, renamed) => {
             Err(syn::Error::new(
-                renamed.map_or_else(Span::call_site, |variant| variant.ident.span()),
+                renamed.map_or_else(Span::call_site, Ident::span),
                 "cbor-static: an `index`, `cbor_tag` or untagged enum writes no variant names, \
                  so it takes neither `rename_all` nor `rename`",
             ))
@@ -240,11 +237,8 @@ fn tag_keys(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
     match form {
         EnumForm::Internal { tag } => variants
             .iter()
-            .filter_map(|variant| match &variant.payload {
-                Payload::Struct(fields) => Some(fields),
-                Payload::Unit | Payload::Newtype(_) | Payload::Positional(_) => None,
-            })
-            .flatten()
+            .filter(|variant| matches!(variant.payload, Payload::Struct(_)))
+            .flat_map(|variant| variant.payload.fields())
             .find(|field| matches!(&field.key, Key::Text(key) if key == tag))
             .map_or(Ok(()), |field| {
                 Err(syn::Error::new(
@@ -275,19 +269,6 @@ fn offsets(offset_of_enum: bool, repr: Repr) -> syn::Result<Offsets> {
             "cbor-static: `offset_of_enum` needs repr(u8) or repr(C, u8) and implicit \
              discriminants",
         )),
-    }
-}
-
-/// A primitive-`repr` enum's tables write and read each variant's position as its tag byte, which
-/// holds only while every discriminant is implicit; any other enum takes the glue.
-fn tables_or_glue(repr: Repr, variants: &[Variant]) -> Repr {
-    if variants
-        .iter()
-        .any(|variant| variant.discriminant.is_some())
-    {
-        Repr::Rust
-    } else {
-        repr
     }
 }
 

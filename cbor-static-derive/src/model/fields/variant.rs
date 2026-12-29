@@ -1,25 +1,24 @@
 //! An enum's variants: each one's name, attributes and payload.
 
-use syn::Fields;
 use syn::ext::IdentExt;
 use syn::spanned::Spanned as _;
+use syn::{Fields, Ident};
 
 use super::super::attrs::{self, VariantAttrs};
 use super::super::case::Case;
-use super::super::{Field, Key, Payload, Repr, StructForm, Unknown, Variant};
+use super::super::{Field, Key, Payload, StructForm, Unknown, Variant};
 use super::{check_name, fields_of, positional};
 
 /// A variant, named by its `rename`, else by its identifier under the enum's `rename_all`, which
-/// by default keeps it as written.
+/// by default keeps it as written; and its identifier, if it is renamed.
 pub fn variant(
     variant: &syn::Variant,
     rename_all: Option<Case>,
-    repr: Repr,
-) -> syn::Result<Variant> {
+) -> syn::Result<(Variant, Option<Ident>)> {
     let attrs = attrs::parse(&variant.attrs)?
         .into_iter()
         .try_fold(VariantAttrs::default(), VariantAttrs::with)?;
-    let renamed = attrs.rename.is_some();
+    let renamed = attrs.rename.as_ref().map(|_| variant.ident.clone());
     let name = attrs.rename.unwrap_or_else(|| {
         rename_all
             .unwrap_or(Case::Pascal)
@@ -30,7 +29,7 @@ pub fn variant(
         (Fields::Unit, false) => Payload::Unit,
         (Fields::Unnamed(unnamed), false) => match <[Field; 1]>::try_from(positional(unnamed)?) {
             Ok([field]) => Payload::Newtype(Box::new(field)),
-            Err(fields) => Payload::Positional(fields),
+            Err(fields) => Payload::Positional(fields.into()),
         },
         (Fields::Named(named), false) => Payload::Struct(fields_of(
             named.named.iter(),
@@ -63,18 +62,19 @@ pub fn variant(
     if let Some((field, message)) = misplaced_field(&payload) {
         return Err(syn::Error::new(field.ty.span(), message));
     }
-    Ok(Variant {
-        ident: variant.ident.clone(),
-        name,
+    Ok((
+        Variant {
+            ident: variant.ident.clone(),
+            name,
+            cbor_tag: attrs.cbor_tag,
+            discriminant: variant
+                .discriminant
+                .as_ref()
+                .map(|(_, discriminant)| discriminant.clone()),
+            payload,
+        },
         renamed,
-        cbor_tag: attrs.cbor_tag,
-        discriminant: variant
-            .discriminant
-            .as_ref()
-            .map(|(_, discriminant)| (repr, discriminant.clone())),
-        payload,
-        declared: variant.fields.members().collect(),
-    })
+    ))
 }
 
 /// A variant's field that only a struct's may be, `flatten` or `other`, and why.

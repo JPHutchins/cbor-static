@@ -13,26 +13,24 @@ use syn::{
 use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role};
 use super::case::Case;
 use super::distinct;
-use super::{Bound, Fallback, Field, Key, Len, MAX_FIELDS, StructForm};
+use super::{Bound, Fallback, Field, Fields, Key, Len, MAX_FIELDS, StructForm};
 use flatten::{REPEATED_LAST, flattened};
 pub use variant::variant;
 
-/// A named struct's or struct variant's fields, in their wire order: as declared, with the `skip`ped
-/// ones last, which an `array` struct needs and a map does not mind.
+/// A named struct's or struct variant's fields.
 pub fn fields_of<'a>(
     fields: impl ExactSizeIterator<Item = &'a syn::Field>,
     form: StructForm,
     keys: Option<&Path>,
     rename_all: Option<Case>,
-) -> syn::Result<Vec<Field>> {
+) -> syn::Result<Fields> {
     within_limit(fields.len())?;
-    let (kept, skipped): (Vec<Field>, Vec<Field>) = fields
+    let fields: Fields = fields
         .map(|field| {
             let attrs = attrs::parse(&field.attrs)?
                 .into_iter()
                 .try_fold(FieldAttrs::default(), FieldAttrs::with)?;
-            let is_option = is_named(&field.ty, "Option");
-            if attrs.skip_if_none && !is_option {
+            if attrs.skip_if_none && !is_named(&field.ty, "Option") {
                 return Err(syn::Error::new(
                     field.span(),
                     "cbor-static: `skip_serializing_if` needs an `Option` field",
@@ -61,21 +59,13 @@ pub fn fields_of<'a>(
             if let Key::Text(text) = &key {
                 check_name(text, field.span())?;
             }
-            let absent_as_none = is_option && attrs.with_module.is_none();
-            let fallback = match (attrs.default, absent_as_none) {
-                (Fallback::Default, true) => Fallback::Type,
-                (fallback, _) => fallback,
-            };
-            Ok(Field {
+            bounded(Field {
                 member: Member::Named(ident),
+                span: field.span(),
                 ty: field.ty.clone(),
                 key,
-                omit_if_absent: match form {
-                    StructForm::Map { .. } => attrs.skip_if_none,
-                    StructForm::Array | StructForm::Sequence => absent_as_none,
-                },
-                counted: matches!(form, StructForm::Array | StructForm::Sequence)
-                    && attrs.skip_if_none,
+                default: attrs.default,
+                skip_if_none: attrs.skip_if_none,
                 with_module: coded_with(
                     field,
                     attrs.with_module,
@@ -86,39 +76,22 @@ pub fn fields_of<'a>(
                     ],
                 )?,
                 bytes: as_byte_string(attrs.bytes, &field.ty),
-                bound: bounded(
-                    field,
-                    (as_byte_string(attrs.bytes, &field.ty), &fallback),
-                    attrs.bound,
-                )?,
-                fallback,
+                bound: attrs.bound,
             })
         })
         .collect::<syn::Result<Vec<_>>>()?
-        .into_iter()
-        .partition(|field| !matches!(field.key, Key::Skipped));
-    distinct::keys(&kept)?;
-    if let Some(field) = kept
+        .into();
+    distinct::keys(&fields)?;
+    if let Some(field) = fields
         .iter()
         .rev()
+        .skip_while(|field| matches!(field.key, Key::Skipped))
         .skip(1)
         .find(|field| matches!(field.key, Key::Repeated))
     {
         return Err(syn::Error::new(field.ty.span(), REPEATED_LAST));
     }
-    let counted = kept.iter().any(|field| field.counted);
-    Ok(kept
-        .into_iter()
-        .chain(skipped)
-        .map(|field| Field {
-            omit_if_absent: if counted {
-                field.counted || matches!(field.key, Key::Skipped)
-            } else {
-                field.omit_if_absent
-            },
-            ..field
-        })
-        .collect())
+    Ok(fields)
 }
 
 /// A field's key: `keys`' variant, its own `key` or `rename`, or its identifier under `rename_all`;
@@ -173,12 +146,13 @@ fn skip(field: &syn::Field, ident: Ident, attrs: FieldAttrs) -> syn::Result<Fiel
             role: _,
             default,
         } => Ok(Field {
-            fallback: match default {
-                Fallback::Type => Fallback::Default,
-                written => written,
-            },
-            omit_if_absent: true,
-            ..Field::plain(Member::Named(ident), &field.ty, Key::Skipped)
+            default,
+            ..Field::plain(
+                Member::Named(ident),
+                field.span(),
+                field.ty.clone(),
+                Key::Skipped,
+            )
         }),
         _ => Err(syn::Error::new(
             field.span(),
@@ -215,9 +189,13 @@ fn other(
                 with_module: None,
             },
         ) => Ok(Field {
-            omit_if_absent: true,
             bound,
-            ..Field::plain(Member::Named(ident), &field.ty, Key::Other)
+            ..Field::plain(
+                Member::Named(ident),
+                field.span(),
+                field.ty.clone(),
+                Key::Other,
+            )
         }),
         (StructForm::Map { .. }, _) => Err(syn::Error::new(
             field.span(),
@@ -257,15 +235,11 @@ pub fn lone(field: &syn::Field, member: Member) -> syn::Result<Field> {
             bound,
             with_module,
         } => borrowed(field, borrow.as_deref()).and_then(|()| {
-            Ok(Field {
+            bounded(Field {
                 with_module: coded_with(field, with_module, [bytes.is_some(), bound.is_some()])?,
                 bytes: as_byte_string(bytes, &field.ty),
-                bound: bounded(
-                    field,
-                    (as_byte_string(bytes, &field.ty), &Fallback::Type),
-                    bound,
-                )?,
-                ..Field::plain(member, &field.ty, Key::Position)
+                bound,
+                ..Field::plain(member, field.span(), field.ty.clone(), Key::Position)
             })
         }),
         _ => Err(syn::Error::new(
@@ -294,23 +268,19 @@ fn coded_with<const N: usize>(
     }
 }
 
-/// A field's bound. `range` and `literal` check the value as its own type writes and reads it, so
-/// a field written as its byte string takes neither; and neither they nor `min_len` take a
-/// `default` that decoding writes without reading it.
-fn bounded(
-    field: &syn::Field,
-    (bytes, fallback): (bool, &Fallback),
-    bound: Option<Bound>,
-) -> syn::Result<Option<Bound>> {
-    match (bytes, fallback, bound) {
+/// `field`, if its bound can be checked. `range` and `literal` check the value as its own type
+/// writes and reads it, so a field written as its byte string takes neither; and neither they nor
+/// `min_len` take a `default` that decoding writes without reading it.
+fn bounded(field: Field) -> syn::Result<Field> {
+    match (field.bytes, field.fallback(), &field.bound) {
         (true, _, Some(Bound::Range(_) | Bound::Literal(_))) => Err(syn::Error::new(
-            field.span(),
+            field.span,
             "cbor-static: `range` and `literal` check a field as its own type writes it, so they \
              take no `bytes`",
         )),
         (_, Fallback::Default | Fallback::Path(_), Some(Bound::Range(_) | Bound::Literal(_))) => {
             Err(syn::Error::new(
-                field.span(),
+                field.span,
                 "cbor-static: `range` and `literal` check each decoded value, and a `default` is \
                  written without one, so they take no `default`",
             ))
@@ -320,11 +290,11 @@ fn bounded(
             Fallback::Default | Fallback::Path(_),
             Some(Bound::Len(Len::AtLeast(_) | Len::Between(..))),
         ) => Err(syn::Error::new(
-            field.span(),
+            field.span,
             "cbor-static: `min_len` checks each decoded value, and a `default` is written without \
              one, so it takes no `default`",
         )),
-        (_, _, bound) => Ok(bound),
+        _ => Ok(field),
     }
 }
 

@@ -43,7 +43,7 @@ pub fn codec_generics(item: &Item, which: Trait) -> Generics {
         Trait::Decode => bounded(
             item,
             &quote!(::cbor_static::Decode<'de>),
-            Some(item.lifetime.as_ref().map_or_else(
+            Some(item.lifetime().map_or_else(
                 || parse_quote!('de),
                 |lifetime| parse_quote!('de: #lifetime),
             )),

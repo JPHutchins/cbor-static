@@ -8,8 +8,7 @@ use syn::ext::IdentExt as _;
 
 use super::params::{Params, codec_generics, params};
 use super::{Trait, each};
-use crate::Directions;
-use crate::model::{Field, Item};
+use crate::model::{Directions, Field, Item};
 
 /// Whose fields the derive emits types of its own for: the owner (the item, or an enum's variant),
 /// and the item's parameters as the types name them.

@@ -29,7 +29,7 @@ pub fn decode_layout(
     (layout, placed): (&TokenStream, &TokenStream),
 ) -> Leads {
     match form {
-        StructForm::Sequence if fields.iter().any(|field| field.counted) => {
+        StructForm::Sequence if fields.iter().any(Field::counted) => {
             let leads = field_leads(fields, &Trait::Decode.path());
             let narrow = narrow(fields, &leads);
             let disjoint = disjoint(fields, &leads, false);
@@ -64,7 +64,7 @@ pub fn group(
 ) -> TokenStream {
     let omissible = fields
         .iter()
-        .map(|field| field.counted || matches!(field.key, Key::Skipped));
+        .map(|field| field.counted() || matches!(field.key, Key::Skipped));
     let regrouped = quote!(&__p::regrouped(#placed, [#(#omissible),*]));
     match (form, which) {
         (StructForm::Map { .. } | StructForm::Sequence, _) => TokenStream::new(),
@@ -85,7 +85,7 @@ pub fn group(
         (StructForm::Array, Trait::Decode)
             if fields
                 .iter()
-                .all(|field| field.counted || matches!(field.key, Key::Skipped)) =>
+                .all(|field| field.counted() || matches!(field.key, Key::Skipped)) =>
         {
             quote! {
                 const GROUP_DECODE: &'static __p::DecKind = panic!(#UNWRITTEN);
@@ -141,7 +141,7 @@ fn disjoint<'a>(
         .iter()
         .zip(leads)
         .enumerate()
-        .filter(|(_, (field, _))| field.counted)
+        .filter(|(_, (field, _))| field.counted())
         .flat_map(move |(at, (field, field_lead))| {
             let wrapped = fields
                 .iter()
@@ -169,7 +169,7 @@ fn reached<'a, T>(
         .filter(|(field, _)| !matches!(field.key, Key::Skipped))
         .scan(true, |reaches, next| {
             let reached = *reaches;
-            *reaches = next.0.counted;
+            *reaches = next.0.counted();
             reached.then_some(next)
         })
 }
@@ -180,7 +180,7 @@ pub fn narrow(fields: &[Field], leads: &[TokenStream]) -> TokenStream {
     let decided = fields
         .iter()
         .zip(leads)
-        .filter(|(field, _)| field.counted)
+        .filter(|(field, _)| field.counted())
         .map(|(_, lead)| quote!(#lead.holds_tags()));
     quote!(!(#(#decided)||*))
 }
@@ -204,7 +204,7 @@ fn lead(field: &Field, path: &TokenStream) -> TokenStream {
         (_, false, true) => quote!(__p::Lead::BYTES),
         (_, false, false) => {
             let ty = first_argument(&field.ty)
-                .filter(|_| field.counted)
+                .filter(|_| field.counted())
                 .unwrap_or(&field.ty);
             quote!(<#ty as #path>::LEAD)
         }

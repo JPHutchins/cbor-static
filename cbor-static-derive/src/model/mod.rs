@@ -4,25 +4,32 @@ mod distinct;
 mod enums;
 mod fields;
 
+use core::ops::Deref;
+
 use proc_macro2::Span;
 use syn::spanned::Spanned as _;
 use syn::{
-    Attribute, Data, DeriveInput, Expr, Fields, GenericParam, Generics, Ident, Lifetime, Member,
-    Path, Type,
+    Attribute, Data, DeriveInput, Expr, ExprRange, Generics, Ident, Lifetime, Member, Path, Type,
 };
 
 pub use attrs::ungrouped;
 use attrs::{Positional, StructAttrs};
 use enums::enumeration;
 pub use fields::first_argument;
-use fields::{bare, fields_of, holds, lone, positional};
+use fields::{bare, fields_of, holds, is_named, lone, positional, ungrouped as ungrouped_type};
 
 const MAX_FIELDS: usize = 64;
 
+/// Which of the codec traits to implement.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Directions {
+    Encode,
+    Decode,
+    Both,
+}
+
 pub struct Item {
     pub ident: Ident,
-    /// The one lifetime the item may borrow input for.
-    pub lifetime: Option<Lifetime>,
     /// Every parameter, the lifetime included.
     pub generics: Generics,
     pub shape: Shape,
@@ -36,7 +43,7 @@ pub struct Item {
 /// field, and a tuple struct an array.
 pub enum Shape {
     Struct {
-        fields: Vec<Field>,
+        fields: Fields,
         form: StructForm,
         order: Mode,
     },
@@ -145,10 +152,10 @@ pub enum Key {
 }
 
 /// What decoding writes into a field that its container lacks.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub enum Fallback {
-    /// What the field's type writes: `None` for an `Option`; for any other type, nothing, so the
-    /// field is required.
+    /// What the field's type writes: `None` for an `Option`; for any other type, nothing, so a
+    /// field with a key or a position is required. A `skip`ped field takes `T::default()`.
     #[default]
     Type,
     /// `default`: `T::default()`.
@@ -159,14 +166,14 @@ pub enum Fallback {
 
 pub struct Field {
     pub member: Member,
+    /// The field where it was described. A refusal points here, or at the part of the field that it
+    /// is about, by the span of `member`, `ty` or `with_module`.
+    pub span: Span,
     pub ty: Type,
     pub key: Key,
-    pub fallback: Fallback,
-    pub omit_if_absent: bool,
-    /// `skip_serializing_if` in an `array` or `sequence` struct: omitted when absent, and present
-    /// on decode when the element count leaves room for it, or in a sequence, when the next item's
-    /// head starts it.
-    pub counted: bool,
+    pub default: Fallback,
+    /// `skip_serializing_if`: an `Option` that is not written when absent.
+    pub skip_if_none: bool,
     /// `#[cbor(bytes)]`: the type's byte-string encoding, not its own.
     pub bytes: bool,
     /// `#[cbor(min_len = M)]` and `max_len = N`, `range` or `literal`.
@@ -180,7 +187,7 @@ pub enum Bound {
     /// `min_len`, `max_len` or both.
     Len(Len),
     /// `range = a..=b`: the value is in the range.
-    Range(Expr),
+    Range(ExprRange),
     /// `literal = v`: the value is `v`.
     Literal(Expr),
 }
@@ -192,66 +199,47 @@ pub enum Len {
     Between(Expr, Expr),
 }
 
-impl Field {
-    /// A required field of `ty` that none of its other attributes changes.
-    pub fn plain(member: Member, ty: &Type, key: Key) -> Self {
-        Self {
-            member,
-            ty: ty.clone(),
-            key,
-            fallback: Fallback::Type,
-            omit_if_absent: false,
-            counted: false,
-            bytes: false,
-            bound: None,
-            with_module: None,
-        }
-    }
-
-    /// How its type is written: as its byte string under `bytes`, and checked by its bound.
-    pub const fn coding(&self) -> (bool, Option<&Bound>) {
-        (self.bytes, self.bound.as_ref())
-    }
+/// The fields of a struct or a variant, read in their wire order: as declared, with the `skip`ped
+/// ones last, which an `array` struct needs and a map does not mind.
+pub struct Fields {
+    wire: Vec<Field>,
+    declared: Vec<Member>,
 }
 
 pub struct Variant {
     pub ident: Ident,
     pub name: String,
-    /// Whether the variant names itself with `rename`.
-    pub renamed: bool,
     pub cbor_tag: Option<u64>,
-    /// The discriminant written as `= expr`, in the `repr` that gives it its type; others follow the
-    /// one before, as in Rust.
-    pub discriminant: Option<(Repr, Expr)>,
+    /// The discriminant written as `= expr`; others follow the one before, as in Rust.
+    pub discriminant: Option<Expr>,
     pub payload: Payload,
-    /// The payload's fields as declared, which a primitive-`repr` enum lays out in that order
-    /// whatever order `payload` writes them in.
-    pub declared: Vec<Member>,
 }
 
 pub enum Payload {
     Unit,
-    /// A positional field, which takes `#[cbor(bytes)]` alone, as a tuple struct's fields do.
+    /// A positional field, as a tuple struct's are.
     Newtype(Box<Field>),
-    Struct(Vec<Field>),
+    Struct(Fields),
     /// A tuple variant of other than one field, or an `array` struct variant: its fields as an
     /// `array` struct's, the tuple variant's never omitted.
-    Positional(Vec<Field>),
+    Positional(Fields),
 }
 
-impl Payload {
-    pub fn fields(&self) -> &[Field] {
-        match self {
-            Self::Unit => &[],
-            Self::Newtype(field) => core::slice::from_ref(field.as_ref()),
-            Self::Struct(fields) | Self::Positional(fields) => fields,
-        }
+impl Item {
+    /// The one lifetime the item may borrow input for.
+    pub(crate) fn lifetime(&self) -> Option<&Lifetime> {
+        use syn::GenericParam;
+
+        self.generics.params.iter().find_map(|param| match param {
+            GenericParam::Lifetime(def) => Some(&def.lifetime),
+            GenericParam::Type(_) | GenericParam::Const(_) => None,
+        })
     }
 }
 
 impl Shape {
     /// The fields it holds, an enum's those of each variant in turn.
-    pub fn fields(&self) -> Vec<&Field> {
+    pub(crate) fn fields(&self) -> Vec<&Field> {
         match self {
             Self::Struct { fields, .. } => fields.iter().collect(),
             Self::Unit => Vec::new(),
@@ -264,12 +252,149 @@ impl Shape {
     }
 }
 
+impl Repr {
+    /// Its tables write and read each variant's position as its tag byte, which holds only while
+    /// every discriminant is implicit; any other enum takes the glue, as one without a `repr` does.
+    pub(crate) fn of_tables(self, variants: &[Variant]) -> Self {
+        if variants
+            .iter()
+            .any(|variant| variant.discriminant.is_some())
+        {
+            Self::Rust
+        } else {
+            self
+        }
+    }
+}
+
+impl Payload {
+    pub(crate) fn fields(&self) -> &[Field] {
+        match self {
+            Self::Unit => &[],
+            Self::Newtype(field) => core::slice::from_ref(field.as_ref()),
+            Self::Struct(fields) | Self::Positional(fields) => fields,
+        }
+    }
+}
+
+impl Field {
+    /// A required field of `ty` that none of its other attributes changes.
+    pub fn plain(member: Member, span: Span, ty: Type, key: Key) -> Self {
+        Self {
+            member,
+            span,
+            ty,
+            key,
+            default: Fallback::Type,
+            skip_if_none: false,
+            bytes: false,
+            bound: None,
+            with_module: None,
+        }
+    }
+
+    /// How its type is written: as its byte string under `bytes`, and checked by its bound.
+    pub(crate) const fn coding(&self) -> (bool, Option<&Bound>) {
+        (self.bytes, self.bound.as_ref())
+    }
+
+    /// Whether, in an `array` or `sequence` struct, it is omitted when absent, and present on decode
+    /// when the element count leaves room for it, or in a sequence, when the next item's head
+    /// starts it.
+    pub(crate) const fn counted(&self) -> bool {
+        self.skip_if_none || matches!(self.key, Key::Repeated)
+    }
+
+    /// Whether its type says that it is absent, as `None`.
+    pub(crate) fn absent_as_none(&self) -> bool {
+        self.with_module.is_none() && is_named(&self.ty, "Option")
+    }
+
+    /// What decoding writes into it when its container lacks it: `None` is an `Option`'s default,
+    /// and a `skip`ped field always takes one.
+    pub(crate) fn fallback(&self) -> &Fallback {
+        match (&self.key, &self.default) {
+            (Key::Skipped, Fallback::Type) => &Fallback::Default,
+            (
+                Key::Text(_)
+                | Key::Int(_)
+                | Key::Label { .. }
+                | Key::Position
+                | Key::Flattened
+                | Key::Repeated
+                | Key::Other,
+                Fallback::Default,
+            ) if self.absent_as_none() => &Fallback::Type,
+            (_, written) => written,
+        }
+    }
+
+    /// Whether a map leaves out its entry when it is absent.
+    pub(crate) const fn omitted_from_map(&self) -> bool {
+        self.skip_if_none || matches!(self.key, Key::Skipped | Key::Other)
+    }
+
+    /// Whether a positional container leaves it out when it is absent: where any field is
+    /// `counted`, each that is, and elsewhere an `Option` at the end. A tuple's is never omitted.
+    pub(crate) fn omitted_by_place(&self, counted: bool) -> bool {
+        match (&self.key, &self.member) {
+            (Key::Skipped, _) => true,
+            _ if counted => self.counted(),
+            (Key::Position, Member::Named(_)) => self.absent_as_none(),
+            _ => false,
+        }
+    }
+}
+
+/// Whether each of `fields` is left out when it is absent, by a positional container or by a map.
+pub(crate) fn omitted(fields: &[Field], positional: bool) -> impl Iterator<Item = bool> {
+    let counted = fields.iter().any(Field::counted);
+    fields.iter().map(move |field| {
+        if positional {
+            field.omitted_by_place(counted)
+        } else {
+            field.omitted_from_map()
+        }
+    })
+}
+
+impl Fields {
+    /// Its members in the order they are declared in, which a primitive-`repr` enum lays them out
+    /// in.
+    pub(crate) fn declared(&self) -> impl Iterator<Item = &Field> {
+        self.declared
+            .iter()
+            .filter_map(|member| self.wire.iter().find(|field| field.member == *member))
+    }
+}
+
+impl From<Vec<Field>> for Fields {
+    fn from(fields: Vec<Field>) -> Self {
+        let declared = fields.iter().map(|field| field.member.clone()).collect();
+        let (skipped, kept): (Vec<Field>, Vec<Field>) = fields
+            .into_iter()
+            .partition(|field| matches!(field.key, Key::Skipped));
+        Self {
+            wire: kept.into_iter().chain(skipped).collect(),
+            declared,
+        }
+    }
+}
+
+impl Deref for Fields {
+    type Target = [Field];
+
+    fn deref(&self) -> &[Field] {
+        &self.wire
+    }
+}
+
 impl Item {
     pub fn parse(ast: &DeriveInput) -> syn::Result<Self> {
         let shape = match &ast.data {
             Data::Struct(data) => match &data.fields {
-                Fields::Named(named) => structure(&ast.attrs, named.named.iter())?,
-                Fields::Unnamed(unnamed) => {
+                syn::Fields::Named(named) => structure(&ast.attrs, named.named.iter())?,
+                syn::Fields::Unnamed(unnamed) => {
                     let (transparent, order) = tuple_attrs(&ast.attrs)?;
                     match (
                         <[Field; 1]>::try_from(positional(unnamed)?),
@@ -281,14 +406,14 @@ impl Item {
                             order: order.unwrap_or_default(),
                         },
                         (Err(fields), false, order) => Shape::Struct {
-                            fields,
+                            fields: fields.into(),
                             form: StructForm::Array,
                             order: order.unwrap_or_default(),
                         },
                         (Err(_), true, _) => return Err(not_one_field()),
                     }
                 }
-                Fields::Unit => {
+                syn::Fields::Unit => {
                     bare(&ast.attrs, "a unit struct")?;
                     Shape::Unit
                 }
@@ -309,9 +434,9 @@ impl Item {
         };
         holds_not_itself(&ast.ident, &shape)?;
         flattens_no_parameter(&ast.generics, &shape)?;
+        one_lifetime(&ast.generics)?;
         Ok(Self {
             ident: ast.ident.clone(),
-            lifetime: lifetime(ast)?,
             generics: ast.generics.clone(),
             shape,
             max_encoded_len: attrs::parse(&ast.attrs)?
@@ -485,23 +610,6 @@ fn not_one_field() -> syn::Error {
     )
 }
 
-/// The item's one lifetime, if any: type and const parameters may join it.
-fn lifetime(ast: &DeriveInput) -> syn::Result<Option<Lifetime>> {
-    ast.generics
-        .params
-        .iter()
-        .try_fold(None, |found, param| match (found, param) {
-            (found, GenericParam::Type(_) | GenericParam::Const(_)) => Ok(found),
-            (None, GenericParam::Lifetime(def)) if def.bounds.is_empty() => {
-                Ok(Some(def.lifetime.clone()))
-            }
-            (_, GenericParam::Lifetime(other)) => Err(syn::Error::new(
-                other.span(),
-                "cbor-static: at most one unbounded lifetime parameter is supported",
-            )),
-        })
-}
-
 /// A flattened field's entries are copied into its struct's at compile time, into arrays whose
 /// shapes the field's type names; when that type is one of the item's own parameters, stable Rust
 /// cannot borrow them for `'static` (#25).
@@ -528,9 +636,25 @@ fn flattens_no_parameter(generics: &Generics, shape: &Shape) -> syn::Result<()> 
 
 /// Whether `ty` is the type parameter `param`, or an `Option` of it.
 fn names_parameter(ty: &Type, param: &Ident) -> bool {
-    use fields::is_named;
-
-    matches!(fields::ungrouped(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident(param))
+    matches!(ungrouped_type(ty), Type::Path(path) if path.qself.is_none() && path.path.is_ident(param))
         || (is_named(ty, "Option")
             && first_argument(ty).is_some_and(|inner| names_parameter(inner, param)))
+}
+
+/// Type and const parameters may join the item's one lifetime.
+fn one_lifetime(generics: &Generics) -> syn::Result<()> {
+    use syn::GenericParam;
+
+    generics
+        .params
+        .iter()
+        .try_fold(false, |found, param| match (found, param) {
+            (found, GenericParam::Type(_) | GenericParam::Const(_)) => Ok(found),
+            (false, GenericParam::Lifetime(def)) if def.bounds.is_empty() => Ok(true),
+            (_, GenericParam::Lifetime(other)) => Err(syn::Error::new(
+                other.span(),
+                "cbor-static: at most one unbounded lifetime parameter is supported",
+            )),
+        })
+        .map(drop)
 }

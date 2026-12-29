@@ -13,8 +13,7 @@ use super::{
     Body, Only, Site, Trait, admitted, codecs, fields_level, helpers, joined, marker_impls, params,
     part_orders,
 };
-use crate::Directions;
-use crate::model::{Field, Item, Key, Mode, StructForm};
+use crate::model::{Directions, Field, Item, Key, Mode, StructForm};
 
 pub fn splicing(
     item: &Item,
@@ -139,7 +138,7 @@ fn shape(fields: &[Field], direction: &TokenStream, element: &TokenStream) -> To
 /// Whether `fields`' count decides their omissible fields, their own or a flattened field's: one
 /// parenthesized expression.
 fn counted(fields: &[Field], direction: &TokenStream) -> TokenStream {
-    let own = fields.iter().any(|field| field.counted);
+    let own = fields.iter().any(Field::counted);
     let children = fields.iter().filter(|field| flattened(field)).map(|field| {
         let ty = &field.ty;
         quote!(<#ty as __p::ArrayForm<#direction>>::COUNTED)
@@ -162,13 +161,14 @@ struct Built {
 fn built(fields: &[Field], site: Site, which: Trait) -> Built {
     let (direction, kind) = (&which.marker(), which.kind());
     let reference = quote!(&'static #kind);
+    let own = fields.iter().any(Field::counted);
     let counted = counted(fields, direction);
     let runs = runs(
         fields,
         |field| child_layout(field, which),
         |field| {
-            let when_counted = field.counted || matches!(field.key, Key::Skipped);
-            let otherwise = field.omit_if_absent;
+            let when_counted = field.omitted_by_place(true);
+            let otherwise = field.omitted_by_place(own);
             quote!(if #counted { #when_counted } else { #otherwise })
         },
     );

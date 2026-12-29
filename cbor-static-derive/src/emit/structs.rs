@@ -12,8 +12,7 @@ use super::{
     field_kinds, fields_level, flat, generic, helpers, joined, key, layout, marker_impls, ordered,
     params, part_orders, static_type, via, withs,
 };
-use crate::Directions;
-use crate::model::{Field, Item, Key, Mode, StructForm, Unknown};
+use crate::model::{Directions, Field, Item, Key, Mode, StructForm, Unknown, omitted};
 
 pub fn structure(
     item: &Item,
@@ -30,12 +29,12 @@ pub fn structure(
         consts: layout_consts,
         reference: layout,
         fields: placed,
-    } = placed(item, fields, (&name, sort));
+    } = placed(item, fields, form, (&name, sort));
     let Forms {
         encode: encode_ops,
         decode: decode_ops,
         lead,
-    } = forms(form, fields.iter().any(|field| field.counted), &layout);
+    } = forms(form, fields.iter().any(Field::counted), &layout);
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
     let Encoded {
@@ -94,7 +93,7 @@ pub fn structure(
 
 /// The struct's layout named `name`, its fields in `sort` order: placed in the struct itself when
 /// it is generic, else in its `'static` self.
-fn placed(item: &Item, fields: &[Field], (name, sort): (&Ident, Mode)) -> Placed {
+fn placed(item: &Item, fields: &[Field], form: StructForm, (name, sort): (&Ident, Mode)) -> Placed {
     let inline = generic(item);
     let placed_in = if inline {
         quote!(Self)
@@ -103,14 +102,20 @@ fn placed(item: &Item, fields: &[Field], (name, sort): (&Ident, Mode)) -> Placed
     };
     layout(
         name,
-        fields.iter().map(|field| {
-            let member = &field.member;
-            (
-                key(&field.key),
-                quote!(::core::mem::offset_of!(#placed_in, #member)),
-                field.omit_if_absent,
-            )
-        }),
+        fields
+            .iter()
+            .zip(omitted(
+                fields,
+                matches!(form, StructForm::Array | StructForm::Sequence),
+            ))
+            .map(|(field, omitted)| {
+                let member = &field.member;
+                (
+                    key(&field.key),
+                    quote!(::core::mem::offset_of!(#placed_in, #member)),
+                    omitted,
+                )
+            }),
         sort,
         inline,
     )

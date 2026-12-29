@@ -10,8 +10,7 @@ use super::forms::variant_leads;
 use super::headed::{field_leads, narrow};
 use super::params::generic;
 use super::static_type;
-use crate::Directions;
-use crate::model::{EnumForm, Field, Item, Key, Payload, Shape, StructForm, Variant};
+use crate::model::{Directions, EnumForm, Field, Item, Key, Payload, Shape, StructForm, Variant};
 
 /// Why an untagged enum that only encodes, or has type parameters, holds no `AnyTag` after its
 /// first variant.
@@ -142,7 +141,7 @@ pub fn sequence(
     claims: &Claims,
     (ops, layout): (&TokenStream, &TokenStream),
 ) -> Encoded {
-    let decided = fields.iter().any(|field| field.counted);
+    let decided = fields.iter().any(Field::counted);
     match (form, claims) {
         (StructForm::Sequence, Claims::Decoded { decoder }) if decided => {
             let leads = field_leads(fields, &quote!(::cbor_static::Decode<'static>));
@@ -164,7 +163,7 @@ pub fn sequence(
         }
         (StructForm::Sequence, Claims::Unchecked) if decided => Encoded {
             prelude: unchecked(
-                fields.iter().skip_while(|field| !field.counted).skip(1),
+                fields.iter().skip_while(|field| !field.counted()).skip(1),
                 SEQUENCE_UNCHECKED,
             ),
             ops: ops.clone(),

@@ -2,7 +2,7 @@
 //! `#[cbor]` accepts every attribute and overrides.
 
 use proc_macro2::Span;
-use syn::{Attribute, Expr, ExprLit, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
+use syn::{Attribute, Expr, ExprLit, ExprRange, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
 
 use super::case::{Case, RULES};
 use super::{Bound, Fallback, Len, Mode};
@@ -441,13 +441,9 @@ fn joined(held: Bound, more: Bound) -> Option<Bound> {
 }
 
 /// A `range` attribute's value, which must be written as a range with a start, an end or both.
-fn range(meta: &syn::meta::ParseNestedMeta) -> syn::Result<Expr> {
+fn range(meta: &syn::meta::ParseNestedMeta) -> syn::Result<ExprRange> {
     match ungrouped(&meta.value()?.parse()?) {
-        range @ Expr::Range(syn::ExprRange { start, end, .. })
-            if start.is_some() || end.is_some() =>
-        {
-            Ok(range.clone())
-        }
+        Expr::Range(range) if range.start.is_some() || range.end.is_some() => Ok(range.clone()),
         _ => Err(meta.error("cbor-static: `range` takes a range, such as `range = -24..=23`")),
     }
 }

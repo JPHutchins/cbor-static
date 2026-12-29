@@ -41,16 +41,15 @@ pub fn flattened(
         (true, StructForm::Map { .. } | StructForm::Array, true) => {
             Err(syn::Error::new(field.ty.span(), REPEATED_LAST))
         }
-        (true, StructForm::Sequence, true) => Ok(Field {
-            fallback: Fallback::Default,
-            omit_if_absent: true,
-            counted: true,
-            ..Field::plain(Member::Named(ident), &field.ty, Key::Repeated)
-        }),
-        (true, _, false) => Ok(Field::plain(
+        (true, _, repeated) => Ok(Field::plain(
             Member::Named(ident),
-            &field.ty,
-            Key::Flattened,
+            field.span(),
+            field.ty.clone(),
+            if repeated {
+                Key::Repeated
+            } else {
+                Key::Flattened
+            },
         )),
     }
 }

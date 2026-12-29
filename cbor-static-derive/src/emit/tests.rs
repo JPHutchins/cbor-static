@@ -2,8 +2,7 @@ use proc_macro2::{TokenStream, TokenTree};
 use syn::{DeriveInput, parse_quote};
 
 use super::item;
-use crate::Directions;
-use crate::model::Item;
+use crate::model::{Directions, Item};
 
 fn leaves(tokens: TokenStream) -> Vec<TokenTree> {
     tokens

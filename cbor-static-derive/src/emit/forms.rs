@@ -7,7 +7,7 @@ use quote::quote;
 use syn::Type;
 
 use super::{Placed, Trait, text_key};
-use crate::model::{EnumForm, Payload, Variant};
+use crate::model::{EnumForm, Payload, Repr, Variant};
 
 /// The ops of `form` in the direction `which`, an `index` enum's as it splices its positional
 /// variants' fields or not.
@@ -32,9 +32,9 @@ pub fn ops(form: &EnumForm, spliced: bool, which: Trait) -> TokenStream {
 
 /// How the layout identifies each variant. An untagged variant's classes depend on its payload
 /// type, so the layout holds a placeholder that only the decoder's own layout fills in.
-pub fn variant_keys(form: &EnumForm, variants: &[Variant]) -> Vec<TokenStream> {
+pub fn variant_keys(form: &EnumForm, (variants, repr): (&[Variant], Repr)) -> Vec<TokenStream> {
     match form {
-        EnumForm::Index => discriminants(variants)
+        EnumForm::Index => discriminants(variants, repr)
             .into_iter()
             .map(|discriminant| quote!(__p::Key::Int(#discriminant)))
             .collect(),
@@ -57,18 +57,16 @@ pub fn variant_keys(form: &EnumForm, variants: &[Variant]) -> Vec<TokenStream> {
 /// Each variant's discriminant as Rust assigns it: the one written, or one more than the one
 /// before, starting from 0. Each is the last one written plus a count, so the tokens grow
 /// linearly with the variants.
-fn discriminants(variants: &[Variant]) -> Vec<TokenStream> {
-    use crate::model::Repr;
-
+fn discriminants(variants: &[Variant], repr: Repr) -> Vec<TokenStream> {
+    let ty = match repr {
+        Repr::Rust => quote!(isize),
+        Repr::U8 | Repr::CU8 => quote!(u8),
+    };
     variants
         .iter()
         .scan(None, |last: &mut Option<(TokenStream, i64)>, variant| {
             let (base, after) = match (&variant.discriminant, last.take()) {
-                (Some((repr, written)), _) => {
-                    let ty = match repr {
-                        Repr::Rust => quote!(isize),
-                        Repr::U8 | Repr::CU8 => quote!(u8),
-                    };
+                (Some(written), _) => {
                     (quote!(::core::convert::identity::<#ty>(#written) as i64), 0)
                 }
                 (None, Some((base, after))) => (base, after + 1),

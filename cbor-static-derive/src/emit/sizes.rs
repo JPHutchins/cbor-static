@@ -8,8 +8,9 @@ use syn::spanned::Spanned as _;
 
 use super::params::bounded;
 use super::{Trait, derives, forms, key};
-use crate::Directions;
-use crate::model::{Bound, EnumForm, Field, Item, Key, Len, Payload, Shape, StructForm, Variant};
+use crate::model::{
+    Bound, Directions, EnumForm, Field, Item, Key, Len, Payload, Shape, StructForm, Variant,
+};
 
 pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
     if !(item.max_encoded_len && derives(directions, Trait::Encode)) {
@@ -36,9 +37,14 @@ pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
         }
         Shape::Unit => null(),
         Shape::Newtype { field, .. } => value(field),
-        Shape::Enum { variants, form, .. } => variants
+        Shape::Enum {
+            variants,
+            repr,
+            form,
+            ..
+        } => variants
             .iter()
-            .zip(forms::variant_keys(form, variants))
+            .zip(forms::variant_keys(form, (variants, *repr)))
             .map(|(variant, name)| variant_len(form, variant, &quote!(__p::key_len(&#name))))
             .reduce(|largest, len| quote!(__p::larger(#largest, #len)))
             .unwrap_or_else(null),

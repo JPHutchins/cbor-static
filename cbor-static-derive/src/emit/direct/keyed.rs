@@ -82,19 +82,19 @@ impl Keyed<'_> {
         let kept: Vec<_> = self.kept().collect();
         let fixed = kept
             .iter()
-            .filter(|(_, field)| !field.omit_if_absent)
+            .filter(|(_, field)| !field.omitted_from_map())
             .count();
         let omitted = kept
             .iter()
             .zip(values)
-            .filter(|((_, field), _)| field.omit_if_absent)
+            .filter(|((_, field), _)| field.omitted_from_map())
             .map(|(_, value)| quote!(+ usize::from(!::cbor_static::Encode::direct_absent(#value))));
         let writes = kept.iter().zip(values).map(|((index, field), value)| {
             let write = quote! {
                 __writer.key(#layout, #index)?;
                 ::cbor_static::Encode::direct_write(#value, __writer)?;
             };
-            if field.omit_if_absent {
+            if field.omitted_from_map() {
                 quote!(if !::cbor_static::Encode::direct_absent(#value) { #write })
             } else {
                 write

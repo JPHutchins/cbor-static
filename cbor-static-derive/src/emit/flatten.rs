@@ -11,8 +11,7 @@ use super::{
     Body, Only, Site, Trait, admitted, codecs, field_kinds, fields_level, helpers, key,
     marker_impls, ordered, params, part_orders,
 };
-use crate::Directions;
-use crate::model::{Field, Item, Key, Mode, Unknown};
+use crate::model::{Directions, Field, Item, Key, Mode, Unknown};
 
 pub fn flattening(
     item: &Item,
@@ -120,7 +119,7 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
     let runs = runs(
         fields,
         |field| entries_layout(field, which),
-        |field| field.omit_if_absent.to_token_stream(),
+        |field| field.omitted_from_map().to_token_stream(),
     );
     let kinds = kind_runs(fields, site, which, |field| {
         let (ty, kinds) = (&field.ty, which.kinds(&field.ty));
