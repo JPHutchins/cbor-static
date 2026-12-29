@@ -24,6 +24,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cbor-static-codegen"
+version = "0.0.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "cbor-static-conformance"
 version = "0.0.0"
 dependencies = [
@@ -35,6 +44,7 @@ dependencies = [
 name = "cbor-static-derive"
 version = "0.0.0"
 dependencies = [
+ "cbor-static-codegen",
  "proc-macro2",
  "quote",
  "syn 2.0.119",

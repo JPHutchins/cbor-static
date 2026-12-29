@@ -1,6 +1,6 @@
 //! `unsafe` appears only under `src/engine/`, apart from `unsafe impl` of the
-//! codec traits and the two `unsafe trait` declarations. Neither crate, nor a test, shares a
-//! mutable static.
+//! codec traits and the two `unsafe trait` declarations. No published crate, nor a
+//! test of one, shares a mutable static.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -96,9 +96,15 @@ fn every_other_unsafe_is_reported() {
 fn no_crate_or_test_shares_a_mutable_static() {
     assert_eq!(
         found_in(
-            ["src", "tests", "../cbor-static-derive/src"]
-                .into_iter()
-                .flat_map(|dir| sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join(dir))),
+            [
+                "src",
+                "tests",
+                "../cbor-static-codegen/src",
+                "../cbor-static-codegen/tests",
+                "../cbor-static-derive/src"
+            ]
+            .into_iter()
+            .flat_map(|dir| sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join(dir))),
             shared_mutable,
         ),
         Vec::<(PathBuf, String)>::new()

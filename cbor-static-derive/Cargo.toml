@@ -12,9 +12,13 @@ publish = false
 proc-macro = true
 
 [dependencies]
+cbor-static-codegen = { path = "../cbor-static-codegen", version = "=0.0.0" }
 proc-macro2 = "1"
 quote = "1"
 syn = { version = "2", features = ["full"] }
+
+[dev-dependencies]
+rstest = { version = "0.29.1", default-features = false }
 
 [lints]
 workspace = true

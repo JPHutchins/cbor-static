@@ -38,6 +38,13 @@ class Area(NamedTuple):
 AREAS: Final = (
 	Area("cbor-static", Language.RUST, ("cbor-static/src/**/*.rs",), "cbor-static/src/lib.rs", targeted=True),
 	Area(
+		"cbor-static-codegen",
+		Language.RUST,
+		("cbor-static-codegen/src/**/*.rs",),
+		"cbor-static-codegen/src/lib.rs",
+		targeted=True,
+	),
+	Area(
 		"cbor-static-derive",
 		Language.RUST,
 		("cbor-static-derive/src/**/*.rs",),
@@ -45,6 +52,12 @@ AREAS: Final = (
 		targeted=True,
 	),
 	Area("cbor-static/tests", Language.RUST, ("cbor-static/tests/**/*.rs",), region=Region.TEST),
+	Area(
+		"cbor-static-codegen/tests",
+		Language.RUST,
+		("cbor-static-codegen/tests/**/*.rs",),
+		region=Region.TEST,
+	),
 	Area(
 		"cbor-static-conformance/src",
 		Language.RUST,
@@ -153,7 +166,7 @@ def default(area: Area, file: Path) -> Region:
 	>>> from pathlib import Path
 	>>> default(AREAS[-1], Path("harness/test_gate.py")), default(AREAS[-1], Path("harness/gate.py"))
 	(<Region.TEST: 'test'>, <Region.SOURCE: 'source'>)
-	>>> default(AREAS[2], Path("cbor-static/tests/io.rs"))
+	>>> default(AREAS[3], Path("cbor-static/tests/io.rs"))
 	<Region.TEST: 'test'>
 	"""
 	return Region.TEST if area.language is Language.PYTHON and file.name.startswith("test_") else area.region
@@ -193,7 +206,7 @@ def module(root: Path, area: Area, file: Path) -> str:
 	>>> from pathlib import Path
 	>>> module(Path("/r"), AREAS[0], Path("/r/cbor-static/src/engine/decode/map.rs")), module(Path("/r"), AREAS[0], Path("/r/cbor-static/src/lib.rs"))
 	('engine', 'lib.rs')
-	>>> module(Path("/r"), AREAS[2], Path("/r/cbor-static/tests/io.rs"))
+	>>> module(Path("/r"), AREAS[3], Path("/r/cbor-static/tests/io.rs"))
 	''
 	"""
 	return file.relative_to((root / area.crate).parent).parts[0] if area.targeted and area.crate else ""

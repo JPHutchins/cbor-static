@@ -2,17 +2,11 @@
 //! primitive `repr`, safe glue. The only `unsafe` in derive output is the `unsafe impl` of the
 //! codec traits.
 
-mod emit;
-mod model;
+mod parse;
 
+use cbor_static_codegen::{Directions, check, emit};
 use proc_macro::TokenStream;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Directions {
-    Encode,
-    Decode,
-    Both,
-}
+use syn::DeriveInput;
 
 #[proc_macro_derive(Encode, attributes(cbor, serde))]
 pub fn derive_encode(input: TokenStream) -> TokenStream {
@@ -30,10 +24,15 @@ pub fn derive_cbor(input: TokenStream) -> TokenStream {
 }
 
 fn expand(input: TokenStream, directions: Directions) -> TokenStream {
-    syn::parse::<syn::DeriveInput>(input)
-        .and_then(|ast| model::Item::parse(&ast))
-        .map_or_else(syn::Error::into_compile_error, |item| {
-            emit::item(&item, directions)
-        })
+    syn::parse(input)
+        .and_then(|ast| codec(&ast, directions))
+        .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
+
+fn codec(ast: &DeriveInput, directions: Directions) -> syn::Result<proc_macro2::TokenStream> {
+    Ok(emit(&check(parse::item(ast)?)?, directions))
+}
+
+#[cfg(test)]
+mod tests;
