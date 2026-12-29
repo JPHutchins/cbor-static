@@ -2,15 +2,9 @@
 //! primitive `repr`, safe glue. The only `unsafe` in derive output is the `unsafe impl` of the
 //! codec traits.
 
-mod check;
-mod emit;
-mod model;
 mod parse;
-mod spelling;
 
-use check::check;
-use emit::emit;
-use model::Directions;
+use cbor_static_codegen::{Directions, check, emit};
 use proc_macro::TokenStream;
 use syn::DeriveInput;
 
@@ -41,4 +35,4 @@ fn codec(ast: &DeriveInput, directions: Directions) -> syn::Result<proc_macro2::
 }
 
 #[cfg(test)]
-mod refusals;
+mod tests;

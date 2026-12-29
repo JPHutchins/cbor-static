@@ -5,10 +5,10 @@ mod case;
 mod enums;
 mod fields;
 
+use cbor_static_codegen::{Field, Item, Mode, Shape, StructForm, Unknown};
 use proc_macro2::Span;
 use syn::{Attribute, Data, DeriveInput, Fields};
 
-use crate::model::{Field, Item, Mode, Shape, StructForm, Unknown};
 use attrs::{Positional, StructAttrs};
 use enums::enumeration;
 use fields::{Naming, bare, fields_of};

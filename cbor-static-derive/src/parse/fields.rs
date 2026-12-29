@@ -1,3 +1,5 @@
+use cbor_static_codegen::__private::{alone, is_named};
+use cbor_static_codegen::{Field, Key, StructForm};
 use proc_macro2::TokenStream;
 use quote::format_ident;
 use syn::ext::IdentExt;
@@ -6,9 +8,6 @@ use syn::{Attribute, Fields, Ident, Member, Path, Type};
 
 use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role};
 use super::case::Case;
-use crate::check::alone;
-use crate::model::{Field, Key, StructForm};
-use crate::spelling::is_named;
 
 /// What a struct's own attributes say of its fields' keys.
 pub struct Naming<'a> {
@@ -199,7 +198,7 @@ fn as_byte_string(bytes: Bytes, ty: &Type) -> bool {
 }
 
 fn is_byte_slice(ty: &Type) -> bool {
-    use crate::spelling::ungrouped_type;
+    use cbor_static_codegen::__private::ungrouped_type;
 
     matches!(ungrouped_type(ty), Type::Reference(reference)
         if matches!(ungrouped_type(&reference.elem), Type::Slice(slice)

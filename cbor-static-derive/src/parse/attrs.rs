@@ -1,13 +1,12 @@
 //! `#[cbor(...)]` and `#[serde(...)]` attributes. `#[serde]` accepts only serde's own spellings;
 //! `#[cbor]` accepts every attribute and overrides.
 
+use cbor_static_codegen::__private::{TAKES_A_RANGE, ungrouped};
+use cbor_static_codegen::{Bound, Fallback, Len, Mode};
 use proc_macro2::Span;
 use syn::{Attribute, Expr, ExprLit, ExprRange, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
 
 use super::case::{Case, RULES};
-use crate::check::TAKES_A_RANGE;
-use crate::model::{Bound, Fallback, Len, Mode};
-use crate::spelling::ungrouped;
 
 /// One attribute and where it was written.
 pub struct Spanned<T> {

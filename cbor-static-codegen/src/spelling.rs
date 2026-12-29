@@ -4,6 +4,7 @@ use syn::{Expr, GenericArgument, PathArguments, PathSegment, Type};
 
 /// `expr` out of its parentheses, which a lint would refuse around a constant's whole value, and of
 /// the invisible groups a macro passes an `expr` in.
+#[must_use]
 pub fn ungrouped(expr: &Expr) -> &Expr {
     match expr {
         Expr::Paren(paren) => ungrouped(&paren.expr),
@@ -13,6 +14,7 @@ pub fn ungrouped(expr: &Expr) -> &Expr {
 }
 
 /// `ty` without the parentheses, or the invisible group a macro's `$t:ty` adds, around it.
+#[must_use]
 pub fn ungrouped_type(ty: &Type) -> &Type {
     match ty {
         Type::Group(group) => ungrouped_type(&group.elem),
@@ -22,6 +24,7 @@ pub fn ungrouped_type(ty: &Type) -> &Type {
 }
 
 /// Whether `ty` is spelled as a `name`, whatever its module: a `Vec` is heapless or alloc.
+#[must_use]
 pub fn is_named(ty: &Type, name: &str) -> bool {
     last_segment(ty).is_some_and(|segment| segment.ident == name)
 }

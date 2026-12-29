@@ -1,5 +1,8 @@
 //! An enum's representation, and its variants.
 
+use cbor_static_codegen::{
+    EnumForm, Field, Offsets, Payload, Repr, Shape, StructForm, Unknown, Variant,
+};
 use proc_macro2::Span;
 use syn::ext::IdentExt as _;
 use syn::spanned::Spanned as _;
@@ -8,7 +11,6 @@ use syn::{Attribute, Fields, Ident};
 use super::attrs::{self, EnumAttrs, FormAttrs, VariantAttrs};
 use super::case::Case;
 use super::fields::{Naming, fields_of};
-use crate::model::{EnumForm, Field, Offsets, Payload, Repr, Shape, StructForm, Unknown, Variant};
 
 pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Result<Shape> {
     let attrs = attrs::parse(item_attrs)?

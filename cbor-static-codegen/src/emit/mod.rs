@@ -29,6 +29,9 @@ use order::{Order, admitted, joined, ordered, part_orders};
 use params::{Params, codec_generics, generic, params};
 use withs::{Site, via, withs};
 
+/// The impls of the codec traits that `directions` names, and what they need beside them.
+///
+/// They are `unsafe impl`s, sound only for a type that is defined as its [`Item`] says.
 pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
     let item = item.item();
     let body = match &item.shape {
@@ -582,6 +585,3 @@ fn static_type(item: &Item) -> TokenStream {
     item.lifetime()
         .map_or_else(|| quote!(#ident), |_| quote!(#ident<'static>))
 }
-
-#[cfg(test)]
-mod tests;

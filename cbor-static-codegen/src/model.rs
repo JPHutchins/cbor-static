@@ -13,6 +13,11 @@ pub enum Directions {
     Both,
 }
 
+/// A type to be coded, which [`check`](crate::check) and [`emit`](crate::emit) know by this alone.
+///
+/// It must be true of the type's definition: its parameters, its `repr`, its fields and their types,
+/// and its variants in their order and their discriminants. The codec of a type that is defined
+/// otherwise may be unsound.
 pub struct Item {
     pub ident: Ident,
     /// Every parameter, the lifetime included.
@@ -266,7 +271,7 @@ impl Payload {
 
 impl Field {
     /// A required field of `ty` that none of its other attributes changes.
-    #[cfg(test)]
+    #[must_use]
     pub fn plain(member: Member, span: Span, ty: Type, key: Key) -> Self {
         Self {
             member,

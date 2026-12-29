@@ -170,6 +170,7 @@ fn says_more(field: &Field) -> bool {
 }
 
 /// Why a field with no key or place of its own takes no more attributes, if `key` is such a one's.
+#[must_use]
 pub const fn alone(key: &Key) -> Option<&'static str> {
     match key {
         Key::Skipped => Some("cbor-static: a skipped field takes only `default`"),

@@ -13,7 +13,7 @@ from harness.backends.backend import ROOT
 if TYPE_CHECKING:
 	from collections.abc import Iterable
 
-PUBLISHED: Final = ("cbor-static", "cbor-static-derive")
+PUBLISHED: Final = ("cbor-static", "cbor-static-codegen", "cbor-static-derive")
 EVERY_FILE: Final = "**"
 
 app = App(help=__doc__)

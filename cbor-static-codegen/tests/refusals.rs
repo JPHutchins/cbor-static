@@ -1,15 +1,13 @@
 //! What `check` refuses in a type described by hand, a case for each reason.
 
+use cbor_static_codegen::{
+    Bound, EnumForm, Fallback, Field, Item, Key, Len, Mode, Offsets, Payload, Repr, Shape,
+    StructForm, Unknown, Variant, check,
+};
 use proc_macro2::Span;
 use quote::format_ident;
 use rstest::rstest;
 use syn::{ExprRange, Generics, Index, Member, Path, RangeLimits, Type, parse_quote};
-
-use crate::check::check;
-use crate::model::{
-    Bound, EnumForm, Fallback, Field, Item, Key, Len, Mode, Offsets, Payload, Repr, Shape,
-    StructForm, Unknown, Variant,
-};
 
 const MAP: StructForm = StructForm::Map {
     unknown: Unknown::Skip,

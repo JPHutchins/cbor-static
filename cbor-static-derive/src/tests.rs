@@ -1,8 +1,7 @@
 use proc_macro2::{TokenStream, TokenTree};
 use syn::{DeriveInput, parse_quote};
 
-use crate::codec;
-use crate::model::Directions;
+use crate::{Directions, codec};
 
 fn leaves(tokens: TokenStream) -> Vec<TokenTree> {
     tokens
@@ -287,6 +286,189 @@ fn a_type_without_default_or_skip_emits_none_of_their_machinery() {
                 .all(|ident| found.iter().any(|name| name == ident)),
             "{ident}: {found:?}",
             ident = input.ident
+        );
+    }
+}
+
+/// A type described without parsing any Rust, whose codec is the one that the derive writes for its
+/// definition.
+mod by_hand {
+    use cbor_static_codegen::{
+        Bound, Directions, EnumForm, Field, Item, Key, Len, Mode, Offsets, Payload, Repr, Shape,
+        StructForm, Unknown, Variant, check, emit,
+    };
+    use proc_macro2::Span;
+    use quote::format_ident;
+    use syn::{DeriveInput, Generics, Ident, Index, Member, Type, parse_quote};
+
+    use super::expanded;
+
+    fn assert_derived(item: Item, definition: &DeriveInput) {
+        assert_eq!(
+            emit(&check(item).expect("a type with a codec"), Directions::Both).to_string(),
+            expanded(definition).to_string()
+        );
+    }
+
+    fn named(name: &str) -> Member {
+        Member::Named(format_ident!("{name}"))
+    }
+
+    fn text(name: &str, ty: Type) -> Field {
+        Field::plain(
+            named(name),
+            Span::call_site(),
+            ty,
+            Key::Text(name.to_owned()),
+        )
+    }
+
+    fn variant(ident: Ident, name: &str, payload: Payload) -> Variant {
+        Variant {
+            ident,
+            span: Span::call_site(),
+            name: name.to_owned(),
+            cbor_tag: None,
+            discriminant: None,
+            payload,
+        }
+    }
+
+    #[test]
+    fn a_struct() {
+        assert_derived(
+            Item {
+                ident: format_ident!("Reading"),
+                generics: parse_quote!(<'a>),
+                shape: Shape::Struct {
+                    fields: vec![
+                        Field::plain(
+                            named("cached"),
+                            Span::call_site(),
+                            parse_quote!(u8),
+                            Key::Skipped,
+                        ),
+                        text("id", parse_quote!(u32)),
+                        Field {
+                            skip_if_none: true,
+                            ..text("note", parse_quote!(Option<&'a str>))
+                        },
+                        Field {
+                            bound: Some(Bound::Len(Len::AtMost(parse_quote!(4)))),
+                            bytes: true,
+                            ..text("raw", parse_quote!(Vec<u8, 8>))
+                        },
+                    ]
+                    .into(),
+                    form: StructForm::Map {
+                        unknown: Unknown::Deny,
+                    },
+                    order: Mode::Bytewise,
+                },
+                max_encoded_len: false,
+                streaming: false,
+            },
+            &parse_quote!(
+                #[cbor(deterministic)]
+                #[serde(deny_unknown_fields)]
+                struct Reading<'a> {
+                    #[serde(skip)]
+                    cached: u8,
+                    id: u32,
+                    #[serde(skip_serializing_if = "Option::is_none")]
+                    note: Option<&'a str>,
+                    #[cbor(bytes, max_len = 4)]
+                    raw: Vec<u8, 8>,
+                }
+            ),
+        );
+    }
+
+    #[test]
+    fn an_array_struct_with_options() {
+        let field =
+            |name: &str, ty: Type| Field::plain(named(name), Span::call_site(), ty, Key::Position);
+        assert_derived(
+            Item {
+                ident: format_ident!("Row"),
+                generics: Generics::default(),
+                shape: Shape::Struct {
+                    fields: vec![
+                        field("id", parse_quote!(u32)),
+                        field("level", parse_quote!(Option<i8>)),
+                    ]
+                    .into(),
+                    form: StructForm::Array,
+                    order: Mode::Declared,
+                },
+                max_encoded_len: true,
+                streaming: false,
+            },
+            &parse_quote!(
+                #[cbor(array, max_encoded_len)]
+                struct Row {
+                    id: u32,
+                    level: Option<i8>,
+                }
+            ),
+        );
+    }
+
+    #[test]
+    fn an_enum() {
+        let place = |at: usize, ty: Type| {
+            Field::plain(
+                Member::Unnamed(Index::from(at)),
+                Span::call_site(),
+                ty,
+                Key::Position,
+            )
+        };
+        assert_derived(
+            Item {
+                ident: format_ident!("Command"),
+                generics: Generics::default(),
+                shape: Shape::Enum {
+                    variants: vec![
+                        variant(format_ident!("Idle"), "Idle", Payload::Unit),
+                        variant(
+                            format_ident!("Set"),
+                            "Set",
+                            Payload::Newtype(Box::new(place(0, parse_quote!(u32)))),
+                        ),
+                        variant(
+                            format_ident!("Move"),
+                            "Move",
+                            Payload::Struct(
+                                vec![text("x", parse_quote!(i32)), text("y", parse_quote!(i32))]
+                                    .into(),
+                            ),
+                        ),
+                        variant(
+                            format_ident!("Pair"),
+                            "Pair",
+                            Payload::Positional(
+                                vec![place(0, parse_quote!(u8)), place(1, parse_quote!(u8))].into(),
+                            ),
+                        ),
+                    ],
+                    repr: Repr::U8,
+                    form: EnumForm::External,
+                    offsets: Offsets::Shadows,
+                    order: Mode::Declared,
+                },
+                max_encoded_len: false,
+                streaming: false,
+            },
+            &parse_quote!(
+                #[repr(u8)]
+                enum Command {
+                    Idle,
+                    Set(u32),
+                    Move { x: i32, y: i32 },
+                    Pair(u8, u8),
+                }
+            ),
         );
     }
 }
