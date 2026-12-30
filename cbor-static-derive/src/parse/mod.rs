@@ -4,6 +4,7 @@ mod attrs;
 mod case;
 mod enums;
 mod fields;
+mod itself;
 
 use cbor_static_codegen::{Field, Item, Mode, Shape, StructForm};
 use proc_macro2::Span;
@@ -18,6 +19,7 @@ pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
     use enums::enumeration;
     use fields::bare;
 
+    let ast = &itself::named(ast)?;
     let shape = match &ast.data {
         Data::Struct(data) => match &data.fields {
             fields @ Fields::Named(_) => structure(&ast.attrs, fields)?,
