@@ -92,6 +92,7 @@ fn a_map_ref_needs_rising_keys_under_strict() {
 mod linear_map {
     use cbor_static::{ErrorKind, RawCbor};
     use heapless::LinearMap;
+    use proptest::prelude::*;
     use rstest::rstest;
 
     fn strict_in_any_chunks<T>(bytes: &[u8]) -> Result<(), ErrorKind>
@@ -247,5 +248,34 @@ mod linear_map {
                 .map_err(|e| e.kind),
             Err(ErrorKind::DuplicateKey)
         );
+    }
+
+    /// 0.0, 1.0 and -0.0, in an array of one and alone, in the order that their encodings rise.
+    const RISING: [&[u8]; 6] = [
+        b"\x81\xf9\x00\x00",
+        b"\x81\xf9\x3c\x00",
+        b"\x81\xf9\x80\x00",
+        b"\xf9\x00\x00",
+        b"\xf9\x3c\x00",
+        b"\xf9\x80\x00",
+    ];
+
+    proptest! {
+        #![proptest_config(ProptestConfig {
+            cases: if cfg!(miri) { 4 } else { 256 },
+            failure_persistence: None,
+            ..ProptestConfig::default()
+        })]
+
+        #[test]
+        fn of_rising_zeros_and_ones_strict_keeps_and_refuses_what_the_default_does(
+            keys in proptest::sample::subsequence(&RISING, 0..=RISING.len()),
+        ) {
+            let bytes = keys.iter().zip(0u8..).fold(
+                vec![0xa0 + u8::try_from(keys.len()).expect("at most 6 keys")],
+                |map, (key, value)| [map.as_slice(), key, &[value]].concat(),
+            );
+            prop_assert_eq!(strictly_into(&bytes), by_default(&bytes));
+        }
     }
 }
