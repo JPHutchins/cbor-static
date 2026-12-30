@@ -21,6 +21,9 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
+//! Names that begin with two underscores are the derives' own: one of the user's, of any kind, may
+//! meet theirs.
+//!
 //! Each family of attributes is a module of its own, which holds no items.
 
 pub mod bounds;

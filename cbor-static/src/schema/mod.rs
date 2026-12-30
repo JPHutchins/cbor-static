@@ -472,10 +472,10 @@ pub enum Decoding {}
 /// Compiles only for a [`MapForm`] type in `Direction`.
 pub const fn map_form<T: MapForm<Direction>, Direction>() {}
 
-/// A `T` field's `default = "path"`, which `make` calls: the derive implements it on the field's
+/// A `T` field's `default = "path"`, which `__by_path` calls: the derive implements it on the field's
 /// holder, for the field's place `AT` in it.
 pub trait MakeDefault<T, const AT: usize> {
-    fn make() -> T;
+    fn __by_path() -> T;
 }
 
 /// The types whose byte-string kinds cbor-static describes, so the engine may trust them.

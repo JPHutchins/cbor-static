@@ -13,7 +13,7 @@ use crate::token::Tokens;
 pub trait WithDecode<'de, T, const AT: usize> {
     /// # Errors
     /// Whatever the module's `decode` returns.
-    fn decode(tokens: &mut Tokens<'de>) -> Result<T, Error>;
+    fn __from_item(tokens: &mut Tokens<'de>) -> Result<T, Error>;
 }
 
 /// The descriptor of a value `M` decodes from input that outlives `'de`.
@@ -35,7 +35,7 @@ unsafe fn store<'de, M: WithDecode<'de, T, AT>, T, const AT: usize>(
     use super::codec::borrowed;
 
     let mut tokens = Tokens::under(unsafe { borrowed(item.payload) }, item.strict);
-    let value = M::decode(&mut tokens).map_err(|error| error.kind)?;
+    let value = M::__from_item(&mut tokens).map_err(|error| error.kind)?;
     if tokens.next().is_some() {
         return Err(ErrorKind::TrailingInput);
     }

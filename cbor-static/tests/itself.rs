@@ -126,6 +126,60 @@ fn as_a_with_module() {
     golden_contiguous(&Own { a: [1, 2] }, b"\xa1\x61a\x42\x01\x02");
 }
 
+#[test]
+fn as_the_holder_of_a_traits_default() {
+    trait Made {
+        fn make() -> u8;
+    }
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    struct Own {
+        #[serde(default = "Self::make")]
+        a: u8,
+    }
+
+    impl Made for Own {
+        fn make() -> u8 {
+            9
+        }
+    }
+
+    assert_eq!(decode(b"\xa0"), Ok(Own { a: 9 }));
+}
+
+#[test]
+fn as_a_with_module_of_a_traits_functions() {
+    use cbor_static::{Error, TokenWriter, Tokens};
+    use common::golden_contiguous;
+
+    trait Coded {
+        #[expect(
+            clippy::trivially_copy_pass_by_ref,
+            reason = "a module's `encode` takes the signature a `with` field calls"
+        )]
+        fn encode(value: &[u8; 2], writer: &mut TokenWriter<'_>) -> Result<(), Error>;
+        fn decode(tokens: &mut Tokens<'_>) -> Result<[u8; 2], Error>;
+    }
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    struct Own {
+        #[cbor(with = Self)]
+        a: [u8; 2],
+    }
+
+    impl Coded for Own {
+        fn encode(value: &[u8; 2], writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+            bytes::encode(value, writer)
+        }
+
+        fn decode(tokens: &mut Tokens<'_>) -> Result<[u8; 2], Error> {
+            bytes::decode(tokens)
+        }
+    }
+
+    golden_contiguous(&Own { a: [1, 2] }, b"\xa1\x61a\x42\x01\x02");
+}
+
 /// Two bytes as a byte string.
 mod bytes {
     use cbor_static::{Error, ErrorKind, Token, TokenWriter, Tokens};

@@ -16,7 +16,7 @@ use crate::token::TokenWriter;
 pub trait WithEncode<T, const AT: usize> {
     /// # Errors
     /// Whatever the module's `encode` returns.
-    fn encode(value: &T, writer: &mut TokenWriter<'_>) -> Result<(), Error>;
+    fn __to_item(value: &T, writer: &mut TokenWriter<'_>) -> Result<(), Error>;
 }
 
 /// The descriptor of a value `M` encodes.
@@ -100,6 +100,6 @@ fn written<M: WithEncode<T, AT>, T, const AT: usize>(
 
     let mut window = Window::new(from);
     let mut writer = TokenWriter::window(part, &mut window);
-    M::encode(unsafe { &*at.cast::<T>() }, &mut writer).map_err(|error| error.kind)?;
+    M::__to_item(unsafe { &*at.cast::<T>() }, &mut writer).map_err(|error| error.kind)?;
     writer.item_len()
 }

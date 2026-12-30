@@ -1,0 +1,33 @@
+error[E0599]: no associated function or constant named `make` found for struct `Defaulted` in the current scope
+ --> tests/ui/functions_missing_on_self.rs:3:23
+  |
+2 | struct Defaulted {
+  | ---------------- associated function or constant `make` not found for this struct
+3 |     #[serde(default = "Self::make")]
+  |                       ^^^^^^^^^^^^ associated function or constant not found in `Defaulted`
+
+error[E0599]: no associated function or constant named `encode` found for struct `With` in the current scope
+ --> tests/ui/functions_missing_on_self.rs:7:10
+  |
+7 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ associated function or constant not found in `With`
+8 | struct With {
+  | ----------- associated function or constant `encode` not found for this struct
+  |
+  = help: items from traits can only be used if the trait is implemented and in scope
+  = note: the following trait defines an item `encode`, perhaps you need to implement it:
+          candidate #1: `cbor_static::scalar::Scalar`
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: no associated function or constant named `decode` found for struct `With` in the current scope
+ --> tests/ui/functions_missing_on_self.rs:7:10
+  |
+7 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^ associated function or constant not found in `With`
+8 | struct With {
+  | ----------- associated function or constant `decode` not found for this struct
+  |
+  = help: items from traits can only be used if the trait is implemented and in scope
+  = note: the following trait defines an item `decode`, perhaps you need to implement it:
+          candidate #1: `cbor_static::scalar::Scalar`
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -68,7 +68,7 @@ fn call(item: &Item, field: &Field, at: &Literal, which: Trait) -> TokenStream {
     let with = field.with_module.as_ref().map(|module| match which {
         Trait::Encode => quote! {
             impl #generics __p::WithEncode<#ty, #at> for #ident #named #bounds {
-                fn encode(
+                fn __to_item(
                     __value: &#ty,
                     __writer: &mut ::cbor_static::TokenWriter<'_>,
                 ) -> ::core::result::Result<(), ::cbor_static::Error> {
@@ -78,7 +78,7 @@ fn call(item: &Item, field: &Field, at: &Literal, which: Trait) -> TokenStream {
         },
         Trait::Decode => quote! {
             impl #generics __p::WithDecode<'__de, #ty, #at> for #ident #named #bounds {
-                fn decode(
+                fn __from_item(
                     __tokens: &mut ::cbor_static::Tokens<'__de>,
                 ) -> ::core::result::Result<#ty, ::cbor_static::Error> {
                     #module::decode(__tokens)
@@ -89,7 +89,7 @@ fn call(item: &Item, field: &Field, at: &Literal, which: Trait) -> TokenStream {
     let made = match (which, field.fallback()) {
         (Trait::Decode, Fallback::Path(made)) => Some(quote! {
             impl #declared __p::MakeDefault<#ty, #at> for #ident #named #declared_bounds {
-                fn make() -> #ty { #made() }
+                fn __by_path() -> #ty { #made() }
             }
         }),
         (Trait::Encode, _) | (Trait::Decode, Fallback::Type | Fallback::Default) => None,
