@@ -1,4 +1,4 @@
-error: cbor-static: `Node` holds itself; a recursive type takes a type parameter at the recursive field, in an owned container such as `Option` or a `Vec`, nested to the depth it allows and ended by `cbor_static::TooDeep`
+error: cbor-static: `Node` holds itself; a recursive type takes a type parameter at the recursive field, in a container such as `Option`, `Vec` or `ArrayRef`, nested to the depth it allows and ended by `cbor_static::TooDeep`
  --> tests/ui/recursive_wrapped.rs:6:15
   |
 6 |     children: ArrayRef<'a, Wrapped<Node<'a>>>,

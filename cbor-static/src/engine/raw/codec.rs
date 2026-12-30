@@ -146,7 +146,7 @@ unsafe impl<T> Encode for ArrayRef<'_, T> {
     const MAX_DEPTH: usize = 0;
 }
 
-unsafe impl<'de: 'a, 'a, T: Decode<'a>> Decode<'de> for ArrayRef<'a, T> {
+unsafe impl<'de: 'a, 'a, T: Decode<'de>> Decode<'de> for ArrayRef<'a, T> {
     const DECODE: &'static DecKind = &DecKind::Raw {
         ops: &RAW,
         store: store_array::<T>,
@@ -166,7 +166,7 @@ unsafe impl<K, V> Encode for MapRef<'_, K, V> {
     const MAX_DEPTH: usize = 0;
 }
 
-unsafe impl<'de: 'a, 'a, K: Decode<'a>, V: Decode<'a>> Decode<'de> for MapRef<'a, K, V> {
+unsafe impl<'de: 'a, 'a, K: Decode<'de>, V: Decode<'de>> Decode<'de> for MapRef<'a, K, V> {
     const DECODE: &'static DecKind = &DecKind::Raw {
         ops: &RAW,
         store: store_map::<K, V>,

@@ -1,0 +1,7 @@
+error: lifetime may not live long enough
+ --> tests/ui/view_of_static_from_shorter_input.rs:4:5
+  |
+3 | fn views(input: &[u8]) -> ArrayRef<'_, &'static str> {
+  |                 - let's call the lifetime of this reference `'1`
+4 |     cbor_static::from_slice(input).unwrap()
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returning this value requires that `'1` must outlive `'static`

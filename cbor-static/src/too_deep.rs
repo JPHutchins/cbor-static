@@ -7,9 +7,10 @@ use crate::scalar::{Heads, Scalar, scalar};
 use crate::schema::{DecKind, Decode, EncKind, Encode, Payload};
 use crate::sizes::MaxEncodedLen;
 
-/// Ends a recursive type, which takes a type parameter at its recursive field, in an owned
-/// container such as an `Option` or a `Vec`, nested to the depth it allows. It has no values, so
-/// nothing ever encodes one, and any item decoded into it is [`ErrorKind::LimitExceeded`].
+/// Ends a recursive type, which takes a type parameter at its recursive field, in a
+/// container such as an `Option`, a `Vec` or an [`crate::ArrayRef`], nested to the depth it allows.
+/// It has no values, so nothing ever encodes one, and any item decoded into it is
+/// [`ErrorKind::LimitExceeded`].
 ///
 /// A value within the depth decodes and round-trips:
 ///
@@ -53,6 +54,46 @@ use crate::sizes::MaxEncodedLen;
 ///     Err((ErrorKind::LimitExceeded, if cfg!(feature = "lean-errors") { 0 } else { 1 }))
 /// );
 /// ```
+///
+/// In a raw view, whose elements a decoder of its own checks, the place is the outermost view's,
+/// here the forest's field `trees` and not a tree's `children`, its field 0:
+///
+/// ```
+/// use cbor_static::{ArrayRef, ErrorKind, TooDeep};
+///
+/// #[derive(cbor_static::Cbor)]
+/// #[cbor(array)]
+/// struct Tree<'a, Inner> {
+///     children: ArrayRef<'a, Inner>,
+///     value: u32,
+/// }
+///
+/// #[derive(cbor_static::Cbor)]
+/// #[cbor(array)]
+/// struct Forest<'a> {
+///     name: &'a str,
+///     trees: ArrayRef<'a, Tree<'a, Tree<'a, TooDeep>>>,
+/// }
+///
+/// assert!(
+///     cbor_static::from_slice::<Forest>(b"\x82\x61a\x81\x82\x81\x82\x80\x02\x01")?
+///         .trees
+///         .iter()
+///         .flat_map(|tree| tree.children.iter())
+///         .map(|child| child.value)
+///         .eq([2])
+/// );
+/// assert_eq!(
+///     cbor_static::from_slice::<Forest>(b"\x82\x61a\x81\x82\x81\x82\x81\x82\x80\x03\x02\x01")
+///         .map(|_| ())
+///         .map_err(|e| (e.kind, e.field)),
+///     Err((ErrorKind::LimitExceeded, if cfg!(feature = "lean-errors") { 0 } else { 1 }))
+/// );
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+///
+/// A view also refuses, as [`ErrorKind::LimitExceeded`], an item that nests indefinite-length ones
+/// past the limits of [`crate::Tokens`], however deep its type goes.
 ///
 /// A type that holds itself does not compile:
 ///

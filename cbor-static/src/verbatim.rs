@@ -140,8 +140,8 @@ unsafe impl<T> Encode for Verbatim<'_, T> {
 }
 
 #[allow(unsafe_code)]
-unsafe impl<'de: 'a, 'a, T: Decode<'a>> Decode<'de> for Verbatim<'a, T> {
-    const DECODE: &'static DecKind = VerbatimDecoding::<'a, T>::DECODE;
+unsafe impl<'de: 'a, 'a, T: Decode<'de>> Decode<'de> for Verbatim<'a, T> {
+    const DECODE: &'static DecKind = VerbatimDecoding::<'de, T>::DECODE;
     type Stack = ();
     const MAX_DEPTH: usize = 0;
     type OptionStack = Level<()>;
