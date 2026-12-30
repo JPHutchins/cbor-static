@@ -82,9 +82,18 @@ def write_crate(root: Path, files: dict[str, str]) -> Path:
 		(root / relative).parent.mkdir(parents=True, exist_ok=True)
 		if not (root / relative).is_file() or (root / relative).read_text() != content:
 			(root / relative).write_text(content)
-	if not (root / "Cargo.lock").is_file() or not (root / "Cargo.lock").stat().st_size or drifted(root):
+	if not usable_lock(root):
 		seed(root)
 	return root
+
+
+def usable_lock(crate: Path) -> bool:
+	"""Whether the crate's lock is there, can be read, and agrees with the workspace's."""
+	pinned = locks.workspace()
+	try:
+		return not locks.drifted(pinned, Lock.read(crate / "Cargo.lock"))
+	except FileNotFoundError, ValueError:
+		return False
 
 
 def seed(crate: Path) -> None:

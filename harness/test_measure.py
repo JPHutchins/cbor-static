@@ -37,14 +37,25 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
 	[
 		None,
 		"",
+		PINNED[:-20],
+		lock(("byteorder", "1.5.0"), ("syn", "2.0.0")).removesuffix('version = "2.0.0"\n'),
 		lock(("byteorder", "1.5.1")),
 		lock(("cobs", "0.3.0"), ("byteorder", "1.5.1")),
 		lock(("byteorder", "1.5.0"), ("byteorder", "1.5.1")),
 		UNPINNED,
 	],
-	ids=["none", "empty", "drifted", "drifted-beside-its-own", "drifted-beside-the-pinned", "unpinned"],
+	ids=[
+		"none",
+		"empty",
+		"cut-off-in-a-line",
+		"cut-off-in-a-package",
+		"drifted",
+		"drifted-beside-its-own",
+		"drifted-beside-the-pinned",
+		"unpinned",
+	],
 )
-def test_a_crate_whose_lock_is_missing_or_drifted_gets_the_workspaces(
+def test_a_crate_whose_lock_is_missing_unreadable_or_drifted_gets_the_workspaces(
 	tmp_path: Path, held: str | None
 ) -> None:
 	if held is not None:
