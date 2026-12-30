@@ -2,9 +2,11 @@ lazy from pathlib import Path
 
 import pytest
 
-from harness import banned, measure
+from harness import banned, labels, measure
+from harness.backends import BACKENDS
 from harness.banned import RULES
 from harness.features import COUNTS, declared, fixture_name
+from harness.measure import SWEPT, elf_label, swept
 
 
 def test_only_the_exempt_templates_are_left_out() -> None:
@@ -12,6 +14,11 @@ def test_only_the_exempt_templates_are_left_out() -> None:
 	assert {elf.name for elf in set(declared()) - set(declared(excluded))} == {
 		fixture_name(template, count) for template in excluded for count in COUNTS
 	}
+
+
+def test_no_two_declared_elfs_share_a_label() -> None:
+	elfs = {*swept(tuple(BACKENDS.values()), tuple(SWEPT)), *declared(), *labels.declared()}
+	assert len(set(map(elf_label, elfs))) == len(elfs)
 
 
 @pytest.mark.parametrize("rule", RULES)

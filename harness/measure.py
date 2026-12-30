@@ -129,11 +129,10 @@ def elf_path(target_dir: Path, target: str, profile: str, name: str) -> Path:
 
 def elf_label(elf: Path) -> str:
 	"""
-	>>> from pathlib import Path
-	>>> elf_label(Path("/t/thumbv7m-none-eabi/release-s/cs-flat-cbor-static-n1"))
-	'release-s/cs-flat-cbor-static-n1'
+	>>> elf_label(elf_path(HARNESS / "features" / "none", GATE_TARGET, "release-s", "feature-struct-n1"))
+	'features/none/thumbv7m-none-eabi/release-s/feature-struct-n1'
 	"""
-	return f"{elf.parent.name}/{elf.name}"
+	return elf.relative_to(HARNESS).as_posix()
 
 
 def swept(backends: tuple[Backend, ...], targets: tuple[str, ...]) -> tuple[Path, ...]:
@@ -171,7 +170,7 @@ def refuse_missing(elfs: tuple[Path, ...], built_by: str) -> tuple[Path, ...]:
 	"""
 	if missing := tuple(elf for elf in elfs if not elf.is_file()):
 		raise SystemExit(
-			f"{len(missing)} of the {len(elfs)} ELFs to read are missing, such as {missing[0].relative_to(HARNESS)}: "
+			f"{len(missing)} of the {len(elfs)} ELFs to read are missing, such as {elf_label(missing[0])}: "
 			f"build them with `camas {built_by}`"
 		)
 	return elfs

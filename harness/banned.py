@@ -300,7 +300,7 @@ def main(rule: Rule) -> int:
 	blind = sorted(elf_label(elf) for elf in unmatched - set(groups.get(DIRECT, ())))
 	inlined = sorted(elf_label(elf) for elf in unmatched & set(groups.get(DIRECT, ())))
 	controls = {
-		f"{target}/{elf_label(elf)}": sorted(filter(rule.banned, names(elf)))
+		elf_label(elf): sorted(filter(rule.banned, names(elf)))
 		for target in rule.targets
 		for control in rule.controls
 		for elf in controls_of(control, target)
