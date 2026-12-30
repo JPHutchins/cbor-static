@@ -51,8 +51,6 @@ impl Serializer<'_> {
         self.text(name)
     }
 
-    /// Closes a sequence or map, whose declared length must be the count written, or whose head
-    /// takes it.
     #[inline(never)]
     pub(super) fn close(&mut self, open: Open) -> Result<(), Error> {
         match open.declared {
@@ -69,7 +67,6 @@ impl Serializer<'_> {
         }
     }
 
-    /// Text of `args`, as [`core::fmt::Display`] writes it.
     #[inline(never)]
     pub(super) fn formatted(&mut self, args: core::fmt::Arguments<'_>) -> Result<(), Error> {
         let start = self.at;
@@ -91,8 +88,8 @@ impl Serializer<'_> {
         )
     }
 
-    /// Writes `head` over the byte reserved at `start`, moving what follows right to make room.
-    /// When the buffer cannot hold the move, the error is at its end, where every overflow is.
+    /// When the buffer can't hold what follows the head once it has moved, the error is at the
+    /// buffer's end, where every overflow is.
     #[inline(never)]
     fn patch(&mut self, start: usize, head: Head) -> Result<(), Error> {
         use super::Sink;

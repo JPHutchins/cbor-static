@@ -45,7 +45,6 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// The next chunk of an indefinite string, or `None` at its break.
     #[inline(never)]
     fn chunk(&mut self) -> Result<Option<&'de [u8]>, Error> {
         match self.token().map_err(|error| self.copied(error))? {
@@ -56,7 +55,6 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// The chunks of an indefinite text string, up to its break, in one string.
     #[cfg(feature = "alloc")]
     pub(super) fn assembled_text(&mut self) -> Result<Value<'de, str>, Error> {
         alloc::string::String::from_utf8(self.assembled()?)
@@ -64,8 +62,6 @@ impl<'de> Deserializer<'de> {
             .map_err(|_| self.here(ErrorKind::InvalidUtf8))
     }
 
-    /// The chunks of an indefinite string, up to its break, in one vector of exactly their length,
-    /// reserved once.
     #[cfg(feature = "alloc")]
     pub(super) fn assembled(&mut self) -> Result<alloc::vec::Vec<u8>, Error> {
         let mut whole = alloc::vec::Vec::new();
@@ -107,7 +103,6 @@ impl Utf8 {
         }
     }
 
-    /// The one character these bytes are.
     pub(super) fn only(self) -> Option<char> {
         let mut chars = core::str::from_utf8(self.bytes.get(..self.len)?)
             .ok()?

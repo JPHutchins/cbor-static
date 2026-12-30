@@ -87,7 +87,6 @@ impl<'de> Deserializer<'de> {
         self.tokens.initial().is_some_and(definite_text)
     }
 
-    /// The head of an array, entered one level deeper.
     #[inline(never)]
     pub(in crate::serde::de) fn open_array(&mut self) -> Result<Remaining, Error> {
         use super::token::STRINGS_AND_MAPS;
@@ -108,7 +107,6 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// The head of a map, entered one level deeper.
     #[inline(never)]
     pub(in crate::serde::de) fn open_map(&mut self) -> Result<Remaining, Error> {
         match self.token_not(STRINGS_AND_ARRAYS)? {
@@ -136,7 +134,6 @@ impl<'de> Deserializer<'de> {
         Ok(len.map_or(Remaining::UntilBreak, Remaining::Count))
     }
 
-    /// Whether another item or entry follows in a container entered with `remaining`.
     #[inline(never)]
     pub(in crate::serde::de) fn more(&mut self, remaining: &mut Remaining) -> Result<bool, Error> {
         use crate::wire::BREAK;
@@ -198,7 +195,6 @@ impl<'de> Deserializer<'de> {
     }
 }
 
-/// Whether `initial` begins a text string of definite length.
 const fn definite_text(initial: u8) -> bool {
     matches!(Major::of(initial), Major::Text) && initial & 0x1f != crate::wire::INDEFINITE
 }

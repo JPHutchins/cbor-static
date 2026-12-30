@@ -26,7 +26,6 @@ impl<'de> Deserializer<'de> {
     }
 }
 
-/// Hands `text` to `visitor`: borrowed from the input, or as owned when it was assembled.
 pub(super) fn visit_text<'de, V: Visitor<'de>>(
     visitor: V,
     text: Value<'de, str>,
@@ -40,7 +39,6 @@ pub(super) fn visit_text<'de, V: Visitor<'de>>(
     visitor.visit_borrowed_str(text)
 }
 
-/// Hands `bytes` to `visitor`, as [`visit_text`] hands text.
 pub(super) fn visit_bytes<'de, V: Visitor<'de>>(
     visitor: V,
     bytes: Value<'de, [u8]>,
