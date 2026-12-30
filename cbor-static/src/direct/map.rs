@@ -14,8 +14,6 @@ pub struct Entries {
 }
 
 impl<'de> Reader<'de> {
-    /// The entries of a map whose fields the caller reads by key.
-    ///
     /// # Errors
     /// As the engine's map struct.
     pub fn map(&mut self) -> Result<Entries, ErrorKind> {
@@ -119,7 +117,6 @@ impl Entries {
         Ok(None)
     }
 
-    /// Ends the map, whose entries [`Entries::field`] has taken.
     pub fn finish(self, reader: &mut Reader) {
         self.items.end(reader);
     }

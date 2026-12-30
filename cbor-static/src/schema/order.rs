@@ -2,7 +2,6 @@
 //! The map key order a type's encoding takes, which a deterministic type checks each of its
 //! fields against, so that every map under it is sorted the same way.
 
-/// What a type's encoding commits to about map key order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Order {
     /// It writes no map: any order holds.
@@ -18,7 +17,6 @@ pub enum Order {
 }
 
 impl Order {
-    /// The order of a value made of parts in `self` and `other`.
     #[must_use]
     pub const fn join(self, other: Self) -> Self {
         match (self, other) {

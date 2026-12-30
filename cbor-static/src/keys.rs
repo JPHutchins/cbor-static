@@ -55,7 +55,6 @@ pub const fn label<Label>(discriminant: i128) -> Key {
     Key::Int(discriminant as i64)
 }
 
-/// The total length of `keys`' pre-encoded identifiers.
 #[must_use]
 pub const fn names_len(keys: &[Key]) -> usize {
     match keys.split_first() {
@@ -64,8 +63,6 @@ pub const fn names_len(keys: &[Key]) -> usize {
     }
 }
 
-/// `keys`' identifiers, pre-encoded and concatenated; `N` is [`names_len`].
-///
 /// # Panics
 /// At compile time, when `N` is not [`names_len`].
 #[must_use]
@@ -79,8 +76,6 @@ pub const fn names<const N: usize>(keys: &[Key]) -> [u8; N] {
     blob
 }
 
-/// The layout of entry `index` of `keys`, `offset` bytes into its parent.
-///
 /// # Panics
 /// At compile time, when the blob outgrows `u16` or a name outgrows `u8`.
 #[must_use]
@@ -296,8 +291,7 @@ const fn of_maps(maps: &Maps, layout: &Layout, deny: bool) -> &'static DecOps {
     }
 }
 
-/// The encode ops for a map of `layout`'s entries: writing an `other` field's entries in its place,
-/// with no key of its own, when it has one.
+/// An `other` field's entries are written in its place, with no key of its own.
 ///
 /// # Panics
 /// At compile time, for more than one `other` field.
@@ -330,7 +324,6 @@ pub const fn holds_other(layout: Option<&Layout>) -> bool {
     }
 }
 
-/// Whether `layout` has an `other` field: one at most, a flattened struct's included.
 const fn other(layout: &Layout) -> bool {
     let (mut found, mut at) = (false, 0);
     while at < layout.fields.len() {
@@ -382,7 +375,6 @@ const fn names_from(layout: &Layout, head: &[u8], name: &[u8], index: usize) -> 
     }
 }
 
-/// Whether `blob` holds `bytes` from `at`.
 const fn holds(blob: &[u8], at: usize, bytes: &[u8]) -> bool {
     let mut byte = 0;
     while byte < bytes.len() {
@@ -432,7 +424,6 @@ const fn head_len(key: &Key) -> usize {
     }
 }
 
-/// The length of a key's encoding.
 #[must_use]
 pub const fn item_len(key: &Key) -> usize {
     head_len(key) + payload(key).len()

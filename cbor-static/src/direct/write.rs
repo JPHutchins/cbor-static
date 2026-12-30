@@ -98,9 +98,6 @@ impl<'o> Writer<'o> {
         }
     }
 
-    /// The discriminant of the variant at `index` of an index enum, as its `layout` holds it
-    /// pre-encoded.
-    ///
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
     pub fn variant(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {
@@ -132,8 +129,6 @@ impl<'o> Writer<'o> {
         self.head(Major::Map, argument(len), &[])
     }
 
-    /// The key of field `index`, as `layout` holds it pre-encoded.
-    ///
     /// # Errors
     /// [`ErrorKind::BufferTooSmall`].
     pub fn key(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {

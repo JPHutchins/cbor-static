@@ -13,19 +13,15 @@ use crate::schema::{DecKind, Decode, EncKind};
 /// it too.
 pub struct AtLeast<T, const M: usize>(PhantomData<T>);
 
-/// An `AtLeast` field's kind for decoding.
 #[diagnostic::on_unimplemented(message = "`min_len` does not bound this field's type")]
 pub trait AtLeastDecode<'de> {
     const DECODE: &'static DecKind;
 }
 
-/// The decoding of `#[cbor(bytes)]` under `min_len = M`.
 pub trait AtLeastBytes {
     const DECODE_BYTES: &'static DecKind;
 }
 
-/// `inner`, a `T` field's own kind or its byte string's, behind the check of its length against
-/// `min_len = M`.
 #[must_use]
 pub const fn encode_at_least<T: Limit, const M: usize>(inner: &'static EncKind) -> EncKind {
     reachable::<T, M>();

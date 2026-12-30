@@ -66,7 +66,6 @@ impl<K> Clone for Choice<K> {
 impl<K> Copy for Choice<K> {}
 
 impl<K> Choice<K> {
-    /// The choice an `Option` of the enum `choice` describes makes, flattened.
     #[must_use]
     pub const fn optional(choice: Option<Self>) -> Option<Self> {
         match choice {
@@ -81,7 +80,6 @@ impl<K> Choice<K> {
         }
     }
 
-    /// A flattened field's entries' kinds: a choice's variants, else its struct's `kinds`.
     #[must_use]
     pub const fn kinds(
         choice: Option<Self>,
@@ -93,8 +91,6 @@ impl<K> Choice<K> {
         }
     }
 
-    /// A flattened field's layout: a choice's, else its struct's `layout`.
-    ///
     /// # Panics
     /// At compile time, when the field is neither.
     #[must_use]

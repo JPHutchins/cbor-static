@@ -82,7 +82,6 @@ impl<T: MaxEncodedLen> MaxEncodedLen for Nullable<T> {
     const MAX_ENCODED_LEN: usize = <Option<T> as MaxEncodedLen>::MAX_ENCODED_LEN;
 }
 
-/// An `Option`'s encoding, written whether or not it holds a value.
 const fn always_present(option: &'static EncKind) -> EncKind {
     match *option {
         EncKind::Leaf { encode, .. } => EncKind::Leaf {

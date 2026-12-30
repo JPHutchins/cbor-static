@@ -51,7 +51,6 @@ fn mutated(mut bytes: Vec<u8>, mutations: &[Mutation]) -> Vec<u8> {
     bytes
 }
 
-/// Whether `tree` holds a tag 2 or 3 over at least `len` bytes.
 fn has_bignum_of(len: usize, tree: &Tree) -> bool {
     match tree {
         Tree::Tag {

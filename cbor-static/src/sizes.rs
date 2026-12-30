@@ -121,7 +121,6 @@ pub(crate) fn counted(
     }
 }
 
-/// The length of a head whose argument is `arg`, whatever its major type.
 #[doc(hidden)]
 #[must_use]
 pub const fn head_len(arg: u64) -> usize {
@@ -130,7 +129,6 @@ pub const fn head_len(arg: u64) -> usize {
     1 + preferred(arg).1
 }
 
-/// The longest encoding of a container of `count` items, each at most `each` bytes long.
 #[doc(hidden)]
 #[must_use]
 pub const fn container_len(count: usize, each: usize) -> usize {

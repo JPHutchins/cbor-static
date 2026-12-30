@@ -10,7 +10,6 @@ use crate::int::Int;
 use crate::schema::{DecKind, Decode, EncKind};
 use crate::simple::Simple;
 
-/// Whether a field's `range` or `literal` admits a value of the field's type `T`.
 pub trait Admits<T> {
     fn admits(value: &T) -> bool;
 }
@@ -63,12 +62,10 @@ mod sealed {
     pub trait Ranged {}
 }
 
-/// The value a `literal` field's literal is compared with.
 pub fn literal<T: Admissible>(value: &T) -> Option<&T::Leaf> {
     value.leaf()
 }
 
-/// The value a `range` field's range is checked to contain.
 pub fn ranged<T: Ranged>(value: &T) -> Option<&T::Leaf> {
     value.leaf()
 }
@@ -82,7 +79,6 @@ pub trait AdmittedDecode<'de> {
     const DECODE: &'static DecKind;
 }
 
-/// `inner`, a `T` field's own kind, behind `M`'s check of its value.
 #[must_use]
 pub const fn encode_admitted<T, M: Admits<T>>(inner: &'static EncKind) -> EncKind {
     use crate::engine::admitted;
@@ -90,7 +86,6 @@ pub const fn encode_admitted<T, M: Admits<T>>(inner: &'static EncKind) -> EncKin
     EncKind::admitted(inner, admitted::<T, M>)
 }
 
-/// Each type as its own leaf: its decoder, then the check.
 macro_rules! admissible {
     ($([$($generics:tt)*] $ty:ty),+ $(,)?) => {$(
         impl<$($generics)*> sealed::Admissible for $ty {}

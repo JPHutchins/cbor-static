@@ -13,7 +13,6 @@ pub struct Window {
     pub(super) ops: &'static WindowOps,
 }
 
-/// How a writer spends and fills a window.
 #[derive(Debug)]
 pub struct WindowOps {
     /// Writes `token` as part of the window's item.
@@ -82,8 +81,6 @@ fn put(window: &Window, out: &mut [u8], at: usize, bytes: &[u8]) {
         .for_each(|(slot, byte)| *slot = *byte);
 }
 
-/// The items a token's head owes after it: an array's elements, a map's keys and values, a tag's
-/// content.
 const fn owed_within(token: Token<'_>) -> u64 {
     match token {
         Token::Array(Some(len)) => len,

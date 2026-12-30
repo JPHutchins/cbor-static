@@ -39,7 +39,6 @@ pub fn shortest(bits: u64) -> (u8, u64) {
         .unwrap_or((DOUBLE, bits))
 }
 
-/// The binary64 bits of a float header's argument.
 pub fn value(info: u8, arg: u64) -> Option<u64> {
     match info {
         HALF => Some(BINARY16.widen(arg)),
@@ -92,27 +91,23 @@ const fn nan(bits: u64) -> bool {
         && bits & BINARY64_FRACTION != 0
 }
 
-/// The binary64 bits of the binary32 `bits`.
 pub fn from_single(bits: u32) -> u64 {
     BINARY32.widen(bits.into())
 }
 
-/// The binary32 bits of the binary64 `bits`, when exact.
 pub fn to_single(bits: u64) -> Option<u32> {
     BINARY32
         .narrow(bits)
         .and_then(|single| u32::try_from(single).ok())
 }
 
-/// The binary16 bits of the binary64 `bits`, when exact.
 pub fn to_half(bits: u64) -> Option<u16> {
     BINARY16
         .narrow(bits)
         .and_then(|half| u16::try_from(half).ok())
 }
 
-/// The binary32 bits of the binary16 `bits`. Binary32 holds every binary16 value, so the fallback,
-/// a NaN, is never taken.
+/// Binary32 holds every binary16 value, so the fallback, a NaN, is never taken.
 pub fn half_to_single(bits: u16) -> u32 {
     to_single(BINARY16.widen(bits.into())).unwrap_or(u32::MAX)
 }

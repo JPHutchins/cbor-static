@@ -144,8 +144,7 @@ pub fn to_sequence_vec<T: SequenceEncode>(value: &T) -> Result<Vec<u8>, Error> {
     to_vec(sequenced(value))
 }
 
-/// The length of `value`'s indefinite-length encoding, counted by an encoder that is gone before
-/// the encoding is written.
+/// The encoder that counts is gone before the encoding is written.
 fn indefinite_len<T: Encode>(value: &T) -> Result<usize, Error> {
     use crate::engine::IndefiniteEncoder;
     use crate::sizes::counted;
@@ -154,7 +153,6 @@ fn indefinite_len<T: Encode>(value: &T) -> Result<usize, Error> {
     counted(|out| encoder.resume(out))
 }
 
-/// A vector from `alloc` of `len` bytes, which `write` fills, cut to what it wrote.
 fn sized_in<A: Allocator>(
     len: usize,
     alloc: A,

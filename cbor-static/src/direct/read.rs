@@ -7,7 +7,6 @@ use crate::scalar::Scalar;
 use crate::schema::{DecKind, Decode, Layout};
 use crate::wire::{Header, Major, UNTIL_BREAK};
 
-/// The input left, and the field the engine's top frame would name.
 pub struct Reader<'de> {
     pub(super) input: Input<'de>,
     pub(super) field: Field,
@@ -47,7 +46,6 @@ impl<'de> Reader<'de> {
         self.field.index()
     }
 
-    /// Nothing left after the item, or else [`ErrorKind::TrailingInput`] where it ended.
     pub(super) fn whole(&self) -> Result<(), ErrorKind> {
         if self.rest().is_empty() {
             Ok(())
@@ -152,8 +150,6 @@ impl<'de> Reader<'de> {
         }
     }
 
-    /// The elements of an array whose fields the caller reads in order.
-    ///
     /// # Errors
     /// As the engine's array struct.
     pub fn array(&mut self) -> Result<Items, ErrorKind> {
@@ -286,8 +282,6 @@ impl Items {
         }
     }
 
-    /// A newtype variant's payload, the element after its discriminant.
-    ///
     /// # Errors
     /// [`ErrorKind::TypeMismatch`] when there is none, or as `read`.
     pub fn payload<'de, T>(
@@ -312,13 +306,10 @@ impl Items {
         }
     }
 
-    /// Returns to the container around it, its items all taken.
     pub(super) fn end(self, reader: &mut Reader) {
         reader.field = self.outer;
     }
 
-    /// Ends the array, which holds no elements beyond its fields.
-    ///
     /// # Errors
     /// [`ErrorKind::TypeMismatch`] for another element.
     pub fn finish(mut self, reader: &mut Reader) -> Result<(), ErrorKind> {

@@ -38,7 +38,6 @@ pub trait Scalar: Copy + 'static {
 
 /// Where a scalar writes its one head: the engine's pending bytes, or the direct path's.
 pub trait Heads {
-    /// What writing a head returns.
     type Written;
 
     fn head(&mut self, major: Major, arg: u64) -> Self::Written;
@@ -64,7 +63,6 @@ macro_rules! unsigned {
 	)+};
 }
 
-/// Signed integers, `isize` included, as [`unsigned!`].
 macro_rules! signed {
 	($($ty:ty),+) => {$(
 		impl Scalar for $ty {
@@ -161,7 +159,6 @@ fn signed(item: &Item<'_>) -> Result<i128, ErrorKind> {
     }
 }
 
-/// The binary64 bits of a float item.
 pub(crate) fn floating(item: &Item<'_>) -> Result<u64, ErrorKind> {
     match item.header.major {
         Major::Simple => {

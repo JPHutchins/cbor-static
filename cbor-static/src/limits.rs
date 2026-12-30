@@ -28,7 +28,6 @@ pub trait Limit {
 /// The kinds and bound of a `T` field under `max_len = N`.
 pub struct Limited<T, const N: usize>(PhantomData<T>);
 
-/// A `Limited` field's kind for decoding.
 #[diagnostic::on_unimplemented(message = "`max_len` does not bound this field's type")]
 pub trait LimitedDecode<'de> {
     const DECODE: &'static DecKind;
@@ -53,8 +52,6 @@ pub trait LimitedOther: crate::schema::sealed::LimitedOther {
     const DECODE_OTHER: &'static DecKind;
 }
 
-/// `inner`, a `T` field's own kind or its byte string's, behind the check of its length against
-/// `max_len = N`.
 #[must_use]
 pub const fn encode_limited<T: Limit, const N: usize>(inner: &'static EncKind) -> EncKind {
     use crate::engine::limited;
@@ -63,7 +60,6 @@ pub const fn encode_limited<T: Limit, const N: usize>(inner: &'static EncKind) -
     EncKind::limited(inner, limited::<T, N>)
 }
 
-/// `len()` itself, under the type's own limit.
 macro_rules! limit {
     ($([$($generics:tt)*] $ty:ty => $built_in:expr),+ $(,)?) => {$(
         impl<$($generics)*> $crate::limits::Limit for $ty {
@@ -123,7 +119,6 @@ where
     );
 }
 
-/// A borrowed string's kind, which `decode` bounds.
 pub(crate) const fn borrowed(decode: DecodeFn) -> DecKind {
     use crate::schema::Payload;
 
@@ -148,7 +143,6 @@ pub(crate) const fn optional<'de, T: Decode<'de>>(bounded: &'static DecKind) -> 
     }
 }
 
-/// The decoding of `#[cbor(bytes)]` under `max_len = N`.
 pub trait LimitedBytes {
     const DECODE_BYTES: &'static DecKind;
 }

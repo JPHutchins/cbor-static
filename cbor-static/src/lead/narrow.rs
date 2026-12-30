@@ -29,7 +29,6 @@ enum Tag {
 
 impl Narrow {
     pub const NONE: Self = Self::class(0);
-    /// The bytes [`Narrow::to_le_bytes`] writes.
     pub const ENCODED_LEN: usize = 11;
 
     const fn class(classes: u16) -> Self {
@@ -39,7 +38,6 @@ impl Narrow {
         }
     }
 
-    /// The classes `classes`, with tag number `only` when there is one.
     pub(super) const fn new(classes: u16, only: Option<u64>) -> Self {
         Self {
             classes,
@@ -50,7 +48,6 @@ impl Narrow {
         }
     }
 
-    /// The tag `number`, and no other.
     #[must_use]
     pub const fn tagged(number: u64) -> Self {
         Self {
@@ -59,7 +56,6 @@ impl Narrow {
         }
     }
 
-    /// The class of an item starting with `initial`, any tag number included.
     #[must_use]
     pub const fn of(initial: u8) -> Self {
         use crate::wire::{NULL, float};

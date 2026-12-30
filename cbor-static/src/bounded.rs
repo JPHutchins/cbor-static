@@ -282,7 +282,6 @@ pub(crate) const fn bytes<const N: usize, L: LenType, const MIN: usize, MAX: Bou
     }
 }
 
-/// An array of `MIN` to `MAX` elements.
 pub(crate) const fn sequence<
     'de,
     T: Decode<'de>,
@@ -302,7 +301,6 @@ pub(crate) const fn sequence<
     }
 }
 
-/// A map of `MIN` to `MAX` entries.
 pub(crate) const fn map<
     'de,
     K: Decode<'de> + Encode + Eq,
@@ -322,7 +320,6 @@ pub(crate) const fn map<
     }
 }
 
-/// How a `LinearMap<K, V, N>`'s entries decode into its shadow, whose slots `at` gives.
 const fn glue<K: Encode + Eq, V, const N: usize>(at: AtFn) -> MapGlue {
     use crate::engine::{assemble_map, fresh, shadow_fits};
     use core::mem::offset_of;
