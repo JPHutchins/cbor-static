@@ -331,7 +331,7 @@ fn level(children: impl Iterator<Item = (TokenStream, TokenStream)>) -> (TokenSt
 fn widest(children: &[(TokenStream, TokenStream)]) -> (TokenStream, TokenStream) {
     match children {
         [] => (quote!(()), quote!(0)),
-        [(stack, depth)] => (quote!(__p::Widest<#stack, ()>), depth.clone()),
+        [child] => child.clone(),
         _ => {
             let (left, right) = children.split_at(children.len() / 2);
             let ((left, left_depth), (right, right_depth)) = (widest(left), widest(right));
@@ -343,8 +343,20 @@ fn widest(children: &[(TokenStream, TokenStream)]) -> (TokenStream, TokenStream)
     }
 }
 
+/// The stack and depth of a struct's `fields`: a level over its own fields' stacks, or a flattened
+/// field's, whose first frame is the struct's own, whichever is deeper.
 fn fields_level(fields: &[Field], which: Trait) -> (TokenStream, TokenStream) {
-    level(fields.iter().map(|field| field_stack(field, which)))
+    let stacks = |flattened: bool| {
+        fields
+            .iter()
+            .filter(move |field| flatten::flattened(field) == flattened)
+            .map(move |field| field_stack(field, which))
+    };
+    widest(
+        &core::iter::once(level(stacks(false)))
+            .chain(stacks(true))
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn child(ty: &impl ToTokens, path: &TokenStream) -> (TokenStream, TokenStream) {
@@ -456,9 +468,8 @@ fn captured(field: &Field) -> TokenStream {
     }
 }
 
-/// A named field's stack and depth under `which` trait: a `skip`ped field's take none, a flattened
-/// field's are its type's below its own frame, whose place its struct's frame takes, and an `other`
-/// field takes a frame only to write its entries back.
+/// A named field's stack and depth under `which` trait: a `skip`ped field's take none, and an
+/// `other` field takes a frame only to write its entries back.
 fn field_stack(field: &Field, which: Trait) -> (TokenStream, TokenStream) {
     let (ty, path) = (&field.ty, which.path());
     match (&field.key, which) {
@@ -467,11 +478,7 @@ fn field_stack(field: &Field, which: Trait) -> (TokenStream, TokenStream) {
             quote!(<#ty as __p::Other>::Stack),
             quote!(<#ty as __p::Other>::MAX_DEPTH),
         ),
-        (Key::Flattened, _) => (
-            quote!(<<#ty as #path>::Stack as __p::Unlevel>::Children),
-            quote!(<#ty as #path>::MAX_DEPTH - 1),
-        ),
-        (Key::Repeated, _) => child(ty, &path),
+        (Key::Flattened | Key::Repeated, _) => child(ty, &path),
         (Key::Text(_) | Key::Int(_) | Key::Label(_) | Key::Position, _) => {
             field_child(ty, (field.bytes, field.with_module.is_some()), which)
         }

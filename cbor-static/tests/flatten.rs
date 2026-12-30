@@ -4,7 +4,7 @@
 
 mod common;
 
-use cbor_static::{Cbor, ErrorKind};
+use cbor_static::{Cbor, Decode, Encode, ErrorKind};
 use common::{decode, encode, golden};
 
 #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
@@ -42,6 +42,55 @@ fn a_flattened_struct_takes_its_place_in_declaration_order() {
     assert_eq!(
         decode::<Parent>(b"\xa3\x61a\x01\x61x\x02\x61b\x04"),
         Err(ErrorKind::MissingField)
+    );
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+struct Nested {
+    meta: Meta,
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+struct FlattensTheDeeper {
+    a: u8,
+    #[serde(flatten)]
+    nested: Nested,
+}
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+struct FlattensTheShallower {
+    nested: Nested,
+    #[serde(flatten)]
+    meta: Meta,
+}
+
+#[test]
+fn a_flattened_struct_deeper_than_its_parents_own_fields_shares_its_first_frame() {
+    const { assert!(<FlattensTheDeeper as Encode>::MAX_DEPTH == 2) };
+    const { assert!(<FlattensTheDeeper as Decode>::MAX_DEPTH == 2) };
+    golden(
+        &FlattensTheDeeper {
+            a: 1,
+            nested: Nested {
+                meta: Meta { x: 2, y: 3 },
+            },
+        },
+        b"\xa2\x61a\x01\x64meta\xa2\x61x\x02\x61y\x03",
+    );
+}
+
+#[test]
+fn a_flattened_struct_shallower_than_its_parents_own_fields_takes_no_frame() {
+    const { assert!(<FlattensTheShallower as Encode>::MAX_DEPTH == 3) };
+    const { assert!(<FlattensTheShallower as Decode>::MAX_DEPTH == 3) };
+    golden(
+        &FlattensTheShallower {
+            nested: Nested {
+                meta: Meta { x: 1, y: 2 },
+            },
+            meta: Meta { x: 3, y: 4 },
+        },
+        b"\xa3\x66nested\xa1\x64meta\xa2\x61x\x01\x61y\x02\x61x\x03\x61y\x04",
     );
 }
 
