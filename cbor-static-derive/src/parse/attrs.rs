@@ -8,10 +8,11 @@ use syn::{Attribute, Expr, ExprLit, ExprRange, Lit, LitStr, Path};
 
 use super::case::Case;
 
-/// One attribute and where it was written.
+/// One attribute, where it was written, and whether in `#[cbor]` or in `#[serde]`.
 pub struct Spanned<T> {
     pub value: T,
     pub span: Span,
+    pub cbor: bool,
 }
 
 pub enum Attr {
@@ -321,7 +322,7 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
 
     let given = given(attrs)?;
     if let Some((_, again)) = clash(&given, |first, again| {
-        (first.cbor, &first.name) == (again.cbor, &again.name)
+        (first.attr.cbor, &first.name) == (again.attr.cbor, &again.name)
     }) {
         return Err(syn::Error::new(
             again.attr.span,
@@ -330,25 +331,24 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
     }
     let overriding: Vec<_> = given
         .iter()
-        .filter(|each| each.cbor)
+        .filter(|each| each.attr.cbor)
         .map(|each| (each.name.clone(), discriminant(&each.attr.value)))
         .collect();
-    let overridden = |each: &Given| {
-        overriding
-            .iter()
-            .any(|(name, attr)| *name == each.name || *attr == discriminant(&each.attr.value))
-    };
     Ok(given
         .into_iter()
-        .filter(|each| each.cbor || !overridden(each))
+        .filter(|each| {
+            each.attr.cbor
+                || !overriding.iter().any(|(name, attr)| {
+                    *name == each.name || *attr == discriminant(&each.attr.value)
+                })
+        })
         .map(|each| each.attr)
         .collect())
 }
 
-/// An attribute as it is given: by which name, and whether in `#[cbor]` or in `#[serde]`.
+/// An attribute as it is given, and by which name.
 struct Given {
     name: String,
-    cbor: bool,
     attr: Spanned<Attr>,
 }
 
@@ -442,8 +442,7 @@ fn given(attrs: &[Attribute]) -> syn::Result<Vec<Given>> {
                 };
                 parsed.push(Given {
                     name,
-                    cbor,
-                    attr: Spanned { value, span },
+                    attr: Spanned { value, span, cbor },
                 });
                 Ok(())
             })?;

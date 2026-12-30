@@ -12,15 +12,20 @@ pub struct Naming {
     pub form: StructForm,
     /// `keys = Label`: each is the enum's variant named as the field.
     pub labelled: bool,
+    /// `#[cbor]` settles every field's key or place, whatever `#[serde]` renames one.
+    pub settled: bool,
     pub rename_all: Option<Case>,
 }
 
 impl Naming {
-    pub const BY_PLACE: Self = Self {
-        form: StructForm::Array,
-        labelled: false,
-        rename_all: None,
-    };
+    pub const fn by_place(settled: bool) -> Self {
+        Self {
+            form: StructForm::Array,
+            labelled: false,
+            settled,
+            rename_all: None,
+        }
+    }
 }
 
 /// A struct's or a variant's fields, as declared.
@@ -47,10 +52,16 @@ fn field_of(field: &syn::Field, member: Member, naming: &Naming) -> syn::Result<
     use cbor_static_codegen::__private::{alone, is_named};
 
     use super::attrs::{FieldAttrs, Role};
+    use super::settled::Settled;
 
-    let attrs = attrs::parse(&field.attrs)?
-        .into_iter()
-        .try_fold(FieldAttrs::default(), FieldAttrs::with)?;
+    let attrs = Settled {
+        itself: naming.settled,
+        within: false,
+    }
+    .parse(&field.attrs)?
+    .0
+    .into_iter()
+    .try_fold(FieldAttrs::default(), FieldAttrs::with)?;
     borrowed(field, attrs.borrow.as_deref())?;
     let named = attrs.key.is_some() || attrs.rename.is_some() || attrs.borrow.is_some();
     let key = match attrs.role {

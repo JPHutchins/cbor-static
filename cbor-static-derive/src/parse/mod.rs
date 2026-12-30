@@ -5,6 +5,7 @@ mod case;
 mod enums;
 mod fields;
 mod itself;
+mod settled;
 
 use cbor_static_codegen::{Field, Item, Mode, Shape, StructForm};
 use proc_macro2::Span;
@@ -12,6 +13,7 @@ use syn::{Attribute, DeriveInput, Fields};
 
 use attrs::StructAttrs;
 use fields::{Naming, fields_of};
+use settled::Settled;
 
 pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
     use syn::Data;
@@ -24,9 +26,9 @@ pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
         Data::Struct(data) => match &data.fields {
             fields @ Fields::Named(_) => structure(&ast.attrs, fields)?,
             fields @ Fields::Unnamed(_) => {
-                let (transparent, order) = tuple_attrs(&ast.attrs)?;
+                let (transparent, order, naming) = tuple_attrs(&ast.attrs)?;
                 match (
-                    <[Field; 1]>::try_from(fields_of(fields, &Naming::BY_PLACE)?),
+                    <[Field; 1]>::try_from(fields_of(fields, &naming)?),
                     transparent,
                 ) {
                     (Ok([field]), _) => Shape::Newtype {
@@ -72,13 +74,18 @@ pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
 fn structure(attrs: &[Attribute], fields: &Fields) -> syn::Result<Shape> {
     use cbor_static_codegen::Unknown;
 
-    use attrs::Positional;
+    use attrs::{Attr, Positional};
+    use settled::{in_cbor, without_serdes};
 
-    let attrs = attrs::parse(attrs)?
-        .into_iter()
-        .try_fold(StructAttrs::default(), StructAttrs::with)?;
+    let (given, settled) = Settled::default().parse(attrs)?;
+    let placed = in_cbor(&given, |attr| matches!(attr, Attr::Array | Attr::Sequence));
+    let attrs = without_serdes(given, |attr| {
+        placed && matches!(attr, Attr::DenyUnknownFields)
+    })
+    .into_iter()
+    .try_fold(StructAttrs::default(), StructAttrs::with)?;
     if attrs.transparent {
-        return transparent(&attrs, fields);
+        return transparent(&attrs, fields, &Naming::by_place(settled.within));
     }
     let form = match (
         attrs.positional,
@@ -118,6 +125,7 @@ fn structure(attrs: &[Attribute], fields: &Fields) -> syn::Result<Shape> {
             &Naming {
                 form,
                 labelled: attrs.keys.is_some(),
+                settled: settled.within,
                 rename_all: attrs.rename_all,
             },
         )?
@@ -130,7 +138,7 @@ fn structure(attrs: &[Attribute], fields: &Fields) -> syn::Result<Shape> {
 
 /// A named struct with `transparent`: exactly one field, which it is on the wire, and no other
 /// struct attribute.
-fn transparent(attrs: &StructAttrs, fields: &Fields) -> syn::Result<Shape> {
+fn transparent(attrs: &StructAttrs, fields: &Fields, naming: &Naming) -> syn::Result<Shape> {
     match (attrs, fields.len()) {
         (
             StructAttrs {
@@ -142,7 +150,7 @@ fn transparent(attrs: &StructAttrs, fields: &Fields) -> syn::Result<Shape> {
                 order,
             },
             1,
-        ) => match <[Field; 1]>::try_from(fields_of(fields, &Naming::BY_PLACE)?) {
+        ) => match <[Field; 1]>::try_from(fields_of(fields, naming)?) {
             Ok([field]) => Ok(Shape::Newtype {
                 field: Box::new(field),
                 order: order.unwrap_or_default(),
@@ -158,8 +166,9 @@ fn transparent(attrs: &StructAttrs, fields: &Fields) -> syn::Result<Shape> {
 }
 
 /// A tuple struct takes `transparent`, which it already is when it has one field, or a key order.
-fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Mode)> {
-    match attrs::parse(attrs)?
+fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Mode, Naming)> {
+    let (given, settled) = Settled::default().parse(attrs)?;
+    match given
         .into_iter()
         .try_fold(StructAttrs::default(), StructAttrs::with)?
     {
@@ -170,7 +179,11 @@ fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Mode)> {
             rename_all: None,
             transparent,
             order,
-        } => Ok((transparent, order.unwrap_or_default())),
+        } => Ok((
+            transparent,
+            order.unwrap_or_default(),
+            Naming::by_place(settled.within),
+        )),
         _ => Err(syn::Error::new(
             Span::call_site(),
             "cbor-static: a tuple struct takes only `transparent`, `deterministic`, \

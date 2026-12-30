@@ -1,7 +1,7 @@
 #[derive(cbor_static::Cbor)]
 #[cbor(array)]
 struct Point {
-    #[serde(rename = "x")]
+    #[cbor(rename = "x")]
     x: u32,
 }
 

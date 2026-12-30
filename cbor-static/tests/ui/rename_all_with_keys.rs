@@ -5,7 +5,7 @@ enum Label {
 
 #[derive(cbor_static::Cbor)]
 #[cbor(keys = Label)]
-#[serde(rename_all = "camelCase")]
+#[cbor(rename_all = "camelCase")]
 struct Header {
     key_ops: u32,
 }

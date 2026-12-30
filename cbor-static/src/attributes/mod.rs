@@ -1,7 +1,27 @@
 #![forbid(unsafe_code)]
 //! The serde attributes the derives honour beyond names and
 //! keys. Each is written `#[serde(...)]` or `#[cbor(...)]`; any other serde attribute is a compile
-//! error. Each family of attributes is a module of its own, which holds no items.
+//! error. `#[cbor(...)]` wins where both say the same thing, and a serde name or tag is ignored where
+//! `#[cbor(...)]` leaves it nothing to name, so that a type can have names for JSON and none in
+//! CBOR. `#[serde(deny_unknown_fields)]` asks nothing of an `array` or a `sequence`, which have no
+//! field names that could be unknown:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor)]
+//! #[serde(rename_all = "camelCase", deny_unknown_fields)]
+//! #[cbor(array)]
+//! struct Reading {
+//!     #[serde(rename = "id")]
+//!     sensor_id: u8,
+//! }
+//!
+//! let mut out = [0; 8];
+//! let len = cbor_static::to_slice(&Reading { sensor_id: 7 }, &mut out)?;
+//! assert_eq!(&out[..len], b"\x81\x07");
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! Each family of attributes is a module of its own, which holds no items.
 
 pub mod bounds;
 pub mod by_keys;

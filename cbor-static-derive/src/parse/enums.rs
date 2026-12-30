@@ -11,16 +11,36 @@ use super::case::Case;
 pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Result<Shape> {
     use cbor_static_codegen::Offsets;
 
-    use super::attrs::EnumAttrs;
+    use super::attrs::{Attr, EnumAttrs};
+    use super::settled::{Settled, in_cbor, without_serdes};
 
-    let attrs = attrs::parse(item_attrs)?
-        .into_iter()
-        .try_fold(EnumAttrs::default(), EnumAttrs::with)?;
+    let (given, settled) = Settled {
+        itself: false,
+        within: data
+            .variants
+            .iter()
+            .map(|variant| attrs::parse(&variant.attrs))
+            .collect::<syn::Result<Vec<_>>>()?
+            .iter()
+            .any(|given| in_cbor(given, |attr| matches!(attr, Attr::CborTag(_)))),
+    }
+    .parse(item_attrs)?;
+    let tagged = in_cbor(&given, |attr| {
+        matches!(attr, Attr::Tag(_) | Attr::Content(_))
+    });
+    let by_keys = in_cbor(&given, |attr| matches!(attr, Attr::ByKeys));
+    let attrs = without_serdes(given, |attr| match attr {
+        Attr::Tag(_) | Attr::Content(_) => settled.within,
+        Attr::Untagged => !by_keys && (settled.within || tagged),
+        _ => false,
+    })
+    .into_iter()
+    .try_fold(EnumAttrs::default(), EnumAttrs::with)?;
     let repr = repr(item_attrs)?;
     let (variants, renamed): (Vec<Variant>, Vec<Option<Ident>>) = data
         .variants
         .iter()
-        .map(|each| variant(each, attrs.rename_all))
+        .map(|each| variant(each, attrs.rename_all, settled.within))
         .collect::<syn::Result<Vec<_>>>()?
         .into_iter()
         .unzip();
@@ -144,10 +164,12 @@ fn names_written(
 }
 
 /// A variant, named by its `rename`, else by its identifier under the enum's `rename_all`, which
-/// by default keeps it as written; and its identifier, if it is renamed.
+/// by default keeps it as written; and its identifier, if it is renamed. `settled` says
+/// that the enum's `#[cbor]` writes no names, so that `#[serde]`'s are ignored.
 fn variant(
     variant: &syn::Variant,
     rename_all: Option<Case>,
+    settled: bool,
 ) -> syn::Result<(Variant, Option<Ident>)> {
     use cbor_static_codegen::{Field, Payload, StructForm, Unknown};
     use syn::Fields;
@@ -155,15 +177,21 @@ fn variant(
 
     use super::attrs::VariantAttrs;
     use super::fields::{Naming, fields_of};
+    use super::settled::Settled;
 
-    let attrs = attrs::parse(&variant.attrs)?
-        .into_iter()
-        .try_fold(VariantAttrs::default(), VariantAttrs::with)?;
+    let attrs = Settled {
+        itself: settled,
+        within: false,
+    }
+    .parse(&variant.attrs)?
+    .0
+    .into_iter()
+    .try_fold(VariantAttrs::default(), VariantAttrs::with)?;
     let renamed = attrs.rename.as_ref().map(|_| variant.ident.clone());
     let payload = match (&variant.fields, attrs.array) {
         (Fields::Unit, false) => Payload::Unit,
         (fields @ Fields::Unnamed(_), false) => {
-            match <[Field; 1]>::try_from(fields_of(fields, &Naming::BY_PLACE)?) {
+            match <[Field; 1]>::try_from(fields_of(fields, &Naming::by_place(false))?) {
                 Ok([field]) => Payload::Newtype(Box::new(field)),
                 Err(fields) => Payload::Positional(fields.into()),
             }
@@ -175,13 +203,13 @@ fn variant(
                     form: StructForm::Map {
                         unknown: Unknown::Skip,
                     },
-                    ..Naming::BY_PLACE
+                    ..Naming::by_place(false)
                 },
             )?
             .into(),
         ),
         (fields @ Fields::Named(_), true) => {
-            Payload::Positional(fields_of(fields, &Naming::BY_PLACE)?.into())
+            Payload::Positional(fields_of(fields, &Naming::by_place(true))?.into())
         }
         (Fields::Unnamed(_), true) => {
             return Err(syn::Error::new(
