@@ -324,9 +324,9 @@
 //! A struct whose fields are consecutive top-level items, with no array around them: an RFC 8742
 //! CBOR sequence, as EDHOC sends its messages. It is the `array` form without the head, so its
 //! trailing absent `Option`s are left out and its `flatten` fields splice `array` structs. On
-//! decode it takes at most one item per field, and leaves the items after them to the caller. It is
-//! coded only whole, by [`crate::to_sequence`], [`crate::from_sequence`] and their siblings, or as
-//! the contents of a [`crate::Wrapped`]:
+//! decode it leaves the items after its own to the caller. It is coded only whole, by
+//! [`crate::to_sequence`], [`crate::from_sequence`] and their siblings, or as the contents of a
+//! [`crate::Wrapped`]:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -380,6 +380,24 @@
 //! let _ = cbor_static::from_sequence::<Overlapping>(b"\x01\x02");
 //! ```
 //!
+//! It may in a sequence that is only encoded, which derives [`crate::Encode`] alone:
+//!
+//! ```
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Overlapping {
+//!     first: u8,
+//!     #[serde(skip_serializing_if = "Option::is_none")]
+//!     middle: Option<u8>,
+//!     last: u8,
+//! }
+//!
+//! let mut out = [0u8; 4];
+//! let len = cbor_static::to_sequence(&Overlapping { first: 1, middle: None, last: 3 }, &mut out)?;
+//! assert_eq!(&out[..len], b"\x01\x03");
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
 //! A sequence whose every field is such may be empty. Any other always writes a field, or its
 //! encoding could be no bytes at all, which no decoder reads:
 //!
@@ -403,6 +421,59 @@
 //! }
 //!
 //! let _ = cbor_static::to_sequence(&Absent { a: None }, &mut [0u8; 4]);
+//! ```
+//!
+//! With `alloc` or `heapless`, a last `flatten` field may be a `Vec` of `array` structs, each of
+//! whose fields are items of the sequence. It takes elements for as long as the next item starts
+//! one:
+//!
+//! ```
+//! # #[cfg(feature = "alloc")]
+//! # {
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Reading {
+//!     id: u8,
+//! }
+//!
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(sequence)]
+//! struct Message {
+//!     method: u8,
+//!     #[cbor(flatten)]
+//!     readings: Vec<Reading>,
+//! }
+//!
+//! let message = Message { method: 1, readings: vec![Reading { id: 5 }, Reading { id: 6 }] };
+//! let mut out = [0u8; 4];
+//! let len = cbor_static::to_sequence(&message, &mut out)?;
+//! assert_eq!(&out[..len], b"\x01\x05\x06");
+//! assert_eq!(
+//!     cbor_static::from_sequence_partial(b"\x01\x05\x06\x60")?,
+//!     (message, b"\x60".as_slice())
+//! );
+//! # }
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
+//! The derive knows a `Vec` by its name, so the field's type can't be an alias of one:
+//!
+//! ```compile_fail,E0277
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(array)]
+//! struct Reading {
+//!     id: u8,
+//! }
+//!
+//! type Readings = Vec<Reading>;
+//!
+//! #[derive(cbor_static::Encode)]
+//! #[cbor(sequence)]
+//! struct Message {
+//!     method: u8,
+//!     #[cbor(flatten)]
+//!     readings: Readings,
+//! }
 //! ```
 //!
 //! A sequence is no item, so it implements neither `Encode` nor `Decode`, and it nests in no other

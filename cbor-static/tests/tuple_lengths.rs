@@ -357,7 +357,7 @@ fn strict_decoding_refuses_a_visitor_that_takes_two_of_the_three_elements_it_ask
 #[case::whole_and_indefinite(b"\x9f\x01\x02\xff", Some((ErrorKind::NotDeterministic, 1)))]
 #[case::long(b"\x83\x01\x02\x03", Some((ErrorKind::TypeMismatch, 1)))]
 #[case::short(b"\x81\x01", Some((ErrorKind::TypeMismatch, 1)))]
-fn strict_decoding_gives_a_visitor_that_reads_until_there_are_no_more_what_it_asks_for(
+fn strict_decoding_gives_a_visitor_that_reads_until_there_are_no_more_no_more_than_it_asks_for(
     #[case] input: &[u8],
     #[case] expected: Option<Refused>,
 ) {

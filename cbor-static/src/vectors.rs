@@ -55,7 +55,7 @@ pub fn to_vec<T: Encode>(value: &T) -> Result<Vec<u8>, Error> {
 ///
 /// # Errors
 /// [`crate::ErrorKind::OutOfMemory`] when `alloc` refuses the vector, and otherwise as
-/// [`crate::to_slice`], but for a buffer too small.
+/// [`crate::encoded_len`].
 pub fn to_vec_in<T: Encode, A: Allocator>(value: &T, alloc: A) -> Result<Vec<u8, A>, Error> {
     use crate::sizes::encoded_len;
 
@@ -109,7 +109,7 @@ pub fn to_vec_indefinite<T: Encode>(value: &T) -> Result<Vec<u8>, Error> {
 ///
 /// # Errors
 /// [`crate::ErrorKind::OutOfMemory`] when `alloc` refuses the vector, and otherwise as
-/// [`crate::to_slice_indefinite`], but for a buffer too small.
+/// [`crate::to_slice_indefinite`], but for an `out` too small.
 pub fn to_vec_indefinite_in<T: Encode, A: Allocator>(
     value: &T,
     alloc: A,

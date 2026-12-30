@@ -258,7 +258,6 @@ impl<const N: usize, L: LenType> ByteCapacity for Vec<u8, N, L> {
     const CAPACITY: usize = N;
 }
 
-/// A text of `MIN` to `MAX` bytes.
 pub(crate) const fn text<const N: usize, L: LenType, const MIN: usize, MAX: Bound>() -> DecKind {
     use crate::engine::append_string;
 
@@ -271,7 +270,6 @@ pub(crate) const fn text<const N: usize, L: LenType, const MIN: usize, MAX: Boun
     }
 }
 
-/// A byte string of `MIN` to `MAX` bytes.
 pub(crate) const fn bytes<const N: usize, L: LenType, const MIN: usize, MAX: Bound>() -> DecKind {
     use crate::engine::append_vec;
 

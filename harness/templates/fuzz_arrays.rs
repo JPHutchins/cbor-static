@@ -8,8 +8,8 @@ pub struct Arrays {
     list: Vec<u8>,
 }
 
-/// Arrays of two elements and of other lengths, each on its own and as every field of [`Arrays`]: the
-/// generated messages hold none.
+/// Arrays of two elements and of other lengths, each on its own and as every field of [`Arrays`]:
+/// the generated messages hold none.
 pub fn seeds() -> Vec<(String, Vec<u8>)> {
     let lengths: [(&str, &[u8]); 11] = [
         ("whole", WHOLE),

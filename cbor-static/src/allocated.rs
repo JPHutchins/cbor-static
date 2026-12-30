@@ -274,7 +274,6 @@ unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for 
     const NESTED_DECODERS: usize = deeper(<K as Decode<'de>>::NESTED_DECODERS, V::NESTED_DECODERS);
 }
 
-/// A text of `MIN` to `MAX` bytes.
 pub(crate) const fn text<const MIN: usize, MAX: Bound>() -> DecKind {
     use crate::engine::append_text;
 
@@ -287,7 +286,6 @@ pub(crate) const fn text<const MIN: usize, MAX: Bound>() -> DecKind {
     }
 }
 
-/// A byte string of `MIN` to `MAX` bytes.
 pub(crate) const fn bytes<A: Allocator + Default, const MIN: usize, MAX: Bound>() -> DecKind {
     use crate::engine::append_bytes;
 

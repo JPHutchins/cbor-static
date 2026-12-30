@@ -19,6 +19,23 @@
 //! );
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
+//!
+//! serde's derive refuses an array that is shorter than a tuple struct or a tuple variant, whose
+//! absent `Option`s the native derive reads as `None`:
+//!
+//! ```
+//! #[derive(cbor_static::Decode, serde::Deserialize, Debug, PartialEq)]
+//! struct Span(u8, Option<u8>);
+//!
+//! assert_eq!(cbor_static::from_slice::<Span>(b"\x81\x01")?, Span(1, None));
+//! for (input, offset) in [(b"\x81\x01".as_slice(), 2), (b"\x9f\x01\xff", 3)] {
+//!     assert_eq!(
+//!         cbor_static::serde::from_slice::<Span>(input).map_err(|e| (e.kind, e.offset)),
+//!         Err((cbor_static::ErrorKind::MissingField, offset))
+//!     );
+//! }
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
 
 mod de;
 mod error;

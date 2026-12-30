@@ -208,8 +208,8 @@ mod tests {
     }
 
     #[rstest]
-    #[case::beside_its_variant(r#"tag = "t""#)]
-    #[case::around_its_variant(r#"tag = "t", content = "c""#)]
+    #[case::tag_alone(r#"tag = "t""#)]
+    #[case::tag_with_content(r#"tag = "t", content = "c""#)]
     fn a_tag_beside_by_keys_is_whatever_serde_writes(#[case] said: &str) {
         assert_ignored(
             "#[serde(untagged)] #[cbor(by_keys)] @ enum T { A { a: u8 }, C { c: u8 } }",

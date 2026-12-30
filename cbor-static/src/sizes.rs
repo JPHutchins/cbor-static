@@ -89,7 +89,9 @@ pub fn encode_into<T: Encode + MaxEncodedLen, const N: usize>(
 /// ```
 ///
 /// # Errors
-/// As [`crate::to_slice`].
+/// As [`crate::to_slice`], but for a buffer too small. In one-shot builds
+/// (`--cfg cbor_static_oneshot`), whose encoder moves some parts whole, such as a string with
+/// its head, [`crate::ErrorKind::BufferTooSmall`] for one longer than the small buffer (#122).
 pub fn encoded_len<T: Encode>(value: &T) -> Result<usize, Error> {
     use crate::engine::Encoder;
 

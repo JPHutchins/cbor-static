@@ -107,7 +107,7 @@ oneshot = seeded(
 			"RUSTFLAGS": "--cfg cbor_static_oneshot -D warnings",
 		},
 	),
-	help="the one-shot engine build, on whole input",
+	help="the one-shot engine build",
 )
 lean_tests = seeded(
 	Task(

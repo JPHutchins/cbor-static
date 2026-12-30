@@ -476,7 +476,6 @@ fn bound(bound: Bound) -> Attr {
     Attr::Bound(Box::new(bound))
 }
 
-/// `held` and `more` as one bound: a `min_len` and a `max_len`, each given once.
 fn joined(held: Bound, more: Bound) -> Option<Bound> {
     match (held, more) {
         (Bound::Len(Len::AtMost(max)), Bound::Len(Len::AtLeast(min)))
@@ -490,7 +489,6 @@ fn joined(held: Bound, more: Bound) -> Option<Bound> {
     }
 }
 
-/// A `range` attribute's value, which must be written as a range with a start, an end or both.
 fn range(meta: &ParseNestedMeta) -> syn::Result<ExprRange> {
     use cbor_static_codegen::__private::TAKES_A_RANGE;
 
