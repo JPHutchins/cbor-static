@@ -55,6 +55,6 @@ pub use model::{
 /// What the derives' parser shares with the checks and the emitters.
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::check::{TAKES_A_RANGE, alone};
+    pub use crate::check::{TAKES_A_RANGE, alone, clash};
     pub use crate::spelling::{is_named, ungrouped, ungrouped_type};
 }

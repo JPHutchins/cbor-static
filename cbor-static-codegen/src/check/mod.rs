@@ -10,6 +10,7 @@ use syn::spanned::Spanned as _;
 use syn::{Generics, Ident, Type};
 
 use crate::model::{Field, Item, Key, Shape, StructForm};
+pub use distinct::clash;
 pub use fields::{MAX_FIELDS, TAKES_A_RANGE, alone};
 
 /// An [`Item`] that [`check`] found nothing wrong with, the only one that [`emit`](crate::emit)

@@ -51,7 +51,7 @@ pub enum Attr {
     With(Path),
 }
 
-/// Which attribute asks for a field's byte-string encoding; `#[cbor(bytes)]` overrides.
+/// Which attribute asks for a field's byte-string encoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bytes {
     /// `#[cbor(bytes)]`.
@@ -259,10 +259,7 @@ impl FieldAttrs {
                 ..self
             }),
             Attr::Bytes(bytes) => Ok(Self {
-                bytes: Some(match self.bytes {
-                    Some(Bytes::Cbor) => Bytes::Cbor,
-                    Some(Bytes::SerdeBytes) | None => bytes,
-                }),
+                bytes: Some(bytes),
                 ..self
             }),
             Attr::Flatten => Ok(Self {
@@ -315,8 +312,47 @@ impl VariantAttrs {
     }
 }
 
-/// Every `#[cbor]` and `#[serde]` attribute in `attrs`, in order.
+/// The `#[cbor]` and `#[serde]` attributes in `attrs`, in order: each given once in either, and
+/// `#[cbor]`'s alone where both give one.
 pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
+    use core::mem::discriminant;
+
+    use cbor_static_codegen::__private::clash;
+
+    let given = given(attrs)?;
+    if let Some((_, again)) = clash(&given, |first, again| {
+        (first.cbor, &first.name) == (again.cbor, &again.name)
+    }) {
+        return Err(syn::Error::new(
+            again.attr.span,
+            format!("cbor-static: `{name}` is given twice", name = again.name),
+        ));
+    }
+    let overriding: Vec<_> = given
+        .iter()
+        .filter(|each| each.cbor)
+        .map(|each| (each.name.clone(), discriminant(&each.attr.value)))
+        .collect();
+    let overridden = |each: &Given| {
+        overriding
+            .iter()
+            .any(|(name, attr)| *name == each.name || *attr == discriminant(&each.attr.value))
+    };
+    Ok(given
+        .into_iter()
+        .filter(|each| each.cbor || !overridden(each))
+        .map(|each| each.attr)
+        .collect())
+}
+
+/// An attribute as it is given: by which name, and whether in `#[cbor]` or in `#[serde]`.
+struct Given {
+    name: String,
+    cbor: bool,
+    attr: Spanned<Attr>,
+}
+
+fn given(attrs: &[Attribute]) -> syn::Result<Vec<Given>> {
     use syn::LitInt;
 
     attrs
@@ -404,7 +440,11 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                             .error(format!("cbor-static: `{name}` is an unsupported attribute")));
                     }
                 };
-                parsed.push(Spanned { value, span });
+                parsed.push(Given {
+                    name,
+                    cbor,
+                    attr: Spanned { value, span },
+                });
                 Ok(())
             })?;
             Ok(parsed)

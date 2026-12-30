@@ -1,0 +1,23 @@
+error: cbor-static: `key` is given twice
+ --> tests/ui/attribute_twice.rs:4:12
+  |
+4 |     #[cbor(key = 2)]
+  |            ^^^
+
+error: cbor-static: `rename` is given twice
+  --> tests/ui/attribute_twice.rs:10:27
+   |
+10 |     #[serde(rename = "a", rename = "b")]
+   |                           ^^^^^^
+
+error: cbor-static: `deny_unknown_fields` is given twice
+  --> tests/ui/attribute_twice.rs:15:29
+   |
+15 | #[cbor(deny_unknown_fields, deny_unknown_fields)]
+   |                             ^^^^^^^^^^^^^^^^^^^
+
+error: cbor-static: `cbor_tag` is given twice
+  --> tests/ui/attribute_twice.rs:23:12
+   |
+23 |     #[cbor(cbor_tag = 2)]
+   |            ^^^^^^^^

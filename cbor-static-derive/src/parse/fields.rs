@@ -219,7 +219,6 @@ mod tests {
     const SKIPPED: &str = "a skipped field takes only `default`";
     const FLATTENED: &str = "a `flatten` field takes no other field attribute";
     const OTHER: &str = "an `other` field takes no other field attribute but `max_len`";
-    const WITH: &str = "a `with` field's module writes it";
 
     #[rstest]
     #[case::key_beside_skip(parse_quote!(#[cbor(skip, key = 1)]), SKIPPED)]
@@ -235,10 +234,6 @@ mod tests {
     #[case::serde_bytes_beside_other(
         parse_quote!(#[cbor(other)] #[serde(with = "serde_bytes")]),
         OTHER
-    )]
-    #[case::serde_bytes_beside_with(
-        parse_quote!(#[cbor(with = module)] #[serde(with = "serde_bytes")]),
-        WITH
     )]
     fn an_attribute_that_the_model_would_lose_is_refused(
         #[case] attributes: Attributes,
