@@ -7,7 +7,6 @@ use crate::schema::Layout;
 use crate::stack::Frames;
 use crate::wire::Header;
 
-/// Continues matching a text key or name, then hands the match to the top frame's form.
 pub(super) fn name(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use crate::error::ErrorKind;
 
@@ -22,7 +21,6 @@ pub(super) fn name(state: &mut State, frames: &mut Frames, input: &mut Input) ->
     (ops(kind)?.named)(state, frames, matched)
 }
 
-/// Skips the rest of an unwanted entry, then returns to the top frame's next entry.
 fn skip(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     let skipping = unsafe { &mut state.scratch.assume_init_mut().skip };
     loop {
@@ -41,7 +39,6 @@ fn skip(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     }
 }
 
-/// Matches a text item of `len` bytes against `layout`'s names, chunk by chunk.
 pub(super) fn start_name(state: &mut State, layout: &Layout, len: u64) -> Flow {
     use crate::engine::text::KeyMatch;
 

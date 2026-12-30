@@ -6,8 +6,6 @@ use crate::admits::Admits;
 use crate::error::ErrorKind;
 use crate::schema::Decode;
 
-/// The value at `at`, or null when `M` refuses it.
-///
 /// # Safety
 /// `at` points to a valid `T`.
 pub unsafe fn admitted<T, M: Admits<T>>(at: *const u8) -> *const u8 {
@@ -16,8 +14,6 @@ pub unsafe fn admitted<T, M: Admits<T>>(at: *const u8) -> *const u8 {
     passing(at, M::admits(unsafe { &*at.cast::<T>() }))
 }
 
-/// `T`'s own leaf decoding, then `M`'s check of the `T` it wrote.
-///
 /// # Safety
 /// As `T`'s leaf decoding: `dst` is valid for an aligned write of `T`.
 pub unsafe fn dec_admitted<'de, T: Decode<'de>, M: Admits<T>>(
@@ -30,8 +26,6 @@ pub unsafe fn dec_admitted<'de, T: Decode<'de>, M: Admits<T>>(
     )
 }
 
-/// `T`'s own leaf decoding as the payload of an `Option<T>`, then `M`'s check of that `Some`.
-///
 /// # Safety
 /// As [`dec_admitted`].
 pub unsafe fn dec_some_admitted<'de, T: Decode<'de> + Copy, M: Admits<Option<T>>>(
@@ -44,7 +38,6 @@ pub unsafe fn dec_some_admitted<'de, T: Decode<'de> + Copy, M: Admits<Option<T>>
     )
 }
 
-/// A leaf's value, once written whole, if `admits` it.
 fn checked(written: &Next, admits: impl FnOnce() -> bool) -> Result<Next, ErrorKind> {
     match written {
         Next::Done if admits() => Ok(Next::Done),

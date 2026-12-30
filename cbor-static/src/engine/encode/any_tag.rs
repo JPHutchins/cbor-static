@@ -9,7 +9,6 @@ use crate::schema::{EncKind, Encode};
 use crate::stack::Frames;
 use crate::wire::INVALID_TAG;
 
-/// The descriptor of an `AnyTag<T>`.
 pub struct AnyTagEncoding<T>(PhantomData<T>);
 
 impl<T: Encode> AnyTagEncoding<T> {

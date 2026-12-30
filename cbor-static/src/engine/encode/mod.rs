@@ -86,7 +86,6 @@ type OnOpen = fn(&mut State, &mut Frames, Child) -> Opened;
 /// A frame's `field` before it reaches field 0.
 const BEFORE_FIRST: u8 = u8::MAX;
 
-/// One structural form's encode handlers.
 pub struct EncOps {
     /// Begins a value of this form: writes its heads, then opens a frame or names the value to
     /// encode in its place.
@@ -95,7 +94,6 @@ pub struct EncOps {
     next: fn(&mut Pending, &mut Frame) -> Result<Part, ErrorKind>,
 }
 
-/// A value to encode next, and where it lives.
 struct Child {
     kind: &'static EncKind,
     at: *const u8,
@@ -132,7 +130,6 @@ impl State {
         }
     }
 
-    /// An encoder under the deterministic encoding `deterministic` names, if any.
     pub(crate) const fn under(
         kind: &'static EncKind,
         at: *const u8,
@@ -144,7 +141,6 @@ impl State {
         }
     }
 
-    /// An encoder of a root type that selects deterministic encoding.
     #[inline(never)]
     pub(crate) const fn deterministic(
         root: &'static EncKind,
@@ -221,7 +217,6 @@ pub(crate) fn bytewise(
     }
 }
 
-/// The length of a value's encoding, encoded a byte at a time on `frames`.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 fn encoded_len(
     kind: &'static EncKind,
@@ -302,7 +297,6 @@ fn write(state: &mut State, frames: &mut Frames, mut next: Child) -> Result<(), 
     }
 }
 
-/// A frame for `kind`'s value at `at`, positioned at `field` in `phase`.
 fn opened(kind: &'static EncKind, at: *const u8, field: u8, phase: Phase) -> Frame {
     use core::ptr;
 

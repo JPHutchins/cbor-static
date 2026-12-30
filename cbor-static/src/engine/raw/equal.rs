@@ -43,8 +43,7 @@ pub(crate) fn same(a: &[u8], b: &[u8]) -> Result<bool, ErrorKind> {
     }
 }
 
-/// Whether `a` and `b` are one value, maps compared in written order. An item the walk refuses is
-/// equal only to its own bytes.
+/// An item the walk refuses is equal only to its own bytes.
 fn equal(a: &[u8], b: &[u8]) -> bool {
     compared(a, b).map_or_else(|_| a == b, |compared| matches!(compared, Compared::Same))
 }
@@ -76,7 +75,6 @@ fn compared(a: &[u8], b: &[u8]) -> Result<Compared, ErrorKind> {
     Ok(Compared::Same)
 }
 
-/// An item's value, as far as its head says, with a string's contents and a container's count.
 #[derive(Clone, Copy)]
 enum Value<'a> {
     Int(Major, u64),
@@ -211,7 +209,6 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
-    /// An indefinite-length string, taken to its break, its length the sum of its chunks'.
     fn chunked(&mut self, major: Major) -> Result<Value<'a>, ErrorKind> {
         let start = self.input.at;
         let mut len = 0u64;
@@ -238,7 +235,6 @@ impl<'a> Walk<'a> {
         ))
     }
 
-    /// The count of an indefinite-length array or map: its items up to its break, read ahead.
     fn counted(&self, major: Major) -> Result<u64, ErrorKind> {
         use crate::engine::skip::item_len;
         use crate::wire::BREAK;
@@ -257,7 +253,6 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// The items a container of `count` holds: a map's pairs are two each.
 fn items(major: Major, count: u64) -> Result<u64, ErrorKind> {
     match major {
         Major::Map => count.checked_mul(2).ok_or(ErrorKind::LimitExceeded),

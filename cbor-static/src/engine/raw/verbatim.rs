@@ -8,7 +8,6 @@ use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode};
 use crate::verbatim::Verbatim;
 
-/// The descriptor of a verbatim `T`.
 pub struct VerbatimDecoding<'de, T>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: Decode<'de>> VerbatimDecoding<'de, T> {

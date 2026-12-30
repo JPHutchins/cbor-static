@@ -7,7 +7,6 @@ use crate::engine::{DECODE_RAW as RAW, Item, SequenceDecode, Sequenced, drop_fn}
 use crate::error::ErrorKind;
 use crate::schema::DecKind;
 
-/// The descriptor of a wrapped sequence that may be empty.
 pub struct WrappedSequenceDecoding<'de, T>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: SequenceDecode<'de>> WrappedSequenceDecoding<'de, T> {

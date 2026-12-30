@@ -89,7 +89,6 @@ pub(super) fn next(_: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind
     }))
 }
 
-/// Where variant `variant`'s payload lives in the enum at `base`.
 pub(in crate::engine) fn payload_at(
     layout: &Layout,
     field_ptr: Option<FieldPtrFn>,

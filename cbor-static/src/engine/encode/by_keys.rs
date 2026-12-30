@@ -18,7 +18,6 @@ use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode, EncKind, Layout};
 use crate::stack::Frames;
 
-/// The encode ops of a `by_keys` enum `T`, whose decoder's layout holds narrow leads if `NARROW`.
 pub struct KeysEncoding<T, const NARROW: bool>(PhantomData<fn() -> T>);
 
 impl<T: Decode<'static>, const NARROW: bool> KeysEncoding<T, NARROW> {
@@ -33,8 +32,7 @@ fn open<T: Decode<'static>, const NARROW: bool>(
     unclaimed(state, frames, (kind, T::DECODE, stride::<NARROW>()), at)
 }
 
-/// Opens the variant's payload as an untagged enum does, unless a variant before it accepts the
-/// keys of the map it writes. One body serves every enum.
+/// Out of line, so that one body serves every enum.
 #[inline(never)]
 fn unclaimed(
     state: &mut State,
@@ -71,8 +69,7 @@ fn unclaimed(
     }
 }
 
-/// Whether `set` holds every key `payload` writes, unless it accepts any, and each it requires; a
-/// key `set` cannot match is the error a decoder would stop at.
+/// A key that `set` cannot match is the error a decoder would stop at.
 fn accepts(set: KeySet, payload: &Child) -> Result<bool, ErrorKind> {
     use crate::engine::decode::holds;
 
@@ -90,8 +87,7 @@ fn accepts(set: KeySet, payload: &Child) -> Result<bool, ErrorKind> {
     })
 }
 
-/// The key of each entry the struct at `base` writes: its present fields', and in place of its
-/// `other` field, each captured entry's.
+/// An `other` field writes the keys of the entries it captured.
 fn written<'v>(
     (layout, kinds, field_ptr): (
         &'static Layout,

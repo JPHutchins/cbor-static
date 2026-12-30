@@ -12,7 +12,7 @@ use crate::schema::{DecKind, MapGlue};
 use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Header;
 
-/// A map of `MIN` to `MAX` entries, whose slots are reserved as they are needed when `HEAP`.
+/// With `HEAP`, the slots are reserved as they are needed.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
     use super::{Begin, unnamed};
 
@@ -59,8 +59,6 @@ fn value<MAX: Bound>(
     }
 }
 
-/// A key, counted against the map's length; or, once that key is complete and differs from every
-/// earlier one, its value.
 fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use super::array::{Element, element};
     use super::seq::slot;
@@ -92,9 +90,8 @@ fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     ))
 }
 
-/// Whether the key of entry `seen`, at `entry`, may join the map: under `Strict`, when its encoding
-/// sorts after the previous key's, which makes it unique too; otherwise, when it equals no
-/// earlier key.
+/// Under `Strict`, whether the key's encoding sorts after the previous key's, which makes it unique
+/// too.
 fn distinct(
     state: &State,
     frames: &mut Frames,
@@ -133,8 +130,8 @@ fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     Ok(After::Entry)
 }
 
-/// Builds the map from its shadow. An ordered one is sorted first, and refused when two keys are
-/// equal, so a duplicate is reported at the map's end.
+/// An ordered map is sorted here, and only then are its duplicate keys found, so one is reported at
+/// the map's end.
 fn close<const HEAP: bool>(frame: &mut Frame) -> Result<(), ErrorKind> {
     let DecKind::Map { glue, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);

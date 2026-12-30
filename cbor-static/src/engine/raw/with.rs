@@ -16,7 +16,6 @@ pub trait WithDecode<'de, T, const AT: usize> {
     fn __from_item(tokens: &mut Tokens<'de>) -> Result<T, Error>;
 }
 
-/// The descriptor of a value `M` decodes from input that outlives `'de`.
 pub struct WithDecoding<'de, M, T, const AT: usize>(PhantomData<(&'de (), M, T)>);
 
 impl<'de, M: WithDecode<'de, T, AT>, T, const AT: usize> WithDecoding<'de, M, T, AT> {

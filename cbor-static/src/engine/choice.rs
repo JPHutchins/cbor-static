@@ -68,7 +68,6 @@ const fn variant(kind: &'static DecKind, variant: u8) -> &'static DecVariant {
     }
 }
 
-/// The enum at `at`, or null for an `Option` of it that is `None`.
 unsafe fn enum_at<E, const OPTIONAL: bool>(at: *const u8) -> *const u8 {
     use super::glue::some_ptr;
 
@@ -89,8 +88,6 @@ unsafe fn absent_unless<E: Encode, const V: u8, const OPTIONAL: bool>(at: *const
     chosen.is_null() || unsafe { index(chosen) } != V
 }
 
-/// Where variant `V`'s payload lives in the enum at `at`, which holds it.
-///
 /// # Safety
 /// As [`absent_unless`], which is false.
 unsafe fn payload_of<E: Encode, const V: u8, const OPTIONAL: bool>(at: *const u8) -> *const u8 {

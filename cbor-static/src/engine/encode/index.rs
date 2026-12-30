@@ -21,10 +21,8 @@ pub static INDEX_POSITIONAL: EncOps = EncOps {
     next,
 };
 
-/// A positional variant's fields, every one up to the last present.
 pub static INDEXED: EncOps = ops::<IndexHead, false>();
 
-/// A positional variant's fields, its absent omissible ones left out.
 pub static INDEXED_COUNTED: EncOps = ops::<IndexHead, true>();
 
 fn positional(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Opened {

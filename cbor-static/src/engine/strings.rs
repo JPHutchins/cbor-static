@@ -31,12 +31,10 @@ unsafe fn enc_char(src: *const u8, out: &mut Pending) {
     out.bytes(text.as_bytes());
 }
 
-/// A byte string of `T`'s bytes.
 pub unsafe fn enc_view<T: AsRef<[u8]>>(src: *const u8, out: &mut Pending) {
     write(out, Major::Bytes, unsafe { &*src.cast::<T>() }.as_ref());
 }
 
-/// A text string of `T`'s text.
 #[cfg(feature = "alloc")]
 pub unsafe fn enc_text<T: AsRef<str>>(src: *const u8, out: &mut Pending) {
     write(
@@ -53,7 +51,6 @@ fn write(out: &mut Pending, major: Major, payload: &[u8]) {
 
 pub const fn nothing(_: *mut u8) {}
 
-/// Copies `segment` to `at` bytes into an `N`-byte buffer, which it must fit.
 pub unsafe fn within<const N: usize>(
     dst: *mut u8,
     at: usize,
@@ -83,7 +80,7 @@ pub const fn exactly<const N: usize>(
     }
 }
 
-/// The text's one character, which the copy form has already validated as UTF-8.
+/// The copy form has already validated the text as UTF-8.
 unsafe fn one_char(
     dst: *mut u8,
     total: usize,
@@ -126,8 +123,8 @@ mod bounded {
         );
     }
 
-    /// Copies the next segment of a text of at most `MAX` bytes, which may end inside a character
-    /// until the copy form finishes: nothing reads the `String` before then.
+    /// The text may end inside a character until the copy form finishes: nothing reads the `String`
+    /// before then.
     pub unsafe fn append_string<const N: usize, L: LenType, MAX: Bound>(
         dst: *mut u8,
         at: usize,
@@ -141,7 +138,6 @@ mod bounded {
         )
     }
 
-    /// Copies the next segment of a byte string of at most `MAX` bytes.
     pub unsafe fn append_vec<const N: usize, L: LenType, MAX: Bound>(
         dst: *mut u8,
         at: usize,

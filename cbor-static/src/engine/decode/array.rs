@@ -1,5 +1,5 @@
 //! Structs as positional arrays (`#[cbor(array)]`) and tuples: element `i` is field `i`. A
-//! struct's fields after the last element take their defaults, and a tuple has none.
+//! struct's fields after the last element are absent, and a tuple has none.
 
 use super::{After, Begin, DecOps, State, Step, Stepped, expect, top};
 use crate::engine::input::Input;
@@ -9,13 +9,10 @@ use crate::wire::Header;
 
 pub static ARRAY: DecOps = ops::<false>();
 
-/// A struct's fields by position under an array's head, which omits absent omissible ones when
-/// `OMITS`.
 pub(super) const fn ops<const OMITS: bool>() -> DecOps {
     in_order(Begin::Header(value::<OMITS>), entry::<OMITS>)
 }
 
-/// A struct whose fields `entry` reads in declaration order, once `value` has begun them.
 pub(super) const fn in_order(value: Begin, entry: Step) -> DecOps {
     DecOps {
         value,
@@ -27,7 +24,6 @@ pub(super) const fn in_order(value: Begin, entry: Step) -> DecOps {
     }
 }
 
-/// A tuple: an array of exactly as many elements as it has fields.
 pub static TUPLE: DecOps = DecOps {
     value: Begin::Header(whole),
     close: closed,
@@ -128,7 +124,6 @@ fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     Ok(After::Entry)
 }
 
-/// Whether the top frame's array has another element, which the value step reads.
 pub(super) enum Element {
     Next,
     End,

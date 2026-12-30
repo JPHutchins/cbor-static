@@ -12,7 +12,6 @@ use crate::schema::{EncKind, Encode};
 use crate::stack::{Frame, Frames};
 use crate::wire::{ENCODED_CBOR, Major};
 
-/// The descriptor of an embedded `T`.
 pub struct EmbeddedEncoding<T>(PhantomData<T>);
 
 impl<T: Encode> EmbeddedEncoding<T> {
@@ -26,7 +25,6 @@ impl<T: Encode> EmbeddedEncoding<T> {
     };
 }
 
-/// The descriptor of a wrapped `T`.
 pub struct WrappedEncoding<T>(PhantomData<T>);
 
 impl<T: Encode> WrappedEncoding<T> {

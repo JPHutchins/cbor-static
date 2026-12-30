@@ -15,7 +15,6 @@ use crate::wire::Header;
 
 pub static SEQUENCE: DecOps = in_order(Begin::Header(value), entry::<false>);
 pub static SEQUENCE_HEADED: DecOps = in_order(Begin::Peek(headed), by_leads::<false>);
-/// [`SEQUENCE_HEADED`] over a layout of [`Narrow`](crate::lead::Narrow) leads.
 pub static SEQUENCE_HEADED_NARROW: DecOps = in_order(Begin::Peek(headed), by_leads::<true>);
 
 fn value(state: &mut State, frames: &mut Frames, input: &mut Input, header: Header) -> Stepped {

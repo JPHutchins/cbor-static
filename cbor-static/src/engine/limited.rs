@@ -7,8 +7,6 @@ use crate::error::ErrorKind;
 use crate::limits::Limit;
 use crate::wire::{Header, Major};
 
-/// The value at `at`, or null when it is longer than `N`.
-///
 /// # Safety
 /// `at` points to a valid `T`.
 pub unsafe fn limited<T: Limit, const N: usize>(at: *const u8) -> *const u8 {
@@ -21,11 +19,7 @@ pub(super) const fn passing(at: *const u8, passes: bool) -> *const u8 {
     if passes { at } else { ptr::null() }
 }
 
-/// Whether a `major` item's declared length is within `MAX`. An indefinite one declares none, and
-/// an item of another major type is its form's to reject.
-///
-/// # Errors
-/// [`ErrorKind::LimitExceeded`] for a longer one.
+/// An indefinite item declares no length, and one of another major type is its form's to reject.
 pub fn fits<MAX: Bound>(header: Header, major: Major) -> Result<(), ErrorKind> {
     if header.major != major
         || header.indefinite()
@@ -55,8 +49,6 @@ impl<const N: usize> Bound for AtMost<N> {
     const MOST: Option<usize> = Some(N);
 }
 
-/// Decodes a borrowed string of `MIN` to `MAX` bytes: text when `TEXT`.
-///
 /// # Safety
 /// `dst` is valid for writes of a `&str` when `TEXT`, or else of a `&[u8]`.
 pub unsafe fn dec_within<const TEXT: bool, const MIN: usize, MAX: Bound>(
@@ -75,7 +67,6 @@ pub unsafe fn dec_within<const TEXT: bool, const MIN: usize, MAX: Bound>(
     .and_then(|next| reached::<MIN>(item.payload.len()).map(|()| next))
 }
 
-/// Whether a segment `at` bytes into a string keeps it within `MAX` bytes.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(super) fn within<MAX: Bound>(at: usize, segment: &[u8]) -> Result<(), ErrorKind> {
     if MAX::MOST.is_none_or(|most| at.checked_add(segment.len()).is_some_and(|end| end <= most)) {

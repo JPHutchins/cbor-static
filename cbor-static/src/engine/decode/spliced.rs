@@ -28,8 +28,7 @@ pub(super) fn value(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     open(state, frames, Phase::Value, 0)
 }
 
-/// Decodes the next group into the next slot, unless the input ends or the next item's head starts
-/// no group. A head that does not parse goes to a group, whose decoding reports where it fails.
+/// An item whose head does not parse goes to a group, whose decoding reports where it fails.
 pub(super) fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use super::sequence::starts_group;
     use super::{desc, end, expect, top};

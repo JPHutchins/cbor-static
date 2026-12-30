@@ -1,4 +1,4 @@
-//! The per-type side of the containers that allocate (feature `alloc`).
+//! The per-type side of the containers that allocate.
 #![expect(
     clippy::cast_ptr_alignment,
     reason = "every container pointer is a descriptor offset taken with offset_of!, so it is aligned"
@@ -13,10 +13,7 @@ use core::ptr;
 use super::limited::{Bound, within};
 use crate::error::ErrorKind;
 
-/// Commits the `len` elements before slot `len`, then returns that slot. When the vector is full,
-/// a call that finds them committed already reserves the slot first, and one that commits any
-/// returns null, since no element may follow. Null too at `MAX` elements, before reserving
-/// anything, or when the slot cannot be reserved.
+/// An [`AtFn`](super::AtFn).
 ///
 /// # Safety
 /// `vec` points to a valid `Vec<T, A>`, whose first `len` elements, up to its capacity, are
@@ -33,10 +30,6 @@ pub unsafe fn at<T, A: Allocator, MAX: Bound>(vec: *mut u8, len: usize) -> *mut 
     unsafe { vec.as_mut_ptr().add(len) }.cast()
 }
 
-/// Appends `item`, reserving its slot first.
-///
-/// # Errors
-/// [`ErrorKind::OutOfMemory`] when the slot cannot be reserved.
 pub fn push<T, A: Allocator>(vec: &mut Vec<T, A>, item: T) -> Result<(), ErrorKind> {
     vec.try_reserve(1).map_err(|_| ErrorKind::OutOfMemory)?;
     vec.spare_capacity_mut()
@@ -47,10 +40,6 @@ pub fn push<T, A: Allocator>(vec: &mut Vec<T, A>, item: T) -> Result<(), ErrorKi
     Ok(())
 }
 
-/// `len` zeroed bytes appended to `vec`, which reserves exactly them.
-///
-/// # Errors
-/// [`ErrorKind::OutOfMemory`] when they cannot be reserved.
 pub fn zeroed<A: Allocator>(vec: &mut Vec<u8, A>, len: usize) -> Result<&mut [u8], ErrorKind> {
     vec.try_reserve_exact(len)
         .map_err(|_| ErrorKind::OutOfMemory)?;
@@ -72,8 +61,6 @@ pub unsafe fn view<T, A: Allocator>(vec: *const u8) -> (*const u8, usize) {
     (vec.as_ptr().cast(), vec.len())
 }
 
-/// Copies the next segment of a byte string of at most `MAX` bytes into its vector.
-///
 /// # Safety
 /// `dst` points to a valid `Vec<u8, A>`.
 pub unsafe fn append_bytes<A: Allocator, MAX: Bound>(
@@ -85,10 +72,9 @@ pub unsafe fn append_bytes<A: Allocator, MAX: Bound>(
     extend(unsafe { &mut *dst.cast::<Vec<u8, A>>() }, segment)
 }
 
-/// Copies the next segment of a text of at most `MAX` bytes.
-///
 /// # Safety
-/// `dst` points to a valid `String`.
+/// `dst` points to a valid `String`, only appended to or dropped until its whole text is known to
+/// be UTF-8.
 pub unsafe fn append_text<MAX: Bound>(
     dst: *mut u8,
     at: usize,
@@ -124,7 +110,7 @@ pub unsafe fn new_in<T, A: Allocator + Default>(dst: *mut u8) {
     unsafe { dst.cast::<Vec<T, A>>().write(Vec::new_in(A::default())) };
 }
 
-/// An [`AllocateFn`] for a `Box<T, A>`. A zero-sized `T` takes no allocation.
+/// An [`AllocateFn`].
 ///
 /// # Safety
 /// `slot` is valid for writes of a `Box<T, A>`.
@@ -145,8 +131,6 @@ pub unsafe fn allocate<T, A: Allocator + Default>(slot: *mut u8) -> *mut u8 {
     })
 }
 
-/// Frees the room [`allocate`] wrote into `slot`, without dropping anything in it.
-///
 /// # Safety
 /// `slot` holds what [`allocate`] for `T` and `A` wrote, and nothing there still needs dropping.
 pub unsafe fn release<T, A: Allocator>(slot: *mut u8) {
@@ -154,8 +138,6 @@ pub unsafe fn release<T, A: Allocator>(slot: *mut u8) {
     drop(unsafe { Box::from_raw_in(room.cast::<core::mem::MaybeUninit<T>>(), alloc) });
 }
 
-/// The value a `Box<T, A>` at `boxed` holds.
-///
 /// # Safety
 /// `boxed` points to a valid `Box<T, A>`.
 pub unsafe fn unboxed<T, A: Allocator>(boxed: *const u8) -> *const u8 {
@@ -168,8 +150,8 @@ pub unsafe fn len_of<K, V>(map: *const u8) -> usize {
     unsafe { &*map.cast::<BTreeMap<K, V>>() }.len()
 }
 
-/// The entry `index` places in, found by walking the map: what a deterministic encoding, which
-/// compares every key, needs.
+/// Walks the map: only a deterministic encoding, which compares every key anyway, reads entries by
+/// index.
 ///
 /// # Safety
 /// As [`len_of`].
@@ -197,13 +179,11 @@ fn pair<K, V>(entry: Option<(&K, &V)>) -> (*const u8, *const u8) {
     })
 }
 
-/// A shadow's keys are checked once the map closes.
+/// Accepts every key: [`settle`] checks them once the map closes.
 pub const fn deferred(_: *const u8, _: usize) -> bool {
     true
 }
 
-/// Sorts the shadow `Vec<(K, V)>` in `slot` by key, and fails if two keys are equal.
-///
 /// # Safety
 /// `slot` holds a valid `Vec<(K, V)>`, and can hold a `BTreeMap<K, V>`.
 pub unsafe fn settle<K: Ord, V>(slot: *mut u8) -> Result<(), ErrorKind> {
@@ -216,9 +196,6 @@ pub unsafe fn settle<K: Ord, V>(slot: *mut u8) -> Result<(), ErrorKind> {
     }
 }
 
-/// Takes the sorted shadow `Vec<(K, V)>` out of `slot`, leaving an empty one there while the map is
-/// built, then writes the `BTreeMap<K, V>` in its place.
-///
 /// # Safety
 /// As [`settle`], once it has passed.
 pub unsafe fn assemble<K: Ord, V>(slot: *mut u8) {
@@ -227,7 +204,6 @@ pub unsafe fn assemble<K: Ord, V>(slot: *mut u8) {
     unsafe { slot.cast::<BTreeMap<K, V>>().write(map) };
 }
 
-/// Whether a `BTreeMap<K, V>`'s slot can hold its shadow `Vec<(K, V)>`.
 #[must_use]
 pub const fn shadow_fits<K, V>() -> bool {
     size_of::<Vec<(K, V)>>() <= size_of::<BTreeMap<K, V>>()

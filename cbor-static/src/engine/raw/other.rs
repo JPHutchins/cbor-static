@@ -82,7 +82,6 @@ impl Other for Skipped {
     const CONTIGUOUS: bool = Self::DECODE_OTHER.takes_payload();
 }
 
-/// Counts one more entry, which its map then skips.
 #[expect(clippy::unnecessary_wraps, reason = "a DecodeFn")]
 pub(super) unsafe fn count(dst: *mut u8, _: &Item<'_>) -> Result<Next, ErrorKind> {
     unsafe {
@@ -127,7 +126,7 @@ pub(crate) fn distinct(captured: &[RawEntry<'_>], key: RawCbor<'_>) -> Result<()
         .try_for_each(|earlier| distinct_from(key, earlier.key.as_bytes()))
 }
 
-/// Refuses `key` when it is the key `claimed` encodes, compared as values.
+/// `claimed` is a key's encoding.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 #[inline(never)]
 pub(crate) fn distinct_from(key: RawCbor<'_>, claimed: &[u8]) -> Result<(), ErrorKind> {

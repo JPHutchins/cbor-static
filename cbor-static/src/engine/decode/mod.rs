@@ -111,7 +111,6 @@ type OnPeek = fn(&mut State, &mut Frames, u8) -> Stepped;
 type OnName = fn(&mut State, &mut Frames, Option<u8>) -> Stepped;
 type OnChildDone = fn(&mut Frame) -> Result<After, ErrorKind>;
 
-/// One structural form's decode handlers.
 pub struct DecOps {
     /// A value of this form begins.
     value: Begin,
@@ -153,7 +152,6 @@ enum Flow {
     NeedInput,
 }
 
-/// What a step leaves to do, or why the value is refused.
 type Stepped = Result<Flow, ErrorKind>;
 
 #[derive(Clone, Copy)]
@@ -273,7 +271,6 @@ fn run(state: &mut State, frames: &mut Frames, input: &mut Input) -> Result<Fed,
     }
 }
 
-/// Decodes the next item into the current target.
 fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use crate::schema::Payload;
     use crate::wire::{Major, length};
@@ -352,14 +349,12 @@ fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     }
 }
 
-/// Decodes the next item as `kind` into `dst`.
 fn expect(state: &mut State, kind: &'static DecKind, dst: *mut u8) -> Flow {
     state.target = Target { kind, dst };
     state.step = value;
     Flow::Continue
 }
 
-/// Pushes a frame for the current target's container and continues with its entries.
 fn open(state: &mut State, frames: &mut Frames, phase: Phase, remaining: u64) -> Stepped {
     use super::push;
     use core::ptr;
@@ -381,7 +376,6 @@ fn open(state: &mut State, frames: &mut Frames, phase: Phase, remaining: u64) ->
     Ok(Flow::Continue)
 }
 
-/// Ends the top frame's container, then completes the entry that holds it.
 fn end(state: &mut State, frames: &mut Frames) -> Stepped {
     let frame = top(state.depth, frames)?;
     (ops(desc(frame))?.close)(frame)?;

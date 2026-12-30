@@ -22,7 +22,6 @@ pub static UNTAGGED_KEYS_TAGS: DecOps = DecOps {
     ..UNTAGGED
 };
 
-/// What a variant's map accepts.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum MapKeys {
@@ -69,7 +68,6 @@ fn keyed<const NARROW: bool>(
     }
 }
 
-/// The bytes of each variant's lead in the layout's names.
 pub(in crate::engine) const fn stride<const NARROW: bool>() -> usize {
     use crate::lead::{Lead, Narrow};
 
@@ -80,7 +78,6 @@ pub(in crate::engine) const fn stride<const NARROW: bool>() -> usize {
     }
 }
 
-/// The first map variant that the map of `count` entries in `bytes` fits.
 pub(in crate::engine) fn fitting(
     (layout, variants, stride): (&Layout, &[DecVariant], usize),
     count: u64,
@@ -96,7 +93,6 @@ pub(in crate::engine) fn fitting(
         .unwrap_or(Err(ErrorKind::TypeMismatch))
 }
 
-/// A map variant's keys: its payload's layout and kinds, and whether it accepts any other key.
 #[derive(Clone, Copy)]
 pub(in crate::engine) struct KeySet {
     pub layout: &'static Layout,
@@ -148,7 +144,6 @@ pub(in crate::engine) fn holds<'k, K: Iterator<Item = Result<&'k [u8], ErrorKind
         })
 }
 
-/// The entries of `set` the map must hold: those with no default.
 fn required(set: KeySet) -> impl Iterator<Item = u8> {
     (0..set.kinds.len())
         .filter_map(|field| u8::try_from(field).ok())
@@ -160,8 +155,8 @@ fn required(set: KeySet) -> impl Iterator<Item = u8> {
         })
 }
 
-/// The entry of `set` the key item `key` names, matched as the payload's own map decoder matches
-/// it; a `skip`ped or `other` field's name is no key's.
+/// A key is matched as the payload's own map decoder matches it; a `skip`ped or `other` field's
+/// name is no key's.
 fn named(set: KeySet, key: &[u8]) -> Result<Option<u8>, ErrorKind> {
     use super::map::{heads, item_index};
     use crate::engine::text::KeyMatch;
@@ -194,7 +189,7 @@ fn texts(layout: &Layout) -> bool {
         })
 }
 
-/// Each key item of the map of `count` entries in `bytes`, after its head.
+/// `bytes` starts after the map's head.
 fn keys(count: u64, bytes: &[u8]) -> impl Iterator<Item = Result<&[u8], ErrorKind>> {
     use crate::engine::skip::item_len;
     use crate::wire::UNTIL_BREAK;
@@ -232,7 +227,6 @@ fn keys(count: u64, bytes: &[u8]) -> impl Iterator<Item = Result<&[u8], ErrorKin
     })
 }
 
-/// Whether `name` is a `skip`ped or an `other` field's.
 pub(in crate::engine) fn reserved(name: &[u8]) -> bool {
     use crate::keys::{OTHER, SKIPPED};
 

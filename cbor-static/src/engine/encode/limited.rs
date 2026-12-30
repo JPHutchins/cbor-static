@@ -20,7 +20,6 @@ fn open_admitted(state: &mut State, _: &mut Frames, Child { kind, at }: Child) -
     checked(state, kind, at, &ErrorKind::OutOfRange)
 }
 
-/// The value as its own kind, or `refused` when the check finds none.
 fn checked(
     state: &mut State,
     kind: &'static EncKind,

@@ -45,7 +45,6 @@ fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) 
     }
 }
 
-/// With an `other` field, unknown entries go to it.
 fn entry<const TEXT: bool, const INT: bool, const DENY: bool, const OTHER: bool>(
     state: &mut State,
     frames: &mut Frames,
@@ -97,7 +96,6 @@ fn named<const DENY: bool, const OTHER: bool>(
     }
 }
 
-/// Decodes the value of `field` next, unless the map already had it.
 pub(super) fn select(state: &mut State, frames: &mut Frames, field: u8) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
@@ -119,8 +117,7 @@ pub(super) fn select(state: &mut State, frames: &mut Frames, field: u8) -> Stepp
     ))
 }
 
-/// Skips the rest of an entry no field claims, `items` items of which remain, or rejects it unless
-/// it is an internally tagged enum's tag entry.
+/// With `DENY`, refuses the entry unless it is an internally tagged enum's tag.
 fn unknown<const DENY: bool>(
     state: &mut State,
     frames: &mut Frames,
@@ -137,7 +134,6 @@ fn unknown<const DENY: bool>(
     }
 }
 
-/// Matches a text key; in a mixed map, only against the text-keyed entries.
 pub(super) fn start_text_key<const INT: bool>(
     state: &mut State,
     layout: &'static Layout,
@@ -165,8 +161,6 @@ pub(super) fn heads(layout: &Layout) -> u64 {
         .fold(0, |mask, index| mask | bit(index))
 }
 
-/// The position of the variant whose discriminant `header` is, in any encoding, and its entry in
-/// `variants`.
 pub(crate) fn variant_at<T: Copy>(
     layout: &Layout,
     variants: &[T],
@@ -212,7 +206,6 @@ fn child_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     Ok(After::Entry)
 }
 
-/// Writes the default of every field the map did not contain.
 pub(super) fn close(frame: &mut Frame) -> Result<(), ErrorKind> {
     defaulted(frame, |_, _, field| bit(field))
 }
@@ -243,7 +236,6 @@ pub(super) fn defaulted(
         })
 }
 
-/// Drops exactly the fields the map initialized.
 #[inline(never)]
 pub(super) fn drop(frame: &Frame) {
     if let DecKind::Struct { layout, kinds, .. } = desc(frame) {

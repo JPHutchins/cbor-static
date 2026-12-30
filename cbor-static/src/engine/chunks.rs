@@ -142,7 +142,6 @@ impl<T: ?Sized> Clone for ChunkIter<'_, T> {
 }
 
 impl<'de> Span<'de> {
-    /// The first chunk, and the span after it.
     pub(super) fn split_first(self) -> Option<(&'de [u8], Self)> {
         use super::input::Input;
         use crate::wire::length;
@@ -231,12 +230,8 @@ unsafe fn decode<T: ?Sized + Chunk>(dst: *mut u8, item: &Item<'_>) -> Result<Nex
     })
 }
 
-/// The string `item` holds as chunks of `T`, and how the decoder goes on: an indefinite string
-/// takes its chunks and break from the rest of the input, which must hold them.
-///
-/// # Errors
-/// [`ErrorKind::TypeMismatch`] for another item; [`ErrorKind::InvalidUtf8`] for text that is not;
-/// for chunks, any error skipping the string would.
+/// An indefinite string takes its chunks and break from the rest of the input, which must hold
+/// them.
 fn of<'a, T: ?Sized + Chunk>(item: &Item<'a>) -> Result<(Chunks<'a, T>, Next), ErrorKind> {
     use super::skip::rest_len;
     use super::text::validate;
@@ -275,7 +270,6 @@ mod tests {
 
     use crate::error::ErrorKind;
 
-    /// The chunks an indefinite text string's `rest` holds, and the bytes they and the break took.
     fn text(rest: &[u8]) -> Result<(Vec<&str>, usize), ErrorKind> {
         use super::of;
         use crate::engine::{Item, Next};

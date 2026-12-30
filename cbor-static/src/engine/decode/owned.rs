@@ -23,7 +23,6 @@ pub type FinishFn = unsafe fn(*mut u8, usize, Option<&'static StrictOps>) -> Res
 pub static TEXT: DecOps = ops::<true, Unbounded>();
 pub static BYTES: DecOps = ops::<false, Unbounded>();
 
-/// A string of at most `MAX` bytes: text when `TEXT`.
 pub const fn ops<const TEXT: bool, MAX: Bound>() -> DecOps {
     use super::Begin;
     use super::option::holding_nothing;
@@ -79,7 +78,6 @@ fn begin(state: &mut State, header: Header, major: Major) -> Stepped {
     Ok(Flow::Continue)
 }
 
-/// Copies the payload as it arrives, then each chunk of an indefinite string up to its break.
 fn copy(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     use super::complete;
 
@@ -129,7 +127,6 @@ fn declared_end(copying: &Copying) -> usize {
         .saturating_add(usize::try_from(copying.left).unwrap_or(usize::MAX))
 }
 
-/// A definite chunk's length, which must also fit `usize`.
 fn chunk(header: Header) -> Result<u64, ErrorKind> {
     use crate::wire::length;
 

@@ -37,7 +37,6 @@ fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -> Op
     push(frames, &mut state.depth, opened(kind, at, 0, Phase::Key)).map(|()| None)
 }
 
-/// The next part of a map's entries, by index.
 pub(super) fn next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     let (key, value, _, entry) = parts(desc(frame))?;
     if frame.phase == Phase::Value {
@@ -67,7 +66,6 @@ pub(super) fn next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, Err
     }))
 }
 
-/// Picks the next key of the map in the top frame, comparing encodings on the frames free above it.
 fn select(state: &mut State, frames: &mut Frames, _: Child) -> Opened {
     use core::cmp::Ordering;
 
@@ -113,7 +111,6 @@ fn select(state: &mut State, frames: &mut Frames, _: Child) -> Opened {
     }))
 }
 
-/// A map kind's key and value kinds, its length, and its entries by index.
 fn parts(
     kind: &'static EncKind,
 ) -> Result<(&'static EncKind, &'static EncKind, LenFn, EntryFn), ErrorKind> {

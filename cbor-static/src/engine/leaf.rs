@@ -33,7 +33,6 @@ pub static DEC_BYTES: DecKind = DecKind::Leaf {
     drop: None,
     payload: Payload::Taken,
 };
-/// A `skip`ped field, which is never written: its encoding is always absent.
 pub static ENC_SKIPPED: EncKind = EncKind::Leaf {
     encode: enc_nothing,
     absent: Some(always),
@@ -111,7 +110,6 @@ pub unsafe fn none<T>(dst: *mut u8) {
     unsafe { dst.cast::<Option<T>>().write(None) };
 }
 
-/// Tag `TAG`, after which the same slot takes a `T`.
 pub unsafe fn dec_tagged<'de, const TAG: u64, T: Decode<'de>>(
     _: *mut u8,
     item: &Item<'_>,
@@ -188,7 +186,6 @@ pub unsafe fn dec_i128(dst: *mut u8, item: &Item<'_>) -> Result<Next, ErrorKind>
     .map(unsafe { store::<i128>(dst) })
 }
 
-/// A magnitude of no digits.
 unsafe fn zero(dst: *mut u8) {
     unsafe { dst.cast::<u128>().write(0) };
 }
@@ -205,7 +202,6 @@ unsafe fn shifted(dst: *mut u8, _: usize, segment: &[u8]) -> Result<(), ErrorKin
         .map(|magnitude| unsafe { dst.cast::<u128>().write(magnitude) })
 }
 
-/// The magnitude of `digits` digits, which `Strict` checks: the `u128` it is.
 unsafe fn unsigned(
     dst: *mut u8,
     digits: usize,
@@ -214,7 +210,6 @@ unsafe fn unsigned(
     unsafe { magnitude(dst, digits, strict) }.map(|_| ())
 }
 
-/// The `i128` a tag-2 magnitude of `digits` digits is.
 unsafe fn positive(
     dst: *mut u8,
     digits: usize,
@@ -223,7 +218,7 @@ unsafe fn positive(
     unsafe { signed(dst, digits, strict, core::convert::identity) }
 }
 
-/// The `i128` a tag-3 magnitude of `digits` digits is: -1 minus it.
+/// -1 minus the magnitude.
 unsafe fn negative(
     dst: *mut u8,
     digits: usize,
@@ -232,7 +227,6 @@ unsafe fn negative(
     unsafe { signed(dst, digits, strict, |magnitude| !magnitude) }
 }
 
-/// The `i128` the magnitude, in range, becomes through `sign`.
 unsafe fn signed(
     dst: *mut u8,
     digits: usize,

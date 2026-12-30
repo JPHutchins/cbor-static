@@ -10,7 +10,6 @@ use crate::schema::Encode;
 use crate::sizes::SCRATCH;
 use crate::wire::{Major, UNTIL_BREAK};
 
-/// A resumable encoder of the indefinite-length form, whose definite source is an [`Encoder`].
 pub(crate) struct IndefiniteEncoder<'v, T: Encode> {
     definite: Encoder<'v, T>,
     room: Room<T::Stack>,
@@ -35,7 +34,6 @@ impl<'v, T: Encode> IndefiniteEncoder<'v, T> {
         }
     }
 
-    /// Writes as much as fits into `out`.
     pub(crate) fn resume(&mut self, out: &mut [u8]) -> Result<Progress, Error> {
         self.transcoder.resume(
             &mut |chunk| self.definite.resume(chunk),
@@ -71,7 +69,6 @@ const SIMPLE: u8 = Major::Simple as u8;
 
 type Definite<'d> = dyn FnMut(&mut [u8]) -> Result<Progress, Error> + 'd;
 
-/// Whether the encoder has more of the definite encoding to give.
 #[derive(Clone, Copy)]
 enum Source {
     Open,
@@ -201,7 +198,6 @@ impl Transcoder {
         self.taken += filled;
     }
 
-    /// Takes one byte of the definite encoding, returning the byte it writes in its place, if any.
     fn step(&mut self, byte: u8, open: &mut [MaybeUninit<u64>]) -> Result<Option<u8>, ErrorKind> {
         use crate::wire::INDEFINITE;
 
@@ -254,7 +250,6 @@ impl Transcoder {
         }
     }
 
-    /// A complete head of `major` whose argument is `arg`.
     fn headed(
         &mut self,
         major: u8,
@@ -298,7 +293,8 @@ impl Transcoder {
     }
 
     /// Opens a level of `major`, unless its decoder's skip could not walk it back: past
-    /// [`MAX_INDEFINITE`](super::skip::MAX_INDEFINITE) open levels, or past [`MAX_SAVED`](super::skip::MAX_SAVED) opened in a map's key position.
+    /// [`MAX_INDEFINITE`](super::skip::MAX_INDEFINITE) open levels, or past
+    /// [`MAX_SAVED`](super::skip::MAX_SAVED) opened in a map's key position.
     fn push(
         &mut self,
         major: u8,
@@ -330,7 +326,6 @@ impl Transcoder {
         Ok(())
     }
 
-    /// Closes the innermost level.
     fn pop(&mut self) {
         self.depth = self.depth.saturating_sub(1);
         self.keys &= !u8::try_from(self.depth).map_or(0, bit);
@@ -390,7 +385,6 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::{RawCbor, to_slice_indefinite};
 
-    /// `depth` arrays, one inside the other, around a 0.
     fn nested(depth: usize) -> std::vec::Vec<u8> {
         core::iter::repeat_n(0x81, depth).chain([0]).collect()
     }
@@ -422,12 +416,10 @@ mod tests {
         );
     }
 
-    /// `depth` arrays, one inside the other, around an empty one.
     fn nested_empty(depth: usize) -> std::vec::Vec<u8> {
         core::iter::repeat_n(0x81, depth).chain([0x80]).collect()
     }
 
-    /// `bytes`, decoded as raw contents, re-formed.
     fn reformed(bytes: &[u8]) -> Result<std::vec::Vec<u8>, (ErrorKind, u32)> {
         let raw: RawCbor = crate::from_slice(bytes).unwrap();
         let mut out = [0u8; 64];
@@ -456,7 +448,6 @@ mod tests {
     /// Ten arrays deep, which leaves raw contents beside it room for ten levels more.
     type Deep = [[[[[[[[[[u8; 1]; 1]; 1]; 1]; 1]; 1]; 1]; 1]; 1]; 1];
 
-    /// `raw` re-formed beside a [`Deep`] array.
     fn beside_deep(raw: &[u8]) -> Result<usize, ErrorKind> {
         let raw: RawCbor = crate::from_slice(raw).unwrap();
         to_slice_indefinite(&(Deep::default(), raw), &mut [0u8; 128]).map_err(|e| e.kind)
@@ -573,7 +564,6 @@ mod tests {
         an_array_head_of_width::<65_536>(5);
     }
 
-    /// A string's head, however wide, stays as it is, and its contents with it.
     #[test]
     fn a_strings_three_byte_head_and_contents_stay() {
         let text = "a".repeat(300);

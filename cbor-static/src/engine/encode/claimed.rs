@@ -47,7 +47,6 @@ fn starts<const NARROW: bool>(layout: &Layout, index: u8, header: Header) -> boo
     }
 }
 
-/// Opens the variant's payload as an untagged enum does, claimed by every variant before it.
 fn untagged<const NARROW: bool>(
     state: &mut State,
     frames: &mut Frames,

@@ -25,7 +25,6 @@ pub unsafe fn view<T, const N: usize, L: LenType>(vec: *const u8) -> (*const u8,
     (vec.as_ptr().cast(), vec.len())
 }
 
-/// Whether a `LinearMap<K, V, N>`'s slot can hold its shadow `Vec<(K, V), N>`.
 #[must_use]
 pub const fn shadow_fits<K, V, const N: usize>() -> bool {
     size_of::<Vec<(K, V), N>>() <= size_of::<LinearMap<K, V, N>>()

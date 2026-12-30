@@ -19,7 +19,6 @@ pub trait WithEncode<T, const AT: usize> {
     fn __to_item(value: &T, writer: &mut TokenWriter<'_>) -> Result<(), Error>;
 }
 
-/// The descriptor of a value `M` encodes.
 pub struct WithEncoding<M, T, const AT: usize>(PhantomData<(M, T)>);
 
 impl<M: WithEncode<T, AT>, T, const AT: usize> WithEncoding<M, T, AT> {
@@ -63,7 +62,6 @@ fn open<M: WithEncode<T, AT>, T, const AT: usize>(
     }
 }
 
-/// The next part of the item, as much as `Pending` holds, written by running the module again.
 fn next<M: WithEncode<T, AT>, T, const AT: usize>(
     out: &mut Pending,
     frame: &mut Frame,

@@ -11,7 +11,6 @@ use crate::schema::DecKind;
 use crate::stack::{Frame, Frames};
 use crate::wire::Header;
 
-/// [`owned::ops`], its string held under a frame whose drop frees what the copy had grown.
 pub const fn string<const TEXT: bool, MAX: Bound>() -> DecOps {
     DecOps {
         value: Begin::Header(held::<TEXT, MAX>),
@@ -33,7 +32,6 @@ fn held<const TEXT: bool, MAX: Bound>(
     hold(state, frames).map(|()| Flow::Continue)
 }
 
-/// [`spliced::SPLICED`] for an alloc `Vec`.
 pub static SPLICED: DecOps = DecOps {
     value: Begin::Peek(spliced::value),
     entry: spliced_element,
@@ -100,7 +98,6 @@ fn hold(state: &mut State, frames: &mut Frames) -> Result<(), ErrorKind> {
     )
 }
 
-/// The copy or the boxed value is complete, and the container with it.
 #[expect(clippy::unnecessary_wraps, reason = "DecOps::child_done can fail")]
 const fn copied(_: &mut Frame) -> Result<After, ErrorKind> {
     Ok(After::Close)

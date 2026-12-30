@@ -182,7 +182,6 @@ mod tests {
         ],
     };
 
-    /// A map's frame after `previous`, if any.
     fn after(previous: Option<u8>) -> Frame {
         use crate::engine::bit;
         use crate::stack::Phase;

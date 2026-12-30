@@ -7,7 +7,6 @@ use core::mem::MaybeUninit;
 
 use crate::schema::Storage;
 
-/// Storage of `S::LEN` copies of `x`.
 #[must_use]
 pub const fn filled<X: Copy, S: Storage<X>>(x: X) -> S {
     let mut out = MaybeUninit::<S>::uninit();
@@ -19,8 +18,6 @@ pub const fn filled<X: Copy, S: Storage<X>>(x: X) -> S {
     unsafe { out.assume_init() }
 }
 
-/// Storage holding `runs`, one after another.
-///
 /// # Panics
 /// At compile time, when the runs do not fill `S` exactly.
 #[must_use]
@@ -46,8 +43,6 @@ pub const fn gathered<X: Copy, S: Storage<X>>(runs: &[&[X]]) -> S {
     unsafe { out.assume_init() }
 }
 
-/// Element `at` of `storage`.
-///
 /// # Panics
 /// At compile time, past the end.
 #[must_use]
@@ -55,8 +50,6 @@ pub const fn get<X: Copy, S: Storage<X>>(storage: &S, at: usize) -> X {
     as_slice(storage)[at]
 }
 
-/// Sets element `at` of `storage` to `x`.
-///
 /// # Panics
 /// At compile time, past the end.
 pub const fn set<X: Copy, S: Storage<X>>(storage: &mut S, at: usize, x: X) {
@@ -64,7 +57,6 @@ pub const fn set<X: Copy, S: Storage<X>>(storage: &mut S, at: usize, x: X) {
     unsafe { core::ptr::from_mut(storage).cast::<X>().add(at).write(x) };
 }
 
-/// `storage`'s elements.
 #[must_use]
 pub const fn as_slice<X, S: Storage<X>>(storage: &S) -> &[X] {
     unsafe { core::slice::from_raw_parts(core::ptr::from_ref(storage).cast::<X>(), len::<X, S>()) }
