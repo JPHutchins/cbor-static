@@ -66,10 +66,10 @@ pub fn withs(item: &Item, owner: &Ident, fields: &[Field], directions: Direction
                         }
                     },
                     Trait::Decode => quote! {
-                        impl #decode_generics __p::WithDecode<'de> for #name #named #decode_bounds {
+                        impl #decode_generics __p::WithDecode<'__de> for #name #named #decode_bounds {
                             type Value = #ty;
                             fn decode(
-                                __tokens: &mut ::cbor_static::Tokens<'de>,
+                                __tokens: &mut ::cbor_static::Tokens<'__de>,
                             ) -> ::core::result::Result<#ty, ::cbor_static::Error> {
                                 #module::decode(__tokens)
                             }

@@ -61,6 +61,6 @@ fn field(field: &Field) -> Option<TokenStream> {
             | Key::Flattened
             | Key::Repeated,
             false,
-        ) => Some(quote!(<#ty as ::cbor_static::Decode<'de>>::NESTED_DECODERS)),
+        ) => Some(quote!(<#ty as ::cbor_static::Decode<'__de>>::NESTED_DECODERS)),
     }
 }

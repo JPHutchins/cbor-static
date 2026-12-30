@@ -170,14 +170,14 @@ fn codec(item: &Item, body: Body) -> TokenStream {
             if sequence {
                 return quote! {
                     #[automatically_derived]
-                    unsafe impl #generics ::cbor_static::SequenceDecode<'de> for #ty #bounds {
+                    unsafe impl #generics ::cbor_static::SequenceDecode<'__de> for #ty #bounds {
                         const DECODE: &'static __p::DecKind = #kind;
                         type Stack = #stack;
                         const MAX_DEPTH: ::core::primitive::usize = #depth;
                         const NESTED_DECODERS: ::core::primitive::usize = #nested;
                     }
                     #[automatically_derived]
-                    unsafe impl #generics __p::DecodeContents<'de> for #ty #bounds {
+                    unsafe impl #generics __p::DecodeContents<'__de> for #ty #bounds {
                         type Root = __p::Sequenced<Self>;
                     }
                 };
@@ -186,7 +186,7 @@ fn codec(item: &Item, body: Body) -> TokenStream {
             let denies = by_keys::denies(&item.shape);
             quote! {
                 #[automatically_derived]
-                unsafe impl #generics ::cbor_static::Decode<'de> for #ty #bounds {
+                unsafe impl #generics ::cbor_static::Decode<'__de> for #ty #bounds {
                     const DECODE: &'static __p::DecKind = #kind;
                     type Stack = #stack;
                     const MAX_DEPTH: ::core::primitive::usize = #depth;
@@ -376,7 +376,7 @@ fn field_kind(
     match (which, bytes, bound) {
         _ if let Some(via) = via => match which {
             Trait::Encode => quote!(__p::WithEncoding::<#via>::ENCODE),
-            Trait::Decode => quote!(__p::WithDecoding::<'de, #via>::DECODE),
+            Trait::Decode => quote!(__p::WithDecoding::<'__de, #via>::DECODE),
         },
         (_, false, None) => which.descriptor(ty),
         (Trait::Encode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::ENCODE_BYTES),
@@ -400,7 +400,7 @@ fn field_kind(
             }
         }
         (Trait::Decode, false, Some(Bound::Len(Len::AtMost(max_len)))) => {
-            quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedDecode<'de>>::DECODE)
+            quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedDecode<'__de>>::DECODE)
         }
         (Trait::Decode, true, Some(Bound::Len(Len::AtMost(max_len)))) => {
             quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedBytes>::DECODE_BYTES)
@@ -430,7 +430,7 @@ fn at_least(bounded: &TokenStream, min_len: &syn::Expr, bytes: bool) -> TokenStr
     if bytes {
         quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastBytes>::DECODE_BYTES)
     } else {
-        quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastDecode<'de>>::DECODE)
+        quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastDecode<'__de>>::DECODE)
     }
 }
 

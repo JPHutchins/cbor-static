@@ -17,7 +17,7 @@ impl Trait {
     pub fn path(self) -> TokenStream {
         match self {
             Self::Encode => quote!(::cbor_static::Encode),
-            Self::Decode => quote!(::cbor_static::Decode<'de>),
+            Self::Decode => quote!(::cbor_static::Decode<'__de>),
         }
     }
 

@@ -24,7 +24,7 @@ error[E0277]: `max_len` does not bound this field's type
  --> tests/ui/max_len_unbounded_type.rs:1:10
   |
 1 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::LimitedDecode<'de>` is not implemented for `cbor_static::__private::Limited<[u8; 4], 2>`
+  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::LimitedDecode<'__de>` is not implemented for `cbor_static::__private::Limited<[u8; 4], 2>`
   |
   = help: the following other types implement trait `cbor_static::__private::LimitedDecode<'de>`:
             cbor_static::__private::Limited<&[u8], N>

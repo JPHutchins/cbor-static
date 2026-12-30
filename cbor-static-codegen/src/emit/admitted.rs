@@ -102,7 +102,7 @@ pub fn admitted(
             quote!(&const { #pattern __p::encode_admitted::<#ty, __Pattern>(#own) })
         }
         Trait::Decode => {
-            quote!({ #pattern <__p::Admitted<#ty, __Pattern> as __p::AdmittedDecode<'de>>::DECODE })
+            quote!({ #pattern <__p::Admitted<#ty, __Pattern> as __p::AdmittedDecode<'__de>>::DECODE })
         }
     }
 }

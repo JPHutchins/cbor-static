@@ -65,7 +65,7 @@ pub fn choice(form: &EnumForm, variants: &[Variant], own: &Placed, which: Trait)
             quote!(OPTIONAL_ENCODE),
         ),
         Trait::Decode => (
-            quote!(__p::ChosenDecoding::<'de, Self),
+            quote!(__p::ChosenDecoding::<'__de, Self),
             quote!(DECODE),
             quote!(OPTIONAL_DECODE),
         ),

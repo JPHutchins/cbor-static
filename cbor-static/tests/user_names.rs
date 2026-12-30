@@ -403,6 +403,47 @@ mod named_as_the_preludes {
     }
 }
 
+mod named_as_the_decoders_lifetime {
+    use cbor_static::Cbor;
+
+    #[test]
+    fn a_types_lifetime() {
+        use cbor_static::from_slice;
+
+        use super::common::encode;
+
+        #[derive(Cbor, Debug, PartialEq)]
+        struct Text<'de> {
+            a: &'de str,
+        }
+
+        assert_eq!(encode(&Text { a: "x" }), b"\xa1\x61a\x61x");
+        assert_eq!(from_slice(b"\xa1\x61a\x61x"), Ok(Text { a: "x" }));
+    }
+
+    #[test]
+    fn a_function_pointers_lifetime() {
+        use std::marker::PhantomData;
+
+        use super::common::golden;
+
+        #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+        struct Hooked {
+            a: u8,
+            #[serde(skip)]
+            hook: PhantomData<for<'de> fn(&'de str) -> &'de str>,
+        }
+
+        golden(
+            &Hooked {
+                a: 1,
+                hook: PhantomData,
+            },
+            b"\xa1\x61a\x01",
+        );
+    }
+}
+
 mod pair {
     use cbor_static::{Error, Token, TokenWriter, Tokens};
 

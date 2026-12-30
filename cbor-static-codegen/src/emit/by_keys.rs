@@ -25,7 +25,7 @@ pub fn denies(shape: &Shape) -> Option<TokenStream> {
         Shape::Newtype { field, .. } if field.with_module.is_none() && !field.bytes => {
             let ty = &field.ty;
             Some(quote!(
-                const DENIES_UNKNOWN: ::core::primitive::bool = <#ty as ::cbor_static::Decode<'de>>::DENIES_UNKNOWN;
+                const DENIES_UNKNOWN: ::core::primitive::bool = <#ty as ::cbor_static::Decode<'__de>>::DENIES_UNKNOWN;
             ))
         }
         Shape::Struct { .. } | Shape::Newtype { .. } | Shape::Unit | Shape::Enum { .. } => None,
