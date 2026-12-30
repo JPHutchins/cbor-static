@@ -1,0 +1,51 @@
+error[E0391]: cycle detected when simplifying constant for the type system `_::<impl at $DIR/tests/ui/recursive_through_another.rs:1:10: 1:27>::NESTED_DECODERS`
+ --> tests/ui/recursive_through_another.rs:1:10
+  |
+1 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = note: ...which requires const-evaluating + checking `_::<impl at $DIR/tests/ui/recursive_through_another.rs:1:10: 1:27>::NESTED_DECODERS`...
+  = note: ...which requires caching mir of `_::<impl at $DIR/tests/ui/recursive_through_another.rs:1:10: 1:27>::NESTED_DECODERS` for CTFE...
+  = note: ...which requires elaborating drops for `_::<impl at $DIR/tests/ui/recursive_through_another.rs:1:10: 1:27>::NESTED_DECODERS`...
+note: ...which requires simplifying constant for the type system `cbor_static::allocated::<impl cbor_static::schema::Decode<'de> for alloc::vec::Vec<T, A>>::NESTED_DECODERS`...
+ --> src/allocated.rs
+  |
+  |     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `cbor_static::allocated::<impl cbor_static::schema::Decode<'de> for alloc::vec::Vec<T, A>>::NESTED_DECODERS`...
+ --> src/allocated.rs
+  |
+  |     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
+  |                                    ^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `_::<impl at $DIR/tests/ui/recursive_through_another.rs:6:10: 6:27>::NESTED_DECODERS`...
+ --> tests/ui/recursive_through_another.rs:6:10
+  |
+6 | #[derive(cbor_static::Cbor)]
+  |          ^^^^^^^^^^^^^^^^^
+  = note: ...which requires const-evaluating + checking `_::<impl at $DIR/tests/ui/recursive_through_another.rs:6:10: 6:27>::NESTED_DECODERS`...
+  = note: ...which requires caching mir of `_::<impl at $DIR/tests/ui/recursive_through_another.rs:6:10: 6:27>::NESTED_DECODERS` for CTFE...
+  = note: ...which requires elaborating drops for `_::<impl at $DIR/tests/ui/recursive_through_another.rs:6:10: 6:27>::NESTED_DECODERS`...
+note: ...which requires simplifying constant for the type system `cbor_static::scalar::<impl cbor_static::schema::Decode<'de> for core::option::Option<T>>::NESTED_DECODERS`...
+ --> src/scalar.rs
+  |
+  |     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `cbor_static::scalar::<impl cbor_static::schema::Decode<'de> for core::option::Option<T>>::NESTED_DECODERS`...
+ --> src/scalar.rs
+  |
+  |     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
+  |                                    ^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `cbor_static::allocated::<impl cbor_static::schema::Decode<'de> for alloc::boxed::Box<T, A>>::NESTED_DECODERS`...
+ --> src/allocated.rs
+  |
+  |     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `cbor_static::allocated::<impl cbor_static::schema::Decode<'de> for alloc::boxed::Box<T, A>>::NESTED_DECODERS`...
+ --> src/allocated.rs
+  |
+  |     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
+  |                                    ^^^^^^^^^^^^^^^^^^
+  = note: ...which again requires simplifying constant for the type system `_::<impl at $DIR/tests/ui/recursive_through_another.rs:1:10: 1:27>::NESTED_DECODERS`, completing the cycle
+  = note: cycle used when const-evaluating + checking `_::_`
+  = note: for more information, see <https://rustc-dev-guide.rust-lang.org/overview.html#queries> and <https://rustc-dev-guide.rust-lang.org/query.html>
+  = note: this error originates in the derive macro `cbor_static::Cbor` (in Nightly builds, run with -Z macro-backtrace for more info)

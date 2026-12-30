@@ -78,6 +78,21 @@
 //! }
 //! ```
 //!
+//! The type has to be as visible as the struct, unless the struct is a `sequence`:
+//!
+//! ```compile_fail,E0446
+//! #[derive(cbor_static::Cbor)]
+//! struct Labels {
+//!     alg: i8,
+//! }
+//!
+//! #[derive(cbor_static::Cbor)]
+//! pub struct Header {
+//!     #[serde(flatten)]
+//!     labels: Labels,
+//! }
+//! ```
+//!
 //! A field whose type is a derived externally tagged or `index` enum, every variant of which holds
 //! a payload, or an `Option` of one, brings each variant's key into its struct's map: one of them
 //! at most, as CDDL's `( 5 => bstr // 6 => bstr )` reads. A second is a duplicate key, and none is

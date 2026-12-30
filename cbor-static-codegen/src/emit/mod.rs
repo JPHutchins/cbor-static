@@ -16,6 +16,7 @@ mod params;
 mod shadows;
 mod sizes;
 mod splice;
+mod stacks;
 mod structs;
 
 use proc_macro2::{Ident, Literal, Span, TokenStream};
@@ -108,7 +109,12 @@ enum Only {
 
 /// The item's `Encode` and `Decode` impls, those that `directions` asks for, each around its body.
 fn codecs(item: &Item, directions: Directions, body: impl Fn(Trait) -> Body) -> TokenStream {
-    each(directions, |which| codec(item, body(which)))
+    each(directions, |which| {
+        let body = body(which);
+        let (definition, stack) = stacks::named(item, which, &body.stack);
+        let codec = codec(item, Body { stack, ..body });
+        quote!(#definition #codec)
+    })
 }
 
 fn codec(item: &Item, body: Body) -> TokenStream {
