@@ -1,10 +1,13 @@
 import csv
 lazy from pathlib import Path
+lazy from types import ModuleType
 
 import pytest
 
+from harness import feature_costs, gate
 from harness.gate import load
-from harness.measure import GATE_TARGET, INFORMATIONAL_TARGET, Measurement
+from harness.measure import COUNTS, GATE_TARGET, INFORMATIONAL_TARGET, PROFILES, SWEPT, Measurement
+from harness.model import SHAPES
 from harness.sweep import results_path
 
 
@@ -40,3 +43,25 @@ def test_a_declared_result_on_the_informational_target_is_loaded(tmp_path: Path)
 		INFORMATIONAL_TARGET,
 	)
 	assert [m.target for m in load(tmp_path)] == [INFORMATIONAL_TARGET]
+
+
+@pytest.mark.parametrize("targets", [(GATE_TARGET,), (GATE_TARGET, INFORMATIONAL_TARGET)])
+@pytest.mark.parametrize("check", [gate, feature_costs])
+def test_results_that_lack_a_declared_count_are_refused(
+	check: ModuleType, targets: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+	def without_the_last_count() -> list[Measurement]:
+		return [
+			Measurement(backend, shape, target, profile, count, 1000, 900, "rustc")
+			for target in targets
+			for backend in SWEPT[target]
+			for shape in SHAPES
+			for profile in PROFILES
+			for count in COUNTS
+		][:-1]
+
+	monkeypatch.setattr(check, "load", without_the_last_count)
+	with pytest.raises(
+		SystemExit, match=rf"^1 of the \d+ results to read are missing, such as {targets[-1]}/.*n32's"
+	):
+		check.main()
