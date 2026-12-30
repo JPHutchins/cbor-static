@@ -199,7 +199,7 @@ fn glue(
                 #[automatically_derived]
                 impl #declared __p::Assemble<#index> for #ident #named #bounds {
                     type Shadow = #shadow_ty;
-                    fn assemble(__shadow: Self::Shadow) -> Self { #build }
+                    fn assemble(__shadow: <Self as __p::Assemble<#index>>::Shadow) -> Self { #build }
                 }
             }
         });

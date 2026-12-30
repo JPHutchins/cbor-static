@@ -190,7 +190,7 @@ fn codec(item: &Item, body: Body) -> TokenStream {
                     const DECODE: &'static __p::DecKind = #kind;
                     type Stack = #stack;
                     const MAX_DEPTH: ::core::primitive::usize = #depth;
-                    type OptionStack = __p::Level<Self::Stack>;
+                    type OptionStack = __p::Level<<Self as ::cbor_static::Decode<'__de>>::Stack>;
                     const LEAD: __p::Lead = #lead;
                     const CONTIGUOUS: ::core::primitive::bool = #contiguous;
                     const NESTED_DECODERS: ::core::primitive::usize = #nested;

@@ -444,6 +444,18 @@ mod named_as_the_decoders_lifetime {
     }
 }
 
+#[test]
+fn a_variant_may_be_named_as_an_associated_type() {
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    enum Associated {
+        Stack,
+        Shadow { a: u8 },
+    }
+
+    golden(&Associated::Stack, b"\x65Stack");
+    golden(&Associated::Shadow { a: 1 }, b"\xa1\x66Shadow\xa1\x61a\x01");
+}
+
 mod pair {
     use cbor_static::{Error, Token, TokenWriter, Tokens};
 
