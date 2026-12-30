@@ -74,8 +74,10 @@ AREAS: Final = (
 	Area("fuzz/src", Language.RUST, ("fuzz/src/**/*.rs",), "fuzz/src/lib.rs"),
 	Area("fuzz/fuzz_targets", Language.RUST, ("fuzz/fuzz_targets/**/*.rs",)),
 	Area("tasks.py", Language.PYTHON, ("tasks.py", "*/tasks.py", "*/*/tasks.py")),
+	Area("nix/smp_vectors", Language.PYTHON, ("nix/smp_vectors/*.py",)),
 	Area("harness", Language.PYTHON, ("harness/**/*.py",)),
 )
+TEMPLATES: Final = "harness/templates/**/*.rs"
 
 
 class Counted(BaseModel):
@@ -142,6 +144,19 @@ def counted(root: Path) -> tuple[Counted, ...]:
 		for file, region in files
 		for record in records(root, area, file, lines(area, file, region))
 	)
+
+
+def left_out(root: Path) -> str:
+	"""
+	>>> import tempfile
+	>>> from pathlib import Path
+	>>> with tempfile.TemporaryDirectory() as tmp:
+	...     (Path(tmp) / "harness" / "templates" / "a").mkdir(parents=True)
+	...     _ = (Path(tmp) / "harness" / "templates" / "a" / "b.rs").write_text("$body")
+	...     left_out(Path(tmp))
+	'Left out: 1 Rust templates, `harness/templates/**/*.rs`, most of which are no Rust until rendered'
+	"""
+	return f"Left out: {len(tuple(root.glob(TEMPLATES))):,} Rust templates, `{TEMPLATES}`, most of which are no Rust until rendered"
 
 
 def claimed(root: Path) -> Iterator[tuple[Area, tuple[tuple[Path, Region], ...]]]:
