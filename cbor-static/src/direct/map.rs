@@ -29,7 +29,7 @@ impl<'de> Reader<'de> {
         }
     }
 
-    /// The value of the field [`Entries::field`] named, out of line for each type.
+    /// The value of the field `Entries::field` named, out of line for each type.
     ///
     /// # Errors
     /// As `T`'s.

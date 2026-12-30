@@ -20,8 +20,8 @@ pub enum Variant {
     Payload(u8, Items),
 }
 
-/// An array's elements or a map's entries left, or [`UNTIL_BREAK`], and the field
-/// of the container around it.
+/// An array's elements or a map's entries left, or `UNTIL_BREAK`, and the field of the container
+/// around it.
 pub struct Items {
     remaining: u64,
     outer: Field,

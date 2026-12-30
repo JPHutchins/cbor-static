@@ -197,7 +197,7 @@ pub fn decode_walk(
     }
 }
 
-/// The layout over `fields` with `leads` as its names: each one's [`Narrow`] when the `__narrow`
+/// The layout over `fields` with `leads` as its names: each one's `Narrow` when the `__narrow`
 /// bound before it holds, else each whole.
 pub fn lead_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
     let count = Literal::usize_unsuffixed(leads.len());

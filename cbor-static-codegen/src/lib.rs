@@ -1,6 +1,7 @@
-//! What `cbor-static`'s derives know of a type, and the code that they write for it, for a front end
-//! that reads something other than Rust. It describes a type as an [`Item`], [`check`] refuses one
-//! that has no codec, and [`emit`] writes the codec of the rest.
+//! What `cbor-static`'s derives know of a type, and the code that they write for it, for a front
+//! end that reads something other than Rust. It describes a type as an [`Item`],
+//! [`check`](fn@check) refuses one that has no codec, and [`emit`](fn@emit) writes the codec of the
+//! rest.
 //!
 //! `struct Reading { id: u32, note: Option<u8> }`, whose `note` is left out when it is `None`:
 //!

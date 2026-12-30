@@ -183,6 +183,12 @@ licenses = (
 advisories = cargo_deny("cbor-static-conformance", ADVISORIES, "--workspace") | fuzz_fixtures() + cargo_deny(
 	"fuzz", ADVISORIES
 )
+docs = Task(
+	"cargo doc --no-deps --document-private-items -p cbor-static -p cbor-static-codegen -p cbor-static-derive "
+	f"--features '{TOOLCHAIN['stable']['FEATURES']}'",
+	env={**STABLE_HOST, "RUSTDOCFLAGS": "-D warnings"},
+	help="the docs, private items' too, build without a warning",
+)
 spec_refs = Task(
 	"uv run python -m harness.spec_refs",
 	help="no source cites a requirement, decision or question ID of the tracker",
@@ -203,6 +209,7 @@ check = (
 	| fuzz
 	| differential_generated
 	| licenses
+	| docs
 	| spec_refs
 )
 f32 = seeded(

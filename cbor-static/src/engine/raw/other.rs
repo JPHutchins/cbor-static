@@ -96,7 +96,7 @@ pub(super) unsafe fn count(dst: *mut u8, _: &Item<'_>) -> Result<Next, ErrorKind
 /// this chunk does not hold whole.
 ///
 /// # Safety
-/// As [`borrowed`]: the payload outlives the entry.
+/// As [`borrowed`](super::codec::borrowed): the payload outlives the entry.
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 unsafe fn whole<'de>(item: &Item<'_>) -> Result<(RawEntry<'de>, usize), ErrorKind> {
     use super::codec::borrowed;
