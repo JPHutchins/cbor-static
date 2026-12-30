@@ -1,12 +1,12 @@
 //! `#[cbor(...)]` and `#[serde(...)]` attributes. `#[serde]` accepts only serde's own spellings;
 //! `#[cbor]` accepts every attribute and overrides.
 
-use cbor_static_codegen::__private::{TAKES_A_RANGE, ungrouped};
+use cbor_static_codegen::__private::ungrouped;
 use cbor_static_codegen::{Bound, Fallback, Len, Mode};
 use proc_macro2::Span;
-use syn::{Attribute, Expr, ExprLit, ExprRange, ExprUnary, Lit, LitInt, LitStr, Path, UnOp};
+use syn::{Attribute, Expr, ExprLit, ExprRange, Lit, LitStr, Path};
 
-use super::case::{Case, RULES};
+use super::case::Case;
 
 /// One attribute and where it was written.
 pub struct Spanned<T> {
@@ -317,6 +317,8 @@ impl VariantAttrs {
 
 /// Every `#[cbor]` and `#[serde]` attribute in `attrs`, in order.
 pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
+    use syn::LitInt;
+
     attrs
         .iter()
         .filter(|attr| attr.path().is_ident("cbor") || attr.path().is_ident("serde"))
@@ -411,6 +413,8 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
 
 /// The case a `rename_all` names.
 fn rename_all(meta: &syn::meta::ParseNestedMeta) -> syn::Result<Case> {
+    use super::case::RULES;
+
     let rule = meta.value()?.parse::<LitStr>()?;
     Case::named(&rule.value()).ok_or_else(|| {
         syn::Error::new(
@@ -443,6 +447,8 @@ fn joined(held: Bound, more: Bound) -> Option<Bound> {
 
 /// A `range` attribute's value, which must be written as a range with a start, an end or both.
 fn range(meta: &syn::meta::ParseNestedMeta) -> syn::Result<ExprRange> {
+    use cbor_static_codegen::__private::TAKES_A_RANGE;
+
     match ungrouped(&meta.value()?.parse()?) {
         Expr::Range(range) if range.start.is_some() || range.end.is_some() => Ok(range.clone()),
         _ => Err(meta.error(TAKES_A_RANGE)),
@@ -466,6 +472,8 @@ fn key(expr: &Expr) -> syn::Result<KeyLit> {
 /// An integer literal that may be negated, in a type that holds the digits of every `i64` without
 /// their sign.
 fn integer(expr: &Expr) -> syn::Result<i128> {
+    use syn::{ExprUnary, UnOp};
+
     match ungrouped(expr) {
         Expr::Lit(ExprLit {
             lit: Lit::Int(int), ..
@@ -538,12 +546,12 @@ fn misplaced(span: Span, position: &str) -> syn::Error {
 
 #[cfg(test)]
 mod tests {
-    use syn::{Attribute, parse_quote};
-
-    use super::{Bytes, FieldAttrs, parse};
-
     #[test]
     fn cbor_bytes_overrides_serde_bytes_in_either_order() {
+        use syn::{Attribute, parse_quote};
+
+        use super::{Bytes, FieldAttrs, parse};
+
         let cbor: Attribute = parse_quote!(#[cbor(bytes)]);
         let serde: Attribute = parse_quote!(#[serde(with = "serde_bytes")]);
         for attrs in [[cbor.clone(), serde.clone()], [serde, cbor]] {

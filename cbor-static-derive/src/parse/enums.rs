@@ -1,18 +1,18 @@
 //! An enum's representation, and its variants.
 
-use cbor_static_codegen::{
-    EnumForm, Field, Offsets, Payload, Repr, Shape, StructForm, Unknown, Variant,
-};
+use cbor_static_codegen::{EnumForm, Repr, Shape, Variant};
 use proc_macro2::Span;
-use syn::ext::IdentExt as _;
 use syn::spanned::Spanned as _;
-use syn::{Attribute, Fields, Ident};
+use syn::{Attribute, Ident};
 
-use super::attrs::{self, EnumAttrs, FormAttrs, VariantAttrs};
+use super::attrs::{self, FormAttrs};
 use super::case::Case;
-use super::fields::{Naming, fields_of};
 
 pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Result<Shape> {
+    use cbor_static_codegen::Offsets;
+
+    use super::attrs::EnumAttrs;
+
     let attrs = attrs::parse(item_attrs)?
         .into_iter()
         .try_fold(EnumAttrs::default(), EnumAttrs::with)?;
@@ -149,6 +149,13 @@ fn variant(
     variant: &syn::Variant,
     rename_all: Option<Case>,
 ) -> syn::Result<(Variant, Option<Ident>)> {
+    use cbor_static_codegen::{Field, Payload, StructForm, Unknown};
+    use syn::Fields;
+    use syn::ext::IdentExt as _;
+
+    use super::attrs::VariantAttrs;
+    use super::fields::{Naming, fields_of};
+
     let attrs = attrs::parse(&variant.attrs)?
         .into_iter()
         .try_fold(VariantAttrs::default(), VariantAttrs::with)?;

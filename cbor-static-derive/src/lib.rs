@@ -4,7 +4,7 @@
 
 mod parse;
 
-use cbor_static_codegen::{Directions, check, emit};
+use cbor_static_codegen::Directions;
 use proc_macro::TokenStream;
 use syn::DeriveInput;
 
@@ -31,6 +31,8 @@ fn expand(input: TokenStream, directions: Directions) -> TokenStream {
 }
 
 fn codec(ast: &DeriveInput, directions: Directions) -> syn::Result<proc_macro2::TokenStream> {
+    use cbor_static_codegen::{check, emit};
+
     Ok(emit(&check(parse::item(ast)?)?, directions))
 }
 
