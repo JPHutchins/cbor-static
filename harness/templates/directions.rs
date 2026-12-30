@@ -51,6 +51,22 @@ pub struct Message<'a> {
     pub u: [Kind; 2],
 }
 
+#[derive($derive)]
+pub struct Limits {
+    #[cbor(key = 1)]
+    pub low: u32,
+    #[cbor(key = 2)]
+    pub high: u32,
+}
+
+#[derive($derive)]
+pub struct Settings {
+    #[cbor(key = 1)]
+    pub rate: u32,
+    #[cbor(key = 2)]
+    pub limits: Limits,
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
     let out: &mut [u8] = unsafe { core::slice::from_raw_parts_mut(black_box(0x2000_1000usize) as *mut u8, black_box(256)) };
