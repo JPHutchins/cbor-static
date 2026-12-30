@@ -121,13 +121,12 @@ fn a_head_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
     let mut out = [0xaa; 2];
     let mut writer = Writer::new(&mut out);
     assert_eq!(writer.array(0x100), Err(ErrorKind::BufferTooSmall));
-    let end = writer.written();
     let expected: (usize, [u8; 2]) = if cfg!(cbor_static_oneshot) {
         (0, [0xaa, 0xaa])
     } else {
         (2, [0x99, 0x01])
     };
-    assert_eq!((end, out), expected);
+    assert_eq!((writer.written(), out), expected);
 }
 
 #[test]

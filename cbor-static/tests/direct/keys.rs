@@ -456,10 +456,13 @@ fn the_input_ending_inside_a_skipped_entry_is_reported_at_its_end_under_no_field
 
 #[test]
 fn a_skipped_string_cut_short_ends_the_input_or_under_one_shot_stops_after_the_last_field() {
-    let index = if cfg!(cbor_static_oneshot) { 2 } else { 0 };
     pinned::<IntDefaults>(
         b"\xa2\x03\x05\x18\x64\x62a",
-        (ErrorKind::UnexpectedEnd, field(index), 7),
+        (
+            ErrorKind::UnexpectedEnd,
+            field(if cfg!(cbor_static_oneshot) { 2 } else { 0 }),
+            7,
+        ),
     );
 }
 
@@ -514,17 +517,20 @@ fn keys_are_written_in_declared_order_under_the_count_of_present_fields() {
 fn a_key_or_value_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
     use super::common::Outcome;
 
-    let value = IntDeny {
-        a: 1000,
-        b: b"",
-        c: None,
-    };
     let expected: (Outcome<usize>, &[u8]) = if cfg!(cbor_static_oneshot) {
         (Err((ErrorKind::BufferTooSmall, 0, 2)), b"\xa2\x00\xaa")
     } else {
         (Err((ErrorKind::BufferTooSmall, 0, 3)), b"\xa2\x00\x19")
     };
-    pinned_encode(&value, 3, expected);
+    pinned_encode(
+        &IntDeny {
+            a: 1000,
+            b: b"",
+            c: None,
+        },
+        3,
+        expected,
+    );
 }
 
 #[test]

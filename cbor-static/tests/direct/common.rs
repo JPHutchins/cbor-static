@@ -65,18 +65,7 @@ where
     T: for<'de> Decode<'de> + Encode + Debug,
 {
     const { assert!(<T as Decode<'_>>::DIRECT_DECODE && <T as Encode>::DIRECT_ENCODE) };
-    let inputs = super::corpus::inputs(&values.iter().map(engine_encoded).collect::<Vec<_>>());
-    let differing: Vec<String> = inputs
-        .iter()
-        .filter_map(|input| differs::<T>(input))
-        .collect();
-    assert!(
-        differing.is_empty(),
-        "{} of {} inputs differ:\n{}",
-        differing.len(),
-        inputs.len(),
-        differing[..differing.len().min(8)].join("\n")
-    );
+    corpus_agrees(values, |input| differs::<T>(input));
 }
 
 /// `agrees` for a type that borrows from its input.
@@ -85,17 +74,18 @@ where
     T: Encode + Debug + for<'de> Borrowed<'de>,
 {
     const { assert!(<T as Encode>::DIRECT_ENCODE) };
+    corpus_agrees(values, |input| T::differs(input));
+}
+
+fn corpus_agrees<T: Encode>(values: &[T], differs: impl Fn(&[u8]) -> Option<String>) {
     let inputs = super::corpus::inputs(&values.iter().map(engine_encoded).collect::<Vec<_>>());
-    let differing: Vec<String> = inputs
-        .iter()
-        .filter_map(|input| T::differs(input))
-        .collect();
+    let differing: Vec<String> = inputs.iter().filter_map(|input| differs(input)).collect();
     assert!(
         differing.is_empty(),
-        "{} of {} inputs differ:\n{}",
-        differing.len(),
-        inputs.len(),
-        differing[..differing.len().min(8)].join("\n")
+        "{count} of {total} inputs differ:\n{shown}",
+        count = differing.len(),
+        total = inputs.len(),
+        shown = differing[..differing.len().min(8)].join("\n")
     );
 }
 
