@@ -136,10 +136,6 @@ def elf_label(elf: Path) -> str:
 	return f"{elf.parent.name}/{elf.name}"
 
 
-def measured_elf(m: Measurement) -> Path:
-	return swept_elf(BACKENDS[m.backend], m.shape, m.target, m.profile, m.message_count)
-
-
 def swept(backends: tuple[Backend, ...], targets: tuple[str, ...]) -> tuple[Path, ...]:
 	"""
 	>>> [len(swept((CBOR_STATIC, BACKENDS["postcard"]), (target,))) for target in SWEPT]
@@ -160,6 +156,25 @@ def swept_elf(backend: Backend, shape: str, target: str, profile: str, count: in
 	return elf_path(
 		target_dir(backend.name, shape, target), target, profile, crate_name(shape, backend, count)
 	)
+
+
+def refuse_missing(elfs: tuple[Path, ...], built_by: str) -> tuple[Path, ...]:
+	"""
+	>>> refuse_missing((ROOT / "Cargo.toml",), "harness.sweep") == (ROOT / "Cargo.toml",)
+	True
+	>>> refuse_missing((ROOT / "Cargo.toml", HARNESS / "features" / "no-such-elf"), "harness.sweep")
+	Traceback (most recent call last):
+	SystemExit: 1 of the 2 ELFs to read are missing, such as features/no-such-elf: build them with `camas harness.sweep`
+
+	Raises:
+		SystemExit: a declared ELF was never built.
+	"""
+	if missing := tuple(elf for elf in elfs if not elf.is_file()):
+		raise SystemExit(
+			f"{len(missing)} of the {len(elfs)} ELFs to read are missing, such as {missing[0].relative_to(HARNESS)}: "
+			f"build them with `camas {built_by}`"
+		)
+	return elfs
 
 
 def target_dir(backend: str, shape: str, target: str) -> Path:

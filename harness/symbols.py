@@ -9,9 +9,18 @@ from harness import markdown
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC, dependency
 from harness.elf import symbols
-from harness.gate import load
 from harness.markdown import Column
-from harness.measure import CRATES, GATE_TARGET, HARNESS, build, elf_path, measured_elf, write_crate
+from harness.measure import (
+	CRATES,
+	GATE_TARGET,
+	HARNESS,
+	build,
+	elf_label,
+	elf_path,
+	refuse_missing,
+	swept,
+	write_crate,
+)
 from harness.templates import render
 
 if TYPE_CHECKING:
@@ -49,15 +58,14 @@ FIXTURES: Final = {
 
 
 def machinery() -> int:
-	rows = [m for m in load() if m.backend == CBOR_STATIC.name and m.target == GATE_TARGET]
+	elfs = refuse_missing(swept((CBOR_STATIC,), (GATE_TARGET,)), "harness.sweep")
 	failures = [
-		f"{measured_elf(m).name} ({m.profile}) lacks "
-		f"{', '.join(sorted(set(MACHINERY) - set(matched(names(measured_elf(m)), MACHINERY))))}"
-		for m in rows
-		if len(matched(names(measured_elf(m)), MACHINERY)) < len(MACHINERY)
+		f"{elf_label(elf)} lacks {', '.join(lacked)}"
+		for elf in elfs
+		if (lacked := sorted(set(MACHINERY) - set(matched(names(elf), MACHINERY))))
 	]
-	print("\n".join(failures) or f"machinery present in all {len(rows)} gate ELFs: {', '.join(MACHINERY)}")
-	return 1 if failures or not rows else 0
+	print("\n".join(failures) or f"machinery present in all {len(elfs)} gate ELFs: {', '.join(MACHINERY)}")
+	return 1 if failures else 0
 
 
 def fixtures() -> int:

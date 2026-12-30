@@ -26,5 +26,5 @@ def test_a_missing_elf_is_refused_before_a_control_is_built(
 
 	monkeypatch.setattr(banned, "swept", never_built)
 	monkeypatch.setattr(measure, "cargo", refuse_to_build)
-	with pytest.raises(SystemExit, match="ELFs to read are missing"):
+	with pytest.raises(SystemExit, match=r"ELFs to read are missing.*`camas harness\.firmware`"):
 		banned.main(RULES[rule])

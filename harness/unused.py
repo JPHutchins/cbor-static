@@ -12,7 +12,6 @@ from harness.backends.cbor_static import VARIANTS, dependency
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
 from harness.feature_rows import ALLOC, BY_TEMPLATE, FEATURES
 from harness.features import fixture, fixture_name
-from harness.gate import load
 from harness.markdown import Column
 from harness.measure import (
 	CRATES,
@@ -21,7 +20,8 @@ from harness.measure import (
 	build,
 	elf_label,
 	elf_path,
-	measured_elf,
+	refuse_missing,
+	swept,
 	write_crate,
 )
 from harness.symbols import linked, names
@@ -141,11 +141,7 @@ def check() -> Unused:
 
 def gate() -> tuple[Path, ...]:
 	"""Every swept cbor-static ELF of the gate's target."""
-	return tuple(
-		measured_elf(m)
-		for m in load()
-		if m.backend in {variant.name for variant in VARIANTS} and m.target == GATE_TARGET
-	)
+	return refuse_missing(swept(VARIANTS, (GATE_TARGET,)), "harness.sweep")
 
 
 def control(nightly: bool, excluded: frozenset[str] = frozenset()) -> Path:
