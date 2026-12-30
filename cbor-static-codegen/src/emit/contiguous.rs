@@ -3,9 +3,11 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::model::{EnumForm, Field, Key, Shape};
+use crate::model::{Field, Shape};
 
 pub fn contiguous(shape: &Shape) -> TokenStream {
+    use crate::model::EnumForm;
+
     if let Shape::Enum {
         form:
             EnumForm::Internal { .. } | EnumForm::Adjacent { .. } | EnumForm::Untagged { by_keys: true },
@@ -21,6 +23,8 @@ pub fn contiguous(shape: &Shape) -> TokenStream {
 /// A field's own: none for a `skip`ped field, which is not decoded, or a byte string, which is
 /// copied; a `with` field's module reads its item whole.
 fn field(field: &Field) -> Option<TokenStream> {
+    use crate::model::Key;
+
     let ty = &field.ty;
     match (&field.key, field.bytes) {
         _ if field.with_module.is_some() => Some(quote!(true)),

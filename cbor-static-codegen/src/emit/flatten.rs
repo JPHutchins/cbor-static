@@ -4,14 +4,11 @@
 //! descriptors into arrays whose shapes `Flat` names, so the engine sees one map of at most 64
 //! entries.
 
-use proc_macro2::{Literal, TokenStream};
-use quote::{ToTokens, quote};
+use proc_macro2::TokenStream;
+use quote::quote;
 
-use super::{
-    Body, Only, Site, Trait, admitted, codecs, field_kinds, fields_level, helpers, key,
-    marker_impls, ordered, params, part_orders,
-};
-use crate::model::{Directions, Field, Item, Key, Mode, Unknown};
+use super::{Site, Trait};
+use crate::model::{Directions, Field, Item, Mode, Unknown};
 
 pub fn flattening(
     item: &Item,
@@ -19,6 +16,10 @@ pub fn flattening(
     (unknown, mode): (Unknown, Mode),
     directions: Directions,
 ) -> TokenStream {
+    use super::{
+        Body, Only, admitted, codecs, fields_level, helpers, key, ordered, params, part_orders,
+    };
+
     let own_keys = fields
         .iter()
         .filter(|field| !flattened(field))
@@ -81,6 +82,8 @@ pub fn flattening(
 /// The struct's `Flat` and `MapForm` impls in each direction it derives: the shapes of its entries
 /// and names, its flattened fields' in their places.
 fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
+    use super::marker_impls;
+
     marker_impls(item, directions, |direction| {
         let entries = storage(fields, &quote!(__p::Flat<#direction>), &quote!(__CborX));
         let names = fields.iter().filter(|field| flattened(field)).fold(
@@ -108,6 +111,8 @@ struct Built {
 /// The layout and kinds of `fields` in the direction `which`: sorted in a key order other than
 /// declaration order.
 fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
+    use quote::ToTokens as _;
+
     let (direction, path, kind) = (which.marker(), which.path(), which.kind());
     let reference = quote!(&'static #kind);
     let flat = quote!(<Self as __p::Flat<#direction>>);
@@ -155,6 +160,8 @@ pub fn runs(
     child: impl Fn(&Field) -> TokenStream,
     omissible: impl Fn(&Field) -> TokenStream,
 ) -> Vec<TokenStream> {
+    use proc_macro2::Literal;
+
     fields
         .iter()
         .scan(0usize, |own, field| {
@@ -184,6 +191,8 @@ pub fn kind_runs(
     which: Trait,
     child: impl Fn(&Field) -> TokenStream,
 ) -> Vec<TokenStream> {
+    use super::field_kinds;
+
     fields
         .iter()
         .zip(field_kinds(fields, site, which))
@@ -228,5 +237,7 @@ fn entries_layout(field: &Field, which: Trait) -> TokenStream {
 
 /// Whether a field brings its type's entries into its struct's map.
 pub fn flattened(field: &Field) -> bool {
+    use crate::model::Key;
+
     matches!(field.key, Key::Flattened)
 }

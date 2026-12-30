@@ -1,6 +1,6 @@
 use syn::spanned::Spanned as _;
 
-use super::{distinct, name_fits};
+use super::distinct;
 use crate::model::{Bound, Fallback, Field, Fields, Key, Len, StructForm};
 
 const MAX_FIELDS: usize = 64;
@@ -64,6 +64,7 @@ pub fn lone(field: &Field) -> syn::Result<()> {
 
 /// How `form` tells the field from its others.
 fn keyed(field: &Field, form: StructForm) -> syn::Result<()> {
+    use super::name_fits;
     use crate::spelling::is_named;
 
     if field.skip_if_none && !is_named(&field.ty, "Option") {

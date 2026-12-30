@@ -1,8 +1,6 @@
 //! Two of one map's fields keyed alike, or two of one enum's variants named alike, are a compile
 //! error naming both; else the later one would decode as the earlier, or as a duplicate key.
 
-use syn::spanned::Spanned as _;
-
 use crate::model::{Field, Key, Variant};
 
 /// The first two of `items` that `alike` pairs, in their order.
@@ -17,6 +15,8 @@ pub fn clash<T>(items: &[T], alike: impl Fn(&T, &T) -> bool) -> Option<(&T, &T)>
 }
 
 pub fn keys(fields: &[Field]) -> syn::Result<()> {
+    use syn::spanned::Spanned as _;
+
     clash(fields, |first, again| {
         shown(&first.key).is_some() && shown(&first.key) == shown(&again.key)
     })
@@ -76,10 +76,10 @@ fn member(field: &Field) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Key, clash, shown};
-
     #[test]
     fn clash_finds_the_first_pair_in_order() {
+        use super::clash;
+
         assert_eq!(clash(&[1, 2, 3, 2, 1], |a, b| a == b), Some((&1, &1)));
         assert_eq!(clash(&[1, 2, 3], |a, b| a == b), None);
         assert_eq!(clash::<u8>(&[], |a, b| a == b), None);
@@ -87,6 +87,8 @@ mod tests {
 
     #[test]
     fn keys_are_shown_alike_exactly_when_they_are_alike() {
+        use super::{Key, shown};
+
         let label = |variant: &str| Key::Label {
             label: syn::parse_quote!(crate::Label),
             variant: syn::Ident::new(variant, proc_macro2::Span::call_site()),

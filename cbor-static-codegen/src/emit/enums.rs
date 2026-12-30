@@ -3,16 +3,10 @@ use quote::{format_ident, quote};
 use syn::Ident;
 
 use super::choice;
-use super::claims::{self, Claims, Encoded};
-use super::shadows::{Placement, Shadow, mirror, mirrored, owner, shadow, shadowed};
-use super::{
-    Body, Only, Params, Placed, Site, Trait, admitted, arranged, codecs, derives, field_child,
-    field_kind, field_kinds, fields_level, forms, generic, joined, key, layout, level, ordered,
-    params, part_orders, sorted, via, withs,
-};
-use crate::model::{
-    Directions, EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant, omitted,
-};
+use super::claims::Claims;
+use super::shadows::{Placement, Shadow, owner};
+use super::{Body, Only, Placed, Trait, forms, layout, params};
+use crate::model::{Directions, EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
 
 /// An enum, as the impls and types the derive writes for it read it.
 struct Enum<'a> {
@@ -36,6 +30,9 @@ pub fn enumeration(
     form: &EnumForm,
     directions: Directions,
 ) -> TokenStream {
+    use super::shadows::{mirror, mirrored, shadow};
+    use super::{codecs, generic};
+
     let ident = &item.ident;
     let params = params(item);
     let repr = written.of_tables(variants);
@@ -108,6 +105,8 @@ pub fn enumeration(
 /// The types of their own the derive emits for each variant's `with` fields, which their variant
 /// owns.
 fn payload_withs(item: &Item, variants: &[Variant], directions: Directions) -> TokenStream {
+    use super::withs;
+
     variants
         .iter()
         .map(|variant| {
@@ -138,6 +137,9 @@ fn glue(
     shadows: &[Option<Shadow>],
     (directions, mode): (Directions, Mode),
 ) -> TokenStream {
+    use super::shadows::shadowed;
+    use super::{Params, derives, sorted};
+
     let ident = &item.ident;
     let Params {
         declared,
@@ -224,6 +226,9 @@ fn glue(
 
 impl Enum<'_> {
     fn encode(&self, layouts: &Layouts, claims: &Claims) -> Body {
+        use super::claims::{self, Encoded};
+        use super::{admitted, joined, ordered, part_orders};
+
         let Self {
             variants,
             form,
@@ -392,6 +397,9 @@ impl Enum<'_> {
     /// Each struct or positional variant's layout, its fields placed in its shadow, a struct
     /// variant's sorted in the enum's key order.
     fn payload_layouts(&self, placement: &Placement, inline: bool) -> Vec<Option<Placed>> {
+        use super::key;
+        use crate::model::omitted;
+
         self.variants
             .iter()
             .zip(&self.shadows)
@@ -422,6 +430,8 @@ impl Enum<'_> {
     /// Each variant's payload descriptor in the direction `which`, if it has one, a struct's ending
     /// in `last`.
     fn payloads(&self, layouts: &Layouts, which: Trait, last: &TokenStream) -> Vec<TokenStream> {
+        use super::{Site, arranged, field_kind, field_kinds, via};
+
         self.variants
             .iter()
             .zip(&layouts.payloads)
@@ -493,6 +503,8 @@ fn map_ops(layout: &TokenStream, which: Trait) -> TokenStream {
 /// One level per enum frame, over each variant's payload. A unit variant has none, unless
 /// `unit_frames`: an internally tagged unit variant decodes through an empty payload map.
 fn stack(variants: &[Variant], which: Trait, unit_frames: bool) -> (TokenStream, TokenStream) {
+    use super::{field_child, fields_level, level};
+
     level(variants.iter().map(|variant| match &variant.payload {
         Payload::Unit if unit_frames => level(core::iter::empty()),
         Payload::Unit => (quote!(()), quote!(0)),

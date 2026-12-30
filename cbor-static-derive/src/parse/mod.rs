@@ -5,15 +5,19 @@ mod case;
 mod enums;
 mod fields;
 
-use cbor_static_codegen::{Field, Item, Mode, Shape, StructForm, Unknown};
+use cbor_static_codegen::{Field, Item, Mode, Shape, StructForm};
 use proc_macro2::Span;
-use syn::{Attribute, Data, DeriveInput, Fields};
+use syn::{Attribute, DeriveInput, Fields};
 
-use attrs::{Positional, StructAttrs};
-use enums::enumeration;
-use fields::{Naming, bare, fields_of};
+use attrs::StructAttrs;
+use fields::{Naming, fields_of};
 
 pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
+    use syn::Data;
+
+    use enums::enumeration;
+    use fields::bare;
+
     let shape = match &ast.data {
         Data::Struct(data) => match &data.fields {
             fields @ Fields::Named(_) => structure(&ast.attrs, fields)?,
@@ -63,6 +67,10 @@ pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
 }
 
 fn structure(attrs: &[Attribute], fields: &Fields) -> syn::Result<Shape> {
+    use cbor_static_codegen::Unknown;
+
+    use attrs::Positional;
+
     let attrs = attrs::parse(attrs)?
         .into_iter()
         .try_fold(StructAttrs::default(), StructAttrs::with)?;

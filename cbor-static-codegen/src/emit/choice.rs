@@ -2,15 +2,17 @@
 //! map-form struct can flatten one, or an `Option` of one, taking each variant's key as its own
 //! entry.
 
-use proc_macro2::{Literal, TokenStream};
+use proc_macro2::TokenStream;
 use quote::quote;
 
-use super::{Placed, Trait, flat, marker_impls};
-use crate::model::{Directions, EnumForm, Item, Payload, Variant};
+use super::{Placed, Trait};
+use crate::model::{Directions, EnumForm, Item, Variant};
 
 /// Each variant an entry, its key and its payload: an `index` enum's positional variant has no
 /// payload apart from its key, so it makes the enum not keyed.
 fn keyed(form: &EnumForm, variants: &[Variant]) -> bool {
+    use crate::model::Payload;
+
     matches!(form, EnumForm::External | EnumForm::Index)
         && variants.iter().all(|variant| {
             matches!(
@@ -30,6 +32,8 @@ pub fn flats(
     variants: &[Variant],
     directions: Directions,
 ) -> TokenStream {
+    use super::{flat, marker_impls};
+
     if !keyed(form, variants) {
         return TokenStream::new();
     }
@@ -44,6 +48,8 @@ pub fn flats(
 /// A keyed enum's `CHOICE` in the direction `which`: its layout with every entry at the enum's own
 /// offset, and each variant's kinds.
 pub fn choice(form: &EnumForm, variants: &[Variant], own: &Placed, which: Trait) -> TokenStream {
+    use proc_macro2::Literal;
+
     if !keyed(form, variants) {
         return TokenStream::new();
     }

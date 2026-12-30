@@ -1,13 +1,13 @@
 //! What `check` refuses in a type described by hand, a case for each reason.
 
 use cbor_static_codegen::{
-    Bound, EnumForm, Fallback, Field, Item, Key, Len, Mode, Offsets, Payload, Repr, Shape,
-    StructForm, Unknown, Variant, check,
+    Bound, EnumForm, Field, Item, Key, Mode, Offsets, Payload, Repr, Shape, StructForm, Unknown,
+    Variant,
 };
 use proc_macro2::Span;
 use quote::format_ident;
 use rstest::rstest;
-use syn::{ExprRange, Generics, Index, Member, Path, RangeLimits, Type, parse_quote};
+use syn::{ExprRange, Member, Path, RangeLimits, Type, parse_quote};
 
 const MAP: StructForm = StructForm::Map {
     unknown: Unknown::Skip,
@@ -17,6 +17,8 @@ const DENYING: StructForm = StructForm::Map {
 };
 
 fn item(shape: Shape) -> Item {
+    use syn::Generics;
+
     Item {
         ident: format_ident!("Described"),
         generics: Generics::default(),
@@ -107,6 +109,8 @@ fn label(name: &str, label: Path) -> Field {
 }
 
 fn place(at: usize) -> Field {
+    use syn::Index;
+
     Field {
         member: Member::Unnamed(Index::from(at)),
         ..field("unused", Key::Position)
@@ -121,6 +125,8 @@ fn bytes(field: Field) -> Field {
 }
 
 fn defaulted(field: Field) -> Field {
+    use cbor_static_codegen::Fallback;
+
     Field {
         default: Fallback::Default,
         ..field
@@ -142,6 +148,8 @@ fn ranged(field: Field) -> Field {
 }
 
 fn at_least_one(field: Field) -> Field {
+    use cbor_static_codegen::Len;
+
     Field {
         bound: Some(Bound::Len(Len::AtLeast(parse_quote!(1)))),
         ..field
@@ -447,6 +455,8 @@ fn refuses_an_enum(#[case] item: Item, #[case] reason: &str) {
 }
 
 fn assert_refused(item: Item, reason: &str) {
+    use cbor_static_codegen::check;
+
     let refusal = check(item).err().expect("a type without a codec");
     assert!(refusal.to_string().contains(reason), "{refusal}");
 }

@@ -1,6 +1,6 @@
 //! Whether a type holds a value of itself, as far as its spelling says.
 
-use syn::{GenericArgument, Ident, PathArguments, Type};
+use syn::{Ident, Type};
 
 /// Whether a field of type `ty` holds a value of the type `ident`: it is `ident` or `Self`, or an
 /// array, a tuple or a container of the vocabulary that holds one. A type the derive does not know,
@@ -8,6 +8,8 @@ use syn::{GenericArgument, Ident, PathArguments, Type};
 /// another module may name another type; rustc refuses the recursion through a raw view this
 /// misses.
 pub fn holds(ty: &Type, ident: &Ident) -> bool {
+    use syn::{GenericArgument, PathArguments};
+
     const HOLDERS: [&str; 14] = [
         "Option",
         "Nullable",
@@ -59,13 +61,13 @@ fn names(path: &syn::Path, ident: &Ident) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use quote::format_ident;
-    use syn::{Type, parse_quote};
-
-    use super::holds;
-
     #[test]
     fn a_field_holds_its_type_directly_or_through_the_vocabulary() {
+        use quote::format_ident;
+        use syn::{Type, parse_quote};
+
+        use super::holds;
+
         let node = format_ident!("Node");
         let holding: [Type; 13] = [
             parse_quote!(Node),

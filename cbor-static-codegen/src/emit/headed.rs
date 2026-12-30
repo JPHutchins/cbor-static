@@ -4,11 +4,9 @@
 //! group repeats, so its first fields also stand after its last.
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
+use quote::quote;
 
 use super::Trait;
-use super::claims::{GROUPED, unchecked};
-use super::forms::{lead_layout, wide_layout};
 use crate::model::{Field, Key, StructForm};
 
 /// Why an element that splices a struct is refused.
@@ -28,6 +26,8 @@ pub fn decode_layout(
     fields: &[Field],
     (layout, placed): (&TokenStream, &TokenStream),
 ) -> Leads {
+    use super::forms::lead_layout;
+
     match form {
         StructForm::Sequence if fields.iter().any(Field::counted) => {
             let leads = field_leads(fields, &Trait::Decode.path());
@@ -62,6 +62,9 @@ pub fn group(
     placed: &TokenStream,
     which: Trait,
 ) -> TokenStream {
+    use super::claims::{GROUPED, unchecked};
+    use super::forms::wide_layout;
+
     let omissible = fields
         .iter()
         .map(|field| field.counted() || matches!(field.key, Key::Skipped));
@@ -137,6 +140,8 @@ fn disjoint<'a>(
     leads: &'a [TokenStream],
     repeats: bool,
 ) -> impl Iterator<Item = TokenStream> + 'a {
+    use quote::ToTokens as _;
+
     fields
         .iter()
         .zip(leads)

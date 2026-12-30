@@ -1,10 +1,8 @@
 //! How a generic item's parameters are written into its impls and helper types.
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
-use syn::punctuated::Punctuated;
-use syn::token::{Comma, Where};
-use syn::{GenericParam, Generics, WhereClause, WherePredicate, parse_quote};
+use quote::quote;
+use syn::{GenericParam, Generics, parse_quote};
 
 use super::Trait;
 use crate::model::Item;
@@ -19,6 +17,8 @@ pub struct Params {
 }
 
 pub fn params(item: &Item) -> Params {
+    use quote::ToTokens as _;
+
     let ident = &item.ident;
     let (declared, named, bounds) = item.generics.split_for_impl();
     Params {
@@ -53,6 +53,10 @@ pub fn codec_generics(item: &Item, which: Trait) -> Generics {
 
 /// The item's parameters, `de` first if given, with each type parameter bounded by `path`.
 pub fn bounded(item: &Item, path: &TokenStream, de: Option<GenericParam>) -> Generics {
+    use syn::punctuated::Punctuated;
+    use syn::token::{Comma, Where};
+    use syn::{WhereClause, WherePredicate};
+
     let predicates: Punctuated<WherePredicate, Comma> = item
         .generics
         .where_clause

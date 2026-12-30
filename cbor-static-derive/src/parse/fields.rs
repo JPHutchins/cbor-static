@@ -1,12 +1,10 @@
-use cbor_static_codegen::__private::{alone, is_named};
 use cbor_static_codegen::{Field, Key, StructForm};
 use proc_macro2::TokenStream;
-use quote::format_ident;
 use syn::ext::IdentExt;
 use syn::spanned::Spanned as _;
 use syn::{Attribute, Fields, Ident, Member, Path, Type};
 
-use super::attrs::{self, Attr, Bytes, FieldAttrs, KeyLit, Role};
+use super::attrs::{self, Bytes, KeyLit};
 use super::case::Case;
 
 /// What a struct's own attributes say of its fields' keys.
@@ -45,6 +43,10 @@ pub fn fields_of(fields: &Fields, naming: &Naming) -> syn::Result<Vec<Field>> {
 }
 
 fn field_of(field: &syn::Field, member: Member, naming: &Naming) -> syn::Result<Field> {
+    use cbor_static_codegen::__private::{alone, is_named};
+
+    use super::attrs::{FieldAttrs, Role};
+
     let attrs = attrs::parse(&field.attrs)?
         .into_iter()
         .try_fold(FieldAttrs::default(), FieldAttrs::with)?;
@@ -158,6 +160,8 @@ fn lifetimes(tokens: TokenStream) -> Vec<String> {
 /// Rejects every `#[cbor]` and `#[serde]` attribute in `attrs` but `max_encoded_len` and
 /// `streaming`.
 pub fn bare(attrs: &[Attribute], position: &str) -> syn::Result<()> {
+    use super::attrs::Attr;
+
     attrs::parse(attrs)?
         .into_iter()
         .find(|attr| !matches!(attr.value, Attr::MaxEncodedLen | Attr::Streaming))
@@ -172,6 +176,8 @@ pub fn bare(attrs: &[Attribute], position: &str) -> syn::Result<()> {
 /// The `keys = Label` variant a field maps to: its name in `UpperCamelCase`, by Rust's naming
 /// rules, which change case for any letter, where serde's `rename_all` (`Case`) changes only ASCII.
 fn camel(field: &Ident) -> Ident {
+    use quote::format_ident;
+
     format_ident!(
         "{camel}",
         camel = field
@@ -208,9 +214,7 @@ fn is_byte_slice(ty: &Type) -> bool {
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
-    use syn::{Type, parse_quote};
-
-    use super::{Bytes, as_byte_string};
+    use syn::parse_quote;
 
     const SKIPPED: &str = "a skipped field takes only `default`";
     const FLATTENED: &str = "a `flatten` field takes no other field attribute";
@@ -266,6 +270,10 @@ mod tests {
 
     #[test]
     fn serde_bytes_is_cbor_bytes_except_on_a_byte_slice() {
+        use syn::Type;
+
+        use super::{Bytes, as_byte_string};
+
         let grouped = Type::Group(syn::TypeGroup {
             group_token: syn::token::Group::default(),
             elem: Box::new(parse_quote!(&'a [u8])),

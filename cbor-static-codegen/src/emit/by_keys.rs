@@ -6,11 +6,13 @@ use quote::quote;
 
 use super::claims::Encoded;
 use super::forms::{Walked, variant_leads};
-use crate::model::{EnumForm, Item, Payload, Shape, StructForm, Unknown, Variant};
+use crate::model::{Item, Shape, Variant};
 
 /// `Decode::DENIES_UNKNOWN` for a map-form struct that rejects the keys it does not name, and for
 /// a newtype or `transparent` struct, its field's, whose decoder it is.
 pub fn denies(shape: &Shape) -> Option<TokenStream> {
+    use crate::model::{StructForm, Unknown};
+
     match shape {
         Shape::Struct {
             form: StructForm::Map {
@@ -105,6 +107,8 @@ fn map_keys(
     lead: &TokenStream,
     path: &TokenStream,
 ) -> TokenStream {
+    use crate::model::Payload;
+
     match &variant.payload {
         Payload::Unit | Payload::Positional(_) => quote!(__p::MapKeys::Unkeyed),
         Payload::Struct(_) => quote!(__p::MapKeys::Open),
@@ -169,6 +173,8 @@ pub fn encoded(
 /// Whether `item` is a `by_keys` enum, whose encoding reads its decoder, so that its `Encode` impl
 /// bounds each type parameter by `Decode<'static>` too.
 pub fn reads_decoder(item: &Item) -> bool {
+    use crate::model::EnumForm;
+
     matches!(
         item.shape,
         Shape::Enum {

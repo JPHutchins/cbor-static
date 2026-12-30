@@ -3,16 +3,17 @@
 //! the field's type.
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens as _, quote, quote_spanned};
+use quote::{quote, quote_spanned};
 use syn::spanned::Spanned as _;
 
-use super::params::bounded;
-use super::{Trait, derives, forms, key};
-use crate::model::{
-    Bound, Directions, EnumForm, Field, Item, Key, Len, Payload, Shape, StructForm, Variant,
-};
+use super::Trait;
+use crate::model::{Directions, EnumForm, Field, Item, Key, Variant};
 
 pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
+    use super::params::bounded;
+    use super::{derives, forms};
+    use crate::model::{Shape, StructForm};
+
     if !(item.max_encoded_len && derives(directions, Trait::Encode)) {
         return TokenStream::new();
     }
@@ -66,6 +67,8 @@ pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
 
 /// A variant's longest encoding under `form`, whose encoded identifier is `name`.
 fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenStream {
+    use crate::model::Payload;
+
     let payload = match (form, &variant.payload) {
         (EnumForm::Index, Payload::Positional(fields)) => {
             let (counts, written) = elements(fields);
@@ -123,6 +126,8 @@ fn map(fields: &[Field], leading: &[TokenStream]) -> TokenStream {
 
 /// A field's entries in its struct's map: how many, and their longest encoding.
 fn entry(field: &Field) -> Option<(TokenStream, TokenStream)> {
+    use super::key;
+
     let ty = &field.ty;
     match &field.key {
         Key::Skipped | Key::Position | Key::Repeated => None,
@@ -181,6 +186,10 @@ fn null() -> TokenStream {
 /// of the string or container they bound; `min_len`, `range` and `literal` leave it the type's. A
 /// `with` field's module may write anything, so it has none.
 fn value(field: &Field) -> TokenStream {
+    use quote::ToTokens as _;
+
+    use crate::model::{Bound, Len};
+
     let ty = &field.ty;
     match (field.bytes, &field.bound) {
         _ if field.with_module.is_some() => {

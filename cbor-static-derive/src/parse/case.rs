@@ -76,7 +76,7 @@ fn lower_first(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Case, RULES};
+    use super::Case;
 
     #[test]
     fn variants_follow_serde() {
@@ -126,6 +126,8 @@ mod tests {
 
     #[test]
     fn only_the_listed_rules_are_accepted() {
+        use super::RULES;
+
         for (name, case) in RULES {
             assert_eq!(Case::named(name), Some(case), "{name}");
         }

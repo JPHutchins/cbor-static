@@ -2,9 +2,8 @@
 //! read in any order through the runtime's key table, and written in declared order.
 
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use quote::quote;
 
-use super::{absent, coded_alone, skipped};
 use crate::model::{Field, Key};
 
 /// Fields read and written as map entries under integer keys, each at its index in the layout,
@@ -16,6 +15,8 @@ pub struct Keyed<'a> {
 
 /// Integer keys alone, at least one: a map with none takes the text-keyed engine's ops.
 pub fn keyed(fields: &[Field], deny: bool) -> Option<Keyed<'_>> {
+    use super::coded_alone;
+
     let integer = |field: &Field| matches!(field.key, Key::Int(_) | Key::Label { .. });
     fields.iter().any(integer).then_some(())?;
     fields
@@ -43,6 +44,10 @@ impl Keyed<'_> {
 
     /// Reads the entries of a map, whose keys `layout` holds, into `__value`, built by `ctor`.
     pub fn read(&self, ctor: &TokenStream, layout: &TokenStream) -> TokenStream {
+        use quote::format_ident;
+
+        use super::{absent, skipped};
+
         let deny = self.deny;
         let slot = |index: &u8| format_ident!("__v{index}");
         let slots = self.kept().map(|(index, _)| slot(index));

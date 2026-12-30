@@ -1,18 +1,11 @@
 //! Structs as maps keyed by text, integer or `keys = Label`, or as positional arrays.
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens, format_ident, quote};
+use quote::quote;
 use syn::Ident;
 
-use super::claims::{self, Claims, Encoded};
-use super::headed::{Leads, decode_layout, group};
-use super::splice::array_forms;
-use super::{
-    Body, Only, Placed, Site, Trait, admitted, arranged, codecs, field_child, field_kind,
-    field_kinds, fields_level, flat, generic, helpers, joined, key, layout, marker_impls, ordered,
-    params, part_orders, static_type, via, withs,
-};
-use crate::model::{Directions, Field, Item, Key, Mode, StructForm, Unknown, omitted};
+use super::{Body, Only, Placed, Site, Trait, admitted, codecs, joined, params, part_orders};
+use crate::model::{Directions, Field, Item, Mode, StructForm};
 
 pub fn structure(
     item: &Item,
@@ -20,6 +13,12 @@ pub fn structure(
     (form, mode): (StructForm, Mode),
     directions: Directions,
 ) -> TokenStream {
+    use quote::format_ident;
+
+    use super::claims::{self, Claims, Encoded};
+    use super::headed::{Leads, decode_layout, group};
+    use super::{arranged, field_kinds, fields_level, helpers, ordered};
+
     let name = format_ident!("__LAYOUT");
     let sort = match form {
         StructForm::Map { .. } => mode,
@@ -94,6 +93,9 @@ pub fn structure(
 /// The struct's layout named `name`, its fields in `sort` order: placed in the struct itself when
 /// it is generic, else in its `'static` self.
 fn placed(item: &Item, fields: &[Field], form: StructForm, (name, sort): (&Ident, Mode)) -> Placed {
+    use super::{generic, key, layout, static_type};
+    use crate::model::omitted;
+
     let inline = generic(item);
     let placed_in = if inline {
         quote!(Self)
@@ -128,6 +130,9 @@ fn form_impls(
     form: StructForm,
     directions: Directions,
 ) -> TokenStream {
+    use super::splice::array_forms;
+    use super::{flat, marker_impls};
+
     let labels = labels(fields);
     let impls = match form {
         StructForm::Map { .. } => marker_impls(item, directions, |_| {
@@ -152,6 +157,10 @@ pub fn transparent(
     mode: Mode,
     directions: Directions,
 ) -> TokenStream {
+    use quote::ToTokens as _;
+
+    use super::{field_child, field_kind, via, withs};
+
     let (ty, coding, offset) = field.map_or_else(
         || (quote!(()), (false, None), quote!(0)),
         |field| {
@@ -273,6 +282,8 @@ struct Forms {
 }
 
 fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
+    use crate::model::Unknown;
+
     match form {
         StructForm::Map { unknown } => {
             let deny = unknown == Unknown::Deny;
@@ -324,6 +335,8 @@ pub fn written(layout: &TokenStream) -> TokenStream {
 /// For `keys = Label`, a match over `Label` that names each field's variant once: a variant
 /// without a field is E0004, and a field without a variant E0599.
 fn labels(fields: &[Field]) -> Option<TokenStream> {
+    use crate::model::Key;
+
     let (labels, variants): (Vec<_>, Vec<_>) = fields
         .iter()
         .filter_map(|field| match &field.key {

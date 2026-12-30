@@ -1,8 +1,6 @@
 use proc_macro2::{TokenStream, TokenTree};
 use syn::{DeriveInput, parse_quote};
 
-use crate::{Directions, codec};
-
 fn leaves(tokens: TokenStream) -> Vec<TokenTree> {
     tokens
         .into_iter()
@@ -14,6 +12,8 @@ fn leaves(tokens: TokenStream) -> Vec<TokenTree> {
 }
 
 fn expanded(input: &DeriveInput) -> TokenStream {
+    use crate::{Directions, codec};
+
     codec(input, Directions::Both).expect("a supported item")
 }
 
@@ -293,17 +293,16 @@ fn a_type_without_default_or_skip_emits_none_of_their_machinery() {
 /// A type described without parsing any Rust, whose codec is the one that the derive writes for its
 /// definition.
 mod by_hand {
-    use cbor_static_codegen::{
-        Bound, Directions, EnumForm, Field, Item, Key, Len, Mode, Offsets, Payload, Repr, Shape,
-        StructForm, Unknown, Variant, check, emit,
-    };
+    use cbor_static_codegen::{Field, Item, Key, Mode, Payload, Shape, StructForm, Variant};
     use proc_macro2::Span;
     use quote::format_ident;
-    use syn::{DeriveInput, Generics, Ident, Index, Member, Type, parse_quote};
-
-    use super::expanded;
+    use syn::{DeriveInput, Generics, Ident, Member, Type, parse_quote};
 
     fn assert_derived(item: Item, definition: &DeriveInput) {
+        use cbor_static_codegen::{Directions, check, emit};
+
+        use super::expanded;
+
         assert_eq!(
             emit(&check(item).expect("a type with a codec"), Directions::Both).to_string(),
             expanded(definition).to_string()
@@ -336,6 +335,8 @@ mod by_hand {
 
     #[test]
     fn a_struct() {
+        use cbor_static_codegen::{Bound, Len, Unknown};
+
         assert_derived(
             Item {
                 ident: format_ident!("Reading"),
@@ -416,6 +417,9 @@ mod by_hand {
 
     #[test]
     fn an_enum() {
+        use cbor_static_codegen::{EnumForm, Offsets, Repr};
+        use syn::Index;
+
         let place = |at: usize, ty: Type| {
             Field::plain(
                 Member::Unnamed(Index::from(at)),

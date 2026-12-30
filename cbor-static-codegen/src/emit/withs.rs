@@ -2,12 +2,10 @@
 //! that calls the module, and the descriptor that calls it.
 
 use proc_macro2::{Ident, TokenStream};
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::Member;
-use syn::ext::IdentExt as _;
 
-use super::params::{Params, codec_generics, params};
-use super::{Trait, each};
+use super::Trait;
 use crate::model::{Directions, Field, Item};
 
 /// Whose fields the derive emits types of its own for: the owner (the item, or an enum's variant),
@@ -36,6 +34,9 @@ pub fn via(field: &Field, site: Site, which: Trait) -> Option<TokenStream> {
 /// For each of `owner`'s fields with `with = module`, in each direction `directions` derives, a
 /// type whose `WithEncode` or `WithDecode` calls the module's `encode` or `decode`.
 pub fn withs(item: &Item, owner: &Ident, fields: &[Field], directions: Directions) -> TokenStream {
+    use super::each;
+    use super::params::{Params, codec_generics, params};
+
     let Params {
         declared,
         named,
@@ -85,6 +86,9 @@ pub fn withs(item: &Item, owner: &Ident, fields: &[Field], directions: Direction
 }
 
 fn with_marker(owner: &Ident, member: &Member, which: Trait) -> Ident {
+    use quote::format_ident;
+    use syn::ext::IdentExt as _;
+
     let direction = match which {
         Trait::Encode => "Encode",
         Trait::Decode => "Decode",
