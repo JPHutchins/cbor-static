@@ -7,7 +7,6 @@ use syn::{Attribute, Fields, Ident, LitStr, Member, Type};
 use super::attrs::{self, Bytes, KeyLit};
 use super::case::Case;
 
-/// What a struct's own attributes say of its fields' keys.
 pub struct Naming {
     pub form: StructForm,
     /// `keys = Label`: each is the enum's variant named as the field.
@@ -28,7 +27,6 @@ impl Naming {
     }
 }
 
-/// A struct's or a variant's fields, as declared.
 pub fn fields_of(fields: &Fields, naming: &Naming) -> syn::Result<Vec<Field>> {
     use syn::Index;
 
@@ -92,8 +90,6 @@ fn field_of(field: &syn::Field, member: Member, naming: &Naming) -> syn::Result<
     })
 }
 
-/// A field's key: `keys`' variant, its own `key` or `rename`, or its identifier under `rename_all`,
-/// or its place; else what is wrong with its attributes.
 fn key(
     naming: &Naming,
     member: &Member,

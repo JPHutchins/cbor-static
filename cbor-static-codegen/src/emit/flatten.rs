@@ -73,8 +73,6 @@ pub fn flattening(
     }
 }
 
-/// The struct's `Flat` and `MapForm` impls in each direction it derives: the shapes of its entries
-/// and names, its flattened fields' in their places.
 fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
     use super::marker_impls;
 
@@ -95,15 +93,12 @@ fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
     })
 }
 
-/// The checks on a struct's built layout, the layout, and its kinds in its order.
 struct Built {
     checks: TokenStream,
     layout: TokenStream,
     kinds: TokenStream,
 }
 
-/// The layout and kinds of `fields` in the direction `which`: sorted in a key order other than
-/// declaration order.
 fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
     use quote::ToTokens as _;
 
@@ -147,8 +142,6 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
     }
 }
 
-/// Each field's run of layout entries: a flattened field's `child` layout, or its own entry,
-/// omitted when absent as `omissible` says.
 pub fn runs(
     fields: &[Field],
     child: impl Fn(&Field) -> TokenStream,
@@ -178,7 +171,6 @@ pub fn runs(
         .collect()
 }
 
-/// Each field's run of kinds in the direction `which`: a flattened field's `child` ones, or its own.
 pub fn kind_runs(
     fields: &[Field],
     site: Site,
@@ -216,20 +208,17 @@ pub fn storage(fields: &[Field], form: &TokenStream, element: &TokenStream) -> T
         })
 }
 
-/// A flattened field's layout, from its type's descriptor in the direction `which`.
 pub fn child_layout(field: &Field, which: Trait) -> TokenStream {
     let layout = which.layout(&field.ty);
     quote!(__p::flattened(#layout))
 }
 
-/// A flattened field's entries' layout, from its type's descriptor in the direction `which`: a
-/// keyed enum's choice, else its struct's.
+/// The layout of a flattened keyed enum's choice, or of a flattened struct.
 fn entries_layout(field: &Field, which: Trait) -> TokenStream {
     let (ty, path, layout) = (&field.ty, which.path(), which.layout(&field.ty));
     quote!(__p::Choice::layout(<#ty as #path>::CHOICE, #layout))
 }
 
-/// Whether a field brings its type's entries into its struct's map.
 pub fn flattened(field: &Field) -> bool {
     use crate::model::Key;
 

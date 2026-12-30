@@ -86,8 +86,6 @@ pub fn structure(
     }
 }
 
-/// The struct's layout named `name`, its fields in `sort` order: placed in the struct itself when
-/// it is generic, else in its `'static` self.
 fn placed(item: &Item, fields: &[Field], form: StructForm, (name, sort): (&Ident, Mode)) -> Placed {
     use super::{generic, key, layout, static_type};
     use crate::model::omitted;
@@ -119,7 +117,6 @@ fn placed(item: &Item, fields: &[Field], form: StructForm, (name, sort): (&Ident
     )
 }
 
-/// A struct's form's `MapForm` and `Flat`, or `ArrayForm`, impls.
 fn form_impls(
     item: &Item,
     fields: &[Field],
@@ -253,9 +250,6 @@ pub fn aligned(item: &Item) -> Option<TokenStream> {
     })
 }
 
-/// What a struct's form chooses: its encode ops, its decode ops (for a map, those its layout's
-/// keys need; for an array, whether its element count decides its omissible fields; for a
-/// sequence, whether the next item's head does), and the class of its first byte.
 struct Forms {
     encode: TokenStream,
     decode: TokenStream,

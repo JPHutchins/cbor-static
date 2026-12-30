@@ -5,14 +5,12 @@ use crate::model::{Bound, Fallback, Field, Fields, Key, Len, StructForm};
 
 pub const MAX_FIELDS: usize = 64;
 
-/// Where a flattened `Vec` must stand: its elements run to the end of the input.
+/// The elements of a flattened `Vec` go on for as long as the next item starts one.
 const REPEATED_LAST: &str = "cbor-static: a flattened `Vec` is a `sequence` struct's last field";
 
-/// Why a `range` is refused that is no range, or that lacks an end it needs.
 pub const TAKES_A_RANGE: &str = "cbor-static: `range` takes a range, such as `range = -24..=23`";
 
-/// A struct's or a variant's fields, which `form` lays out, an enum's variants naming their keys if
-/// `labels`.
+/// `labels` says that an enum's variants name the keys.
 pub fn fields(fields: &Fields, form: StructForm, labels: bool) -> syn::Result<()> {
     use proc_macro2::Span;
     use syn::Member;
@@ -45,8 +43,7 @@ pub fn fields(fields: &Fields, form: StructForm, labels: bool) -> syn::Result<()
 }
 
 /// A field identified by its place alone: a tuple struct's, a newtype variant's, or a transparent
-/// struct's one field. It takes `#[cbor(bytes)]`, `min_len`, `max_len`, `range`, `literal`, `with`
-/// and `borrow`, and nothing else.
+/// struct's one field.
 pub fn lone(field: &Field) -> syn::Result<()> {
     match field {
         Field {
@@ -63,7 +60,6 @@ pub fn lone(field: &Field) -> syn::Result<()> {
     }
 }
 
-/// How `form` tells the field from its others.
 fn keyed(field: &Field, form: StructForm) -> syn::Result<()> {
     use super::name_fits;
     use crate::spelling::is_named;

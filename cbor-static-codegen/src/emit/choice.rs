@@ -8,8 +8,8 @@ use quote::quote;
 use super::{Placed, Trait};
 use crate::model::{Directions, EnumForm, Item, Variant};
 
-/// Each variant an entry, its key and its payload: an `index` enum's positional variant has no
-/// payload apart from its key, so it makes the enum not keyed.
+/// An `index` enum's positional variant has no payload apart from its key, so it makes the enum not
+/// keyed.
 fn keyed(form: &EnumForm, variants: &[Variant]) -> bool {
     use crate::model::Payload;
 
@@ -25,7 +25,6 @@ fn keyed(form: &EnumForm, variants: &[Variant]) -> bool {
         })
 }
 
-/// A keyed enum's `Flat` and `Keyed` impls in each direction it derives: one entry per variant.
 pub fn flats(
     item: &Item,
     form: &EnumForm,

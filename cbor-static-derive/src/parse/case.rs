@@ -2,7 +2,6 @@
 //! (`apply_to_field`, `apply_to_variant`) at 1.0.230. The tests below hold serde's own test tables,
 //! and more rows, all as serde 1.0.230 writes them.
 
-/// A `rename_all` rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Case {
     Lower,
@@ -15,7 +14,6 @@ pub enum Case {
     ScreamingKebab,
 }
 
-/// serde's rules, by the name `rename_all = "…"` gives each.
 pub const RULES: [(&str, Case); 8] = [
     ("lowercase", Case::Lower),
     ("UPPERCASE", Case::Upper),
@@ -28,7 +26,6 @@ pub const RULES: [(&str, Case); 8] = [
 ];
 
 impl Case {
-    /// The rule `rename_all = "…"` names, if it is one of [`RULES`].
     pub fn named(rule: &str) -> Option<Self> {
         RULES
             .iter()

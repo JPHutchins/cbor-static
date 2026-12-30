@@ -59,7 +59,6 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
     })
 }
 
-/// The one representation the enum's attributes and its variants' `cbor_tag`s choose.
 fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
     match (
         attrs,
@@ -144,7 +143,6 @@ fn form(attrs: FormAttrs, variants: &[Variant]) -> syn::Result<EnumForm> {
     }
 }
 
-/// Only the forms that write variant names take `rename_all` or a variant's `rename`.
 fn names_written(
     form: &EnumForm,
     rename_all: Option<Case>,

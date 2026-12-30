@@ -8,8 +8,7 @@ use super::claims::Encoded;
 use super::forms::{Walked, variant_leads};
 use crate::model::{Item, Shape, Variant};
 
-/// `Decode::DENIES_UNKNOWN` for a map-form struct that rejects the keys it does not name, and for
-/// a newtype or `transparent` struct, its field's, whose decoder it is.
+/// A newtype or `transparent` struct denies what its field's type does, whose decoder it is.
 pub fn denies(shape: &Shape) -> Option<TokenStream> {
     use crate::model::{StructForm, Unknown};
 
@@ -32,9 +31,7 @@ pub fn denies(shape: &Shape) -> Option<TokenStream> {
     }
 }
 
-/// The ops and layout a `by_keys` enum's decoder walks: an untagged enum's leads, then what each
-/// variant's map accepts, behind asserts that its variants share no lead save two map variants,
-/// that it has two map variants or more, and that a decoder reaches each one.
+/// The layout's names are the variants' leads, then what each variant's map accepts.
 pub fn walk(
     variants: &[Variant],
     payloads: &[TokenStream],
@@ -99,8 +96,6 @@ pub fn walk(
     }
 }
 
-/// What a variant's map accepts: an inline struct's keys and any other, a newtype's as its payload
-/// type says, and a unit or positional variant's none.
 fn map_keys(
     variant: &Variant,
     payload: &TokenStream,
@@ -122,7 +117,6 @@ fn map_keys(
     }
 }
 
-/// Each pair of `variants`, the earlier first, with their places.
 pub fn pairs(variants: &[Variant]) -> impl Iterator<Item = ((&Variant, usize), (&Variant, usize))> {
     variants.iter().enumerate().flat_map(move |(a_at, a)| {
         variants
@@ -133,8 +127,7 @@ pub fn pairs(variants: &[Variant]) -> impl Iterator<Item = ((&Variant, usize), (
     })
 }
 
-/// The `'static` self whose decoder an encoding reads: each lifetime `'static`, each type and
-/// const parameter itself.
+/// The `'static` self whose decoder an encoding reads.
 pub fn decoder(item: &Item) -> TokenStream {
     use syn::{ConstParam, GenericParam, TypeParam};
 
@@ -147,9 +140,8 @@ pub fn decoder(item: &Item) -> TokenStream {
     quote!(#ident<#(#arguments),*>)
 }
 
-/// A `by_keys` enum's encode ops: an untagged enum's, refusing a map whose keys a variant before
-/// its own accepts, as `decoder`'s layout says, narrow or wide. No variant takes the tag numbers
-/// an `AnyTag` would, whose encoding the leads alone could refuse.
+/// Ops that refuse a map whose keys a variant before its own accepts. No variant takes the tag
+/// numbers an `AnyTag` would, whose encoding the leads alone could refuse.
 pub fn encoded(
     variants: &[Variant],
     decoder: &TokenStream,
@@ -170,8 +162,8 @@ pub fn encoded(
     }
 }
 
-/// Whether `item` is a `by_keys` enum, whose encoding reads its decoder, so that its `Encode` impl
-/// bounds each type parameter by `Decode<'static>` too.
+/// Whether the encoding of `item` reads its decoder, so that its `Encode` impl bounds each type
+/// parameter by `Decode<'static>` too.
 pub fn reads_decoder(item: &Item) -> bool {
     use crate::model::EnumForm;
 

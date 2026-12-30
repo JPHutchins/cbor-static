@@ -9,8 +9,6 @@ use syn::Type;
 use super::{Placed, Trait, text_key};
 use crate::model::{EnumForm, Payload, Repr, Variant};
 
-/// The ops of `form` in the direction `which`, an `index` enum's as it splices its positional
-/// variants' fields or not.
 pub fn ops(form: &EnumForm, spliced: bool, which: Trait) -> TokenStream {
     let (encode, decode) = match form {
         EnumForm::External => (quote!(__p::ENCODE_EXTERNAL), quote!(__p::DECODE_EXTERNAL)),
@@ -30,8 +28,8 @@ pub fn ops(form: &EnumForm, spliced: bool, which: Trait) -> TokenStream {
     }
 }
 
-/// How the layout identifies each variant. An untagged variant's classes depend on its payload
-/// type, so the layout holds a placeholder that only the decoder's own layout fills in.
+/// An untagged variant's classes depend on its payload type, so the layout holds a placeholder that
+/// only the decoder's own layout fills in.
 pub fn variant_keys(form: &EnumForm, (variants, repr): (&[Variant], Repr)) -> Vec<TokenStream> {
     match form {
         EnumForm::Index => discriminants(variants, repr)
@@ -81,7 +79,7 @@ fn discriminants(variants: &[Variant], repr: Repr) -> Vec<TokenStream> {
         .collect()
 }
 
-/// Entries after the variants: the tag and content keys of internally and adjacently tagged enums.
+/// The layout's entries after the variants.
 pub fn extras(form: &EnumForm) -> Vec<TokenStream> {
     match form {
         EnumForm::Internal { tag } => vec![text_key(tag)],
@@ -92,10 +90,7 @@ pub fn extras(form: &EnumForm) -> Vec<TokenStream> {
     }
 }
 
-/// What a newtype variant's payload type must be under `form`, checked at compile time for the
-/// direction its impl derives: an internally tagged payload joins
-/// the tag entry to its own entries, so it must be a map-form struct, none of whose keys is the tag,
-/// and with no `other` field to take the tag entry.
+/// An internally tagged payload joins the tag entry to its own entries.
 pub fn newtype_check(form: &EnumForm, ty: &Type, which: Trait) -> Option<TokenStream> {
     let EnumForm::Internal { tag } = form else {
         return None;
@@ -110,7 +105,6 @@ pub fn newtype_check(form: &EnumForm, ty: &Type, which: Trait) -> Option<TokenSt
     })
 }
 
-/// The classes of initial byte the enum's values start with.
 pub fn lead(form: &EnumForm, variants: &[Variant], path: &TokenStream) -> TokenStream {
     match form {
         EnumForm::External => union(variants.iter().map(|variant| match variant.payload {
@@ -136,17 +130,14 @@ pub fn lead(form: &EnumForm, variants: &[Variant], path: &TokenStream) -> TokenS
     }
 }
 
-/// How the decoder walks the enum: its ops, behind any statement they need, and its layout.
 pub struct Walked {
     pub prelude: TokenStream,
     pub ops: TokenStream,
     pub layout: TokenStream,
 }
 
-/// The ops and layout the decoder walks: the enum's own, or for an untagged enum the same
-/// placements with each variant's classes, behind asserts that no two variants share one save a
-/// catch-all after specific tags. Its tag numbers fit the narrow layout unless a set of them
-/// must tell variants apart.
+/// An untagged enum's tag numbers fit the narrow layout unless a set of them must tell variants
+/// apart.
 pub fn decode_walk(
     form: &EnumForm,
     (variants, payloads): (&[Variant], &[TokenStream]),
@@ -209,7 +200,6 @@ pub fn lead_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
     })
 }
 
-/// The layout over `fields` with each of `leads` whole as its names.
 pub fn wide_layout(leads: &[TokenStream], fields: &TokenStream) -> TokenStream {
     let count = Literal::usize_unsuffixed(leads.len());
     quote!(&__p::Layout { names: &const { __p::names::<{ __p::Lead::WIDE_LEN * #count }>(&[#(__p::Key::Wide(#leads)),*]) }, fields: #fields })
@@ -222,7 +212,6 @@ pub fn variant_leads(variants: &[Variant], path: &TokenStream) -> Vec<TokenStrea
         .collect()
 }
 
-/// The classes of initial byte an untagged variant starts with.
 fn variant_lead(variant: &Variant, path: &TokenStream) -> TokenStream {
     match &variant.payload {
         Payload::Unit => quote!(__p::Lead::NULL),

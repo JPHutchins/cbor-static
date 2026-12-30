@@ -132,7 +132,6 @@ fn flattens_no_parameter(generics: &Generics, shape: &Shape) -> syn::Result<()> 
         })
 }
 
-/// Whether `ty` is the type parameter `param`, or an `Option` of it.
 fn names_parameter(ty: &Type, param: &Ident) -> bool {
     use crate::spelling::{first_argument, is_named, ungrouped_type};
 

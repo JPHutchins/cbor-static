@@ -46,9 +46,7 @@ pub enum Attr {
     ByKeys,
     /// `min_len = M`, `max_len = N`, `range = a..=b` or `literal = v`.
     Bound(Box<Bound>),
-    /// `max_encoded_len`: the item implements `MaxEncodedLen`.
     MaxEncodedLen,
-    /// `streaming`: the item's slice calls use the streaming engine.
     Streaming,
     /// `with = module`: the module's `encode` and `decode` write and read the field.
     With(Path),
@@ -78,7 +76,6 @@ pub struct StructAttrs {
     pub order: Option<Mode>,
 }
 
-/// `array` or `sequence`: a struct's fields by their places, in an array or as a sequence.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Positional {
     Array,
@@ -93,14 +90,12 @@ pub struct EnumAttrs {
     pub order: Option<Mode>,
 }
 
-/// The attributes that choose an enum's representation.
 #[derive(Default)]
 pub struct FormAttrs {
     pub index: bool,
     pub tag: Option<String>,
     pub content: Option<String>,
     pub untagged: bool,
-    /// `by_keys`: an untagged enum's map variants told apart by the keys a map holds.
     pub by_keys: bool,
 }
 
@@ -118,8 +113,6 @@ pub struct FieldAttrs {
     pub with_module: Option<Path>,
 }
 
-/// Whether a field is written under a key of its own, `skip`ped, `flatten`ed into its struct's
-/// map, or takes the map's `other` entries.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum Role {
     #[default]
@@ -133,7 +126,6 @@ pub enum Role {
 pub struct VariantAttrs {
     pub rename: Option<String>,
     pub cbor_tag: Option<u64>,
-    /// `#[cbor(array)]`: a struct variant's fields as an `array` struct's.
     pub array: bool,
 }
 
@@ -356,7 +348,6 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Parsed> {
     })
 }
 
-/// An attribute as it is given, and by which name.
 struct Given {
     name: String,
     attr: Spanned<Attr>,
@@ -391,7 +382,6 @@ fn given(attrs: &[Attribute]) -> syn::Result<(Vec<Given>, Vec<Spanned<Unread>>)>
         })
 }
 
-/// What the attribute `name` says, in `#[cbor]` or in `#[serde]`.
 fn value(meta: &ParseNestedMeta, name: &str, cbor: bool) -> Result<Attr, Refusal> {
     use syn::LitInt;
     use syn::token::Paren;
@@ -457,7 +447,6 @@ fn value(meta: &ParseNestedMeta, name: &str, cbor: bool) -> Result<Attr, Refusal
     })
 }
 
-/// The case a `rename_all` names.
 pub fn case(rule: &LitStr) -> syn::Result<Case> {
     use super::case::RULES;
 
@@ -498,7 +487,6 @@ fn range(meta: &ParseNestedMeta) -> syn::Result<ExprRange> {
     }
 }
 
-/// A field key: a string, or an integer literal that may be negated.
 fn key(expr: &Expr) -> syn::Result<KeyLit> {
     match ungrouped(expr) {
         Expr::Lit(ExprLit {
@@ -544,7 +532,6 @@ fn outside_i64(key: impl quote::ToTokens) -> syn::Error {
     )
 }
 
-/// A field takes one of `skip`, `flatten` and `other`.
 fn role(already: Role, role: Role, span: Span) -> syn::Result<Role> {
     match already {
         Role::Keyed => Ok(role),
@@ -555,7 +542,6 @@ fn role(already: Role, role: Role, span: Span) -> syn::Result<Role> {
     }
 }
 
-/// A type takes one key order.
 fn ordered(already: Option<Mode>, mode: Mode, span: Span) -> syn::Result<Mode> {
     match already {
         None => Ok(mode),

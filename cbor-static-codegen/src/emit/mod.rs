@@ -30,7 +30,8 @@ use direction::{Trait, derives, each, flat, marker_impls};
 use order::{Order, admitted, joined, ordered, part_orders};
 use params::{Params, generic, params};
 
-/// The impls of the codec traits that `directions` names, and what they need beside them.
+/// The impls of the codec traits that `directions` names, and what they need beside them, with
+/// `MaxEncodedLen` when the [`Item`] asks for it and `Encode` is one of them.
 ///
 /// They are `unsafe impl`s, sound only for a type that is defined as its [`Item`] says.
 pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
@@ -89,8 +90,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
     }
 }
 
-/// A codec trait impl's items: `kind` is the descriptor's `&'static` expression, and `group` goes in
-/// either direction's.
+/// A codec trait impl's items.
 struct Body {
     kind: TokenStream,
     stack: TokenStream,
@@ -101,13 +101,11 @@ struct Body {
     group: TokenStream,
 }
 
-/// The items that one direction's impl alone has.
 enum Only {
     Encode(Order),
     Decode { lead: TokenStream },
 }
 
-/// The item's `Encode` and `Decode` impls, those that `directions` asks for, each around its body.
 fn codecs(item: &Item, directions: Directions, body: impl Fn(Trait) -> Body) -> TokenStream {
     each(directions, |which| {
         let body = body(which);
@@ -223,10 +221,9 @@ struct Placed {
     fields: TokenStream,
 }
 
-/// The layout `name`, with its keys and their pre-encoded names, from (key, byte offset,
-/// omit-if-absent) per entry. In a key order other than declaration order, the entries are sorted
-/// by their pre-encoded names at compile time, in the order [`sorted`] names, which needs no
-/// offset; `inline` writes the layout where it is used, since its offsets name `Self`.
+/// The layout `name`, from each entry's (key, byte offset, omit-if-absent). `inline` writes it
+/// where it is used, for offsets that name `Self`. The const that sorts the entries can't name
+/// `Self`, and needs no offsets.
 fn layout(
     name: &Ident,
     entries: impl Iterator<Item = (TokenStream, TokenStream, bool)>,
@@ -284,13 +281,12 @@ fn layout(
     }
 }
 
-/// The const holding the order [`layout`] sorted layout `name`'s entries into, by their indices in
-/// declaration order.
+/// The const of the order that [`layout`] sorts the entries into.
 fn sorted(name: &Ident) -> Ident {
     format_ident!("{name}_SORTED", name = name)
 }
 
-/// The kinds of layout `name`'s entries, given in declaration order, in the layout's order.
+/// `kinds`, given in declaration order, in the order of the layout `name`.
 fn arranged(name: &Ident, mode: Mode, kinds: &[TokenStream]) -> TokenStream {
     match mode {
         Mode::Declared => quote!(&[#(#kinds),*]),
@@ -325,15 +321,13 @@ fn located(written: &impl Spanned) -> Span {
     Span::call_site().located_at(written.span())
 }
 
-/// One stack level over `children`: `(Level<Widest<…>>, 1 + deeper(…))`, the children's stacks
-/// in a balanced tree of unions, so that a type's nesting grows with the log of its fields, not
-/// with their number, which overflows rustc's query depth at 64 fields.
 fn level(children: impl Iterator<Item = (TokenStream, TokenStream)>) -> (TokenStream, TokenStream) {
     let (widest, deepest) = widest(&children.collect::<Vec<_>>());
     (quote!(__p::Level<#widest>), quote!(1 + #deepest))
 }
 
-/// The union of `children`'s stacks and the deepest of their depths, halved until one remains.
+/// `children` are halved, so that the type nests as deep as their log: rustc's queries overflow on
+/// a chain of 64.
 fn widest(children: &[(TokenStream, TokenStream)]) -> (TokenStream, TokenStream) {
     match children {
         [] => (quote!(()), quote!(0)),
@@ -349,8 +343,7 @@ fn widest(children: &[(TokenStream, TokenStream)]) -> (TokenStream, TokenStream)
     }
 }
 
-/// The stack and depth of a struct's `fields`: a level over its own fields' stacks, or a flattened
-/// field's, whose first frame is the struct's own, whichever is deeper.
+/// A flattened field's first frame is its struct's own, so its stack takes no level over it.
 fn fields_level(fields: &[Field], which: Trait) -> (TokenStream, TokenStream) {
     let stacks = |flattened: bool| {
         fields
@@ -372,9 +365,6 @@ fn child(ty: &impl ToTokens, path: &TokenStream) -> (TokenStream, TokenStream) {
     )
 }
 
-/// A field's stack and depth under `which` trait: a `#[cbor(bytes)]` field's byte string opens no
-/// frame to encode, and its own to decode; a `with` field's module opens one frame to encode, and
-/// none to decode.
 fn field_child(
     ty: &impl ToTokens,
     (bytes, with): (bool, bool),
@@ -388,10 +378,6 @@ fn field_child(
     }
 }
 
-/// A field's descriptor under `which` trait: its type's own, or with `#[cbor(bytes)]`,
-/// its byte string's; under `min_len` or `max_len`, one that bounds its length too, and under
-/// `range` or `literal`, one that checks its value; for a `with` field, the one that calls its
-/// module, at the place `with`.
 fn field_kind(
     ty: &impl ToTokens,
     (bytes, bound): (bool, Option<&Bound>),
@@ -450,7 +436,6 @@ fn field_kind(
     }
 }
 
-/// The decoding of `bounded`, a field's type or its `Limited` form, under `min_len`.
 fn at_least(bounded: &TokenStream, min_len: &syn::Expr, bytes: bool) -> TokenStream {
     if bytes {
         quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastBytes>::DECODE_BYTES)
@@ -459,8 +444,7 @@ fn at_least(bounded: &TokenStream, min_len: &syn::Expr, bytes: bool) -> TokenStr
     }
 }
 
-/// An `other` field's type as the trait its kinds come from: `Other`, or under `max_len`,
-/// `LimitedOther`.
+/// An `other` field's type as the trait its kinds come from.
 fn captured(field: &Field) -> TokenStream {
     let ty = &field.ty;
     match &field.bound {
@@ -474,8 +458,6 @@ fn captured(field: &Field) -> TokenStream {
     }
 }
 
-/// A named field's stack and depth under `which` trait: a `skip`ped field's take none, and an
-/// `other` field takes a frame only to write its entries back.
 fn field_stack(field: &Field, which: Trait) -> (TokenStream, TokenStream) {
     let (ty, path) = (&field.ty, which.path());
     match (&field.key, which) {
@@ -491,7 +473,6 @@ fn field_stack(field: &Field, which: Trait) -> (TokenStream, TokenStream) {
     }
 }
 
-/// The descriptors of `site`'s `fields` in the direction `which`.
 fn field_kinds(fields: &[Field], site: Site, which: Trait) -> Vec<TokenStream> {
     fields
         .iter()
@@ -508,8 +489,6 @@ fn with(field: &Field, index: usize, site: Site) -> Option<Literal> {
     field.with_module.as_ref().map(|_| site.at(index))
 }
 
-/// A named field's descriptor for encoding: [`field_kind`]'s, for a `skip`ped field one that is
-/// always absent, or for a flattened `Vec`, its elements' groups.
 fn field_encode(field: &Field, index: usize, site: Site) -> TokenStream {
     match field.key {
         Key::Skipped => quote!(&__p::ENCODE_SKIPPED),
@@ -530,8 +509,6 @@ fn field_encode(field: &Field, index: usize, site: Site) -> TokenStream {
     }
 }
 
-/// A named field's descriptor for decoding: [`field_kind`]'s behind the default the field is given,
-/// or for a `skip`ped field, the default alone; a flattened `Vec` is its elements' groups.
 fn field_decode(field: &Field, index: usize, site: Site) -> TokenStream {
     let ty = &field.ty;
     let write = match field.fallback() {

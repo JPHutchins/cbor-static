@@ -137,8 +137,6 @@ fn structure(attrs: &[Attribute], fields: &Fields) -> syn::Result<Shape> {
     })
 }
 
-/// A named struct with `transparent`: exactly one field, which it is on the wire, and no other
-/// struct attribute.
 fn transparent(attrs: &StructAttrs, fields: &Fields, naming: &Naming) -> syn::Result<Shape> {
     match (attrs, fields.len()) {
         (

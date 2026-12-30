@@ -1,12 +1,9 @@
-//! Whether a type holds a value of itself, as far as its spelling says.
-
 use syn::{Ident, Type};
 
-/// Whether a field of type `ty` holds a value of the type `ident`: it is `ident` or `Self`, or an
-/// array, a tuple or a container of the vocabulary that holds one. A type the derive does not know,
-/// such as `Id<Node>` or `PhantomData<Self>`, may name the type without holding it, and a path into
-/// another module may name another type; rustc refuses the recursion through a raw view this
-/// misses.
+/// Whether a field of type `ty` holds a value of the type `ident`, as far as its spelling says. A
+/// type the derive does not know, such as `Id<Node>` or `PhantomData<Self>`, may name the type
+/// without holding it, and a path into another module may name another type; rustc refuses the
+/// recursion through a raw view this misses.
 pub fn holds(ty: &Type, ident: &Ident) -> bool {
     use syn::{GenericArgument, PathArguments};
 

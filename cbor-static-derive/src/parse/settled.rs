@@ -92,7 +92,6 @@ fn skipped(given: &[Spanned<Attr>]) -> bool {
     in_cbor(given, |attr| matches!(attr, Attr::Skip))
 }
 
-/// `attrs` without those of `#[serde]` that are `unused`.
 pub fn without_serdes(
     attrs: Vec<Spanned<Attr>>,
     unused: impl Fn(&Attr) -> bool,
@@ -103,7 +102,6 @@ pub fn without_serdes(
         .collect()
 }
 
-/// Whether `#[cbor]` gives one of `attrs` that `chosen` names.
 pub fn in_cbor(attrs: &[Spanned<Attr>], chosen: impl Fn(&Attr) -> bool) -> bool {
     attrs.iter().any(|attr| attr.cbor && chosen(&attr.value))
 }
