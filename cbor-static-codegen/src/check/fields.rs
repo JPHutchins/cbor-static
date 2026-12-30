@@ -3,7 +3,7 @@ use syn::spanned::Spanned as _;
 use super::distinct;
 use crate::model::{Bound, Fallback, Field, Fields, Key, Len, StructForm};
 
-const MAX_FIELDS: usize = 64;
+pub const MAX_FIELDS: usize = 64;
 
 /// Where a flattened `Vec` must stand: its elements run to the end of the input.
 const REPEATED_LAST: &str = "cbor-static: a flattened `Vec` is a `sequence` struct's last field";

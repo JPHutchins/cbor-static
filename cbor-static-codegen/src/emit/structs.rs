@@ -17,7 +17,7 @@ pub fn structure(
 
     use super::claims::{self, Claims, Encoded};
     use super::headed::{Leads, decode_layout, group};
-    use super::{arranged, field_kinds, fields_level, helpers, ordered};
+    use super::{arranged, field_kinds, fields_level, ordered};
 
     let name = format_ident!("__LAYOUT");
     let sort = match form {
@@ -34,8 +34,6 @@ pub fn structure(
         decode: decode_ops,
         lead,
     } = forms(form, fields.iter().any(Field::counted), &layout);
-    let params = params(item);
-    let site = Site::new(&item.ident, &params.named);
     let Encoded {
         prelude: claims_prelude,
         ops: claimed_ops,
@@ -51,7 +49,7 @@ pub fn structure(
     );
     let codecs = codecs(item, directions, |which| {
         let (stack, depth) = fields_level(fields, which);
-        let kinds = arranged(&name, sort, &field_kinds(fields, site, which));
+        let kinds = arranged(&name, sort, &field_kinds(fields, Site(0), which));
         let group = group(form, fields, &placed, which);
         match which {
             Trait::Encode => {
@@ -81,11 +79,9 @@ pub fn structure(
         }
     });
     let forms = form_impls(item, fields, form, directions);
-    let helpers = helpers(item, fields, &params, directions);
     quote! {
         #layout_consts
         #forms
-        #helpers
         #codecs
     }
 }
@@ -159,7 +155,7 @@ pub fn transparent(
 ) -> TokenStream {
     use quote::ToTokens as _;
 
-    use super::{field_child, field_kind, via, withs};
+    use super::{field_child, field_kind, with};
 
     let (ty, coding, offset) = field.map_or_else(
         || (quote!(()), (false, None), quote!(0)),
@@ -174,21 +170,14 @@ pub fn transparent(
     );
     let fields = field.map_or_default(core::slice::from_ref);
     let (bytes, _) = coding;
-    let with = field.is_some_and(|field| field.with_module.is_some());
-    let params = params(item);
-    let site = Site::new(&item.ident, &params.named);
+    let at = field.and_then(|field| with(field, 0, Site(0)));
     let wraps = quote!(::core::assert!(
         __p::wraps::<Self, #ty>(#offset),
         "cbor-static: a unit or newtype struct must be laid out as what it wraps"
     ););
-    let codecs = codecs(item, directions, |which| {
-        let (stack, depth) = field_child(&ty, (bytes, with), which);
-        let kind = field_kind(
-            &ty,
-            coding,
-            field.and_then(|field| via(field, site, which)).as_ref(),
-            which,
-        );
+    codecs(item, directions, |which| {
+        let (stack, depth) = field_child(&ty, (bytes, at.is_some()), which);
+        let kind = field_kind(&ty, coding, at.clone(), which);
         match which {
             Trait::Encode => {
                 let parts = part_orders(fields);
@@ -213,7 +202,7 @@ pub fn transparent(
                 stack,
                 depth,
                 only: Only::Decode {
-                    lead: match (bytes, with) {
+                    lead: match (bytes, at.is_some()) {
                         (_, true) => quote!(__p::Lead::ANY),
                         (true, false) => quote!(__p::Lead::BYTES),
                         (false, false) => {
@@ -225,12 +214,7 @@ pub fn transparent(
                 group: TokenStream::new(),
             },
         }
-    });
-    let withs = withs(item, &item.ident, fields, directions);
-    quote! {
-        #withs
-        #codecs
-    }
+    })
 }
 
 /// A borrow of each field, which rustc refuses (E0793) in a struct packed below its field's

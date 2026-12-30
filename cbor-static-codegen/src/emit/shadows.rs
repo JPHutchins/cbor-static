@@ -9,15 +9,14 @@ use super::Params;
 use crate::model::{Offsets, Repr, Variant};
 
 /// Per variant: the shadow (or mirror) type the payload is decoded through, if any, as it is named
-/// in `ty`, and the types its fields' `default = "path"` need. A Rust-repr newtype's is its field's
-/// type.
+/// in `ty`. A Rust-repr newtype's is its field's type.
 pub struct Shadow {
     pub ident: Ident,
     pub ty: TokenStream,
     pub definition: TokenStream,
 }
 
-pub fn shadow(ident: &Ident, variant: &Variant, repr: Repr, params: &Params) -> Option<Shadow> {
+pub fn shadow(variant: &Variant, repr: Repr, params: &Params) -> Option<Shadow> {
     use crate::model::Payload;
 
     let Params {
@@ -49,18 +48,13 @@ pub fn shadow(ident: &Ident, variant: &Variant, repr: Repr, params: &Params) -> 
             quote!(#attrs pub struct #name #declared #bounds { #tag pub f0: #ty, #marker })
         }
         Payload::Struct(fields) | Payload::Positional(fields) => {
-            use super::makers;
             use crate::model::Field;
 
-            let makers = makers(&owner(ident, variant), fields, params);
             let fields = fields.declared().map(|Field { member, ty, .. }| {
                 let member = shadowed(member);
                 quote!(pub #member: #ty,)
             });
-            quote! {
-                #attrs pub struct #name #declared #bounds { #tag #(#fields)* #marker }
-                #makers
-            }
+            quote!(#attrs pub struct #name #declared #bounds { #tag #(#fields)* #marker })
         }
     };
     Some(Shadow {
@@ -142,9 +136,4 @@ pub fn shadowed(member: &Member) -> TokenStream {
             format_ident!("f{index}", index = index.index).into_token_stream()
         }
     }
-}
-
-/// The prefix of the types the derive defines for `variant` of the enum `item`.
-pub fn owner(item: &Ident, variant: &Variant) -> Ident {
-    format_ident!("{item}{variant}", item = item, variant = variant.ident)
 }

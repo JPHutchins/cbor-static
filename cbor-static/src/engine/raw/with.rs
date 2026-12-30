@@ -9,27 +9,29 @@ use crate::schema::DecKind;
 use crate::token::Tokens;
 
 /// A field's module, which reads its value from the tokens of exactly one item. The derive
-/// implements it on a type of its own per field, whose `decode` calls the module's.
-pub trait WithDecode<'de> {
-    type Value;
+/// implements it on the field's holder, for the field's place `AT` in it.
+pub trait WithDecode<'de, T, const AT: usize> {
     /// # Errors
     /// Whatever the module's `decode` returns.
-    fn decode(tokens: &mut Tokens<'de>) -> Result<Self::Value, Error>;
+    fn decode(tokens: &mut Tokens<'de>) -> Result<T, Error>;
 }
 
 /// The descriptor of a value `M` decodes from input that outlives `'de`.
-pub struct WithDecoding<'de, M>(PhantomData<(&'de (), M)>);
+pub struct WithDecoding<'de, M, T, const AT: usize>(PhantomData<(&'de (), M, T)>);
 
-impl<'de, M: WithDecode<'de>> WithDecoding<'de, M> {
+impl<'de, M: WithDecode<'de, T, AT>, T, const AT: usize> WithDecoding<'de, M, T, AT> {
     pub const DECODE: &'static DecKind = &DecKind::Raw {
         ops: &RAW,
-        store: store::<M>,
-        drop: drop_fn::<M::Value>(),
+        store: store::<M, T, AT>,
+        drop: drop_fn::<T>(),
     };
 }
 
 /// Writes what the module reads from the item's tokens, once it has read every one of them.
-unsafe fn store<'de, M: WithDecode<'de>>(dst: *mut u8, item: &Item<'_>) -> Result<(), ErrorKind> {
+unsafe fn store<'de, M: WithDecode<'de, T, AT>, T, const AT: usize>(
+    dst: *mut u8,
+    item: &Item<'_>,
+) -> Result<(), ErrorKind> {
     use super::codec::borrowed;
 
     let mut tokens = Tokens::under(unsafe { borrowed(item.payload) }, item.strict);
@@ -37,6 +39,6 @@ unsafe fn store<'de, M: WithDecode<'de>>(dst: *mut u8, item: &Item<'_>) -> Resul
     if tokens.next().is_some() {
         return Err(ErrorKind::TrailingInput);
     }
-    unsafe { dst.cast::<M::Value>().write(value) };
+    unsafe { dst.cast::<T>().write(value) };
     Ok(())
 }

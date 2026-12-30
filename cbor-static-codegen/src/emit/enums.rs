@@ -4,13 +4,12 @@ use syn::Ident;
 
 use super::choice;
 use super::claims::Claims;
-use super::shadows::{Placement, Shadow, owner};
+use super::shadows::{Placement, Shadow};
 use super::{Body, Only, Placed, Trait, forms, layout, params};
 use crate::model::{Directions, EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
 
 /// An enum, as the impls and types the derive writes for it read it.
 struct Enum<'a> {
-    item: &'a Item,
     variants: &'a [Variant],
     form: &'a EnumForm,
     /// The `repr` it is written with, which types its discriminants.
@@ -19,8 +18,6 @@ struct Enum<'a> {
     repr: Repr,
     mode: Mode,
     shadows: Vec<Option<Shadow>>,
-    /// Its parameters as its types name them.
-    named: &'a TokenStream,
 }
 
 pub fn enumeration(
@@ -43,7 +40,6 @@ pub fn enumeration(
         item.lifetime().map_or_default(|_| quote!(<'static>))
     };
     let enumerated = Enum {
-        item,
         variants,
         form,
         written,
@@ -51,9 +47,8 @@ pub fn enumeration(
         mode,
         shadows: variants
             .iter()
-            .map(|variant| shadow(ident, variant, repr, &params))
+            .map(|variant| shadow(variant, repr, &params))
             .collect(),
-        named: &params.named,
     };
     let mirror_check = (repr == Repr::CU8).then(|| mirrored(ident, &placed_in));
     let mirror_definition = (repr == Repr::CU8).then(|| {
@@ -88,7 +83,6 @@ pub fn enumeration(
         ),
         Trait::Decode => enumerated.decode(&layouts),
     });
-    let withs = payload_withs(item, variants, directions);
     let flats = choice::flats(item, form, variants, directions);
     quote! {
         #(#definitions)*
@@ -96,28 +90,9 @@ pub fn enumeration(
         #enum_consts
         #(#payload_consts)*
         #glue
-        #withs
         #flats
         #codecs
     }
-}
-
-/// The types of their own the derive emits for each variant's `with` fields, which their variant
-/// owns.
-fn payload_withs(item: &Item, variants: &[Variant], directions: Directions) -> TokenStream {
-    use super::withs;
-
-    variants
-        .iter()
-        .map(|variant| {
-            withs(
-                item,
-                &owner(&item.ident, variant),
-                variant.payload.fields(),
-                directions,
-            )
-        })
-        .collect()
 }
 
 /// Where an enum's impls find its layouts: its own, its struct variants', and the checks a layout
@@ -434,14 +409,14 @@ impl Enum<'_> {
     /// Each variant's payload descriptor in the direction `which`, if it has one, a struct's ending
     /// in `last`.
     fn payloads(&self, layouts: &Layouts, which: Trait, last: &TokenStream) -> Vec<TokenStream> {
-        use super::{Site, arranged, field_kind, field_kinds, via};
+        use super::{Site, arranged, field_kind, field_kinds, with};
 
         self.variants
             .iter()
             .zip(&layouts.payloads)
-            .map(|(variant, placed)| {
-                let owner = owner(&self.item.ident, variant);
-                let site = Site::new(&owner, self.named);
+            .enumerate()
+            .map(|(index, (variant, placed))| {
+                let site = Site(index);
                 let described = |fields: &[Field], layout: &TokenStream, ops: TokenStream| {
                     let kind = which.kind();
                     let kinds = arranged(
@@ -459,12 +434,8 @@ impl Enum<'_> {
                 match (&variant.payload, placed) {
                     (Payload::Newtype(field), _) => {
                         let check = forms::newtype_check(self.form, &field.ty, which);
-                        let kind = field_kind(
-                            &field.ty,
-                            field.coding(),
-                            via(field, site, which).as_ref(),
-                            which,
-                        );
+                        let kind =
+                            field_kind(&field.ty, field.coding(), with(field, 0, site), which);
                         quote!(::core::option::Option::Some({ #check #kind }))
                     }
                     (Payload::Struct(fields), Some(Placed { reference, .. })) => {

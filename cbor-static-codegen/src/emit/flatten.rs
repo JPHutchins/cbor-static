@@ -16,24 +16,20 @@ pub fn flattening(
     (unknown, mode): (Unknown, Mode),
     directions: Directions,
 ) -> TokenStream {
-    use super::{
-        Body, Only, admitted, codecs, fields_level, helpers, key, ordered, params, part_orders,
-    };
+    use super::{Body, Only, admitted, codecs, fields_level, key, ordered, part_orders};
 
     let own_keys = fields
         .iter()
         .filter(|field| !flattened(field))
         .map(|field| key(&field.key));
-    let params = params(item);
     let flats = flats(item, fields, directions);
-    let site = Site::new(&item.ident, &params.named);
     let codecs = codecs(item, directions, |which| {
         let (stack, depth) = fields_level(fields, which);
         let Built {
             checks,
             layout,
             kinds,
-        } = built(fields, site, which, mode);
+        } = built(fields, Site(0), which, mode);
         match which {
             Trait::Encode => {
                 let admitted = admitted(mode, part_orders(fields));
@@ -69,12 +65,10 @@ pub fn flattening(
             }
         }
     });
-    let helpers = helpers(item, fields, &params, directions);
     quote! {
         const __LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
         const __LAYOUT_NAMES: [::core::primitive::u8; const { __p::names_len(__LAYOUT_KEYS) }] = const { __p::names(__LAYOUT_KEYS) };
         #flats
-        #helpers
         #codecs
     }
 }

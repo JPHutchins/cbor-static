@@ -310,3 +310,96 @@ fn a_transparent_struct_is_its_one_field() {
         })
     );
 }
+
+mod from_self {
+    use cbor_static::Cbor;
+
+    use super::common::decode;
+
+    #[test]
+    fn of_a_struct() {
+        #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+        struct Plain {
+            #[serde(default = "Self::one")]
+            a: u8,
+            #[serde(default = "Self::two")]
+            b: u8,
+            #[serde(skip, default = "Self::one")]
+            c: u8,
+        }
+
+        impl Plain {
+            const fn one() -> u8 {
+                1
+            }
+
+            const fn two() -> u8 {
+                2
+            }
+        }
+
+        assert_eq!(decode(b"\xa0"), Ok(Plain { a: 1, b: 2, c: 1 }));
+    }
+
+    #[test]
+    fn of_a_struct_with_a_lifetime() {
+        #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+        struct Borrowed<'a> {
+            #[serde(default = "Self::text")]
+            a: &'a str,
+        }
+
+        impl<'a> Borrowed<'a> {
+            const fn text() -> &'a str {
+                "x"
+            }
+        }
+
+        assert_eq!(decode(b"\xa0"), Ok(Borrowed { a: "x" }));
+    }
+
+    #[test]
+    fn of_a_generic_struct() {
+        #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+        struct Generic<T: Default> {
+            #[serde(default = "Self::made")]
+            a: T,
+        }
+
+        impl<T: Default> Generic<T> {
+            fn made() -> T {
+                T::default()
+            }
+        }
+
+        assert_eq!(decode(b"\xa0"), Ok(Generic { a: 0u8 }));
+    }
+
+    #[test]
+    fn of_each_variant() {
+        #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+        enum Choice {
+            A {
+                #[serde(default = "Self::one")]
+                x: u8,
+            },
+            B {
+                #[serde(default = "Self::two")]
+                x: u8,
+            },
+        }
+
+        impl Choice {
+            const fn one() -> u8 {
+                1
+            }
+
+            const fn two() -> u8 {
+                2
+            }
+        }
+
+        assert_eq!(decode(b"\xa1\x61A\xa0"), Ok(Choice::A { x: 1 }));
+        assert_eq!(decode(b"\xa1\x61B\xa0"), Ok(Choice::B { x: 2 }));
+    }
+}

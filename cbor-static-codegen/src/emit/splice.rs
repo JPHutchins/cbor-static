@@ -18,15 +18,13 @@ pub fn splicing(
 ) -> TokenStream {
     use super::headed::spliced_group;
     use super::structs::written;
-    use super::{Body, Only, admitted, codecs, fields_level, helpers, joined, params, part_orders};
+    use super::{Body, Only, admitted, codecs, fields_level, joined, part_orders};
 
     let written = (form == StructForm::Sequence).then(|| written(&quote!(__layout)));
     let own_keys = fields
         .iter()
         .filter(|field| !flattened(field))
         .map(|_| quote!(__p::Key::None));
-    let params = params(item);
-    let site = Site::new(&item.ident, &params.named);
     let codecs = codecs(item, directions, |which| {
         let (stack, depth) = fields_level(fields, which);
         let Built {
@@ -34,7 +32,7 @@ pub fn splicing(
             layout,
             kinds,
             counted,
-        } = built(fields, site, which);
+        } = built(fields, Site(0), which);
         let ops = ops(form, which, &counted);
         let group = spliced_group(form, which);
         match which {
@@ -71,11 +69,9 @@ pub fn splicing(
             },
         }
     });
-    let helpers = helpers(item, fields, &params, directions);
     let forms = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
     quote! {
         const __LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
-        #helpers
         #codecs
         #forms
     }
