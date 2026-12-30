@@ -2,7 +2,7 @@ error: cbor-static: `alias` is an unsupported attribute
  --> tests/ui/serde_unsupported.rs:3:13
   |
 3 |     #[serde(alias = "identifier")]
-  |             ^^^^^
+  |             ^^^^^^^^^^^^^^^^^^^^
 
 error: cbor-static: under `#[serde]`, only `with = "serde_bytes"`
  --> tests/ui/serde_unsupported.rs:9:13
@@ -20,7 +20,7 @@ error: cbor-static: `serialize_with` is an unsupported attribute
   --> tests/ui/serde_unsupported.rs:21:13
    |
 21 |     #[serde(serialize_with = "module::serialize")]
-   |             ^^^^^^^^^^^^^^
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error: cbor-static: `from` is an unsupported attribute
   --> tests/ui/serde_unsupported.rs:26:9
@@ -44,10 +44,40 @@ error: cbor-static: `bound` is an unsupported attribute
   --> tests/ui/serde_unsupported.rs:44:9
    |
 44 | #[serde(bound = "")]
-   |         ^^^^^
+   |         ^^^^^^^^^^
 
 error: cbor-static: `other` is an unsupported attribute
   --> tests/ui/serde_unsupported.rs:52:13
    |
 52 |     #[serde(other)]
    |             ^^^^^
+
+error: cbor-static: `rename` is the same in both directions, so it takes no `serialize` or `deserialize`
+  --> tests/ui/serde_unsupported.rs:58:13
+   |
+58 |     #[serde(rename(serialize = "identifier"))]
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: cbor-static: `rename_all` is the same in both directions, so it takes no `serialize` or `deserialize`
+  --> tests/ui/serde_unsupported.rs:63:9
+   |
+63 | #[serde(rename_all(serialize = "camelCase", deserialize = "snake_case"))]
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: cbor-static: only `skip_serializing_if = "Option::is_none"`
+  --> tests/ui/serde_unsupported.rs:70:13
+   |
+70 |     #[serde(skip_serializing_if = "Vec::is_empty")]
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: cbor-static: `default` takes the path of a function, with no `<…>` before it
+  --> tests/ui/serde_unsupported.rs:76:13
+   |
+76 |     #[serde(default = "<u32 as Default>::default")]
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: cbor-static: `rename_all_fields` is an unsupported attribute
+  --> tests/ui/serde_unsupported.rs:82:9
+   |
+82 | #[serde(rename_all_fields = "camelCase")]
+   |         ^^^^^^^^^^^^^^^^^

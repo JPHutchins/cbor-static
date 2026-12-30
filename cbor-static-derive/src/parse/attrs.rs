@@ -4,9 +4,11 @@
 use cbor_static_codegen::__private::ungrouped;
 use cbor_static_codegen::{Bound, Fallback, Len, Mode};
 use proc_macro2::Span;
+use syn::meta::ParseNestedMeta;
 use syn::{Attribute, Expr, ExprLit, ExprRange, Lit, LitStr, Path};
 
 use super::case::Case;
+use super::unread::{Refusal, Unread};
 
 /// One attribute, where it was written, and whether in `#[cbor]` or in `#[serde]`.
 pub struct Spanned<T> {
@@ -313,14 +315,19 @@ impl VariantAttrs {
     }
 }
 
-/// The `#[cbor]` and `#[serde]` attributes in `attrs`, in order: each given once in either, and
-/// `#[cbor]`'s alone where both give one.
-pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
+pub struct Parsed {
+    pub read: Vec<Spanned<Attr>>,
+    pub unread: Vec<Unread>,
+}
+
+/// The `#[cbor]` and `#[serde]` attributes in `attrs`, in order: each that is read given once in
+/// either, and `#[cbor]`'s alone where both give one.
+pub fn parse(attrs: &[Attribute]) -> syn::Result<Parsed> {
     use core::mem::discriminant;
 
     use cbor_static_codegen::__private::clash;
 
-    let given = given(attrs)?;
+    let (given, unread) = given(attrs)?;
     if let Some((_, again)) = clash(&given, |first, again| {
         (first.attr.cbor, &first.name) == (again.attr.cbor, &again.name)
     }) {
@@ -334,16 +341,19 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
         .filter(|each| each.attr.cbor)
         .map(|each| (each.name.clone(), discriminant(&each.attr.value)))
         .collect();
-    Ok(given
-        .into_iter()
-        .filter(|each| {
-            each.attr.cbor
-                || !overriding.iter().any(|(name, attr)| {
-                    *name == each.name || *attr == discriminant(&each.attr.value)
-                })
-        })
-        .map(|each| each.attr)
-        .collect())
+    Ok(Parsed {
+        read: given
+            .into_iter()
+            .filter(|each| {
+                each.attr.cbor
+                    || !overriding.iter().any(|(name, attr)| {
+                        *name == each.name || *attr == discriminant(&each.attr.value)
+                    })
+            })
+            .map(|each| each.attr)
+            .collect(),
+        unread,
+    })
 }
 
 /// An attribute as it is given, and by which name.
@@ -352,13 +362,11 @@ struct Given {
     attr: Spanned<Attr>,
 }
 
-fn given(attrs: &[Attribute]) -> syn::Result<Vec<Given>> {
-    use syn::LitInt;
-
+fn given(attrs: &[Attribute]) -> syn::Result<(Vec<Given>, Vec<Unread>)> {
     attrs
         .iter()
         .filter(|attr| attr.path().is_ident("cbor") || attr.path().is_ident("serde"))
-        .try_fold(Vec::new(), |mut parsed, attr| {
+        .try_fold((Vec::new(), Vec::new()), |(mut read, mut unread), attr| {
             let cbor = attr.path().is_ident("cbor");
             attr.parse_nested_meta(|meta| {
                 let span = meta
@@ -369,92 +377,96 @@ fn given(attrs: &[Attribute]) -> syn::Result<Vec<Given>> {
                     .path
                     .get_ident()
                     .map_or_else(String::new, ToString::to_string);
-                let value = match (name.as_str(), cbor) {
-                    ("rename", _) => Attr::Rename(meta.value()?.parse::<LitStr>()?.value()),
-                    ("rename_all", _) => Attr::RenameAll(rename_all(&meta)?),
-                    ("default", _) if meta.input.peek(syn::Token![=]) => {
-                        Attr::Default(Some(meta.value()?.parse::<LitStr>()?.parse::<Path>()?))
+                match value(&meta, &name, cbor) {
+                    Ok(value) => read.push(Given {
+                        name,
+                        attr: Spanned { value, span, cbor },
+                    }),
+                    Err(Refusal::Unread(attr)) if !cbor => unread.push(attr),
+                    Err(Refusal::Unread(Unread { error, .. }) | Refusal::Invalid(error)) => {
+                        return Err(error);
                     }
-                    ("default", _) => Attr::Default(None),
-                    ("skip_serializing_if", _) => {
-                        if meta.value()?.parse::<LitStr>()?.value() != "Option::is_none" {
-                            return Err(meta.error(
-                                "cbor-static: only `skip_serializing_if = \"Option::is_none\"`",
-                            ));
-                        }
-                        Attr::SkipIfNone
-                    }
-                    ("skip", _) => Attr::Skip,
-                    ("borrow", _) if meta.input.peek(syn::Token![=]) => Attr::Borrow(
-                        meta.value()?
-                            .parse::<LitStr>()?
-                            .value()
-                            .split('+')
-                            .map(|lifetime| lifetime.trim().to_owned())
-                            .collect(),
-                    ),
-                    ("borrow", _) => Attr::Borrow(Vec::new()),
-                    ("transparent", _) => Attr::Transparent,
-                    ("flatten", _) => Attr::Flatten,
-                    ("skip_serializing" | "skip_deserializing", _) => {
-                        return Err(meta.error(
-                            "cbor-static: a field is skipped in both directions or not at all; \
-                             use `skip`",
-                        ));
-                    }
-                    ("deny_unknown_fields", _) => Attr::DenyUnknownFields,
-                    ("tag", _) => Attr::Tag(meta.value()?.parse::<LitStr>()?.value()),
-                    ("content", _) => Attr::Content(meta.value()?.parse::<LitStr>()?.value()),
-                    ("untagged", _) => Attr::Untagged,
-                    ("by_keys", true) => Attr::ByKeys,
-                    ("key", true) => Attr::Key(key(&meta.value()?.parse::<Expr>()?)?),
-                    ("keys", true) => Attr::Keys(meta.value()?.parse::<Path>()?),
-                    ("array", true) => Attr::Array,
-                    ("sequence", true) => Attr::Sequence,
-                    ("bytes", true) => Attr::Bytes(Bytes::Cbor),
-                    ("index", true) => Attr::Index,
-                    ("offset_of_enum", true) => Attr::OffsetOfEnum,
-                    ("other", true) => Attr::Other,
-                    ("deterministic", true) => Attr::Order(Mode::Bytewise),
-                    ("length_first", true) => Attr::Order(Mode::LengthFirst),
-                    ("max_len", true) => bound(Bound::Len(Len::AtMost(meta.value()?.parse()?))),
-                    ("min_len", true) => bound(Bound::Len(Len::AtLeast(meta.value()?.parse()?))),
-                    ("range", true) => bound(Bound::Range(range(&meta)?)),
-                    ("literal", true) => bound(Bound::Literal(meta.value()?.parse()?)),
-                    ("max_encoded_len", true) => Attr::MaxEncodedLen,
-                    ("streaming", true) => Attr::Streaming,
-                    ("with", true) => Attr::With(meta.value()?.parse::<Path>()?),
-                    ("with", false) => {
-                        if meta.value()?.parse::<LitStr>()?.value() != "serde_bytes" {
-                            return Err(meta.error(
-                                "cbor-static: under `#[serde]`, only `with = \"serde_bytes\"`",
-                            ));
-                        }
-                        Attr::Bytes(Bytes::SerdeBytes)
-                    }
-                    ("cbor_tag", true) => {
-                        Attr::CborTag(meta.value()?.parse::<LitInt>()?.base10_parse()?)
-                    }
-                    _ => {
-                        return Err(meta
-                            .error(format!("cbor-static: `{name}` is an unsupported attribute")));
-                    }
-                };
-                parsed.push(Given {
-                    name,
-                    attr: Spanned { value, span, cbor },
-                });
+                }
                 Ok(())
             })?;
-            Ok(parsed)
+            Ok((read, unread))
         })
 }
 
+/// What the attribute `name` says, in `#[cbor]` or in `#[serde]`.
+fn value(meta: &ParseNestedMeta, name: &str, cbor: bool) -> Result<Attr, Refusal> {
+    use syn::LitInt;
+    use syn::token::Paren;
+
+    use super::unread::{About, default, only, refused};
+
+    let by_direction = meta.input.peek(Paren);
+    Ok(match (name, cbor) {
+        ("rename", _) if !by_direction => Attr::Rename(meta.value()?.parse::<LitStr>()?.value()),
+        ("rename_all", _) if !by_direction => Attr::RenameAll(case(&meta.value()?.parse()?)?),
+        ("default", _) if meta.input.peek(syn::Token![=]) => Attr::Default(Some(default(meta)?)),
+        ("default", _) => Attr::Default(None),
+        ("skip_serializing_if", _) => {
+            only(
+                meta,
+                "Option::is_none",
+                About::Omission,
+                "only `skip_serializing_if = \"Option::is_none\"`",
+            )?;
+            Attr::SkipIfNone
+        }
+        ("skip", _) => Attr::Skip,
+        ("borrow", _) if meta.input.peek(syn::Token![=]) => Attr::Borrow(
+            meta.value()?
+                .parse::<LitStr>()?
+                .value()
+                .split('+')
+                .map(|lifetime| lifetime.trim().to_owned())
+                .collect(),
+        ),
+        ("borrow", _) => Attr::Borrow(Vec::new()),
+        ("transparent", _) => Attr::Transparent,
+        ("flatten", _) => Attr::Flatten,
+        ("deny_unknown_fields", _) => Attr::DenyUnknownFields,
+        ("tag", _) => Attr::Tag(meta.value()?.parse::<LitStr>()?.value()),
+        ("content", _) => Attr::Content(meta.value()?.parse::<LitStr>()?.value()),
+        ("untagged", _) => Attr::Untagged,
+        ("by_keys", true) => Attr::ByKeys,
+        ("key", true) => Attr::Key(key(&meta.value()?.parse::<Expr>()?)?),
+        ("keys", true) => Attr::Keys(meta.value()?.parse::<Path>()?),
+        ("array", true) => Attr::Array,
+        ("sequence", true) => Attr::Sequence,
+        ("bytes", true) => Attr::Bytes(Bytes::Cbor),
+        ("index", true) => Attr::Index,
+        ("offset_of_enum", true) => Attr::OffsetOfEnum,
+        ("other", true) => Attr::Other,
+        ("deterministic", true) => Attr::Order(Mode::Bytewise),
+        ("length_first", true) => Attr::Order(Mode::LengthFirst),
+        ("max_len", true) => bound(Bound::Len(Len::AtMost(meta.value()?.parse()?))),
+        ("min_len", true) => bound(Bound::Len(Len::AtLeast(meta.value()?.parse()?))),
+        ("range", true) => bound(Bound::Range(range(meta)?)),
+        ("literal", true) => bound(Bound::Literal(meta.value()?.parse()?)),
+        ("max_encoded_len", true) => Attr::MaxEncodedLen,
+        ("streaming", true) => Attr::Streaming,
+        ("with", true) => Attr::With(meta.value()?.parse::<Path>()?),
+        ("with", false) => {
+            only(
+                meta,
+                "serde_bytes",
+                About::Coding,
+                "under `#[serde]`, only `with = \"serde_bytes\"`",
+            )?;
+            Attr::Bytes(Bytes::SerdeBytes)
+        }
+        ("cbor_tag", true) => Attr::CborTag(meta.value()?.parse::<LitInt>()?.base10_parse()?),
+        _ => return Err(refused(meta, name, cbor)?),
+    })
+}
+
 /// The case a `rename_all` names.
-fn rename_all(meta: &syn::meta::ParseNestedMeta) -> syn::Result<Case> {
+pub fn case(rule: &LitStr) -> syn::Result<Case> {
     use super::case::RULES;
 
-    let rule = meta.value()?.parse::<LitStr>()?;
     Case::named(&rule.value()).ok_or_else(|| {
         syn::Error::new(
             rule.span(),
@@ -485,7 +497,7 @@ fn joined(held: Bound, more: Bound) -> Option<Bound> {
 }
 
 /// A `range` attribute's value, which must be written as a range with a start, an end or both.
-fn range(meta: &syn::meta::ParseNestedMeta) -> syn::Result<ExprRange> {
+fn range(meta: &ParseNestedMeta) -> syn::Result<ExprRange> {
     use cbor_static_codegen::__private::TAKES_A_RANGE;
 
     match ungrouped(&meta.value()?.parse()?) {
@@ -597,6 +609,7 @@ mod tests {
             let bytes = parse(&attrs)
                 .and_then(|parsed| {
                     parsed
+                        .read
                         .into_iter()
                         .try_fold(FieldAttrs::default(), FieldAttrs::with)
                 })

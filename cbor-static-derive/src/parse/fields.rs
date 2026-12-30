@@ -174,10 +174,13 @@ fn lifetimes(tokens: TokenStream) -> Vec<String> {
 /// Rejects every `#[cbor]` and `#[serde]` attribute in `attrs` but `max_encoded_len` and
 /// `streaming`.
 pub fn bare(attrs: &[Attribute], position: &str) -> syn::Result<()> {
-    use super::attrs::Attr;
+    use super::attrs::{Attr, Parsed};
 
-    attrs::parse(attrs)?
-        .into_iter()
+    let Parsed { read, unread } = attrs::parse(attrs)?;
+    if let Some(unread) = unread.into_iter().next() {
+        return Err(unread.error);
+    }
+    read.into_iter()
         .find(|attr| !matches!(attr.value, Attr::MaxEncodedLen | Attr::Streaming))
         .map_or(Ok(()), |attr| {
             Err(syn::Error::new(

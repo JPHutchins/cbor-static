@@ -53,4 +53,35 @@ enum Other {
     Unknown,
 }
 
+#[derive(cbor_static::Cbor)]
+struct NamedByDirection {
+    #[serde(rename(serialize = "identifier"))]
+    id: u32,
+}
+
+#[derive(cbor_static::Cbor)]
+#[serde(rename_all(serialize = "camelCase", deserialize = "snake_case"))]
+struct CasedByDirection {
+    id: u32,
+}
+
+#[derive(cbor_static::Cbor)]
+struct OmittedIfEmpty {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    ids: Vec<u32>,
+}
+
+#[derive(cbor_static::Cbor)]
+struct DefaultOfATrait {
+    #[serde(default = "<u32 as Default>::default")]
+    id: u32,
+}
+
+#[derive(cbor_static::Cbor)]
+#[cbor(index)]
+#[serde(rename_all_fields = "camelCase")]
+enum CasedFields {
+    Known { id: u32 },
+}
+
 fn main() {}

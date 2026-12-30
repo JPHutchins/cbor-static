@@ -791,7 +791,86 @@ mod beside_serdes_derive {
         Stop,
     }
 
+    #[derive(::serde::Serialize, ::serde::Deserialize, Cbor, Debug, PartialEq)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    #[cbor(index)]
+    enum Mode {
+        VeryFast,
+    }
+
+    #[derive(::serde::Serialize, ::serde::Deserialize, Cbor, Debug, PartialEq)]
+    struct Renamed {
+        #[serde(rename(serialize = "sensorId", deserialize = "sensorId"))]
+        #[cbor(key = 1)]
+        sensor_id: u8,
+    }
+
+    #[derive(::serde::Serialize, ::serde::Deserialize, Cbor, Debug, PartialEq)]
+    struct Aliased {
+        #[serde(alias = "old", alias = "older")]
+        #[cbor(key = 1)]
+        id: u8,
+    }
+
+    #[derive(::serde::Serialize, ::serde::Deserialize, Cbor, Debug, PartialEq)]
+    struct Coded {
+        #[serde(with = "negated")]
+        #[cbor(with = plus_one)]
+        a: bool,
+    }
+
+    /// serde's module for a field, which writes a `bool` as its opposite.
+    mod negated {
+        use serde::{Deserializer, Serializer};
+
+        #[expect(
+            clippy::trivially_copy_pass_by_ref,
+            reason = "a `with` module's `serialize` takes the field by reference"
+        )]
+        pub fn serialize<S: Serializer>(value: &bool, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.serialize_bool(!value)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+            use serde::Deserialize as _;
+
+            bool::deserialize(deserializer).map(|value| !value)
+        }
+    }
+
+    /// This crate's module for a field, which writes a `bool` as one more than its number.
+    mod plus_one {
+        use cbor_static::{Error, Token, TokenWriter, Tokens};
+
+        #[expect(
+            clippy::trivially_copy_pass_by_ref,
+            reason = "a `with` module's `encode` takes the field by reference"
+        )]
+        pub fn encode(value: &bool, writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+            writer
+                .write(Token::Unsigned(u64::from(*value) + 1))
+                .map(|_| ())
+        }
+
+        pub fn decode(tokens: &mut Tokens<'_>) -> Result<bool, Error> {
+            use cbor_static::ErrorKind;
+
+            match tokens.next() {
+                Some(Ok(Token::Unsigned(1))) => Ok(false),
+                Some(Ok(Token::Unsigned(2))) => Ok(true),
+                Some(Err(error)) => Err(error),
+                _ => Err(ErrorKind::TypeMismatch.into()),
+            }
+        }
+    }
+
     #[rstest]
+    #[case::rule(Mode::VeryFast, b"\x00", b"\x69VERY_FAST")]
+    #[case::by_direction(
+        Renamed { sensor_id: 7 }, b"\xa1\x01\x07", b"\xa1\x68sensorId\x07"
+    )]
+    #[case::alias(Aliased { id: 7 }, b"\xa1\x01\x07", b"\xa1\x62id\x07")]
+    #[case::coding(Coded { a: true }, b"\xa1\x61a\x02", b"\xa1\x61a\xf4")]
     #[case::key(Reading { sensor_id: 7 }, b"\xa1\x01\x07", b"\xa1\x68sensorId\x07")]
     #[case::array(Row { sensor_id: 7 }, b"\x81\x07", b"\xa1\x68sensorId\x07")]
     #[case::index(Command::Set { x: 7 }, b"\x82\x00\xa1\x61x\x07", b"\xa2\x61t\x63set\x61x\x07")]
@@ -809,5 +888,13 @@ mod beside_serdes_derive {
         assert_eq!(cbor_static::from_slice::<T>(native).as_ref(), Ok(&value));
         assert_eq!(serde::to_vec(&value).as_deref(), Ok(serdes));
         assert_eq!(serde::from_slice::<T>(serdes).as_ref(), Ok(&value));
+    }
+
+    #[rstest]
+    #[case::one(b"\xa1\x63old\x07")]
+    #[case::another(b"\xa1\x65older\x07")]
+    fn an_alias_is_serdes_alone(#[case] bytes: &[u8]) {
+        assert_eq!(serde::from_slice(bytes), Ok(Aliased { id: 7 }));
+        assert!(cbor_static::from_slice::<Aliased>(bytes).is_err());
     }
 }
