@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from harness.daily.findings import Finding, Summary, classes, summarized
 from harness.daily.report import REPORT, SUMMARY, Report, Result, to_step_summary
 from harness.daily.seeded import LOG, TAIL_LINES, run
-from harness.workspace import FUZZ_CORPUS, ROOT, Build
+from harness.workspace import FUZZ_CORPORA, ROOT, Build
 
 if TYPE_CHECKING:
 	from collections.abc import Mapping
@@ -85,7 +85,7 @@ class Matrix(BaseModel):
 		>>> for cell in cells.include:
 		...     print(cell)
 		TARGET='oracle' task='daily_fuzz' job='daily_fuzz-oracle' corpus='target/fuzz/corpus/oracle'
-		TARGET='direct' task='daily_fuzz_lean' job='daily_fuzz_lean-direct' corpus='target/fuzz/corpus/direct'
+		TARGET='direct' task='daily_fuzz_lean' job='daily_fuzz_lean-direct' corpus='target/fuzz-lean/corpus/direct'
 		"""
 		return cls(
 			include=tuple(
@@ -93,7 +93,7 @@ class Matrix(BaseModel):
 					TARGET=target,
 					task=f"{JOB}{build.suffix}",
 					job=job(target, build),
-					corpus=str((Path(FUZZ_CORPUS) / target).relative_to(ROOT)),
+					corpus=str((Path(FUZZ_CORPORA[build]) / target).relative_to(ROOT)),
 				)
 				for build, of_build in axes.items()
 				for target in of_build.TARGET
@@ -124,7 +124,7 @@ def main(fuzzing: Fuzzing, out: Path) -> int:
 		returncode,
 		(directory / LOG).read_text(errors="replace"),
 		replayed(fuzzing.target, fuzzing.build, found(directory / fuzzing.target)),
-		sum(1 for _ in (Path(FUZZ_CORPUS) / fuzzing.target).glob("*")),
+		sum(1 for _ in (Path(FUZZ_CORPORA[fuzzing.build]) / fuzzing.target).glob("*")),
 	)
 	(directory / REPORT).write_text(written.dumps())
 	(directory / SUMMARY).write_text(written.markdown())

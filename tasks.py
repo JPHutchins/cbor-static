@@ -263,7 +263,7 @@ daily_fuzz = daily_fuzzing(Build.DEFAULT, FUZZ_TARGETS, "each fuzz target")
 daily_fuzz_lean = daily_fuzzing(
 	Build.LEAN,
 	LEAN_FUZZ_TARGETS,
-	"the targets that read raw, Verbatim and other items, built with lean-errors",
+	f"the fuzz targets {' and '.join(LEAN_FUZZ_TARGETS)}, built with lean-errors,",
 )
 daily_jobs = daily_properties | daily_differential | daily_advisories
 all = fix + check
