@@ -397,3 +397,115 @@ fn an_enum_that_gives_its_own_offsets() {
 
     golden(&Public::A(Private { x: 7 }), b"\xa1\x61A\xa1\x61x\x07");
 }
+
+#[test]
+fn an_externally_tagged_enum() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[allow(private_interfaces)]
+    pub enum Public {
+        A(Private),
+    }
+
+    golden(&Public::A(Private { x: 7 }), b"\xa1\x61A\xa1\x61x\x07");
+}
+
+#[test]
+fn an_index_enum() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[cbor(index)]
+    #[allow(private_interfaces)]
+    pub enum Public {
+        A(Private),
+    }
+
+    golden(&Public::A(Private { x: 7 }), b"\x82\x00\xa1\x61x\x07");
+}
+
+#[test]
+fn an_internally_tagged_enum() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[serde(tag = "t")]
+    #[allow(private_interfaces)]
+    pub enum Public {
+        A(Private),
+    }
+
+    golden_contiguous(&Public::A(Private { x: 7 }), b"\xa2\x61t\x61A\x61x\x07");
+}
+
+#[test]
+fn an_adjacently_tagged_enum() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[serde(tag = "t", content = "c")]
+    #[allow(private_interfaces)]
+    pub enum Public {
+        A(Private),
+    }
+
+    golden_contiguous(
+        &Public::A(Private { x: 7 }),
+        b"\xa2\x61t\x61A\x61c\xa1\x61x\x07",
+    );
+}
+
+#[test]
+fn an_untagged_enum() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[serde(untagged)]
+    #[allow(private_interfaces)]
+    pub enum Public {
+        A(Private),
+        B(u8),
+    }
+
+    golden(&Public::A(Private { x: 7 }), b"\xa1\x61x\x07");
+}
+
+#[test]
+fn an_enum_chosen_by_its_keys() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct OfX {
+        x: u8,
+    }
+
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct OfY {
+        y: u8,
+    }
+
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[serde(untagged)]
+    #[cbor(by_keys)]
+    #[allow(private_interfaces)]
+    pub enum Public {
+        X(OfX),
+        Y(OfY),
+    }
+
+    golden_contiguous(&Public::Y(OfY { y: 7 }), b"\xa1\x61y\x07");
+}
+
+#[test]
+fn an_enum_of_cbor_tags() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[allow(private_interfaces)]
+    pub enum Public {
+        #[cbor(cbor_tag = 100)]
+        A(Private),
+    }
+
+    golden(&Public::A(Private { x: 7 }), b"\xd8\x64\xa1\x61x\x07");
+}
+
+#[test]
+fn a_generic_enum() {
+    #[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+    #[allow(private_interfaces)]
+    pub enum Public<T> {
+        A(PrivateOf<T>),
+    }
+
+    golden(&Public::A(PrivateOf { x: 7u8 }), b"\xa1\x61A\xa1\x61x\x07");
+}

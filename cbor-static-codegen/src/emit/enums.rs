@@ -160,7 +160,7 @@ fn glue(
             let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
             let name = &variant.ident;
             let (shadow_ty, build) = match (&variant.payload, shadow) {
-                (Payload::Newtype(_), Some(s)) => (s.ty.clone(), quote!(Self::#name(__shadow))),
+                (Payload::Newtype(_), Some(s)) => (s.ty.clone(), quote!(Self::#name(__shadow.f0))),
                 (Payload::Struct(fields) | Payload::Positional(fields), Some(s)) => {
                     let moves = fields.iter().map(|Field { member, .. }| {
                         let in_shadow = shadowed(member);
