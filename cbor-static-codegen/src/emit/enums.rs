@@ -4,13 +4,12 @@ use syn::Ident;
 
 use super::choice;
 use super::claims::Claims;
-use super::shadows::{Placement, Shadow, owner};
+use super::shadows::{Placement, Shadow};
 use super::{Body, Only, Placed, Trait, forms, layout, params};
 use crate::model::{Directions, EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
 
 /// An enum, as the impls and types the derive writes for it read it.
 struct Enum<'a> {
-    item: &'a Item,
     variants: &'a [Variant],
     form: &'a EnumForm,
     /// The `repr` it is written with, which types its discriminants.
@@ -19,8 +18,6 @@ struct Enum<'a> {
     repr: Repr,
     mode: Mode,
     shadows: Vec<Option<Shadow>>,
-    /// Its parameters as its types name them.
-    named: &'a TokenStream,
 }
 
 pub fn enumeration(
@@ -43,7 +40,6 @@ pub fn enumeration(
         item.lifetime().map_or_default(|_| quote!(<'static>))
     };
     let enumerated = Enum {
-        item,
         variants,
         form,
         written,
@@ -51,9 +47,8 @@ pub fn enumeration(
         mode,
         shadows: variants
             .iter()
-            .map(|variant| shadow(ident, variant, repr, &params))
+            .map(|variant| shadow(variant, repr, &params))
             .collect(),
-        named: &params.named,
     };
     let mirror_check = (repr == Repr::CU8).then(|| mirrored(ident, &placed_in));
     let mirror_definition = (repr == Repr::CU8).then(|| {
@@ -88,7 +83,6 @@ pub fn enumeration(
         ),
         Trait::Decode => enumerated.decode(&layouts),
     });
-    let withs = payload_withs(item, variants, directions);
     let flats = choice::flats(item, form, variants, directions);
     quote! {
         #(#definitions)*
@@ -96,28 +90,9 @@ pub fn enumeration(
         #enum_consts
         #(#payload_consts)*
         #glue
-        #withs
         #flats
         #codecs
     }
-}
-
-/// The types of their own the derive emits for each variant's `with` fields, which their variant
-/// owns.
-fn payload_withs(item: &Item, variants: &[Variant], directions: Directions) -> TokenStream {
-    use super::withs;
-
-    variants
-        .iter()
-        .map(|variant| {
-            withs(
-                item,
-                &owner(&item.ident, variant),
-                variant.payload.fields(),
-                directions,
-            )
-        })
-        .collect()
 }
 
 /// Where an enum's impls find its layouts: its own, its struct variants', and the checks a layout
@@ -170,7 +145,7 @@ fn glue(
                         Mode::Declared => quote!((Self::#name { #member: __value @ _, .. }, #index) => ::core::ptr::from_ref(__value).cast()),
                         Mode::Bytewise | Mode::LengthFirst => {
                             let order = sorted(&layout_ident(name));
-                            quote!((Self::#name { #member: __value @ _, .. }, __field) if #order.get(usize::from(__field)) == Some(&#index) => ::core::ptr::from_ref(__value).cast())
+                            quote!((Self::#name { #member: __value @ _, .. }, __field) if <[_]>::get(&#order, <::core::primitive::usize as ::core::convert::From<_>>::from(__field)) == ::core::option::Option::Some(&#index) => ::core::ptr::from_ref(__value).cast())
                         }
                     }
                 })
@@ -199,7 +174,7 @@ fn glue(
                 #[automatically_derived]
                 impl #declared __p::Assemble<#index> for #ident #named #bounds {
                     type Shadow = #shadow_ty;
-                    fn assemble(__shadow: Self::Shadow) -> Self { #build }
+                    fn assemble(__shadow: <Self as __p::Assemble<#index>>::Shadow) -> Self { #build }
                 }
             }
         });
@@ -207,8 +182,8 @@ fn glue(
         quote! {
             #[automatically_derived]
             impl #declared __p::EnumGlue for #ident #named #bounds {
-                fn variant_index(&self) -> u8 { match self { #(#indices),* } }
-                fn field_ptr(&self, __field: u8) -> *const u8 {
+                fn variant_index(&self) -> ::core::primitive::u8 { match self { #(#indices),* } }
+                fn field_ptr(&self, __field: ::core::primitive::u8) -> *const ::core::primitive::u8 {
                     match (self, __field) { #(#pointers,)* _ => ::core::ptr::null() }
                 }
             }
@@ -239,10 +214,10 @@ impl Enum<'_> {
         let (index, field_ptr) = if repr == Repr::Rust {
             (
                 quote!(__p::index_of::<Self>),
-                quote!(Some(__p::field_ptr_of::<Self>)),
+                quote!(::core::option::Option::Some(__p::field_ptr_of::<Self>)),
             )
         } else {
-            (quote!(__p::index_tag), quote!(None))
+            (quote!(__p::index_tag), quote!(::core::option::Option::None))
         };
         let payloads = self.payloads(layouts, Trait::Encode, &quote!(field_ptr: #field_ptr));
         let (stack, depth) = stack(variants, Trait::Encode, false);
@@ -302,7 +277,11 @@ impl Enum<'_> {
             repr,
             ..
         } = *self;
-        let payloads = self.payloads(layouts, Trait::Decode, &quote!(drop: None));
+        let payloads = self.payloads(
+            layouts,
+            Trait::Decode,
+            &quote!(drop: ::core::option::Option::None),
+        );
         let entries = payloads.iter().enumerate().map(|(index, payload)| {
             let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
             let assemble = match repr {
@@ -319,7 +298,7 @@ impl Enum<'_> {
             .map(|s| {
                 let shadow = &s.ty;
                 quote! {
-                    assert!(
+                    ::core::assert!(
                         ::core::mem::size_of::<#shadow>() <= ::core::mem::size_of::<Self>()
                             && ::core::mem::align_of::<#shadow>()
                                 <= ::core::mem::align_of::<Self>(),
@@ -430,14 +409,14 @@ impl Enum<'_> {
     /// Each variant's payload descriptor in the direction `which`, if it has one, a struct's ending
     /// in `last`.
     fn payloads(&self, layouts: &Layouts, which: Trait, last: &TokenStream) -> Vec<TokenStream> {
-        use super::{Site, arranged, field_kind, field_kinds, via};
+        use super::{Site, arranged, field_kind, field_kinds, with};
 
         self.variants
             .iter()
             .zip(&layouts.payloads)
-            .map(|(variant, placed)| {
-                let owner = owner(&self.item.ident, variant);
-                let site = Site::new(&owner, self.named);
+            .enumerate()
+            .map(|(index, (variant, placed))| {
+                let site = Site(index);
                 let described = |fields: &[Field], layout: &TokenStream, ops: TokenStream| {
                     let kind = which.kind();
                     let kinds = arranged(
@@ -445,7 +424,7 @@ impl Enum<'_> {
                         fields_order(&variant.payload, self.mode),
                         &field_kinds(fields, site, which),
                     );
-                    quote!(Some(&#kind::Struct {
+                    quote!(::core::option::Option::Some(&#kind::Struct {
                         ops: #ops,
                         layout: #layout,
                         kinds: #kinds,
@@ -455,13 +434,9 @@ impl Enum<'_> {
                 match (&variant.payload, placed) {
                     (Payload::Newtype(field), _) => {
                         let check = forms::newtype_check(self.form, &field.ty, which);
-                        let kind = field_kind(
-                            &field.ty,
-                            field.coding(),
-                            via(field, site, which).as_ref(),
-                            which,
-                        );
-                        quote!(Some({ #check #kind }))
+                        let kind =
+                            field_kind(&field.ty, field.coding(), with(field, 0, site), which);
+                        quote!(::core::option::Option::Some({ #check #kind }))
                     }
                     (Payload::Struct(fields), Some(Placed { reference, .. })) => {
                         described(fields, reference, map_ops(reference, which))
@@ -470,7 +445,7 @@ impl Enum<'_> {
                         described(fields, reference, self.positional_ops(fields, which))
                     }
                     (Payload::Unit, _) | (Payload::Struct(_) | Payload::Positional(_), None) => {
-                        quote!(None)
+                        quote!(::core::option::Option::None)
                     }
                 }
             })

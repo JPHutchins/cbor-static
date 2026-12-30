@@ -13,6 +13,12 @@ pub fn enumeration(
     form: &EnumForm,
     (repr, offsets, order): (Repr, Offsets, Mode),
 ) -> syn::Result<()> {
+    if variants.is_empty() {
+        return Err(syn::Error::new(
+            ident.span(),
+            "cbor-static: an enum needs a variant, for without one it has no value to encode",
+        ));
+    }
     if variants.len() > MAX_VARIANTS {
         return Err(syn::Error::new(
             ident.span(),
@@ -49,6 +55,7 @@ fn variant(variant: &Variant) -> syn::Result<()> {
                 StructForm::Map {
                     unknown: Unknown::Skip,
                 },
+                false,
             )?;
             (
                 fields,
@@ -56,7 +63,7 @@ fn variant(variant: &Variant) -> syn::Result<()> {
             )
         }
         Payload::Positional(fields) => {
-            fields::fields(fields, StructForm::Array)?;
+            fields::fields(fields, StructForm::Array, false)?;
             (
                 fields,
                 "cbor-static: a positional variant's fields are not flattened; a newtype variant \

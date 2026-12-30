@@ -31,7 +31,7 @@ pub fn params(item: &Item) -> Params {
 }
 
 /// The item's parameters as `which`'s impl declares them: each type parameter bounded by the trait,
-/// as serde bounds them, and for `Decode`, the input lifetime `'de`, outliving the item's own.
+/// as serde bounds them, and for `Decode`, the input lifetime, outliving the item's own.
 pub fn codec_generics(item: &Item, which: Trait) -> Generics {
     match which {
         Trait::Encode if super::by_keys::reads_decoder(item) => bounded(
@@ -42,10 +42,10 @@ pub fn codec_generics(item: &Item, which: Trait) -> Generics {
         Trait::Encode => bounded(item, &quote!(::cbor_static::Encode), None),
         Trait::Decode => bounded(
             item,
-            &quote!(::cbor_static::Decode<'de>),
+            &quote!(::cbor_static::Decode<'__de>),
             Some(item.lifetime().map_or_else(
-                || parse_quote!('de),
-                |lifetime| parse_quote!('de: #lifetime),
+                || parse_quote!('__de),
+                |lifetime| parse_quote!('__de: #lifetime),
             )),
         ),
     }

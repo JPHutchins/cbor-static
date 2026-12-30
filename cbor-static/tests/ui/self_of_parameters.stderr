@@ -1,0 +1,33 @@
+error: generic parameters may not be used in const operations
+ --> tests/ui/self_of_parameters.rs:6:22
+  |
+6 |     #[cbor(max_len = Self::LEN)]
+  |                      ^^^^ cannot perform const operation using `T`
+  |
+  = note: type parameters may not be used in const expressions
+
+error[E0401]: can't use generic parameters from outer item
+  --> tests/ui/self_of_parameters.rs:17:20
+   |
+14 | #[derive(cbor_static::Cbor)]
+   |          ----------------- generic parameter used in this inner constant item
+15 | struct Ranged<T> {
+   |               - type parameter from outer item
+16 |     a: T,
+17 |     #[cbor(range = Self::LEAST..=9)]
+   |                    ^^^^ use of generic parameter from outer item
+   |
+   = note: nested items are independent from their parent item for everything except for privacy and name resolution
+
+error[E0401]: can't use generic parameters from outer item
+  --> tests/ui/self_of_parameters.rs:17:20
+   |
+14 | #[derive(cbor_static::Cbor)]
+   |          ----------------- generic parameter used in this inner implementation
+15 | struct Ranged<T> {
+   |               - type parameter from outer item
+16 |     a: T,
+17 |     #[cbor(range = Self::LEAST..=9)]
+   |                    ^^^^ use of generic parameter from outer item
+   |
+   = note: nested items are independent from their parent item for everything except for privacy and name resolution

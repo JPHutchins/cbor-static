@@ -68,9 +68,9 @@ pub unsafe fn write_default<T: Default>(slot: *mut u8) {
 }
 
 /// # Safety
-/// `slot` is valid for writes of an `M::Value`.
-pub unsafe fn write_made<M: MakeDefault>(slot: *mut u8) {
-    unsafe { slot.cast::<M::Value>().write(M::make()) };
+/// `slot` is valid for writes of a `T`.
+pub unsafe fn write_made<M: MakeDefault<T, AT>, T, const AT: usize>(slot: *mut u8) {
+    unsafe { slot.cast::<T>().write(M::__by_path()) };
 }
 
 /// # Safety

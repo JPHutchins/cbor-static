@@ -1,5 +1,6 @@
 mod admitted;
 mod by_keys;
+mod calls;
 mod choice;
 mod claims;
 mod contiguous;
@@ -16,18 +17,17 @@ mod shadows;
 mod sizes;
 mod splice;
 mod structs;
-mod withs;
 
-use proc_macro2::{Ident, Span, TokenStream};
+use proc_macro2::{Ident, Literal, Span, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::spanned::Spanned;
 
 use crate::check::Checked;
 use crate::model::{Bound, Directions, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
+use calls::Site;
 use direction::{Trait, derives, each, flat, marker_impls};
 use order::{Order, admitted, joined, ordered, part_orders};
 use params::{Params, generic, params};
-use withs::{Site, via, withs};
 
 /// The impls of the codec traits that `directions` names, and what they need beside them.
 ///
@@ -39,6 +39,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             fields,
             form: StructForm::Map { unknown },
             order,
+            ..
         } if fields.iter().any(flatten::flattened) => {
             flatten::flattening(item, fields, (*unknown, *order), directions)
         }
@@ -46,6 +47,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             fields,
             form: form @ (StructForm::Array | StructForm::Sequence),
             order,
+            ..
         } if fields.iter().any(flatten::flattened) => {
             splice::splicing(item, fields, (*form, *order), directions)
         }
@@ -53,6 +55,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             fields,
             form,
             order,
+            ..
         } => structs::structure(item, fields, (*form, *order), directions),
         Shape::Unit => structs::transparent(item, None, Mode::Declared, directions),
         Shape::Newtype { field, order } => {
@@ -66,6 +69,8 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             order,
         } => enums::enumeration(item, variants, (*repr, *offsets, *order), form, directions),
     };
+    let labels = structs::labels(&item.shape);
+    let calls = calls::calls(item, directions);
     let max_encoded_len = sizes::max_encoded_len(item, directions);
     let nests = nested::checked(item, directions);
     let aligned = structs::aligned(item);
@@ -73,7 +78,9 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
         #[allow(non_camel_case_types, non_upper_case_globals, dead_code, clippy::all, clippy::pedantic)]
         const _: () = {
             use ::cbor_static::__private as __p;
+            #labels
             #body
+            #calls
             #max_encoded_len
             #nests
             #aligned
@@ -143,7 +150,7 @@ fn codec(item: &Item, body: Body) -> TokenStream {
                     unsafe impl #generics ::cbor_static::SequenceEncode for #ty #bounds {
                         const ENCODE: &'static __p::EncKind = #kind;
                         type Stack = #stack;
-                        const MAX_DEPTH: usize = #depth;
+                        const MAX_DEPTH: ::core::primitive::usize = #depth;
                         #order
                         #selects
                     }
@@ -158,7 +165,7 @@ fn codec(item: &Item, body: Body) -> TokenStream {
                 unsafe impl #generics ::cbor_static::Encode for #ty #bounds {
                     const ENCODE: &'static __p::EncKind = #kind;
                     type Stack = #stack;
-                    const MAX_DEPTH: usize = #depth;
+                    const MAX_DEPTH: ::core::primitive::usize = #depth;
                     #order
                     #selects
                     #group #direct
@@ -170,14 +177,14 @@ fn codec(item: &Item, body: Body) -> TokenStream {
             if sequence {
                 return quote! {
                     #[automatically_derived]
-                    unsafe impl #generics ::cbor_static::SequenceDecode<'de> for #ty #bounds {
+                    unsafe impl #generics ::cbor_static::SequenceDecode<'__de> for #ty #bounds {
                         const DECODE: &'static __p::DecKind = #kind;
                         type Stack = #stack;
-                        const MAX_DEPTH: usize = #depth;
-                        const NESTED_DECODERS: usize = #nested;
+                        const MAX_DEPTH: ::core::primitive::usize = #depth;
+                        const NESTED_DECODERS: ::core::primitive::usize = #nested;
                     }
                     #[automatically_derived]
-                    unsafe impl #generics __p::DecodeContents<'de> for #ty #bounds {
+                    unsafe impl #generics __p::DecodeContents<'__de> for #ty #bounds {
                         type Root = __p::Sequenced<Self>;
                     }
                 };
@@ -186,14 +193,14 @@ fn codec(item: &Item, body: Body) -> TokenStream {
             let denies = by_keys::denies(&item.shape);
             quote! {
                 #[automatically_derived]
-                unsafe impl #generics ::cbor_static::Decode<'de> for #ty #bounds {
+                unsafe impl #generics ::cbor_static::Decode<'__de> for #ty #bounds {
                     const DECODE: &'static __p::DecKind = #kind;
                     type Stack = #stack;
-                    const MAX_DEPTH: usize = #depth;
-                    type OptionStack = __p::Level<Self::Stack>;
+                    const MAX_DEPTH: ::core::primitive::usize = #depth;
+                    type OptionStack = __p::Level<<Self as ::cbor_static::Decode<'__de>>::Stack>;
                     const LEAD: __p::Lead = #lead;
-                    const CONTIGUOUS: bool = #contiguous;
-                    const NESTED_DECODERS: usize = #nested;
+                    const CONTIGUOUS: ::core::primitive::bool = #contiguous;
+                    const NESTED_DECODERS: ::core::primitive::usize = #nested;
                     #group
                     #denies #direct
                 }
@@ -236,7 +243,7 @@ fn layout(
         .unzip();
     let blob = quote! {
         const #keys: &[__p::Key] = &[#(#entry_keys),*];
-        const #names: [u8; const { __p::names_len(#keys) }] = const { __p::names(#keys) };
+        const #names: [::core::primitive::u8; const { __p::names_len(#keys) }] = const { __p::names(#keys) };
     };
     let order = sorted(name);
     let count = fields.len();
@@ -247,7 +254,7 @@ fn layout(
         Mode::Bytewise | Mode::LengthFirst => (
             quote! {
                 #blob
-                const #order: [u8; #count] = __p::sorted(&#names, &[#(#unplaced),*], #length_first);
+                const #order: [::core::primitive::u8; #count] = __p::sorted(&#names, &[#(#unplaced),*], #length_first);
             },
             quote!(&__p::permuted(#declared, &#order)),
         ),
@@ -298,8 +305,8 @@ fn key(key: &Key) -> TokenStream {
     match key {
         Key::Text(text) => text_key(text),
         Key::Int(int) => quote!(__p::Key::Int(#int)),
-        Key::Label { label, variant } => {
-            quote_spanned!(located(variant)=> __p::label::<#label>(#label::#variant as i128))
+        Key::Label(variant) => {
+            quote_spanned!(located(variant)=> __p::label::<__Label>(__Label::#variant as ::core::primitive::i128))
         }
         Key::Position | Key::Flattened | Key::Repeated => quote!(__p::Key::None),
         Key::Other => quote!(__p::Key::Other),
@@ -365,18 +372,18 @@ fn field_child(
 
 /// A field's descriptor under `which` trait: its type's own, or with `#[cbor(bytes)]`,
 /// its byte string's; under `min_len` or `max_len`, one that bounds its length too, and under
-/// `range` or `literal`, one that checks its value; for a `with` field, the one its module is
-/// called through, `via`.
+/// `range` or `literal`, one that checks its value; for a `with` field, the one that calls its
+/// module, at the place `with`.
 fn field_kind(
     ty: &impl ToTokens,
     (bytes, bound): (bool, Option<&Bound>),
-    via: Option<&TokenStream>,
+    with: Option<Literal>,
     which: Trait,
 ) -> TokenStream {
     match (which, bytes, bound) {
-        _ if let Some(via) = via => match which {
-            Trait::Encode => quote!(__p::WithEncoding::<#via>::ENCODE),
-            Trait::Decode => quote!(__p::WithDecoding::<'de, #via>::DECODE),
+        _ if let Some(at) = with => match which {
+            Trait::Encode => quote!(__p::WithEncoding::<Self, #ty, #at>::ENCODE),
+            Trait::Decode => quote!(__p::WithDecoding::<'__de, Self, #ty, #at>::DECODE),
         },
         (_, false, None) => which.descriptor(ty),
         (Trait::Encode, true, None) => quote!(<#ty as ::cbor_static::ByteString>::ENCODE_BYTES),
@@ -400,7 +407,7 @@ fn field_kind(
             }
         }
         (Trait::Decode, false, Some(Bound::Len(Len::AtMost(max_len)))) => {
-            quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedDecode<'de>>::DECODE)
+            quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedDecode<'__de>>::DECODE)
         }
         (Trait::Decode, true, Some(Bound::Len(Len::AtMost(max_len)))) => {
             quote!(<__p::Limited<#ty, { #max_len }> as __p::LimitedBytes>::DECODE_BYTES)
@@ -430,7 +437,7 @@ fn at_least(bounded: &TokenStream, min_len: &syn::Expr, bytes: bool) -> TokenStr
     if bytes {
         quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastBytes>::DECODE_BYTES)
     } else {
-        quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastDecode<'de>>::DECODE)
+        quote!(<__p::AtLeast<#bounded, { #min_len }> as __p::AtLeastDecode<'__de>>::DECODE)
     }
 }
 
@@ -465,7 +472,7 @@ fn field_stack(field: &Field, which: Trait) -> (TokenStream, TokenStream) {
             quote!(<#ty as #path>::MAX_DEPTH - 1),
         ),
         (Key::Repeated, _) => child(ty, &path),
-        (Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position, _) => {
+        (Key::Text(_) | Key::Int(_) | Key::Label(_) | Key::Position, _) => {
             field_child(ty, (field.bytes, field.with_module.is_some()), which)
         }
     }
@@ -477,15 +484,20 @@ fn field_kinds(fields: &[Field], site: Site, which: Trait) -> Vec<TokenStream> {
         .iter()
         .enumerate()
         .map(|(index, field)| match which {
-            Trait::Encode => field_encode(field, site),
+            Trait::Encode => field_encode(field, index, site),
             Trait::Decode => field_decode(field, index, site),
         })
         .collect()
 }
 
+/// The place of a `with` field, by which its descriptor finds the impl that calls its module.
+fn with(field: &Field, index: usize, site: Site) -> Option<Literal> {
+    field.with_module.as_ref().map(|_| site.at(index))
+}
+
 /// A named field's descriptor for encoding: [`field_kind`]'s, for a `skip`ped field one that is
 /// always absent, or for a flattened `Vec`, its elements' groups.
-fn field_encode(field: &Field, site: Site) -> TokenStream {
+fn field_encode(field: &Field, index: usize, site: Site) -> TokenStream {
     match field.key {
         Key::Skipped => quote!(&__p::ENCODE_SKIPPED),
         Key::Repeated => {
@@ -496,31 +508,28 @@ fn field_encode(field: &Field, site: Site) -> TokenStream {
             let captured = captured(field);
             quote!(<#captured>::ENCODE_OTHER)
         }
-        Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position | Key::Flattened => {
-            field_kind(
-                &field.ty,
-                field.coding(),
-                via(field, site, Trait::Encode).as_ref(),
-                Trait::Encode,
-            )
-        }
+        Key::Text(_) | Key::Int(_) | Key::Label(_) | Key::Position | Key::Flattened => field_kind(
+            &field.ty,
+            field.coding(),
+            with(field, index, site),
+            Trait::Encode,
+        ),
     }
 }
 
 /// A named field's descriptor for decoding: [`field_kind`]'s behind the default the field is given,
-/// or for a `skip`ped field, the default alone; a flattened `Vec` is its elements' groups. `site` and `index` name the field's `MakeDefault`
-/// type for `default = "path"`, as [`makers`] defines it.
+/// or for a `skip`ped field, the default alone; a flattened `Vec` is its elements' groups.
 fn field_decode(field: &Field, index: usize, site: Site) -> TokenStream {
     let ty = &field.ty;
     let write = match field.fallback() {
         Fallback::Type => None,
         Fallback::Default => Some(quote!(__p::write_default::<#ty>)),
         Fallback::Path(_) => {
-            let (maker, named) = (maker(site.owner, index), site.named);
-            Some(quote!(__p::write_made::<#maker #named>))
+            let at = site.at(index);
+            Some(quote!(__p::write_made::<Self, #ty, #at>))
         }
     };
-    let via = via(field, site, Trait::Decode);
+    let with = with(field, index, site);
     match (&field.key, write) {
         (Key::Skipped, Some(write)) => {
             quote!(&const { __p::DecKind::skipped(#write, __p::drop_fn::<#ty>()) })
@@ -533,53 +542,12 @@ fn field_decode(field: &Field, index: usize, site: Site) -> TokenStream {
             let path = Trait::Decode.path();
             quote!(&const { __p::DecKind::repeated(<#ty as #path>::SPLICED_DECODE) })
         }
-        (_, None) => field_kind(ty, field.coding(), via.as_ref(), Trait::Decode),
+        (_, None) => field_kind(ty, field.coding(), with, Trait::Decode),
         (_, Some(write)) => {
-            let kind = field_kind(ty, field.coding(), via.as_ref(), Trait::Decode);
+            let kind = field_kind(ty, field.coding(), with, Trait::Decode);
             quote!(&const { __p::DecKind::defaulted(#kind, #write) })
         }
     }
-}
-
-/// For each of `owner`'s fields with `default = "path"`, a type whose `MakeDefault` calls the path.
-fn makers(owner: &Ident, fields: &[Field], params: &Params) -> TokenStream {
-    let Params {
-        declared,
-        named,
-        bounds,
-        marker,
-    } = params;
-    fields
-        .iter()
-        .enumerate()
-        .filter_map(|(index, field)| match field.fallback() {
-            Fallback::Path(made) => {
-                let (name, ty) = (maker(owner, index), &field.ty);
-                Some(quote! {
-                    pub struct #name #declared #bounds { #marker }
-                    impl #declared __p::MakeDefault for #name #named #bounds {
-                        type Value = #ty;
-                        fn make() -> #ty { #made() }
-                    }
-                })
-            }
-            Fallback::Type | Fallback::Default => None,
-        })
-        .collect()
-}
-
-fn maker(owner: &Ident, index: usize) -> Ident {
-    format_ident!("__{owner}Default{index}", owner = owner, index = index)
-}
-
-/// The types of their own the derive emits for `item`'s `fields`: [`makers`]' and [`withs`].
-fn helpers(item: &Item, fields: &[Field], params: &Params, directions: Directions) -> TokenStream {
-    [
-        makers(&item.ident, fields, params),
-        withs(item, &item.ident, fields, directions),
-    ]
-    .into_iter()
-    .collect()
 }
 
 fn static_type(item: &Item) -> TokenStream {

@@ -59,7 +59,7 @@ pub fn admitted(mode: Mode, parts: impl Iterator<Item = (String, TokenStream)>) 
     parts
         .map(|(name, part)| {
             let message = format!("cbor-static: `{name}` does not sort its map keys the same way");
-            quote!(assert!(#order.admits(#part), #message);)
+            quote!(::core::assert!(#order.admits(#part), #message);)
         })
         .collect()
 }
@@ -87,7 +87,7 @@ fn part_order(field: &Field) -> Option<TokenStream> {
         _ if field.bytes => None,
         Key::Text(_)
         | Key::Int(_)
-        | Key::Label { .. }
+        | Key::Label(_)
         | Key::Position
         | Key::Flattened
         | Key::Repeated => Some(quote!(<#ty as ::cbor_static::Encode>::ORDER)),

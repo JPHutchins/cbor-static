@@ -36,6 +36,8 @@ pub enum Shape {
         fields: Fields,
         form: StructForm,
         order: Mode,
+        /// `keys = Label`: the enum whose variants name the keys of its own fields, one each.
+        labels: Option<Path>,
     },
     Unit,
     /// A newtype or `transparent` struct, which a key order makes a deterministic root of its
@@ -122,11 +124,8 @@ pub enum Repr {
 pub enum Key {
     Text(String),
     Int(i64),
-    /// Variant `variant` of the C-like enum `label`, whose discriminant is the key.
-    Label {
-        label: Path,
-        variant: Ident,
-    },
+    /// This variant of the struct's C-like enum of labels, whose discriminant is the key.
+    Label(Ident),
     /// A tuple or `array` struct's field, identified by its position alone.
     Position,
     /// A `skip`ped field, which no key names: never written, and given its default on decode.
@@ -313,7 +312,7 @@ impl Field {
             (
                 Key::Text(_)
                 | Key::Int(_)
-                | Key::Label { .. }
+                | Key::Label(_)
                 | Key::Position
                 | Key::Flattened
                 | Key::Repeated

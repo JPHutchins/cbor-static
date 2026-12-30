@@ -33,11 +33,11 @@ fn field(field: &Field) -> Option<TokenStream> {
         (
             Key::Text(_)
             | Key::Int(_)
-            | Key::Label { .. }
+            | Key::Label(_)
             | Key::Position
             | Key::Flattened
             | Key::Repeated,
             false,
-        ) => Some(quote!(<#ty as ::cbor_static::Decode<'de>>::CONTIGUOUS)),
+        ) => Some(quote!(<#ty as ::cbor_static::Decode<'__de>>::CONTIGUOUS)),
     }
 }

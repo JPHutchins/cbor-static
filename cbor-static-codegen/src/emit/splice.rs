@@ -18,15 +18,13 @@ pub fn splicing(
 ) -> TokenStream {
     use super::headed::spliced_group;
     use super::structs::written;
-    use super::{Body, Only, admitted, codecs, fields_level, helpers, joined, params, part_orders};
+    use super::{Body, Only, admitted, codecs, fields_level, joined, part_orders};
 
     let written = (form == StructForm::Sequence).then(|| written(&quote!(__layout)));
     let own_keys = fields
         .iter()
         .filter(|field| !flattened(field))
         .map(|_| quote!(__p::Key::None));
-    let params = params(item);
-    let site = Site::new(&item.ident, &params.named);
     let codecs = codecs(item, directions, |which| {
         let (stack, depth) = fields_level(fields, which);
         let Built {
@@ -34,7 +32,7 @@ pub fn splicing(
             layout,
             kinds,
             counted,
-        } = built(fields, site, which);
+        } = built(fields, Site(0), which);
         let ops = ops(form, which, &counted);
         let group = spliced_group(form, which);
         match which {
@@ -48,7 +46,7 @@ pub fn splicing(
                         #checks
                         #written
                         #admitted
-                        __p::EncKind::Struct { ops: #ops, layout: __layout, kinds: #kinds, field_ptr: None, }
+                        __p::EncKind::Struct { ops: #ops, layout: __layout, kinds: #kinds, field_ptr: ::core::option::Option::None, }
                     }),
                     stack,
                     depth,
@@ -71,11 +69,9 @@ pub fn splicing(
             },
         }
     });
-    let helpers = helpers(item, fields, &params, directions);
     let forms = (form == StructForm::Array).then(|| array_forms(item, fields, directions));
     quote! {
         const __LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
-        #helpers
         #codecs
         #forms
     }
@@ -99,7 +95,7 @@ fn ops(form: StructForm, which: Trait, counted: &TokenStream) -> TokenStream {
 /// A splicing sequence's `ops`, behind the assert that no field it splices is omissible.
 fn sequence(counted: &TokenStream, ops: &TokenStream) -> TokenStream {
     quote!({
-        assert!(
+        ::core::assert!(
             !#counted,
             "cbor-static: a `sequence` struct that flattens a struct takes no field the next item's head decides: no `Option` omitted when absent, its own or the flattened struct's, and no flattened `Vec`"
         );
@@ -119,9 +115,9 @@ pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> Tok
         let counted = counted(fields, direction);
         let skips = fields.iter().any(|field| matches!(field.key, Key::Skipped));
         let array_form = quote! {
-            type Entries<__CborX: Copy + 'static> = #entries;
-            const COUNTED: bool = #counted;
-            const SKIPS: bool = #skips;
+            type Entries<__CborX: ::core::marker::Copy + 'static> = #entries;
+            const COUNTED: ::core::primitive::bool = #counted;
+            const SKIPS: ::core::primitive::bool = #skips;
         };
         [(quote!(ArrayForm), array_form)]
     })
@@ -186,18 +182,18 @@ fn built(fields: &[Field], site: Site, which: Trait) -> Built {
     let children = fields.iter().filter(|field| flattened(field)).map(|field| {
         let ty = field.ty.to_token_stream();
         let layout = child_layout(field, which);
-        quote!(assert!(
+        quote!(::core::assert!(
             !#counted || <#ty as __p::ArrayForm<#direction>>::COUNTED || !__p::holds_omissible(#layout),
             "cbor-static: a struct whose element count decides its omissible fields flattens one whose `Option`s are null or truncated instead"
         );
-        assert!(
+        ::core::assert!(
             !<#ty as __p::ArrayForm<#direction>>::SKIPS,
             "cbor-static: a flattened struct takes no `skip`ped field, which would sit among its parent's elements"
         );)
     });
     Built {
         checks: quote! {
-            assert!(__layout.fields.len() <= 64, "cbor-static: a struct has at most 64 fields, those of its flattened fields included");
+            ::core::assert!(__layout.fields.len() <= 64, "cbor-static: a struct has at most 64 fields, those of its flattened fields included");
             #(#children)*
         },
         layout: quote!(&const { __p::Layout { names: &[], fields: __p::as_slice(&const { #entries }) } }),

@@ -1,0 +1,5 @@
+error: cbor-static: a field takes `key` or `rename`, not both
+ --> tests/ui/key_with_rename.rs:3:5
+  |
+3 |     #[cbor(key = 1, rename = "sensorId")]
+  |     ^

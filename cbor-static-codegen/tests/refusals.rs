@@ -29,10 +29,19 @@ fn item(shape: Shape) -> Item {
 }
 
 fn structure(form: StructForm, fields: impl IntoIterator<Item = Field>) -> Item {
+    keyed_by(None, form, fields)
+}
+
+fn keyed_by(
+    labels: Option<Path>,
+    form: StructForm,
+    fields: impl IntoIterator<Item = Field>,
+) -> Item {
     item(Shape::Struct {
         fields: fields.into_iter().collect::<Vec<_>>().into(),
         form,
         order: Mode::Declared,
+        labels,
     })
 }
 
@@ -98,13 +107,10 @@ fn typed(ty: Type, field: Field) -> Field {
     Field { ty, ..field }
 }
 
-fn label(name: &str, label: Path) -> Field {
+fn label(name: &str) -> Field {
     field(
         name,
-        Key::Label {
-            label,
-            variant: format_ident!("{variant}", variant = name.to_uppercase()),
-        },
+        Key::Label(format_ident!("{variant}", variant = name.to_uppercase())),
     )
 }
 
@@ -204,12 +210,12 @@ fn many<T>(count: usize, each: impl Fn(&str) -> T) -> Vec<T> {
     structure(MAP, [field("a", Key::Position)]),
     "a map's field has a key, not a position"
 )]
-#[case::labels_of_two_enums(
-    structure(MAP, [label("a", parse_quote!(First)), label("b", parse_quote!(Second))]),
+#[case::label_of_no_enum(
+    structure(MAP, [label("a")]),
     "one enum's variants label every key"
 )]
 #[case::label_beside_another_key(
-    structure(MAP, [field("a", Key::Int(1)), label("b", parse_quote!(First))]),
+    keyed_by(Some(parse_quote!(Label)), MAP, [field("a", Key::Int(1)), label("b")]),
     "one enum's variants label every key"
 )]
 #[case::omitted_without_an_option(
@@ -339,6 +345,7 @@ fn refuses_a_struct(#[case] item: Item, #[case] reason: &str) {
 }
 
 #[rstest]
+#[case::no_variants(choice(EnumForm::External, []), "an enum needs a variant")]
 #[case::more_than_64_variants(choice(EnumForm::External, many(65, unit)), "at most 64 variants")]
 #[case::name_shared(
     choice(

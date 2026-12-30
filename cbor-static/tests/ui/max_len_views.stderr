@@ -73,7 +73,7 @@ error[E0277]: `max_len` does not bound this field's type
 3 | #[derive(cbor_static::Cbor)]
   |          ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
   |
-  = help: the trait `cbor_static::__private::LimitedDecode<'de>` is not implemented for `cbor_static::__private::Limited<cbor_static::Chunks<'a, str>, 4>`
+  = help: the trait `cbor_static::__private::LimitedDecode<'__de>` is not implemented for `cbor_static::__private::Limited<cbor_static::Chunks<'a, str>, 4>`
   = help: the following other types implement trait `cbor_static::__private::LimitedDecode<'de>`:
             cbor_static::__private::Limited<&[u8], N>
             cbor_static::__private::Limited<&str, N>
@@ -90,7 +90,7 @@ error[E0277]: `max_len` does not bound this field's type
  --> tests/ui/max_len_views.rs:3:10
   |
 3 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::LimitedDecode<'de>` is not implemented for `cbor_static::__private::Limited<ArrayRef<'a, u32>, 4>`
+  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::LimitedDecode<'__de>` is not implemented for `cbor_static::__private::Limited<ArrayRef<'a, u32>, 4>`
   |
   = help: the following other types implement trait `cbor_static::__private::LimitedDecode<'de>`:
             cbor_static::__private::Limited<&[u8], N>
@@ -108,7 +108,7 @@ error[E0277]: `max_len` does not bound this field's type
  --> tests/ui/max_len_views.rs:3:10
   |
 3 | #[derive(cbor_static::Cbor)]
-  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::LimitedDecode<'de>` is not implemented for `cbor_static::__private::Limited<MapRef<'a, u8, u32>, 4>`
+  |          ^^^^^^^^^^^^^^^^^ the trait `cbor_static::__private::LimitedDecode<'__de>` is not implemented for `cbor_static::__private::Limited<MapRef<'a, u8, u32>, 4>`
   |
   = help: the following other types implement trait `cbor_static::__private::LimitedDecode<'de>`:
             cbor_static::__private::Limited<&[u8], N>

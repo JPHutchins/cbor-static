@@ -192,7 +192,7 @@ pub fn unchecked<'a>(fields: impl Iterator<Item = &'a Field>, message: &str) -> 
         })
         .map(|field| {
             let ty = &field.ty;
-            quote!(assert!(!__p::holds_any_tag(<#ty as ::cbor_static::Encode>::ENCODE), #message);)
+            quote!(::core::assert!(!__p::holds_any_tag(<#ty as ::cbor_static::Encode>::ENCODE), #message);)
         })
         .collect()
 }

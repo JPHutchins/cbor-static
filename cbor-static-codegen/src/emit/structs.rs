@@ -5,7 +5,7 @@ use quote::quote;
 use syn::Ident;
 
 use super::{Body, Only, Placed, Site, Trait, admitted, codecs, joined, params, part_orders};
-use crate::model::{Directions, Field, Item, Mode, StructForm};
+use crate::model::{Directions, Field, Item, Mode, Shape, StructForm};
 
 pub fn structure(
     item: &Item,
@@ -17,7 +17,7 @@ pub fn structure(
 
     use super::claims::{self, Claims, Encoded};
     use super::headed::{Leads, decode_layout, group};
-    use super::{arranged, field_kinds, fields_level, helpers, ordered};
+    use super::{arranged, field_kinds, fields_level, ordered};
 
     let name = format_ident!("__LAYOUT");
     let sort = match form {
@@ -34,8 +34,6 @@ pub fn structure(
         decode: decode_ops,
         lead,
     } = forms(form, fields.iter().any(Field::counted), &layout);
-    let params = params(item);
-    let site = Site::new(&item.ident, &params.named);
     let Encoded {
         prelude: claims_prelude,
         ops: claimed_ops,
@@ -51,7 +49,7 @@ pub fn structure(
     );
     let codecs = codecs(item, directions, |which| {
         let (stack, depth) = fields_level(fields, which);
-        let kinds = arranged(&name, sort, &field_kinds(fields, site, which));
+        let kinds = arranged(&name, sort, &field_kinds(fields, Site(0), which));
         let group = group(form, fields, &placed, which);
         match which {
             Trait::Encode => {
@@ -59,7 +57,7 @@ pub fn structure(
                 let checks = admitted(mode, parts.clone());
                 Body {
                     group,
-                    kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: None } }),
+                    kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: ::core::option::Option::None } }),
                     stack,
                     depth,
                     only: Only::Encode(match form {
@@ -81,11 +79,9 @@ pub fn structure(
         }
     });
     let forms = form_impls(item, fields, form, directions);
-    let helpers = helpers(item, fields, &params, directions);
     quote! {
         #layout_consts
         #forms
-        #helpers
         #codecs
     }
 }
@@ -123,7 +119,7 @@ fn placed(item: &Item, fields: &[Field], form: StructForm, (name, sort): (&Ident
     )
 }
 
-/// A struct's `keys = Label` check, and its form's `MapForm` and `Flat`, or `ArrayForm`, impls.
+/// A struct's form's `MapForm` and `Flat`, or `ArrayForm`, impls.
 fn form_impls(
     item: &Item,
     fields: &[Field],
@@ -133,8 +129,7 @@ fn form_impls(
     use super::splice::array_forms;
     use super::{flat, marker_impls};
 
-    let labels = labels(fields);
-    let impls = match form {
+    match form {
         StructForm::Map { .. } => marker_impls(item, directions, |_| {
             [
                 (quote!(MapForm), TokenStream::new()),
@@ -143,8 +138,7 @@ fn form_impls(
         }),
         StructForm::Array => array_forms(item, fields, directions),
         StructForm::Sequence => TokenStream::new(),
-    };
-    quote!(#labels #impls)
+    }
 }
 
 /// A unit struct, as `()`, or a newtype or `transparent` struct, as its `field`: the wrapped
@@ -159,7 +153,7 @@ pub fn transparent(
 ) -> TokenStream {
     use quote::ToTokens as _;
 
-    use super::{field_child, field_kind, via, withs};
+    use super::{field_child, field_kind, with};
 
     let (ty, coding, offset) = field.map_or_else(
         || (quote!(()), (false, None), quote!(0)),
@@ -174,21 +168,14 @@ pub fn transparent(
     );
     let fields = field.map_or_default(core::slice::from_ref);
     let (bytes, _) = coding;
-    let with = field.is_some_and(|field| field.with_module.is_some());
-    let params = params(item);
-    let site = Site::new(&item.ident, &params.named);
-    let wraps = quote!(assert!(
+    let at = field.and_then(|field| with(field, 0, Site(0)));
+    let wraps = quote!(::core::assert!(
         __p::wraps::<Self, #ty>(#offset),
         "cbor-static: a unit or newtype struct must be laid out as what it wraps"
     ););
-    let codecs = codecs(item, directions, |which| {
-        let (stack, depth) = field_child(&ty, (bytes, with), which);
-        let kind = field_kind(
-            &ty,
-            coding,
-            field.and_then(|field| via(field, site, which)).as_ref(),
-            which,
-        );
+    codecs(item, directions, |which| {
+        let (stack, depth) = field_child(&ty, (bytes, at.is_some()), which);
+        let kind = field_kind(&ty, coding, at.clone(), which);
         match which {
             Trait::Encode => {
                 let parts = part_orders(fields);
@@ -213,7 +200,7 @@ pub fn transparent(
                 stack,
                 depth,
                 only: Only::Decode {
-                    lead: match (bytes, with) {
+                    lead: match (bytes, at.is_some()) {
                         (_, true) => quote!(__p::Lead::ANY),
                         (true, false) => quote!(__p::Lead::BYTES),
                         (false, false) => {
@@ -225,12 +212,7 @@ pub fn transparent(
                 group: TokenStream::new(),
             },
         }
-    });
-    let withs = withs(item, &item.ident, fields, directions);
-    quote! {
-        #withs
-        #codecs
-    }
+    })
 }
 
 /// A borrow of each field, which rustc refuses (E0793) in a struct packed below its field's
@@ -240,7 +222,6 @@ pub fn aligned(item: &Item) -> Option<TokenStream> {
     use syn::{Index, Member};
 
     use super::{Params, located};
-    use crate::model::Shape;
 
     let ident = &item.ident;
     let Params {
@@ -326,31 +307,37 @@ fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
 /// The assert that a sequence's `layout` holds a field it always writes: else its encoding may be
 /// no bytes at all, which no decoder reads unless the next item's head decides every field.
 pub fn written(layout: &TokenStream) -> TokenStream {
-    quote!(assert!(
+    quote!(::core::assert!(
         __p::holds_written(#layout),
         "cbor-static: a `sequence` struct needs a field it always writes, or its encoding may be empty"
     );)
 }
 
-/// For `keys = Label`, a match over `Label` that names each field's variant once: a variant
-/// without a field is E0004, and a field without a variant E0599.
-fn labels(fields: &[Field]) -> Option<TokenStream> {
+/// For `keys = Label`, the enum as the struct's keys name it, and a match over it that names each
+/// field's variant once: a variant without a field is E0004, and a field without a variant E0599.
+pub fn labels(shape: &Shape) -> Option<TokenStream> {
     use crate::model::Key;
 
-    let (labels, variants): (Vec<_>, Vec<_>) = fields
-        .iter()
-        .filter_map(|field| match &field.key {
-            Key::Label { label, variant } => Some((label, variant)),
-            Key::Text(_)
-            | Key::Int(_)
-            | Key::Position
-            | Key::Skipped
-            | Key::Flattened
-            | Key::Repeated
-            | Key::Other => None,
-        })
-        .unzip();
-    labels.first().map(|label| {
-        quote!(const _: fn(#label) = |__label| match __label { #(#label::#variants)|* => {} };)
+    let Shape::Struct {
+        labels: Some(labels),
+        fields,
+        ..
+    } = shape
+    else {
+        return None;
+    };
+    let variants = fields.iter().filter_map(|field| match &field.key {
+        Key::Label(variant) => Some(variant),
+        Key::Text(_)
+        | Key::Int(_)
+        | Key::Position
+        | Key::Skipped
+        | Key::Flattened
+        | Key::Repeated
+        | Key::Other => None,
+    });
+    Some(quote! {
+        type __Label = #labels;
+        const _: fn(__Label) = |__label| match __label { #(__Label::#variants => {})* };
     })
 }

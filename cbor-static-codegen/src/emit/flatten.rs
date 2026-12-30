@@ -16,24 +16,20 @@ pub fn flattening(
     (unknown, mode): (Unknown, Mode),
     directions: Directions,
 ) -> TokenStream {
-    use super::{
-        Body, Only, admitted, codecs, fields_level, helpers, key, ordered, params, part_orders,
-    };
+    use super::{Body, Only, admitted, codecs, fields_level, key, ordered, part_orders};
 
     let own_keys = fields
         .iter()
         .filter(|field| !flattened(field))
         .map(|field| key(&field.key));
-    let params = params(item);
     let flats = flats(item, fields, directions);
-    let site = Site::new(&item.ident, &params.named);
     let codecs = codecs(item, directions, |which| {
         let (stack, depth) = fields_level(fields, which);
         let Built {
             checks,
             layout,
             kinds,
-        } = built(fields, site, which, mode);
+        } = built(fields, Site(0), which, mode);
         match which {
             Trait::Encode => {
                 let admitted = admitted(mode, part_orders(fields));
@@ -42,7 +38,7 @@ pub fn flattening(
                         let __layout: &'static __p::Layout = #layout;
                         #checks
                         #admitted
-                        __p::EncKind::Struct { ops: __p::encode_ops(__layout), layout: __layout, kinds: #kinds, field_ptr: None }
+                        __p::EncKind::Struct { ops: __p::encode_ops(__layout), layout: __layout, kinds: #kinds, field_ptr: ::core::option::Option::None }
                     }),
                     stack,
                     depth,
@@ -69,12 +65,10 @@ pub fn flattening(
             }
         }
     });
-    let helpers = helpers(item, fields, &params, directions);
     quote! {
         const __LAYOUT_KEYS: &[__p::Key] = &[#(#own_keys),*];
-        const __LAYOUT_NAMES: [u8; const { __p::names_len(__LAYOUT_KEYS) }] = const { __p::names(__LAYOUT_KEYS) };
+        const __LAYOUT_NAMES: [::core::primitive::u8; const { __p::names_len(__LAYOUT_KEYS) }] = const { __p::names(__LAYOUT_KEYS) };
         #flats
-        #helpers
         #codecs
     }
 }
@@ -87,14 +81,14 @@ fn flats(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
     marker_impls(item, directions, |direction| {
         let entries = storage(fields, &quote!(__p::Flat<#direction>), &quote!(__CborX));
         let names = fields.iter().filter(|field| flattened(field)).fold(
-            quote!([u8; __LAYOUT_NAMES.len()]),
+            quote!([::core::primitive::u8; <[_]>::len(&__LAYOUT_NAMES)]),
             |names, field| {
                 let ty = &field.ty;
                 quote!(__p::Concat<#names, <#ty as __p::Flat<#direction>>::Names>)
             },
         );
         let flat = quote! {
-            type Entries<__CborX: Copy + 'static> = #entries;
+            type Entries<__CborX: ::core::marker::Copy + 'static> = #entries;
             type Names = #names;
         };
         [(quote!(Flat), flat), (quote!(MapForm), TokenStream::new())]
@@ -120,7 +114,7 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
         .iter()
         .filter(|field| flattened(field))
         .map(|field| entries_layout(field, which));
-    let names = quote!(__p::gathered::<u8, #flat::Names>(&[&__LAYOUT_NAMES #(, #children.names)*]));
+    let names = quote!(__p::gathered::<::core::primitive::u8, #flat::Names>(&[&__LAYOUT_NAMES #(, #children.names)*]));
     let runs = runs(
         fields,
         |field| entries_layout(field, which),
@@ -130,13 +124,13 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
         let (ty, kinds) = (&field.ty, which.kinds(&field.ty));
         quote!(__p::Choice::kinds(<#ty as #path>::CHOICE, #kinds))
     });
-    let entries = quote!(__p::entries::<#flat::Entries<__p::FieldLayout>>(__LAYOUT_NAMES.len(), &[#(#runs),*]));
+    let entries = quote!(__p::entries::<#flat::Entries<__p::FieldLayout>>(<[_]>::len(&__LAYOUT_NAMES), &[#(#runs),*]));
     let kinds = quote!(__p::gathered::<#reference, #flat::Entries<#reference>>(&[#(#kinds),*]));
     let (entries, kinds) = match mode {
         Mode::Declared => (entries, kinds),
         Mode::Bytewise | Mode::LengthFirst => {
             let length_first = mode == Mode::LengthFirst;
-            let order = quote!(__p::sorted::<#flat::Entries<u8>>(__p::as_slice(&#names), __p::as_slice(&#entries), #length_first));
+            let order = quote!(__p::sorted::<#flat::Entries<::core::primitive::u8>>(__p::as_slice(&#names), __p::as_slice(&#entries), #length_first));
             (
                 quote!(__p::permuted(#entries, __p::as_slice(&#order))),
                 quote!(__p::permuted(#kinds, __p::as_slice(&#order))),
@@ -145,8 +139,8 @@ fn built(fields: &[Field], site: Site, which: Trait, mode: Mode) -> Built {
     };
     Built {
         checks: quote! {
-            assert!(__layout.fields.len() <= 64, "cbor-static: a struct has at most 64 entries, those of its flattened fields included");
-            assert!(__p::distinct(__layout), "cbor-static: a flattened field's key is also another entry's");
+            ::core::assert!(__layout.fields.len() <= 64, "cbor-static: a struct has at most 64 entries, those of its flattened fields included");
+            ::core::assert!(__p::distinct(__layout), "cbor-static: a flattened field's key is also another entry's");
         },
         layout: quote!(&const { __p::Layout { names: __p::as_slice(&const { #names }), fields: __p::as_slice(&const { #entries }) } }),
         kinds: quote!(__p::as_slice(&const { #kinds })),

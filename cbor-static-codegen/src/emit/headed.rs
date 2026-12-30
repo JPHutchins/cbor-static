@@ -80,7 +80,7 @@ pub fn group(
                         ops: &__p::ENCODE_SEQUENCE_HEADED,
                         layout: &__p::Layout { names: &[], fields: #regrouped },
                         kinds: <Self as ::cbor_static::Encode>::ENCODE.kinds(),
-                        field_ptr: None,
+                        field_ptr: ::core::option::Option::None,
                     }
                 };
             }
@@ -91,8 +91,8 @@ pub fn group(
                 .all(|field| field.counted() || matches!(field.key, Key::Skipped)) =>
         {
             quote! {
-                const GROUP_DECODE: &'static __p::DecKind = panic!(#UNWRITTEN);
-                const GROUP_LEAD: __p::Lead = panic!(#UNWRITTEN);
+                const GROUP_DECODE: &'static __p::DecKind = ::core::panic!(#UNWRITTEN);
+                const GROUP_LEAD: __p::Lead = ::core::panic!(#UNWRITTEN);
             }
         }
         (StructForm::Array, Trait::Decode) => {
@@ -123,11 +123,11 @@ pub fn spliced_group(form: StructForm, which: Trait) -> TokenStream {
     match (form, which) {
         (StructForm::Map { .. } | StructForm::Sequence, _) => TokenStream::new(),
         (StructForm::Array, Trait::Encode) => quote! {
-            const GROUP_ENCODE: &'static __p::EncKind = panic!(#SPLICES);
+            const GROUP_ENCODE: &'static __p::EncKind = ::core::panic!(#SPLICES);
         },
         (StructForm::Array, Trait::Decode) => quote! {
-            const GROUP_DECODE: &'static __p::DecKind = panic!(#SPLICES);
-            const GROUP_LEAD: __p::Lead = panic!(#SPLICES);
+            const GROUP_DECODE: &'static __p::DecKind = ::core::panic!(#SPLICES);
+            const GROUP_LEAD: __p::Lead = ::core::panic!(#SPLICES);
         },
     }
 }
@@ -159,7 +159,7 @@ fn disjoint<'a>(
                         field = field.member.to_token_stream(),
                         later = later.member.to_token_stream(),
                     );
-                    quote!(assert!(#field_lead.dispatches_before(#later_lead), #message);)
+                    quote!(::core::assert!(#field_lead.dispatches_before(#later_lead), #message);)
                 },
             )
         })

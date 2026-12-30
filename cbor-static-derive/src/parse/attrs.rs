@@ -8,10 +8,11 @@ use syn::{Attribute, Expr, ExprLit, ExprRange, Lit, LitStr, Path};
 
 use super::case::Case;
 
-/// One attribute and where it was written.
+/// One attribute, where it was written, and whether in `#[cbor]` or in `#[serde]`.
 pub struct Spanned<T> {
     pub value: T,
     pub span: Span,
+    pub cbor: bool,
 }
 
 pub enum Attr {
@@ -51,7 +52,7 @@ pub enum Attr {
     With(Path),
 }
 
-/// Which attribute asks for a field's byte-string encoding; `#[cbor(bytes)]` overrides.
+/// Which attribute asks for a field's byte-string encoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bytes {
     /// `#[cbor(bytes)]`.
@@ -259,10 +260,7 @@ impl FieldAttrs {
                 ..self
             }),
             Attr::Bytes(bytes) => Ok(Self {
-                bytes: Some(match self.bytes {
-                    Some(Bytes::Cbor) => Bytes::Cbor,
-                    Some(Bytes::SerdeBytes) | None => bytes,
-                }),
+                bytes: Some(bytes),
                 ..self
             }),
             Attr::Flatten => Ok(Self {
@@ -315,8 +313,46 @@ impl VariantAttrs {
     }
 }
 
-/// Every `#[cbor]` and `#[serde]` attribute in `attrs`, in order.
+/// The `#[cbor]` and `#[serde]` attributes in `attrs`, in order: each given once in either, and
+/// `#[cbor]`'s alone where both give one.
 pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
+    use core::mem::discriminant;
+
+    use cbor_static_codegen::__private::clash;
+
+    let given = given(attrs)?;
+    if let Some((_, again)) = clash(&given, |first, again| {
+        (first.attr.cbor, &first.name) == (again.attr.cbor, &again.name)
+    }) {
+        return Err(syn::Error::new(
+            again.attr.span,
+            format!("cbor-static: `{name}` is given twice", name = again.name),
+        ));
+    }
+    let overriding: Vec<_> = given
+        .iter()
+        .filter(|each| each.attr.cbor)
+        .map(|each| (each.name.clone(), discriminant(&each.attr.value)))
+        .collect();
+    Ok(given
+        .into_iter()
+        .filter(|each| {
+            each.attr.cbor
+                || !overriding.iter().any(|(name, attr)| {
+                    *name == each.name || *attr == discriminant(&each.attr.value)
+                })
+        })
+        .map(|each| each.attr)
+        .collect())
+}
+
+/// An attribute as it is given, and by which name.
+struct Given {
+    name: String,
+    attr: Spanned<Attr>,
+}
+
+fn given(attrs: &[Attribute]) -> syn::Result<Vec<Given>> {
     use syn::LitInt;
 
     attrs
@@ -404,7 +440,10 @@ pub fn parse(attrs: &[Attribute]) -> syn::Result<Vec<Spanned<Attr>>> {
                             .error(format!("cbor-static: `{name}` is an unsupported attribute")));
                     }
                 };
-                parsed.push(Spanned { value, span });
+                parsed.push(Given {
+                    name,
+                    attr: Spanned { value, span, cbor },
+                });
                 Ok(())
             })?;
             Ok(parsed)
