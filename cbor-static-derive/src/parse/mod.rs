@@ -6,6 +6,7 @@ mod enums;
 mod fields;
 mod itself;
 mod settled;
+mod unread;
 
 use cbor_static_codegen::{Field, Item, Mode, Shape, StructForm};
 use proc_macro2::Span;
@@ -57,7 +58,7 @@ pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
             ));
         }
     };
-    let attrs = attrs::parse(&ast.attrs)?;
+    let attrs = attrs::parse(&ast.attrs)?.read;
     Ok(Item {
         ident: ast.ident.clone(),
         generics: ast.generics.clone(),

@@ -64,3 +64,25 @@
 //! );
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
+//!
+//! Beside `#[cbor(skip)]`, `#[serde]` says nothing of the field but its `default`:
+//!
+//! ```
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! struct Reading {
+//!     id: u32,
+//!     #[cbor(skip)]
+//!     #[serde(alias = "c", with = "hex", skip_serializing_if = "is_old", default = "fresh")]
+//!     cache: u32,
+//! }
+//!
+//! fn fresh() -> u32 {
+//!     7
+//! }
+//!
+//! assert_eq!(
+//!     cbor_static::from_slice::<Reading>(b"\xa1\x62id\x01")?,
+//!     Reading { id: 1, cache: 7 }
+//! );
+//! # Ok::<(), cbor_static::Error>(())
+//! ```

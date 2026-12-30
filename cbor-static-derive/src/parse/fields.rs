@@ -2,7 +2,7 @@ use cbor_static_codegen::{Field, Key, StructForm};
 use proc_macro2::TokenStream;
 use syn::ext::IdentExt;
 use syn::spanned::Spanned as _;
-use syn::{Attribute, Fields, Ident, Member, Type};
+use syn::{Attribute, Fields, Ident, LitStr, Member, Type};
 
 use super::attrs::{self, Bytes, KeyLit};
 use super::case::Case;
@@ -146,6 +146,20 @@ fn borrowed(field: &syn::Field, borrow: Option<&[String]>) -> syn::Result<()> {
     }
 }
 
+pub fn borrowed_lifetimes(borrow: &LitStr) -> syn::Result<Vec<String>> {
+    use syn::punctuated::Punctuated;
+    use syn::{Lifetime, Token};
+
+    let named = borrow.parse_with(Punctuated::<Lifetime, Token![+]>::parse_terminated)?;
+    if named.is_empty() {
+        return Err(syn::Error::new(
+            borrow.span(),
+            "cbor-static: `borrow` names at least one lifetime",
+        ));
+    }
+    Ok(named.iter().map(ToString::to_string).collect())
+}
+
 /// The lifetimes in `tokens` other than `'static`, as written: `'a`.
 fn lifetimes(tokens: TokenStream) -> Vec<String> {
     use proc_macro2::TokenTree;
@@ -174,10 +188,13 @@ fn lifetimes(tokens: TokenStream) -> Vec<String> {
 /// Rejects every `#[cbor]` and `#[serde]` attribute in `attrs` but `max_encoded_len` and
 /// `streaming`.
 pub fn bare(attrs: &[Attribute], position: &str) -> syn::Result<()> {
-    use super::attrs::Attr;
+    use super::attrs::{Attr, Parsed};
 
-    attrs::parse(attrs)?
-        .into_iter()
+    let Parsed { read, unread } = attrs::parse(attrs)?;
+    if let Some(unread) = unread.into_iter().next() {
+        return Err(unread.error);
+    }
+    read.into_iter()
         .find(|attr| !matches!(attr.value, Attr::MaxEncodedLen | Attr::Streaming))
         .map_or(Ok(()), |attr| {
             Err(syn::Error::new(

@@ -19,7 +19,7 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
         within: data
             .variants
             .iter()
-            .map(|variant| attrs::parse(&variant.attrs))
+            .map(|variant| attrs::parse(&variant.attrs).map(|parsed| parsed.read))
             .collect::<syn::Result<Vec<_>>>()?
             .iter()
             .any(|given| in_cbor(given, |attr| matches!(attr, Attr::CborTag(_)))),

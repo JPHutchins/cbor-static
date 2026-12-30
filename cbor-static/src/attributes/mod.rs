@@ -1,17 +1,20 @@
 #![forbid(unsafe_code)]
 //! The serde attributes the derives honour beyond names and
-//! keys. Each is written `#[serde(...)]` or `#[cbor(...)]`; any other serde attribute is a compile
-//! error. `#[cbor(...)]` wins where both say the same thing, and a serde name or tag is ignored where
-//! `#[cbor(...)]` leaves it nothing to name, so that a type can have names for JSON and none in
-//! CBOR. `#[serde(deny_unknown_fields)]` asks nothing of an `array` or a `sequence`, which have no
-//! field names that could be unknown:
+//! keys. Each is written `#[serde(...)]` or `#[cbor(...)]`. `#[cbor(...)]` wins where both say the
+//! same thing, and a serde name or tag is ignored where `#[cbor(...)]` leaves it nothing to name, so
+//! that a type can have names for JSON and none in CBOR. A serde attribute that the derives can't
+//! read, such as `alias`, is ignored where `#[cbor(...)]` gives the same attribute, or settles what
+//! that attribute is about: a name, the names inside, how a field is coded, or when it is left out,
+//! and with `#[cbor(skip)]`, all of a field but its `default`. Any other is a compile error.
+//! `#[serde(deny_unknown_fields)]` asks nothing of an `array` or a `sequence`, which have no field
+//! names that could be unknown:
 //!
 //! ```
 //! #[derive(cbor_static::Cbor)]
 //! #[serde(rename_all = "camelCase", deny_unknown_fields)]
 //! #[cbor(array)]
 //! struct Reading {
-//!     #[serde(rename = "id")]
+//!     #[serde(rename = "id", alias = "sensor")]
 //!     sensor_id: u8,
 //! }
 //!
