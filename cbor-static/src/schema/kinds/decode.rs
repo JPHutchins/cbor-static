@@ -427,7 +427,19 @@ impl DecKind {
                     None => None,
                 }
             }
-            _ => None,
+            Self::Leaf { .. }
+            | Self::Struct { .. }
+            | Self::Enum { .. }
+            | Self::Array { .. }
+            | Self::Option { .. }
+            | Self::Owned { .. }
+            | Self::Seq { .. }
+            | Self::Raw { .. }
+            | Self::Described { .. }
+            | Self::Chosen { .. }
+            | Self::Map { .. } => None,
+            #[cfg(feature = "alloc")]
+            Self::Boxed { .. } => None,
         }
     }
 

@@ -122,7 +122,18 @@ impl EncKind {
                 Some(payload) => payload.layout(),
                 None => None,
             },
-            _ => None,
+            Self::Struct { .. }
+            | Self::Enum { .. }
+            | Self::Leaf { .. }
+            | Self::Array { .. }
+            | Self::Option { .. }
+            | Self::Chunks { .. }
+            | Self::Seq { .. }
+            | Self::Tagged { .. }
+            | Self::Map { .. }
+            | Self::Select { .. } => None,
+            #[cfg(feature = "alloc")]
+            Self::Ordered { .. } => None,
         }
     }
 
