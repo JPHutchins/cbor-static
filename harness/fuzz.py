@@ -28,7 +28,7 @@ from harness.measure import CRATES, HARNESS, cargo, write_crate
 from harness.model import SHAPES
 from harness.templates import render
 from harness.values import value
-from harness.workspace import FUZZ_CORPUS, FUZZ_SEEDS, ROOT
+from harness.workspace import FUZZ_SEEDS, ROOT
 
 FUZZ: Final = ROOT / "fuzz"
 FIXTURES: Final = CRATES / "fuzz-fixtures"
@@ -60,9 +60,11 @@ def seeds(
 	artifacts: Annotated[
 		Path | None, Parameter(help="the directory libFuzzer writes the inputs it finds to, made too")
 	] = None,
+	corpus: Annotated[
+		Path | None, Parameter(help="the directory libFuzzer writes the corpus it grows to, made too")
+	] = None,
 ) -> int:
-	"""Gather each target's seed corpus from the vectors its manifest names, one file per input, and
-	make room for the corpus fuzzing grows and for the inputs it finds.
+	"""Gather each target's seed corpus from the vectors its manifest names, one file per input.
 
 	Raises:
 		SystemExit: a target names no seeds, or a source holds no input.
@@ -72,12 +74,11 @@ def seeds(
 		raise SystemExit(f"fuzz: fuzz/Cargo.toml names no seeds for {unknown}")
 	if any(source.split("/")[0] == GENERATED for target in targets or named for source in named[target]):
 		write_seeds()
-	if artifacts is not None:
-		artifacts.mkdir(parents=True, exist_ok=True)
+	for made in filter(None, (artifacts, corpus)):
+		made.mkdir(parents=True, exist_ok=True)
 	for target in targets or tuple(named):
 		shutil.rmtree(Path(FUZZ_SEEDS) / target, ignore_errors=True)
 		(Path(FUZZ_SEEDS) / target).mkdir(parents=True)
-		(Path(FUZZ_CORPUS) / target).mkdir(parents=True, exist_ok=True)
 		for source in named[target]:
 			if not (inputs := sorted(resolved(source).rglob("*.cbor"))):
 				raise SystemExit(f"fuzz: the seed source {source!r} of {target!r} holds no .cbor file")

@@ -58,7 +58,7 @@ fn field_of(field: &syn::Field, member: Member, naming: &Naming) -> syn::Result<
         itself: naming.settled,
         within: false,
     }
-    .parse(&field.attrs)?
+    .parse(&field.attrs, FieldAttrs::with)?
     .0
     .into_iter()
     .try_fold(FieldAttrs::default(), FieldAttrs::with)?;
@@ -188,20 +188,20 @@ fn lifetimes(tokens: TokenStream) -> Vec<String> {
 /// Rejects every `#[cbor]` and `#[serde]` attribute in `attrs` but `max_encoded_len` and
 /// `streaming`.
 pub fn bare(attrs: &[Attribute], position: &str) -> syn::Result<()> {
-    use super::attrs::{Attr, Parsed};
+    use super::attrs::{Attr, Parsed, Spanned};
 
+    let with = |(), attr: Spanned<Attr>| match attr.value {
+        Attr::MaxEncodedLen | Attr::Streaming => Ok(()),
+        _ => Err(syn::Error::new(
+            attr.span,
+            format!("cbor-static: {position} takes no attributes"),
+        )),
+    };
     let Parsed { read, unread } = attrs::parse(attrs)?;
     if let Some(unread) = unread.into_iter().next() {
-        return Err(unread.error);
+        return Err(unread.refusal(with));
     }
-    read.into_iter()
-        .find(|attr| !matches!(attr.value, Attr::MaxEncodedLen | Attr::Streaming))
-        .map_or(Ok(()), |attr| {
-            Err(syn::Error::new(
-                attr.span,
-                format!("cbor-static: {position} takes no attributes"),
-            ))
-        })
+    read.into_iter().try_fold((), with)
 }
 
 /// The `keys = Label` variant a field maps to: its name in `UpperCamelCase`, by Rust's naming

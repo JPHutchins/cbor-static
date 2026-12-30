@@ -24,7 +24,7 @@ pub fn enumeration(item_attrs: &[Attribute], data: &syn::DataEnum) -> syn::Resul
             .iter()
             .any(|given| in_cbor(given, |attr| matches!(attr, Attr::CborTag(_)))),
     }
-    .parse(item_attrs)?;
+    .parse(item_attrs, EnumAttrs::with)?;
     let tagged = in_cbor(&given, |attr| {
         matches!(attr, Attr::Tag(_) | Attr::Content(_))
     });
@@ -183,7 +183,7 @@ fn variant(
         itself: settled,
         within: false,
     }
-    .parse(&variant.attrs)?
+    .parse(&variant.attrs, VariantAttrs::with)?
     .0
     .into_iter()
     .try_fold(VariantAttrs::default(), VariantAttrs::with)?;

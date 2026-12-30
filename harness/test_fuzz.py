@@ -33,6 +33,15 @@ def test_seeds_takes_the_directory_fuzzing_writes_its_inputs_to() -> None:
 	assert (bound["targets"], str(bound["artifacts"])) == (("serde",), "out")
 
 
+@pytest.mark.parametrize("option", ["--artifacts", "--corpus"])
+def test_seeds_makes_the_directory_that_fuzzing_writes_to(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str
+) -> None:
+	monkeypatch.setattr("harness.fuzz.FUZZ_SEEDS", str(tmp_path / "seeds"))
+	assert app(["seeds", "edhoc", option, str(tmp_path / "a" / "b")], result_action="return_value") == 0
+	assert (tmp_path / "a" / "b").is_dir()
+
+
 @pytest.mark.parametrize(
 	("printed", "code", "passed"),
 	[

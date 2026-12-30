@@ -481,16 +481,19 @@ fn a_head_cut_short_ends_the_input_or_under_one_shot_stops_where_it_starts() {
 fn an_item_that_does_not_fit_writes_what_fits_or_under_one_shot_nothing() {
     use common::Outcome;
 
-    let value = Texts {
-        text: "abc",
-        bytes: b"",
-    };
     let expected: (Outcome<usize>, &[u8]) = if cfg!(cbor_static_oneshot) {
         (Err((ErrorKind::BufferTooSmall, 0, 1)), b"\x82\xaa\xaa")
     } else {
         (Err((ErrorKind::BufferTooSmall, 0, 3)), b"\x82\x63a")
     };
-    pinned_encode(&value, 3, expected);
+    pinned_encode(
+        &Texts {
+            text: "abc",
+            bytes: b"",
+        },
+        3,
+        expected,
+    );
 }
 
 /// A string of CBOR major type `major`: its head, whose additional information `argument` begins
@@ -513,8 +516,11 @@ fn a_string_writes_its_head_at_every_argument_width(#[case] len: usize, #[case] 
     let wire = string_wire(2, argument, &bytes);
     pinned_encode(&bytes.as_slice(), wire.len(), (Ok(wire.len()), &wire));
     let wire = string_wire(3, argument, &bytes);
-    let text = core::str::from_utf8(&bytes).expect("ASCII");
-    pinned_encode(&text, wire.len(), (Ok(wire.len()), &wire));
+    pinned_encode(
+        &core::str::from_utf8(&bytes).expect("ASCII"),
+        wire.len(),
+        (Ok(wire.len()), &wire),
+    );
 }
 
 #[cfg(not(miri))]
@@ -652,7 +658,6 @@ struct Commands<'a> {
 
 #[test]
 fn index_enums() {
-    let inner = || Inner { id: 9, name: "n" };
     let commands = |first, second, access, coded| Commands {
         first,
         second,
@@ -686,7 +691,7 @@ fn index_enums() {
             Coded::Ping,
         ),
         commands(
-            Command::Wrapped(inner()),
+            Command::Wrapped(Inner { id: 9, name: "n" }),
             Some(Command::Gapped {
                 a: 1,
                 b: 0,

@@ -251,10 +251,9 @@ def test_only_the_first_crashes_are_replayed(camas: Path) -> None:
 	paths = (*(camas / f"crash-{n:03}" for n in range(fuzz.REPLAYED_AT_MOST + 1)), camas / "oom-0")
 	for path in paths:
 		path.write_bytes(b"\x00")
-	summaries = [
+	assert [
 		str(found.summary) for found in fuzz.replayed("oracle", Build.DEFAULT, tuple(reversed(paths)))
-	]
-	assert summaries == [
+	] == [
 		*["src/a.rs:1:2: Msg3 refused"] * fuzz.REPLAYED_AT_MOST,
 		f"replay: not replayed: past the first {fuzz.REPLAYED_AT_MOST}",
 		"libFuzzer: out-of-memory",

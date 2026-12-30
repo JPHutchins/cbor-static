@@ -138,11 +138,17 @@ fn structural(v: &[u8]) -> Vec<Vec<u8>> {
         return Vec::new();
     };
     let count = items.len();
+    let count_byte = u8::try_from(count).unwrap_or(u8::MAX);
     let body = items.concat();
     let array_of = |n: usize, body: &[u8]| [head(major, n), body.to_vec()].concat();
     let widened = |info: u8, arg: &[u8]| [&[major | info][..], arg, &body].concat();
-    let count_byte = u8::try_from(count).unwrap_or(u8::MAX);
-    let mut out = vec![
+    let replaced = |at: usize, item: Vec<u8>| {
+        array_of(
+            count,
+            &[&items[..at], &[item], &items[at + 1..]].concat().concat(),
+        )
+    };
+    let around = [
         widened(0x18, &[count_byte]),
         widened(0x19, &[0, count_byte]),
         widened(0x1b, &[0, 0, 0, 0, 0, 0, 0, count_byte]),
@@ -153,57 +159,55 @@ fn structural(v: &[u8]) -> Vec<Vec<u8>> {
         [b"\xd9\xd9\xf7", v].concat(),
         [v, b"\x00"].concat(),
     ];
-    out.extend((0..count).map(|drop| {
-        let kept: Vec<u8> = items
-            .iter()
-            .enumerate()
-            .filter(|&(i, _)| i != drop)
-            .flat_map(|(_, item)| item.clone())
-            .collect();
-        array_of(count - 1, &kept)
-    }));
-    if count > 1 {
-        let mut swapped = items.clone();
-        swapped.swap(0, 1);
-        out.push(array_of(count, &swapped.concat()));
-        out.push(array_of(count - 2, &items[..count - 2].concat()));
-    }
-    if major == MAP {
-        out.extend(entries(&items, count, &array_of));
-    }
-    for i in 0..count {
+    let one_dropped = (0..count).map(|drop| {
+        array_of(
+            count - 1,
+            &[&items[..drop], &items[drop + 1..]].concat().concat(),
+        )
+    });
+    let first_two_swapped_and_last_two_dropped = match items.as_slice() {
+        [first, second, rest @ ..] => vec![
+            array_of(count, &[&second[..], first, &rest.concat()].concat()),
+            array_of(count - 2, &items[..count - 2].concat()),
+        ],
+        _ => Vec::new(),
+    };
+    let more_entries = if major == MAP {
+        entries(&items, count, &array_of)
+    } else {
+        Vec::new()
+    };
+    let one_replaced_or_widened = items.iter().enumerate().flat_map(|(at, item)| {
         let key = if major == MAP {
-            item_len(&items[i]).unwrap_or(0)
+            item_len(item).unwrap_or(0)
         } else {
             0
         };
-        for replacement in REPLACEMENTS {
-            let mut changed = items.clone();
-            changed[i] = [&items[i][..key], replacement].concat();
-            out.push(array_of(count, &changed.concat()));
-        }
-        if items[i][0] & 0x1f < 24 {
-            let mut changed = items.clone();
-            changed[i] = [
-                &[items[i][0] & 0xe0 | 0x18, items[i][0] & 0x1f][..],
-                &items[i][1..],
-            ]
-            .concat();
-            out.push(array_of(count, &changed.concat()));
-        }
-    }
-    if major == ARRAY {
-        out.extend(
-            EXTRA_ELEMENTS
-                .iter()
-                .map(|extra| array_of(count + 1, &[&body[..], extra].concat())),
-        );
-    }
-    out.extend([
-        [&[0x81; 300][..], &[0x00]].concat(),
-        [&[0x9f; 64][..], &[0xff; 64]].concat(),
-    ]);
-    out
+        REPLACEMENTS
+            .iter()
+            .map(move |replacement| [&item[..key], replacement].concat())
+            .chain(
+                (item[0] & 0x1f < 24)
+                    .then(|| [&[item[0] & 0xe0 | 0x18, item[0] & 0x1f][..], &item[1..]].concat()),
+            )
+            .map(move |changed| replaced(at, changed))
+    });
+    let more_elements = EXTRA_ELEMENTS
+        .iter()
+        .filter(|_| major == ARRAY)
+        .map(|extra| array_of(count + 1, &[&body[..], extra].concat()));
+    around
+        .into_iter()
+        .chain(one_dropped)
+        .chain(first_two_swapped_and_last_two_dropped)
+        .chain(more_entries)
+        .chain(one_replaced_or_widened)
+        .chain(more_elements)
+        .chain([
+            [&[0x81; 300][..], &[0x00]].concat(),
+            [&[0x9f; 64][..], &[0xff; 64]].concat(),
+        ])
+        .collect()
 }
 
 const ARRAY: u8 = 0x80;
@@ -220,16 +224,15 @@ fn entries(
     let duplicated = items
         .iter()
         .map(|entry| map_of(count + 1, &[&body[..], entry].concat()));
-    let deep = deep_values();
-    let values: Vec<&[u8]> = EXTRA_ELEMENTS
+    let values: Vec<Vec<u8>> = EXTRA_ELEMENTS
         .iter()
-        .copied()
-        .chain(deep.iter().map(Vec::as_slice))
+        .map(|value| value.to_vec())
+        .chain(deep_values())
         .collect();
     let unknown = UNKNOWN_KEYS.iter().flat_map(|key| {
         let body = &body;
         values.iter().flat_map(move |value| {
-            let entry = [*key, *value].concat();
+            let entry = [*key, value].concat();
             [
                 map_of(count + 1, &[&entry[..], body].concat()),
                 map_of(count + 1, &[&body[..], &entry].concat()),
@@ -269,7 +272,7 @@ fn head(major: u8, n: usize) -> Vec<u8> {
 /// The major bits of `v`'s outer definite array or map, as the engine writes it, and its elements
 /// or entries, each a key and its value.
 fn elements(v: &[u8]) -> Option<(u8, Vec<Vec<u8>>)> {
-    let (count, mut at) = argument(v)?;
+    let (count, head) = argument(v)?;
     let major = v[0] & 0xe0;
     let items_per = match major {
         ARRAY => 1,
@@ -277,14 +280,13 @@ fn elements(v: &[u8]) -> Option<(u8, Vec<Vec<u8>>)> {
         _ => return None,
     };
     (0..count)
-        .map(|_| {
-            let len = (0..items_per).try_fold(0, |len, _| Some(len + item_len(&v[at + len..])?))?;
-            let item = v[at..at + len].to_vec();
-            at += len;
-            Some(item)
+        .try_fold((&v[head..], Vec::new()), |(left, items), _| {
+            let (item, left) = left.split_at(
+                (0..items_per).try_fold(0, |len, _| Some(len + item_len(&left[len..])?))?,
+            );
+            Some((left, [items, vec![item.to_vec()]].concat()))
         })
-        .collect::<Option<_>>()
-        .map(|items| (major, items))
+        .map(|(_, items)| (major, items))
 }
 
 fn argument(v: &[u8]) -> Option<(usize, usize)> {

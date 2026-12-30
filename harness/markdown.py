@@ -18,14 +18,18 @@ class Column(NamedTuple):
 
 
 def table(columns: tuple[Column, ...], rows: Iterable[tuple[str, ...]]) -> str:
-	r"""A header, its alignment row, and one line per row. Every cell escapes `|`, and an empty
-	cell is one space.
+	r"""A header, its alignment row, and one line per row. Every cell escapes `|` and joins its
+	lines, and an empty cell is one space.
 
 	>>> print(table((Column("name"), Column("bytes", Align.NUMBER)), (("a|b", "1,024"), ("", "5"))))
 	| name | bytes |
 	|---|---:|
 	| a\|b | 1,024 |
 	| | 5 |
+	>>> print(table((Column("a"), Column("b")), (("one\ntwo\r\nthree", "4"),)))
+	| a | b |
+	|---|---|
+	| one two three | 4 |
 	>>> print(table((Column(""), Column("")), ()))
 	| | |
 	|---|---|
@@ -44,4 +48,4 @@ def table(columns: tuple[Column, ...], rows: Iterable[tuple[str, ...]]) -> str:
 
 
 def line(cells: Iterable[str]) -> str:
-	return f"|{'|'.join(f' {cell.replace("|", r"\|")} ' if cell else ' ' for cell in cells)}|"
+	return f"|{'|'.join(f' {" ".join(cell.splitlines()).replace("|", r"\|")} ' if cell else ' ' for cell in cells)}|"

@@ -98,6 +98,17 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     };
     vec![
         ("point", encoded(&point())),
+        ("index_newtype", encoded(&Index::Newtype(7))),
+        ("index_nested", encoded(&Index::Nested(point()))),
+        ("index_struct", encoded(&Index::Struct { x: 7 })),
+        ("index_text", encoded(&Index::Text(3, "t"))),
+        ("counted_signed", encoded(&Counted::Signed { alg: 1, kid: None, sig: 3 })),
+        ("counted_signed_kid", encoded(&Counted::Signed { alg: 1, kid: Some(2), sig: 3 })),
+        ("external_unit", encoded(&External::Unit)),
+        ("external_pair", encoded(&External::Pair(7, true))),
+        ("external_span", encoded(&External::Span { lo: 1, hi: None })),
+        ("untagged_int", encoded(&Untagged::Int(7))),
+        ("untagged_pair", encoded(&Untagged::Pair(7, true))),
         ("tabled_unit", encoded(&Tabled::Unit)),
         ("tabled_span", encoded(&Tabled::Span { lo: 1, hi: None })),
         ("command_unit", encoded(&Command::Unit)),

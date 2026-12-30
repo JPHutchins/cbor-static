@@ -6,9 +6,9 @@ from camas import Claude, Config, Parallel, Sequential, Task
 
 from harness.manifests import RootManifest
 from harness.workspace import (
-	FUZZ_CORPUS,
+	FUZZ_CORPORA,
 	FUZZ_SEEDS,
-	FUZZ_TARGET_DIR,
+	FUZZ_TARGET_DIRS,
 	FUZZ_TARGETS,
 	LEAN_FUZZ_TARGETS,
 	LICENSING,
@@ -23,7 +23,6 @@ from harness.workspace import (
 NIGHTLY = ROOT / TOOLCHAIN["nightly"]["DIR"]
 CARGO_FUZZ = f"cargo fuzz {{}} --fuzz-dir {ROOT / 'fuzz'} --debug-assertions"
 SEEDS = f"{FUZZ_SEEDS}/{{TARGET}}"
-CORPUS = f"{FUZZ_CORPUS}/{{TARGET}}"
 REPRODUCE_HELP = (
 	"one target on every input under ARTIFACTS, or with --INPUT=<file or ARTIFACTS/<TARGET>> on those, "
 	"such as one the daily run uploaded"
@@ -35,9 +34,13 @@ FUZZ_HELP = (
 
 
 class Built(NamedTuple):
+	build: Build
 	cargo_fuzz: str
-	target_dir: str
 	targets: tuple[str, ...]
+
+	@property
+	def target_dir(self) -> str:
+		return FUZZ_TARGET_DIRS[self.build]
 
 	@property
 	def env(self) -> dict[str, str]:
@@ -46,6 +49,10 @@ class Built(NamedTuple):
 	@property
 	def artifacts(self) -> str:
 		return f"{self.target_dir}/artifacts"
+
+	@property
+	def corpus(self) -> str:
+		return f"{FUZZ_CORPORA[self.build]}/{{TARGET}}"
 
 
 def replaying(fuzzed: Built, purpose: str) -> Parallel:
@@ -69,19 +76,19 @@ def reproducing(fuzzed: Built, purpose: str) -> Parallel:
 def fuzzing(fuzzed: Built) -> Parallel:
 	return Parallel(
 		Task(
-			"uv run python -m harness.fuzz seeds {TARGET} --artifacts {ARTIFACTS}/{TARGET}",
+			f"uv run python -m harness.fuzz seeds {{TARGET}} --artifacts {{ARTIFACTS}}/{{TARGET}} --corpus {fuzzed.corpus}",
 			cwd=ROOT,
 			mutates=True,
 		)
 		+ Task(
-			f"uv run python -m harness.fuzz budgeted -- {fuzzed.cargo_fuzz.format('run')} {{TARGET}} {CORPUS} {SEEDS} -- -fork={{FORK}} -max_total_time={{SECONDS}} "
+			f"uv run python -m harness.fuzz budgeted -- {fuzzed.cargo_fuzz.format('run')} {{TARGET}} {fuzzed.corpus} {SEEDS} -- -fork={{FORK}} -max_total_time={{SECONDS}} "
 			"-ignore_crashes=1 -ignore_timeouts=1 -ignore_ooms=1 -rss_limit_mb=2048 -artifact_prefix={ARTIFACTS}/{TARGET}/",
 			cwd=NIGHTLY,
 			env=fuzzed.env,
 			mutates=True,
 		)
 		+ Task(
-			f"{fuzzed.cargo_fuzz.format('cmin')} {{TARGET}} {CORPUS}",
+			f"{fuzzed.cargo_fuzz.format('cmin')} {{TARGET}} {fuzzed.corpus}",
 			cwd=NIGHTLY,
 			env=fuzzed.env,
 			mutates=True,
@@ -96,10 +103,10 @@ def fuzzing(fuzzed: Built) -> Parallel:
 	)
 
 
-DEFAULT: Final = Built(CARGO_FUZZ, FUZZ_TARGET_DIR, FUZZ_TARGETS)
+DEFAULT: Final = Built(Build.DEFAULT, CARGO_FUZZ, FUZZ_TARGETS)
 LEAN: Final = Built(
+	Build.LEAN,
 	f"{CARGO_FUZZ} --features {' '.join(sorted(Build.LEAN.opt_in))}",
-	f"{TARGET_DIR}/fuzz-lean",
 	LEAN_FUZZ_TARGETS,
 )
 

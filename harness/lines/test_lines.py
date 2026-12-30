@@ -3,6 +3,9 @@ lazy from pathlib import Path
 import pytest
 
 from harness.lines import Kind, Line, Region, python, rust
+from harness.lines.report import TEMPLATES, claimed
+from harness.spec_refs import sources
+from harness.workspace import ROOT
 
 CODE = Line(Kind.CODE, Region.SOURCE, False)
 COMMENT = Line(Kind.COMMENT, Region.SOURCE, False)
@@ -180,6 +183,12 @@ def test_rust_crate(tmp_path: Path, files: dict[str, str], expected: dict[str, R
 		path.relative_to(tmp_path).as_posix(): region
 		for path, region in rust.crate(tmp_path / "lib.rs").items()
 	} == expected
+
+
+def test_every_rust_and_python_file_is_counted_or_a_template() -> None:
+	assert {ROOT / path for path in sources(ROOT) if path.endswith((".rs", ".py"))} - {
+		file for _, files in claimed(ROOT) for file, _ in files
+	} == set(ROOT.glob(TEMPLATES))
 
 
 @pytest.mark.parametrize(

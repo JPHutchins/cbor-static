@@ -176,15 +176,21 @@ pub fn sequence(input: &[u8], name: &str, whole: impl Fn(&[u8]) -> Result<Vec<u8
     }
 }
 
-/// Whether [`cbor_static::Tokens`] refuses `input` as [`ErrorKind::NotWellFormed`]. Its other refusals, such as
-/// nesting past its own limits, say nothing of whether a decoder may accept the bytes.
+/// Whether [`cbor_static::Tokens`] finds that `input` is not well-formed, or that it ends inside an
+/// item. Its other refusals, such as nesting past its own limits, say nothing of whether a decoder
+/// may accept the bytes.
 #[must_use]
 pub fn malformed(input: &[u8]) -> bool {
     use cbor_static::Tokens;
 
     Tokens::new(input)
         .find_map(Result::err)
-        .is_some_and(|error| error.kind == ErrorKind::NotWellFormed)
+        .is_some_and(|error| {
+            matches!(
+                error.kind,
+                ErrorKind::NotWellFormed | ErrorKind::UnexpectedEnd
+            )
+        })
 }
 
 /// `input` decoded at once as `T`, written again.
@@ -348,6 +354,26 @@ mod tests {
         assert!(!malformed(b"\x82\x01\x9f\xff"));
     }
 
+    /// One test per input, each of which ends inside an item.
+    macro_rules! cut_short {
+        ($($name:ident: $input:expr;)*) => {
+            $(
+                #[test]
+                fn $name() {
+                    assert!(malformed($input));
+                }
+            )*
+        };
+    }
+
+    cut_short! {
+        input_that_ends_inside_an_array_is_malformed: b"\x82\x01";
+        input_that_ends_before_a_break_is_malformed: b"\x9f\x01";
+        input_that_ends_inside_a_head_is_malformed: b"\x19\x01";
+        input_that_ends_inside_a_string_is_malformed: b"\x43\x01\x02";
+        input_that_ends_inside_its_second_item_is_malformed: b"\x01\x82\x01";
+    }
+
     #[test]
     fn what_the_walker_refuses_for_its_own_limits_is_not_malformed() {
         assert!(!malformed(&[[0x9f; 65], [0xff; 65]].concat()));
@@ -373,6 +399,22 @@ mod tests {
             |_| Ok(vec![0x80]),
             |_| Ok(vec![0x9f, 0xff]),
             |_, _| Ok(vec![0x80]),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "decodes [82, 01], which is not well-formed")]
+    fn a_decoder_that_accepts_input_cut_short_fails_the_typed_check() {
+        use super::{IndefiniteForm, typed};
+
+        typed(
+            b"\x82\x01",
+            "Lax",
+            false,
+            IndefiniteForm::FixPoint,
+            |_| Ok(vec![0x81, 0x01]),
+            |_| Ok(vec![0x9f, 0x01, 0xff]),
+            |_, _| Ok(vec![0x81, 0x01]),
         );
     }
 

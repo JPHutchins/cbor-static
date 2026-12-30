@@ -178,14 +178,16 @@ class Checked(NamedTuple):
 		| x in the control c | p |
 		| x in t, which must link exactly `p` | p |
 		| x in exempt e, which must link `core::panicking::panic_nounwind_fmt`, where `handle_alloc_error` ends | core::panicking::panic_nounwind_fmt |
-		>>> print(Checked("x", 9, ["a: p"], ["b"], ["c", "d"], {"c": []}, {"t": (frozenset({"p", "q"}), ["p"])}, {"e": []}).table())
+		>>> print(Checked("x", 9, ["a: p"], ["b"], ["c", "d"], {"c": []}, {"t": (frozenset({"p", "q"}), ["p"]), "u": (frozenset({"p"}), ["p", "r"]), "v": (frozenset({"p"}), [])}, {"e": []}).table())
 		| check | result |
 		|---|---|
 		| x in the 9 ELFs above | a: p |
 		| engine machinery found in each (reader control) | missing in b |
 		| the slice calls' own code found in each of theirs (reader control) | no direct-path code out of line (inlining change?) in c, d |
 		| x in the control c | none ❌ |
-		| x in t, which must link exactly `p`, `q` | missing ❌ |
+		| x in t, which must link exactly `p`, `q` | p ❌ |
+		| x in u, which must link exactly `p` | p, r ❌ |
+		| x in v, which must link exactly `p` | missing ❌ |
 		| x in exempt e, which must link `core::panicking::panic_nounwind_fmt`, where `handle_alloc_error` ends | missing ❌ |
 		"""
 		return markdown.table(
@@ -209,7 +211,9 @@ class Checked(NamedTuple):
 				*(
 					(
 						f"{self.what} in {label}, which must link exactly `{'`, `'.join(sorted(required))}`",
-						", ".join(found) if required <= set(found) else "missing ❌",
+						", ".join(found) + ("" if required == set(found) else " ❌")
+						if found
+						else "missing ❌",
 					)
 					for label, (required, found) in self.tolerated.items()
 				),

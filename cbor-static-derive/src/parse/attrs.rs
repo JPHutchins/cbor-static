@@ -317,7 +317,7 @@ impl VariantAttrs {
 
 pub struct Parsed {
     pub read: Vec<Spanned<Attr>>,
-    pub unread: Vec<Unread>,
+    pub unread: Vec<Spanned<Unread>>,
 }
 
 /// The `#[cbor]` and `#[serde]` attributes in `attrs`, in order: each that is read given once in
@@ -362,7 +362,7 @@ struct Given {
     attr: Spanned<Attr>,
 }
 
-fn given(attrs: &[Attribute]) -> syn::Result<(Vec<Given>, Vec<Unread>)> {
+fn given(attrs: &[Attribute]) -> syn::Result<(Vec<Given>, Vec<Spanned<Unread>>)> {
     attrs
         .iter()
         .filter(|attr| attr.path().is_ident("cbor") || attr.path().is_ident("serde"))
@@ -382,10 +382,8 @@ fn given(attrs: &[Attribute]) -> syn::Result<(Vec<Given>, Vec<Unread>)> {
                         name,
                         attr: Spanned { value, span, cbor },
                     }),
-                    Err(Refusal::Unread(attr)) if !cbor => unread.push(attr),
-                    Err(Refusal::Unread(Unread { error, .. }) | Refusal::Invalid(error)) => {
-                        return Err(error);
-                    }
+                    Err(Refusal::Unread(value)) => unread.push(Spanned { value, span, cbor }),
+                    Err(Refusal::Invalid(error)) => return Err(error),
                 }
                 Ok(())
             })?;
