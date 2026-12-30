@@ -87,6 +87,30 @@ class SlopeVerdict(NamedTuple):
 		return self.marginal <= self.baseline_marginal * (1 + SERDE_MARGIN)
 
 
+class Missing(NamedTuple):
+	"""A verdict that a fit is missing for, which never passes."""
+
+	shape: str
+	profile: str
+	gated: str
+	baseline: str
+
+	@property
+	def passes(self) -> bool:
+		return False
+
+	def row(self, columns: int) -> tuple[str, ...]:
+		"""
+		>>> Missing("flat", "release", "a", "b").row(4)
+		('missing a or b for flat/release', '', '', '❌')
+		"""
+		return (
+			f"missing {self.gated} or {self.baseline} for {self.shape}/{self.profile}",
+			*("",) * (columns - 2),
+			"❌",
+		)
+
+
 class Flashes(NamedTuple):
 	gated: int
 	baseline: int
@@ -135,8 +159,8 @@ def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tu
 	compilers = built_by(rows, (CBOR_STATIC.name, MINICBOR_HAND_TEXTKEYS.name))
 	serde_compilers = built_by(rows, (CBOR_STATIC_SERDE.name, MINICBOR_SERDE.name))
 	slopes = serde_verdicts(found)
-	size_passes = len(compilers) == 1 and all(isinstance(v, Verdict) and v.passes for v in results)
-	serde_passes = len(serde_compilers) == 1 and all(isinstance(v, SlopeVerdict) and v.passes for v in slopes)
+	size_passes = len(compilers) == 1 and all(v.passes for v in results)
+	serde_passes = len(serde_compilers) == 1 and all(v.passes for v in slopes)
 	text = "\n\n".join(
 		(
 			f"## Size gate: {'PASS' if size_passes else 'FAIL'}",
@@ -203,12 +227,12 @@ def breakdown_table(rows: Iterable[tuple[str, Symbol]]) -> str:
 	)
 
 
-def verdicts(found: list[Fit], target: str) -> tuple[Verdict | str, ...]:
+def verdicts(found: list[Fit], target: str) -> tuple[Verdict | Missing, ...]:
 	return tuple(
 		Verdict(shape, profile, gated.per_type, baseline.per_type, gated.intercept, baseline.intercept)
 		if (gated := find(found, CBOR_STATIC.name, shape, profile, target))
 		and (baseline := find(found, MINICBOR_HAND_TEXTKEYS.name, shape, profile, target))
-		else f"missing {CBOR_STATIC.name} or {MINICBOR_HAND_TEXTKEYS.name} for {shape}/{profile}"
+		else Missing(shape, profile, CBOR_STATIC.name, MINICBOR_HAND_TEXTKEYS.name)
 		for shape in SHAPES
 		for profile in PROFILES
 	)
@@ -224,20 +248,20 @@ def built_by(rows: list[Measurement], backends: tuple[str, ...]) -> set[str]:
 	return {m.rustc for m in rows if m.target == GATE_TARGET and m.backend in backends}
 
 
-def serde_verdicts(found: list[Fit]) -> tuple[SlopeVerdict | str, ...]:
+def serde_verdicts(found: list[Fit]) -> tuple[SlopeVerdict | Missing, ...]:
 	return tuple(
 		SlopeVerdict(shape, profile, gated.per_type, baseline.per_type)
 		if (gated := find(found, CBOR_STATIC_SERDE.name, shape, profile))
 		and (baseline := find(found, MINICBOR_SERDE.name, shape, profile))
-		else f"missing {CBOR_STATIC_SERDE.name} or {MINICBOR_SERDE.name} for {shape}/{profile}"
+		else Missing(shape, profile, CBOR_STATIC_SERDE.name, MINICBOR_SERDE.name)
 		for shape in SHAPES
 		for profile in PROFILES
 	)
 
 
-def slope_table(results: tuple[SlopeVerdict | str, ...]) -> str:
+def slope_table(results: tuple[SlopeVerdict | Missing, ...]) -> str:
 	"""
-	>>> print(slope_table((SlopeVerdict("flat", "release", 1100.0, 1000.0), SlopeVerdict("rich", "release-s", 1101.4, 1000.0), "missing a or b for flat/release")))
+	>>> print(slope_table((SlopeVerdict("flat", "release", 1100.0, 1000.0), SlopeVerdict("rich", "release-s", 1101.4, 1000.0), Missing("flat", "release", "a", "b"))))
 	| shape | opt | marginal: cbor-static-serde / minicbor-serde | margin (need ≤ +10%) | pass |
 	|---|---|---:|---:|---|
 	| flat | z | 1,100 / 1,000 | +10.0% | ✅ |
@@ -252,19 +276,22 @@ def slope_table(results: tuple[SlopeVerdict | str, ...]) -> str:
 			Column(f"margin (need ≤ {SERDE_MARGIN:+.0%})", Align.NUMBER),
 			Column("pass"),
 		),
-		(
-			(
-				v.shape,
-				PROFILE_LABELS[v.profile],
-				f"{v.marginal:,.0f} / {v.baseline_marginal:,.0f}",
-				f"{v.margin:+.1%}",
-				"✅" if v.passes else "❌",
-			)
-			if isinstance(v, SlopeVerdict)
-			else (v, "", "", "", "❌")
-			for v in results
-		),
+		map(slope_row, results),
 	)
+
+
+def slope_row(result: SlopeVerdict | Missing) -> tuple[str, ...]:
+	match result:
+		case SlopeVerdict():
+			return (
+				result.shape,
+				PROFILE_LABELS[result.profile],
+				f"{result.marginal:,.0f} / {result.baseline_marginal:,.0f}",
+				f"{result.margin:+.1%}",
+				"✅" if result.passes else "❌",
+			)
+		case Missing():
+			return result.row(5)
 
 
 def fit_table(found: list[Fit], target: str) -> str:
@@ -300,9 +327,9 @@ def fit_table(found: list[Fit], target: str) -> str:
 	)
 
 
-def verdict_table(results: tuple[Verdict | str, ...]) -> str:
+def verdict_table(results: tuple[Verdict | Missing, ...]) -> str:
 	"""
-	>>> print(verdict_table((Verdict("rich", "release", 700.0, 1000.0, 9000.0, 7000.0), Verdict("flat", "release-s", 701.0, 1000.0, 9000.5, 6900.0), "missing a or b for flat/release")))
+	>>> print(verdict_table((Verdict("rich", "release", 700.0, 1000.0, 9000.0, 7000.0), Verdict("flat", "release-s", 701.0, 1000.0, 9000.5, 6900.0), Missing("flat", "release", "a", "b"))))
 	| shape | opt | marginal: cbor-static / baseline | reduction (need ≥ 30%) | fixed: cbor-static / baseline + 2,048 | pass |
 	|---|---|---:|---:|---:|---|
 	| rich | z | 700 / 1,000 | 30.0% | 9,000 / 9,048 | ✅ |
@@ -318,20 +345,23 @@ def verdict_table(results: tuple[Verdict | str, ...]) -> str:
 			Column(f"fixed: cbor-static / baseline + {FIXED_ALLOWANCE:,}", Align.NUMBER),
 			Column("pass"),
 		),
-		(
-			(
-				v.shape,
-				PROFILE_LABELS[v.profile],
-				f"{v.marginal:,.0f} / {v.baseline_marginal:,.0f}",
-				f"{v.reduction:.1%}",
-				f"{v.fixed:,.0f} / {v.baseline_fixed + FIXED_ALLOWANCE:,.0f}",
-				"✅" if v.passes else "❌",
-			)
-			if isinstance(v, Verdict)
-			else (v, "", "", "", "", "❌")
-			for v in results
-		),
+		map(verdict_row, results),
 	)
+
+
+def verdict_row(result: Verdict | Missing) -> tuple[str, ...]:
+	match result:
+		case Verdict():
+			return (
+				result.shape,
+				PROFILE_LABELS[result.profile],
+				f"{result.marginal:,.0f} / {result.baseline_marginal:,.0f}",
+				f"{result.reduction:.1%}",
+				f"{result.fixed:,.0f} / {result.baseline_fixed + FIXED_ALLOWANCE:,.0f}",
+				"✅" if result.passes else "❌",
+			)
+		case Missing():
+			return result.row(6)
 
 
 def comparison(found: list[Fit], backend: str, against: str, label: str) -> str:

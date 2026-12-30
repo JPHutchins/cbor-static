@@ -4,9 +4,10 @@ import json
 import sys
 import tomllib
 from itertools import groupby
-from typing import TYPE_CHECKING, Final, NamedTuple
+from typing import TYPE_CHECKING, Annotated, Final, NamedTuple
 
 from cyclopts import App
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from harness import markdown
 from harness.backends.backend import ROOT
@@ -48,6 +49,17 @@ class Point(NamedTuple):
 class Record(NamedTuple):
 	rustc: str
 	flash: Mapping[Point, int]
+
+
+type Count = Annotated[str, StringConstraints(pattern=r"^n[1-9][0-9]*$")]
+
+
+class RecordFile(BaseModel):
+	"""The record as TOML holds it: beside the compiler, each form's flash by shape, profile and count."""
+
+	model_config = ConfigDict(extra="allow", frozen=True, strict=True)
+	__pydantic_extra__: dict[str, dict[str, dict[str, dict[Count, int]]]] = Field(init=False)
+	rustc: str
 
 
 app = App(help=__doc__)
@@ -129,13 +141,26 @@ def render(record: Record) -> str:
 
 
 def parse(text: str) -> Record:
-	table = tomllib.loads(text)
+	r"""
+	>>> parse('rustc = "r"\n[f.flat.release]\nn1 = "10"')
+	Traceback (most recent call last):
+	pydantic_core._pydantic_core.ValidationError: 1 validation error for RecordFile
+	f.flat.release.n1
+	  Input should be a valid integer [type=int_type, input_value='10', input_type=str]
+	...
+	>>> parse('rustc = "r"\n[f.flat.release]\none = 10')
+	Traceback (most recent call last):
+	pydantic_core._pydantic_core.ValidationError: 1 validation error for RecordFile
+	f.flat.release.one.[key]
+	  String should match pattern '^n[1-9][0-9]*$' [type=string_pattern_mismatch, input_value='one', input_type=str]
+	...
+	"""
+	file = RecordFile.model_validate(tomllib.loads(text))
 	return Record(
-		table["rustc"],
+		file.rustc,
 		{
 			Point(backend, shape, profile, int(count.removeprefix("n"))): flash
-			for backend, shapes in table.items()
-			if backend != "rustc"
+			for backend, shapes in file.__pydantic_extra__.items()
 			for shape, profiles in shapes.items()
 			for profile, counts in profiles.items()
 			for count, flash in counts.items()

@@ -10,7 +10,7 @@ from harness import markdown
 from harness.feature_rows import FEATURES
 from harness.features import load as load_costs
 from harness.fit import fits
-from harness.gate import FIXED_ALLOWANCE, PROFILE_LABELS, Verdict, load, verdicts
+from harness.gate import FIXED_ALLOWANCE, PROFILE_LABELS, Missing, Verdict, load, verdicts
 from harness.markdown import Align, Column
 from harness.measure import GATE_TARGET, HARNESS, PROFILES
 from harness.unused import check
@@ -27,14 +27,13 @@ ENGINE: Final = "cbor_static::engine::"
 
 def main() -> int:
 	results = verdicts(fits(load(), lambda m: m.flash), GATE_TARGET)
-	slacks = tuple(v for v in results if isinstance(v, Verdict))
 	unused = check()
-	passed = len(slacks) == len(results) and all(slack(v) >= SLACK for v in slacks) and unused.passed
+	passed = all(map(roomy, results)) and unused.passed
 	text = "\n\n".join(
 		(
 			f"## Feature costs: {'PASS' if passed else 'FAIL'}",
 			f"### Fixed-cost slack, {GATE_TARGET} (need ≥ {SLACK:,} B in every cell)",
-			slack_table(slacks),
+			slack_table(results),
 			"### Zero when unused",
 			unused.table(),
 			f"### Cost when used, {GATE_TARGET}: fixture minus reference (reported, not gated)",
@@ -46,21 +45,28 @@ def main() -> int:
 	return 0 if passed else 1
 
 
-def slack(verdict: Verdict) -> float:
+def roomy(result: Verdict | Missing) -> bool:
 	"""
-	>>> slack(Verdict("rich", "release", 500.0, 1000.0, 8000.0, 6600.0))
-	648.0
+	>>> roomy(Verdict("rich", "release", 1.0, 1.0, 8536.0, 7000.0)), roomy(Verdict("rich", "release", 1.0, 1.0, 8537.0, 7000.0))
+	(True, False)
+	>>> roomy(Missing("flat", "release", "a", "b"))
+	False
 	"""
-	return verdict.baseline_fixed + FIXED_ALLOWANCE - verdict.fixed
+	match result:
+		case Verdict():
+			return slack(result) >= SLACK
+		case Missing():
+			return result.passes
 
 
-def slack_table(slacks: tuple[Verdict, ...]) -> str:
+def slack_table(results: tuple[Verdict | Missing, ...]) -> str:
 	"""
-	>>> print(slack_table((Verdict("rich", "release", 500.0, 1000.0, 8000.0, 6600.0), Verdict("flat", "release-s", 1.0, 1.0, 8800.4, 6900.0))))
+	>>> print(slack_table((Verdict("rich", "release", 500.0, 1000.0, 8000.0, 6600.0), Verdict("flat", "release-s", 1.0, 1.0, 8800.4, 6900.0), Missing("flat", "release", "a", "b"))))
 	| shape | opt | fixed (B) | ceiling: baseline + 2,048 | slack (B) | pass |
 	|---|---|---:|---:|---:|---|
 	| rich | z | 8,000 | 8,648 | 648 | ✅ |
 	| flat | s | 8,800 | 8,948 | 148 | ❌ |
+	| missing a or b for flat/release | | | | | ❌ |
 	"""
 	return markdown.table(
 		(
@@ -71,18 +77,31 @@ def slack_table(slacks: tuple[Verdict, ...]) -> str:
 			Column("slack (B)", Align.NUMBER),
 			Column("pass"),
 		),
-		(
-			(
-				v.shape,
-				PROFILE_LABELS[v.profile],
-				f"{v.fixed:,.0f}",
-				f"{v.baseline_fixed + FIXED_ALLOWANCE:,.0f}",
-				f"{slack(v):,.0f}",
-				"✅" if slack(v) >= SLACK else "❌",
-			)
-			for v in slacks
-		),
+		map(slack_row, results),
 	)
+
+
+def slack_row(result: Verdict | Missing) -> tuple[str, ...]:
+	match result:
+		case Verdict():
+			return (
+				result.shape,
+				PROFILE_LABELS[result.profile],
+				f"{result.fixed:,.0f}",
+				f"{result.baseline_fixed + FIXED_ALLOWANCE:,.0f}",
+				f"{slack(result):,.0f}",
+				"✅" if roomy(result) else "❌",
+			)
+		case Missing():
+			return result.row(6)
+
+
+def slack(verdict: Verdict) -> float:
+	"""
+	>>> slack(Verdict("rich", "release", 500.0, 1000.0, 8000.0, 6600.0))
+	648.0
+	"""
+	return verdict.baseline_fixed + FIXED_ALLOWANCE - verdict.fixed
 
 
 def cost_table() -> str:
