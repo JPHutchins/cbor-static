@@ -80,3 +80,71 @@ impl Bounded<'_> {
 fn in_a_bound(#[case] bytes: &'static [u8], #[case] decoded: Result<Bounded<'static>, ErrorKind>) {
     assert_eq!(decode(bytes), decoded);
 }
+
+#[test]
+fn in_a_with_fields_type() {
+    use common::golden_contiguous;
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    struct Raw {
+        #[cbor(with = bytes)]
+        a: [u8; Self::LEN],
+    }
+
+    impl Raw {
+        const LEN: usize = 2;
+    }
+
+    golden_contiguous(&Raw { a: [1, 2] }, b"\xa1\x61a\x42\x01\x02");
+}
+
+#[test]
+fn as_a_with_module() {
+    use cbor_static::{Error, TokenWriter, Tokens};
+    use common::golden_contiguous;
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    struct Own {
+        #[cbor(with = Self)]
+        a: [u8; 2],
+    }
+
+    impl Own {
+        #[expect(
+            clippy::trivially_copy_pass_by_ref,
+            reason = "a module's `encode` takes the signature a `with` field calls"
+        )]
+        fn encode(value: &[u8; 2], writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+            bytes::encode(value, writer)
+        }
+
+        fn decode(tokens: &mut Tokens<'_>) -> Result<[u8; 2], Error> {
+            bytes::decode(tokens)
+        }
+    }
+
+    golden_contiguous(&Own { a: [1, 2] }, b"\xa1\x61a\x42\x01\x02");
+}
+
+/// Two bytes as a byte string.
+mod bytes {
+    use cbor_static::{Error, ErrorKind, Token, TokenWriter, Tokens};
+
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "a module's `encode` takes the signature a `with` field calls"
+    )]
+    pub fn encode(value: &[u8; 2], writer: &mut TokenWriter<'_>) -> Result<(), Error> {
+        writer.write(Token::Bytes(value)).map(|_| ())
+    }
+
+    pub fn decode(tokens: &mut Tokens<'_>) -> Result<[u8; 2], Error> {
+        match tokens.next() {
+            Some(Ok(Token::Bytes(value))) => {
+                value.try_into().map_err(|_| ErrorKind::OutOfRange.into())
+            }
+            Some(Err(error)) => Err(error),
+            _ => Err(ErrorKind::TypeMismatch.into()),
+        }
+    }
+}
