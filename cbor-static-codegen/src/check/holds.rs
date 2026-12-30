@@ -7,7 +7,7 @@ use syn::{Ident, Type};
 pub fn holds(ty: &Type, ident: &Ident) -> bool {
     use syn::{GenericArgument, PathArguments};
 
-    const HOLDERS: [&str; 14] = [
+    const HOLDERS: [&str; 15] = [
         "Option",
         "Nullable",
         "Tagged",
@@ -15,6 +15,7 @@ pub fn holds(ty: &Type, ident: &Ident) -> bool {
         "AnyTag",
         "Embedded",
         "Wrapped",
+        "Verbatim",
         "Bounded",
         "ArrayRef",
         "MapRef",
@@ -66,7 +67,7 @@ mod tests {
         use super::holds;
 
         let node = format_ident!("Node");
-        let holding: [Type; 13] = [
+        let holding: [Type; 14] = [
             parse_quote!(Node),
             parse_quote!(Self),
             parse_quote!(self::Node),
@@ -77,6 +78,7 @@ mod tests {
             parse_quote!(heapless::Vec<Option<Node>, 4>),
             parse_quote!(ArrayRef<'a, Nullable<Node<'a>>>),
             parse_quote!(ArrayRef<'a, cbor_static::Wrapped<self::Node<'a>>>),
+            parse_quote!(ArrayRef<'a, Verbatim<'a, Node<'a>>>),
             parse_quote!(MapRef<'a, u8, Embedded<Node<'a>>>),
             parse_quote!(Box<AnyTag<Bounded<Node, 2>>>),
             parse_quote!(BTreeMap<u8, Node>),
