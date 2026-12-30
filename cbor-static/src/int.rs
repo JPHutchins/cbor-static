@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-//! CDDL's `int` (RFC 8610 §3.3): every integer a CBOR head carries, -2^64 to 2^64-1.
 
 use core::cmp::Ordering;
 use core::num::TryFromIntError;
@@ -12,8 +11,9 @@ use crate::schema::{DecKind, Decode, EncKind, Encode, Payload};
 use crate::sizes::MaxEncodedLen;
 use crate::wire::Major;
 
-/// An integer of major type 0 or 1, whose argument it keeps: exactly CDDL's `int`, wider than `i64`
-/// and narrower than `i128`, which also takes the bignum tags 2 and 3.
+/// An integer of major type 0 or 1, whose argument it keeps: exactly CDDL's `int` (RFC 8610 §3.3),
+/// from -2^64 to 2^64-1, wider than `i64` and narrower than `i128`, which also takes the bignum
+/// tags 2 and 3.
 ///
 /// ```
 /// use cbor_static::Int;

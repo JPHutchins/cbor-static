@@ -92,9 +92,9 @@
 //! ```
 //!
 //! Every map under a deterministic type is sorted the same way, so each part must write no map of
-//! its own or take the same attribute, a flattened struct included. A struct writes a map, as does an enum with a struct
-//! variant; a container, such as `Option`, an array or a tuple, writes the maps of what it holds.
-//! Anything else does not compile:
+//! its own or take the same attribute, a flattened struct included. A struct writes a map, as does
+//! an enum with a struct variant; a container, such as `Option`, an array or a tuple, writes the
+//! maps of what it holds. Anything else does not compile:
 //!
 //! ```compile_fail,E0080
 //! #[derive(cbor_static::Encode)]

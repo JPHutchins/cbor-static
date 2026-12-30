@@ -1,6 +1,4 @@
 #![deny(unsafe_code)]
-//! The end of a recursive type's nesting: the depth a type parameter nests to is the depth a value
-//! decodes to, and every level is typed when the outer value decodes.
 
 use crate::engine::{Item, absent_option, dec_option, enc_option, none};
 use crate::error::ErrorKind;

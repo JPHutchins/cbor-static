@@ -1,14 +1,12 @@
 #![deny(unsafe_code)]
-//! CDDL's `T / nil` in a place that is always written: an array element, a sequence item, or a map
-//! value whose key is not optional.
 
 use crate::lead::Lead;
 use crate::schema::{DecKind, Decode, EncKind, Encode, Order};
 use crate::sizes::MaxEncodedLen;
 
-/// An `Option` whose `None` is always written, as null, and never omitted: not truncated from the
-/// end of an array, nor dropped from a map, and required on decode, where a missing value is
-/// [`crate::ErrorKind::MissingField`] rather than `None`.
+/// CDDL's `T / nil`: an `Option` whose `None` is always written, as null, and never omitted: not
+/// truncated from the end of an array, nor dropped from a map, and required on decode, where a
+/// missing value is [`crate::ErrorKind::MissingField`] rather than `None`.
 ///
 /// ```
 /// use cbor_static::{ErrorKind, Nullable};

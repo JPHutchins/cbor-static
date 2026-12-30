@@ -194,8 +194,8 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! Integer-indexed and CBOR-tag-discriminated enums, whose positional variants'
-//! fields follow the discriminant ([`attributes::positional`]):
+//! Integer-indexed and CBOR-tag-discriminated enums, whose positional variants' fields follow the
+//! discriminant ([`attributes::positional`]):
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]

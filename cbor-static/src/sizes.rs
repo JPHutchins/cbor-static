@@ -1,6 +1,4 @@
 #![deny(unsafe_code)]
-//! Bounds on a type's encoding, and the encode whose buffer the compiler sizes from
-//! them.
 
 use crate::engine::{Progress, Skipped};
 use crate::error::Error;

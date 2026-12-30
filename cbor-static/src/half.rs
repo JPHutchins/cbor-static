@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! IEEE 754 binary16 on stable Rust, by its bits.
 
 use crate::engine::Item;
 use crate::error::ErrorKind;

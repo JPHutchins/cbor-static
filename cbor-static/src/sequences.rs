@@ -1,6 +1,5 @@
 #![deny(unsafe_code)]
-//! The entry points of a `#[cbor(sequence)]` struct (RFC 8742): its fields are consecutive
-//! top-level items, so it is coded only whole, as the counterparts of the item entry points.
+//! The entry points of a `#[cbor(sequence)]` struct.
 
 use core::mem::MaybeUninit;
 
@@ -33,8 +32,7 @@ pub fn to_sequence<T: SequenceEncode>(value: &T, out: &mut [u8]) -> Result<usize
     crate::to_slice(sequenced(value), out)
 }
 
-/// Decodes the sequence spanning all of `input`, and returns it. Fields after the last item take
-/// their defaults, and an item after the last field is trailing input.
+/// Decodes the sequence spanning all of `input`. The fields after its last item are absent.
 ///
 /// ```
 /// use cbor_static::ErrorKind;
@@ -69,8 +67,7 @@ pub fn from_sequence<'de, T: SequenceDecode<'de>>(input: &'de [u8]) -> Result<T,
     )
 }
 
-/// Decodes the sequence `input` starts with, an item for each field at most, and returns it with
-/// the bytes after it.
+/// Decodes the sequence `input` starts with, and returns it with the bytes after it.
 ///
 /// ```
 /// #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -85,8 +82,8 @@ pub fn from_sequence<'de, T: SequenceDecode<'de>>(input: &'de [u8]) -> Result<T,
 /// # Ok::<(), cbor_static::Error>(())
 /// ```
 ///
-/// Nothing marks where a sequence ends but its input's end, so a sequence with optional fields
-/// takes the items after it as far as it has fields:
+/// Nothing marks where a sequence ends, so an optional field may take an item that follows it, and a
+/// flattened `Vec` every item that starts an element:
 ///
 /// ```
 /// #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -159,8 +156,8 @@ pub fn decode_sequence_into<'de, 's, T: SequenceDecode<'de>>(
     into(input, slot, crate::decode_into)
 }
 
-/// [`decode_sequence_into`] under the `Strict` profile, which RFC 9528 §9.8 lets an EDHOC receiver
-/// apply.
+/// [`decode_sequence_into`] under the `Strict` profile. RFC 9528 §9.8 lets an EDHOC receiver refuse
+/// what isn't deterministically encoded.
 ///
 /// ```
 /// #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -214,7 +211,6 @@ fn into<'de, 's, T: SequenceDecode<'de>>(
     }
 }
 
-/// The sequence an empty `input` holds, when every field of `T` may be absent.
 fn held_by_nothing<'de, T: SequenceDecode<'de>>(input: &[u8]) -> Option<T> {
     use crate::engine::no_items;
 

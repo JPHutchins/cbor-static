@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-//! Encoding into a vector the encoding itself sizes, behind feature `alloc`.
 
 use alloc::alloc::{Allocator, Global};
 use alloc::vec::Vec;

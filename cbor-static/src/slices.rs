@@ -1,6 +1,4 @@
 #![deny(unsafe_code)]
-//! By-value decoding of a slice: convenience over [`crate::decode_into`], which
-//! returns the value where a caller's slot already holds it.
 
 use crate::engine::by_value;
 use crate::error::Error;
