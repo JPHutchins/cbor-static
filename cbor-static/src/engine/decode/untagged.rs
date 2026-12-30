@@ -30,7 +30,6 @@ pub(super) fn value<const NARROW: bool>(
     dispatched(state, frames, input, header, starts::<NARROW>())
 }
 
-/// Decodes from the head given back the payload of the first variant whose lead `starts` it.
 fn dispatched(
     state: &mut State,
     frames: &mut Frames,
@@ -53,7 +52,6 @@ fn dispatched(
     decoded(state, frames, input, header, (layout, variants, variant))
 }
 
-/// Decodes from the head given back the payload of `variant`.
 pub(super) fn decoded(
     state: &mut State,
     frames: &mut Frames,
@@ -81,13 +79,11 @@ pub(super) fn decoded(
     ))
 }
 
-/// Whether an item starts an entry, in a layout of [`Narrow`] leads or of whole ones.
 pub(super) const fn starts<const NARROW: bool>() -> fn(&Layout, u8, Header) -> bool {
     if NARROW { starts_narrow } else { starts_wide }
 }
 
-/// Whether the item `header` heads starts entry `index`, a variant's payload or a field, by its
-/// [`Narrow`] lead, which the layout's names hold at a fixed stride.
+/// [`starts_wide`], by the entry's [`Narrow`] lead.
 pub(in crate::engine) fn starts_narrow(layout: &Layout, index: u8, header: Header) -> bool {
     use crate::wire::Major;
 

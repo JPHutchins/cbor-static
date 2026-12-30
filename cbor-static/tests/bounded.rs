@@ -120,7 +120,6 @@ impl Drop for Counted {
     }
 }
 
-/// How many `Counted` values decoding `bytes` as `T` dropped, which must fail.
 fn dropped_on_failure<T>(bytes: &[u8]) -> usize
 where
     T: for<'de> cbor_static::Decode<'de>,

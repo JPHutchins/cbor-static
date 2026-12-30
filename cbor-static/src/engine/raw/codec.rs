@@ -83,7 +83,6 @@ fn entries(
     Ok(count)
 }
 
-/// Whether a container has no entries left: its break, or its count reached.
 fn ended(item: &Item<'_>, rest: &[u8], count: usize) -> bool {
     use crate::wire::BREAK;
 
@@ -94,9 +93,8 @@ fn ended(item: &Item<'_>, rest: &[u8], count: usize) -> bool {
     }
 }
 
-/// How many bytes the `T` at the front of `bytes` takes, decoded under the profile `strict` and then
-/// dropped. A nested decoder lives on the machine stack for it, which the type bounds: how deeply
-/// raw views nest in `T` fixes how deeply this recurses.
+/// A nested decoder lives on the machine stack for the `T`, which the type bounds: how deeply raw
+/// views nest in `T` fixes how deeply this recurses.
 fn used<'de, T: Decode<'de>>(
     bytes: &'de [u8],
     strict: Option<&'static StrictOps>,

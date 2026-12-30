@@ -127,7 +127,6 @@ unsafe impl<'de, T: SequenceDecode<'de>> Decode<'de> for Sequenced<T> {
     const NESTED_DECODERS: usize = T::NESTED_DECODERS;
 }
 
-/// Whether a sequence described by `kind` may hold no items: every field it has may be absent.
 const fn may_be_empty(kind: &DecKind) -> bool {
     use crate::schema::holds_written;
 
@@ -137,7 +136,6 @@ const fn may_be_empty(kind: &DecKind) -> bool {
     }
 }
 
-/// The sequence of no items, each field its default, when `T` may hold none.
 pub(crate) fn no_items<'de, T: SequenceDecode<'de>>() -> Option<T> {
     const { may_be_empty(T::DECODE) }.then_some(())?;
     let DecKind::Struct { layout, kinds, .. } = T::DECODE else {
@@ -189,13 +187,11 @@ unsafe impl<'de, T: Decode<'de>> DecodeContents<'de> for T {
     type Root = T;
 }
 
-/// `value` as the root of its encoding.
 pub(crate) const fn sequenced<T>(value: &T) -> &Sequenced<T> {
     const { laid_out_alike::<T>() };
     unsafe { &*ptr::from_ref(value).cast::<Sequenced<T>>() }
 }
 
-/// `slot` as the root of a decoding into it.
 pub(crate) const fn sequenced_slot<T>(slot: &mut MaybeUninit<T>) -> &mut MaybeUninit<Sequenced<T>> {
     const { laid_out_alike::<T>() };
     unsafe { &mut *ptr::from_mut(slot).cast::<MaybeUninit<Sequenced<T>>>() }

@@ -3,7 +3,6 @@
 
 use crate::model::{Field, Key, Variant};
 
-/// The first two of `items` that `alike` pairs, in their order.
 pub fn clash<T>(items: &[T], alike: impl Fn(&T, &T) -> bool) -> Option<(&T, &T)> {
     items.iter().enumerate().find_map(|(at, first)| {
         items

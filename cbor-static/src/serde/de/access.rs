@@ -8,7 +8,6 @@ use super::Deserializer;
 use super::read::{Keys, Remaining};
 use crate::serde::Error;
 
-/// The items of an array.
 pub(super) struct Seq<'a, 'de> {
     pub(super) deserializer: &'a mut Deserializer<'de>,
     pub(super) remaining: Remaining,

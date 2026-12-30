@@ -12,7 +12,6 @@ use crate::model::{Directions, Field, Item, Shape};
 pub struct Site(pub usize);
 
 impl Site {
-    /// The place of field `index` among all of the item's.
     pub fn at(self, index: usize) -> Literal {
         use crate::check::MAX_FIELDS;
 
@@ -20,7 +19,6 @@ impl Site {
     }
 }
 
-/// The item's `WithEncode`, `WithDecode` and `MakeDefault` impls, in the directions that use them.
 pub fn calls(item: &Item, directions: Directions) -> TokenStream {
     use super::each;
 

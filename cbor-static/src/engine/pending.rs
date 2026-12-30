@@ -3,7 +3,6 @@ use core::mem::MaybeUninit;
 use super::encode::DeterministicOps;
 use crate::wire::{Head, Major};
 
-/// The bytes of heads `Pending` holds.
 pub const CAPACITY: usize = 18;
 
 /// Bytes produced for one item and not yet written: up to two heads plus a borrowed tail.
@@ -28,7 +27,6 @@ impl Pending {
         }
     }
 
-    /// The deterministic encoding the root selects, if any.
     pub(crate) const fn deterministic(&self) -> Option<&'static DeterministicOps> {
         self.deterministic
     }
@@ -104,7 +102,6 @@ impl Pending {
             .flatten()
     }
 
-    /// Moves as much as fits into `out`.
     fn take(&mut self, out: &mut [u8]) -> usize {
         let head = unsafe {
             self.buf

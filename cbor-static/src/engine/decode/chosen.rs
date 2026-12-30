@@ -25,7 +25,6 @@ pub static MAP_OTHER_CHOICE: DecOps = choice(ops::<true, false, false, true>());
 pub static MAP_INT_OTHER_CHOICE: DecOps = choice(ops::<false, true, false, true>());
 pub static MAP_MIXED_OTHER_CHOICE: DecOps = choice(ops::<true, true, false, true>());
 
-/// A map's ops, completing and closing its entries as a map holding a keyed enum's variants does.
 const fn choice(map: DecOps) -> DecOps {
     DecOps {
         child_done: chosen_done,
@@ -34,7 +33,6 @@ const fn choice(map: DecOps) -> DecOps {
     }
 }
 
-/// Whether `kinds` holds a keyed enum's variant.
 #[must_use]
 pub const fn holds_choice(kinds: &[&'static DecKind]) -> bool {
     let mut at = 0;
@@ -47,7 +45,7 @@ pub const fn holds_choice(kinds: &[&'static DecKind]) -> bool {
     false
 }
 
-/// The variant a [`CHOSEN`] kind decodes: where in the enum its payload goes, and its descriptor.
+/// Where in the enum the variant's payload goes, and the variant's descriptor.
 const fn variant(kind: &'static DecKind) -> Option<(u32, &'static DecVariant)> {
     match kind {
         DecKind::Chosen {
@@ -68,8 +66,6 @@ const fn variant(kind: &'static DecKind) -> Option<(u32, &'static DecVariant)> {
     }
 }
 
-/// Decodes the variant the map's current entry keys, unless another of its enum's is already in:
-/// the payload goes into its place in the enum, and the map builds the variant once it is whole.
 fn chosen(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     use super::{expect, offset_by, top};
 
@@ -89,8 +85,7 @@ fn chosen(state: &mut State, frames: &mut Frames, _: u8) -> Stepped {
     ))
 }
 
-/// The entries of `layout` holding the same enum's other variants as entry `field`, if it is a
-/// variant entry: the variant entries at its offset.
+/// The other variants of the enum that `field` is a variant of: the variant entries at its offset.
 fn siblings(layout: &Layout, kinds: &[&'static DecKind], field: u8) -> u64 {
     let offset = layout
         .fields
@@ -117,8 +112,7 @@ fn siblings(layout: &Layout, kinds: &[&'static DecKind], field: u8) -> u64 {
         .fold(0, |mask, index| mask | bit(index))
 }
 
-/// Builds the variant whose payload just completed, then marks its entry `seen`, so the map drops the
-/// enum only whole.
+/// The entry is `seen` only once its variant is built, so the map drops the enum only whole.
 fn chosen_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     let DecKind::Struct { layout, kinds, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
@@ -137,8 +131,8 @@ fn chosen_done(frame: &mut Frame) -> Result<After, ErrorKind> {
     Ok(After::Entry)
 }
 
-/// Writes the default of every field the map did not contain, and of every enum none of whose
-/// variants it contained, once; an enum without one is missing at its first variant's entry.
+/// An enum without a default, none of whose variants the map contained, is missing at its first
+/// variant's entry.
 fn chosen_close(frame: &mut Frame) -> Result<(), ErrorKind> {
     use super::map::defaulted;
 

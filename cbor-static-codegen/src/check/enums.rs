@@ -79,7 +79,6 @@ fn variant(variant: &Variant) -> syn::Result<()> {
         })
 }
 
-/// A `cbor_tag` enum's tags are distinct, and every variant has one, and a payload to tag.
 fn cbor_tags(form: &EnumForm, variants: &[Variant]) -> syn::Result<()> {
     let tagged = matches!(form, EnumForm::CborTag);
     if let Some(misplaced) = variants

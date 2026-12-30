@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-//! Typed simple values (RFC 8949 §3.3): `undefined`, and every value that has no type of its own.
 
 use crate::engine::{Item, absent_option, dec_option, enc_option, none};
 use crate::error::ErrorKind;
@@ -27,9 +26,9 @@ use crate::wire::{FALSE, Major, UNDEFINED};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Undefined;
 
-/// A simple value that has no type of its own: 0 to 19 and 32 to 255. `false`, `true`, `null` and
-/// `undefined` (20 to 23) are `bool`, `()` or a `None`, and [`Undefined`]; 24 to 31 have no
-/// well-formed encoding as simple values.
+/// A simple value (RFC 8949 §3.3) that has no type of its own: 0 to 19 and 32 to 255. `false`,
+/// `true`, `null` and `undefined` (20 to 23) are `bool`, `()` or a `None`, and [`Undefined`]; 24 to
+/// 31 have no well-formed encoding as simple values.
 ///
 /// ```
 /// use cbor_static::Simple;
@@ -117,7 +116,6 @@ impl Scalar for Undefined {
     }
 }
 
-/// Its value in the head: in the initial byte below 20, after `f8` from 32.
 impl Scalar for Simple {
     const LEAD: Lead = Lead::OTHER_SIMPLE;
 

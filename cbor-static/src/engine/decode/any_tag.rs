@@ -9,7 +9,6 @@ use crate::engine::drop_fn;
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode, Payload};
 
-/// The descriptor of an `AnyTag<T>`.
 pub struct AnyTagDecoding<'de, T>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: Decode<'de>> AnyTagDecoding<'de, T> {

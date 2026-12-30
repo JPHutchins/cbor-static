@@ -11,7 +11,7 @@ use crate::schema::DecKind;
 use crate::stack::{Frame, Frames, Phase};
 use crate::wire::Header;
 
-/// A sequence of `MIN` to `MAX` elements, whose slots are reserved as they are needed when `HEAP`.
+/// With `HEAP`, the slots are reserved as they are needed.
 pub const fn ops<const HEAP: bool, const MIN: usize, MAX: Bound>() -> DecOps {
     use super::option::done;
     use super::{Begin, unnamed};
@@ -90,7 +90,6 @@ pub(super) fn drop(frame: &Frame) {
     }
 }
 
-/// Counts one more element or entry complete, and commits it to the container's length.
 pub(super) fn commit(frame: &mut Frame, at: AtFn) {
     frame.seen += 1;
     frame.field = u8::try_from(frame.seen).unwrap_or(u8::MAX);
@@ -98,9 +97,6 @@ pub(super) fn commit(frame: &mut Frame, at: AtFn) {
 }
 
 /// The slot of element `len`, once the `len` before it are committed.
-///
-/// # Errors
-/// [`ErrorKind::OutOfRange`] at capacity.
 pub(super) fn slot(at: AtFn, base: *mut u8, len: u64) -> Result<*mut u8, ErrorKind> {
     let slot = unsafe { at(base, index(len)) };
     if slot.is_null() {
@@ -114,10 +110,9 @@ pub(super) fn index(count: u64) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
 }
 
-/// A container's own `entry` step within its bounds. One that ends holding fewer than `MIN` is
-/// refused before its close sees it. A slot refused once the container holds `MAX` is over the
-/// limit, since its `at` refuses no earlier one, and any other refused on the heap cannot be
-/// reserved.
+/// A container that ends holding fewer than `MIN` is refused before its close sees it. A slot
+/// refused once the container holds `MAX` is over the limit, since its `at` refuses no earlier one,
+/// and any other refused on the heap cannot be reserved.
 pub(super) fn bounded<const HEAP: bool, const MIN: usize, MAX: Bound>(
     state: &mut State,
     frames: &mut Frames,

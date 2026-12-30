@@ -123,9 +123,6 @@ fn admit(state: &State, frames: &mut Frames) -> Result<u8, ErrorKind> {
     Ok(frame.field)
 }
 
-/// Whether the top frame's `other` `field` captures entries, each from the chunk that holds it whole;
-/// else it counts them, and each is skipped past any length, in any chunks, as a map without an
-/// `other` field skips one.
 fn captures(state: &State, frames: &mut Frames, field: u8) -> Result<bool, ErrorKind> {
     Ok(desc(top(state.depth, frames)?)
         .kinds()

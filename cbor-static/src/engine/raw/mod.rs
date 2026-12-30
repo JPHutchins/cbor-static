@@ -306,7 +306,6 @@ fn first<'de, T: Decode<'de>>(bytes: &'de [u8]) -> Option<(T, &'de [u8])> {
     crate::from_slice_partial(bytes).ok()
 }
 
-/// An array's or map's elements, after its head.
 fn after_head(bytes: &[u8]) -> &[u8] {
     use super::input::Input;
 

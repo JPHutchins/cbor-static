@@ -13,7 +13,6 @@ impl<'de> Tokens<'de> {
         self.input.rest()
     }
 
-    /// The offset just past the head that starts at `at`.
     pub(crate) fn head_end(&self, at: usize) -> usize {
         use crate::wire::header_len;
 
@@ -31,7 +30,6 @@ impl<'de> Tokens<'de> {
             .unwrap_or_default()
     }
 
-    /// The offset just past the payload of the string whose head starts at `at`.
     pub(crate) fn payload_end(&self, at: usize) -> usize {
         use crate::wire::parse;
 
@@ -43,7 +41,6 @@ impl<'de> Tokens<'de> {
             .map_or(head_end, |len| head_end + len)
     }
 
-    /// The initial byte of the next head, which stays unread.
     pub(crate) fn initial(&self) -> Option<u8> {
         self.input.rest().first().copied()
     }

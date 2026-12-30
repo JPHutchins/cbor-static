@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
-//! The serde attributes the derives honour beyond names and
-//! keys. Each is written `#[serde(...)]` or `#[cbor(...)]`. `#[cbor(...)]` wins where both say the
-//! same thing, and a serde name or tag is ignored where `#[cbor(...)]` leaves it nothing to name, so
+//! The serde attributes the derives honour beyond names and keys, each family in a module of its
+//! own.
+//!
+//! Each is written `#[serde(...)]` or `#[cbor(...)]`. `#[cbor(...)]` wins where both say the same
+//! thing, and a serde name or tag is ignored where `#[cbor(...)]` leaves it nothing to name, so
 //! that a type can have names for JSON and none in CBOR. A serde attribute that the derives can't
 //! read, such as `alias`, is ignored where `#[cbor(...)]` gives the same attribute, or settles what
 //! that attribute is about: a name, the names inside, how a field is coded, or when it is left out,
@@ -26,8 +28,6 @@
 //!
 //! Names that begin with two underscores are the derives' own: one of the user's, of any kind, may
 //! meet theirs.
-//!
-//! Each family of attributes is a module of its own, which holds no items.
 
 pub mod bounds;
 pub mod by_keys;

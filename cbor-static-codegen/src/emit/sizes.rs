@@ -151,7 +151,6 @@ fn flattened(ty: &TokenStream, field: &Field) -> (TokenStream, TokenStream) {
     )
 }
 
-/// An array of `fields`' elements, each flattened field's in its place.
 fn array(fields: &[Field]) -> TokenStream {
     let (counts, written) = elements(fields);
     quote!(__p::head_len((0 #(+ #counts)*) as ::core::primitive::u64) #(+ #written)*)

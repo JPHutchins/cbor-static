@@ -13,8 +13,8 @@ use crate::model::{Field, Item, Key, Shape, StructForm};
 pub use distinct::clash;
 pub use fields::{MAX_FIELDS, TAKES_A_RANGE, alone};
 
-/// An [`Item`] that [`check`] found nothing wrong with, the only one that [`emit`](crate::emit)
-/// takes.
+/// An [`Item`] that [`check`](fn@check) found nothing wrong with, the only one that
+/// [`emit`](fn@crate::emit) takes.
 pub struct Checked(Item);
 
 impl Checked {
@@ -132,7 +132,6 @@ fn flattens_no_parameter(generics: &Generics, shape: &Shape) -> syn::Result<()> 
         })
 }
 
-/// Whether `ty` is the type parameter `param`, or an `Option` of it.
 fn names_parameter(ty: &Type, param: &Ident) -> bool {
     use crate::spelling::{first_argument, is_named, ungrouped_type};
 

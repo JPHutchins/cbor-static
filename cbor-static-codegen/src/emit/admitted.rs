@@ -8,7 +8,6 @@ use syn::{Expr, ExprRange};
 use super::Trait;
 use crate::spelling::ungrouped;
 
-/// The check of a `ty` field's `value` under `range`.
 pub fn ranged(ty: &impl ToTokens, range: &ExprRange) -> TokenStream {
     let occupied = occupied(ty, range);
     quote! {

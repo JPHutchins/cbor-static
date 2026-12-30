@@ -8,15 +8,10 @@ use quote::quote;
 use super::by_keys;
 use crate::model::{Directions, EnumForm, Field, Item, StructForm, Variant};
 
-/// Why an untagged enum that only encodes, or has type parameters, holds no `AnyTag` after its
-/// first variant.
 const UNTAGGED_UNCHECKED: &str = "cbor-static: an `AnyTag` after an untagged enum's first variant needs the enum to derive `Cbor` (both directions in one derive), without type parameters, so that encoding it refuses the tag numbers the variants before it claim";
 
-/// Why a `sequence` struct that only encodes, or has type parameters, holds no `AnyTag` after a
-/// field the next item's head decides.
 const SEQUENCE_UNCHECKED: &str = "cbor-static: an `AnyTag` after a field the next item's head decides needs the `sequence` struct to derive `Cbor` (both directions in one derive), without type parameters, so that encoding it refuses the tag numbers those fields claim";
 
-/// Why a flattened collection's elements hold no `AnyTag`.
 pub const GROUPED: &str = "cbor-static: a flattened collection's elements hold no `AnyTag`, whose encoding could not refuse the tag numbers the fields before it claim";
 
 /// Where an encoding finds the leads that claim tag numbers.
@@ -30,7 +25,6 @@ pub enum Claims {
     Unchecked,
 }
 
-/// An encode kind's ops and layout, behind the statements they need.
 pub struct Encoded {
     pub prelude: TokenStream,
     pub ops: TokenStream,
@@ -38,7 +32,6 @@ pub struct Encoded {
 }
 
 impl Claims {
-    /// The claims `item`'s encoding can check: through its `'static` self's `decoder` trait.
     pub fn of(item: &Item, directions: Directions, decoder: &TokenStream) -> Self {
         use super::params::generic;
         use super::static_type;
@@ -68,8 +61,6 @@ impl Claims {
     }
 }
 
-/// An untagged enum's encode ops and layout: when a variant's lead takes the tag numbers no other
-/// takes, the claimed ops over its decoder's layout, as narrow as that is.
 pub fn untagged(
     form: &EnumForm,
     variants: &[Variant],
@@ -137,8 +128,6 @@ pub fn untagged(
     }
 }
 
-/// A head-decided sequence's encode ops and layout: when a field's lead takes the tag numbers no
-/// other takes, the claimed ops over its decoder's layout, as narrow as that is.
 pub fn sequence(
     (form, fields): (StructForm, &[Field]),
     claims: &Claims,
@@ -182,7 +171,6 @@ pub fn sequence(
     }
 }
 
-/// Refuses an `AnyTag` among `fields` at compile time.
 pub fn unchecked<'a>(fields: impl Iterator<Item = &'a Field>, message: &str) -> TokenStream {
     use crate::model::Key;
 

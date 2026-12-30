@@ -4,8 +4,6 @@
 
 use crate::error::ErrorKind;
 
-/// The value at `at`, or null when it is shorter than `M`.
-///
 /// # Safety
 /// `at` points to a valid `T`.
 pub unsafe fn at_least<T: crate::limits::Limit, const M: usize>(at: *const u8) -> *const u8 {

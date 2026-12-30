@@ -46,7 +46,6 @@ pub enum About {
     Presence,
 }
 
-/// Why an attribute has no value.
 pub enum Refusal {
     Unread(Unread),
     Invalid(syn::Error),
@@ -58,7 +57,6 @@ impl From<syn::Error> for Refusal {
     }
 }
 
-/// The path of a `default = "path"`, which names a function by a plain path.
 pub fn default(meta: &ParseNestedMeta) -> Result<Path, Refusal> {
     let function = meta.value()?.parse::<LitStr>()?.parse::<ExprPath>()?;
     if function.qself.is_some() {
@@ -149,7 +147,6 @@ fn by_direction(
     })
 }
 
-/// Checks what a `bound` holds: the predicates of a `where` clause.
 fn predicates(bound: &LitStr) -> syn::Result<()> {
     use syn::punctuated::Punctuated;
     use syn::{Token, WherePredicate};
@@ -159,7 +156,6 @@ fn predicates(bound: &LitStr) -> syn::Result<()> {
         .map(|_| ())
 }
 
-/// The attribute that was just parsed, unread for the reason in `message`.
 fn unread(meta: &ParseNestedMeta, about: About, message: &str) -> Refusal {
     Refusal::Unread(Unread {
         about,

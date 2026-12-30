@@ -11,12 +11,10 @@ const ALPHABET: [u8; 12] = [
     0x00, 0x21, 0x41, 0x61, 0x80, 0x81, 0x82, 0x9f, 0xa1, 0xbf, 0xc1, 0xff,
 ];
 
-/// `open` repeated `depth` times, then `inner`, then `close` repeated `depth` times.
 fn nested(open: &[u8], depth: usize, inner: &[u8], close: &[u8]) -> Vec<u8> {
     [open.repeat(depth), inner.to_vec(), close.repeat(depth)].concat()
 }
 
-/// Every walker's verdict on `bytes`: the error kind when it fails.
 fn kinds(bytes: &[u8]) -> [Result<usize, ErrorKind>; 3] {
     use crate::Tokens;
     use crate::engine::item_len;

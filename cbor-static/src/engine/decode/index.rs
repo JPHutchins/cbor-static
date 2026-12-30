@@ -37,7 +37,6 @@ fn value(state: &mut State, frames: &mut Frames, _: &mut Input, header: Header) 
     }
 }
 
-/// A bare discriminant, which only a unit variant is.
 fn unit(state: &mut State, frames: &mut Frames, header: Header) -> Stepped {
     use super::complete;
 
@@ -92,7 +91,6 @@ fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     }
 }
 
-/// Takes the discriminant that opens the array, which only a variant with a payload has.
 fn select(state: &State, frames: &mut Frames, header: Header) -> Stepped {
     let frame = top(state.depth, frames)?;
     let DecKind::Enum {
@@ -136,7 +134,6 @@ fn payload(state: &mut State, frames: &mut Frames) -> Stepped {
 
 pub static INDEX_POSITIONAL: DecOps = ops_with(positional_entry);
 
-/// The index entry step, save that a positional variant's payload takes the rest of the array.
 fn positional_entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     let frame = top(state.depth, frames)?;
     match (frame.phase, desc(frame).layout()) {

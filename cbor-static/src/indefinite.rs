@@ -70,9 +70,10 @@ use crate::sizes::MaxEncodedLen;
 /// # Errors
 /// As [`crate::to_slice`], and [`ErrorKind::LimitExceeded`] for a raw view's or a
 /// [`crate::Verbatim`]'s contents nested deeper than the room the type leaves them, which counts
-/// none of the levels they declare, and for more levels, or map-key levels, than the above. In one-shot builds (`--cfg cbor_static_oneshot`), whose
-/// encoder moves an item whole, [`ErrorKind::BufferTooSmall`] also for an item longer than the 64
-/// bytes the definite encoding is re-formed through at a time, as for a `Wrapped` value's (#122).
+/// none of the levels they declare, and for more levels, or map-key levels, than the above. In
+/// one-shot builds (`--cfg cbor_static_oneshot`), whose encoder moves some parts whole, such as a
+/// string with its head, [`ErrorKind::BufferTooSmall`] also for one longer than the 64 bytes the
+/// definite encoding is re-formed through at a time, as for a `Wrapped` value's (#122).
 pub fn to_slice_indefinite<T: Encode>(value: &T, out: &mut [u8]) -> Result<usize, Error> {
     use crate::engine::{IndefiniteEncoder, Progress};
 

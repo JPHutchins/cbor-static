@@ -9,7 +9,6 @@ use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode};
 use crate::wire::Major;
 
-/// The descriptor of an embedded `T`, which `Embedded<T>` holds alone.
 pub struct EmbeddedDecoding<'de, T>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: Decode<'de>> EmbeddedDecoding<'de, T> {
@@ -20,7 +19,6 @@ impl<'de, T: Decode<'de>> EmbeddedDecoding<'de, T> {
     };
 }
 
-/// The descriptor of a wrapped `T`, which `Wrapped<T>` holds alone.
 pub struct WrappedDecoding<'de, T>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: Decode<'de>> WrappedDecoding<'de, T> {
@@ -63,7 +61,6 @@ pub(super) unsafe fn decoded<'de, T: Decode<'de>>(
     }
 }
 
-/// The contents of the definite byte string tag 24 wraps.
 fn contents<'a>(item: &Item<'a>) -> Result<&'a [u8], ErrorKind> {
     use super::after_head;
     use crate::wire::ENCODED_CBOR;
@@ -75,7 +72,6 @@ fn contents<'a>(item: &Item<'a>) -> Result<&'a [u8], ErrorKind> {
     }
 }
 
-/// The contents of the definite byte string `encoded` starts with.
 pub(super) fn byte_string(encoded: &[u8]) -> Result<&[u8], ErrorKind> {
     use crate::engine::Input;
     use crate::wire::length;

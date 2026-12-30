@@ -34,7 +34,6 @@ impl Error {
         }
     }
 
-    /// What an entry point returns for this error, where encoding or decoding stopped at `at`.
     #[inline(never)]
     pub(crate) fn reported(self, at: usize) -> crate::Error {
         self.placed(at).into()

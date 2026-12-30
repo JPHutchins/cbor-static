@@ -20,7 +20,6 @@ fn bounded<T: Encode + MaxEncodedLen>(value: &T) -> usize {
     written
 }
 
-/// `value` is one of its type's longest encodings.
 fn widest<T: Encode + MaxEncodedLen>(value: &T) {
     assert_eq!(bounded(value), T::MAX_ENCODED_LEN);
 }
@@ -66,8 +65,8 @@ fn containers_hold_their_widest_elements() {
     widest(&SelfDescribed(char::MAX));
 }
 
-/// The one-shot measurement build moves each item whole, so it counts only items that fit
-/// `encoded_len`'s scratch; the resumable build counts any.
+/// The one-shot build moves a string whole with its head, so it counts one only if
+/// `encoded_len`'s scratch holds both; the resumable build counts any.
 #[test]
 fn an_item_wider_than_the_scratch() {
     let wide = "x".repeat(100);
@@ -81,8 +80,8 @@ fn an_item_wider_than_the_scratch() {
     }
 }
 
-/// An embedded item is counted as `encoded_len` counts it, so the one-shot build fails on one
-/// wider than the scratch, before writing anything.
+/// An embedded item is counted as `encoded_len` counts it, so the one-shot build fails on a string
+/// that the scratch can't hold with its head, before writing anything.
 #[test]
 fn an_embedded_item_wider_than_the_scratch() {
     let wide = "x".repeat(100);
@@ -198,7 +197,7 @@ mod text {
 struct Text(#[cbor(with = text)] usize);
 
 /// A typed item a `with` module encodes goes through a small buffer, so the one-shot build fails on
-/// one wider than it, as `encoded_len` does; the resumable build writes any.
+/// a string that it can't hold with its head, as `encoded_len` does; the resumable build writes any.
 #[test]
 fn a_typed_item_in_a_with_module_wider_than_its_buffer() {
     let mut out = [0u8; 128];

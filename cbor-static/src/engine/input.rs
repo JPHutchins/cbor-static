@@ -10,7 +10,7 @@ pub struct Input<'a> {
     pub at: usize,
 }
 
-/// A header split across chunks: at most 9 bytes.
+/// A header split across chunks.
 pub struct Carry {
     bytes: [MaybeUninit<u8>; 9],
     len: u8,
@@ -47,7 +47,6 @@ impl<'a> Input<'a> {
         taken
     }
 
-    /// Exactly `len` bytes, or `None` while this chunk holds fewer.
     pub fn take_exact(&mut self, len: usize) -> Option<&'a [u8]> {
         let taken = self.rest().get(..len)?;
         self.at += taken.len();
@@ -55,9 +54,6 @@ impl<'a> Input<'a> {
     }
 
     /// The head at the cursor, taken whole, or `None` while this chunk ends inside it.
-    ///
-    /// # Errors
-    /// [`ErrorKind::NotWellFormed`] for a head RFC 8949 reserves.
     pub fn take_head(&mut self) -> Result<Option<Header>, ErrorKind> {
         let Some(&initial) = self.rest().first() else {
             return Ok(None);
@@ -77,7 +73,6 @@ impl<'a> Input<'a> {
     }
 }
 
-/// The header `bytes` hold, unless `Strict` rejects it.
 fn admitted(bytes: &[u8], strict: Option<&'static StrictOps>) -> Result<Option<Header>, ErrorKind> {
     strict
         .map_or_else(|| parse(bytes), |strict| (strict.head)(bytes))

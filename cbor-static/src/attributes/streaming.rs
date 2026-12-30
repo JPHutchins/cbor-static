@@ -1,12 +1,12 @@
 //! # `streaming`
 //!
-//! [`crate::from_slice`] and [`crate::to_slice`] read and write an `array` struct, a struct keyed
-//! by integers, a tuple, newtype or unit struct, or an `index` enum through code generated for it,
-//! instead of the streaming [`crate::Decoder`] and [`crate::Encoder`]. A firmware that also
-//! streams the same type would link both. `#[cbor(streaming)]` on a struct
-//! or enum says it is used with the streaming `Decoder` and `Encoder`, so its slice calls use the
-//! same engine, as do those of every type holding it. The bytes and errors are the same either
-//! way.
+//! [`crate::from_slice`] and [`crate::to_slice`] read and write some types through code generated
+//! for them, instead of the streaming [`crate::Decoder`] and [`crate::Encoder`]: such as an `array`
+//! struct, a struct keyed by integers, a tuple, newtype or unit struct, or an `index` enum, if its
+//! fields allow it and it has no key order (`deterministic` or `length_first`). A firmware that
+//! also streams such a type would link both. `#[cbor(streaming)]` on a struct or enum says that it
+//! is used with the streaming `Decoder` and `Encoder`, so its slice calls use the same engine, as
+//! do those of every type holding it. The bytes and errors are the same either way.
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]

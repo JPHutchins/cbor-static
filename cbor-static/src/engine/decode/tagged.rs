@@ -128,7 +128,6 @@ fn adjacent_named(state: &mut State, frames: &mut Frames, matched: Option<u8>) -
     }
 }
 
-/// A unit variant has no content key; any other must have had one.
 fn adjacent_close(frame: &mut Frame) -> Result<(), ErrorKind> {
     let DecKind::Enum { variants, .. } = desc(frame) else {
         return Err(ErrorKind::Unsupported);
@@ -149,8 +148,7 @@ fn adjacent_close(frame: &mut Frame) -> Result<(), ErrorKind> {
     }
 }
 
-/// The entries of the map `header` opens, and the variant its tag names; under `Strict`, the map's
-/// keys, the tag key included, must rise.
+/// Under `strict`, the map's keys, the tag key included, must rise.
 fn tagged_map(
     strict: Option<&'static StrictOps>,
     layout: &Layout,
@@ -168,8 +166,8 @@ fn tagged_map(
     Ok((count, tagged(layout, variants, count, input.rest())?))
 }
 
-/// The variant the map in `bytes`, of `count` entries, names under its tag key: the layout entry
-/// after the `variants` names. The whole map is walked, so a second tag key is a duplicate.
+/// The tag key is the layout entry after the `variants` names. The whole map is walked, so a second
+/// tag key is a duplicate.
 fn tagged(layout: &Layout, variants: usize, count: u64, bytes: &[u8]) -> Result<u8, ErrorKind> {
     use crate::engine::skip::item_len;
     use crate::wire::UNTIL_BREAK;
@@ -268,7 +266,6 @@ fn tag_value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepp
     }
 }
 
-/// The header of the item at `at`, and its payload when it is a definite text.
 fn text(bytes: &[u8], at: usize) -> Result<(Header, Option<&[u8]>), ErrorKind> {
     let mut input = Input::new(bytes.get(at..).unwrap_or(&[]));
     let header = input.take_head()?.ok_or(ErrorKind::NeedContiguous)?;
@@ -281,7 +278,6 @@ fn text(bytes: &[u8], at: usize) -> Result<(Header, Option<&[u8]>), ErrorKind> {
     }
 }
 
-/// The entry among `entries` whose text name is `name`.
 fn named(layout: &Layout, entries: Range<usize>, name: &[u8]) -> Option<u8> {
     entries
         .filter_map(|index| Some((u8::try_from(index).ok()?, layout.fields.get(index)?)))

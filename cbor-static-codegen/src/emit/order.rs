@@ -13,7 +13,6 @@ pub struct Order {
     pub selects: Option<TokenStream>,
 }
 
-/// The `Order` of a type that writes its own maps in `mode`, and the ops a root of it selects.
 pub fn ordered(mode: Mode) -> Order {
     Order {
         order: Some(order_of(mode)),

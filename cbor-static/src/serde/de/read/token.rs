@@ -75,7 +75,6 @@ impl<'de> Deserializer<'de> {
         }
     }
 
-    /// Under Strict, refuses the head just read at `at` past it unless it is deterministic.
     fn deterministic(&self, at: usize) -> Result<(), Error> {
         match self.strict {
             Some(strict) => (strict.head)(self.tokens.span(at, self.tokens.head_end(at)))

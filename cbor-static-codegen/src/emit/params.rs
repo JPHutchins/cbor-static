@@ -51,7 +51,6 @@ pub fn codec_generics(item: &Item, which: Trait) -> Generics {
     }
 }
 
-/// The item's parameters, `de` first if given, with each type parameter bounded by `path`.
 pub fn bounded(item: &Item, path: &TokenStream, de: Option<GenericParam>) -> Generics {
     use syn::punctuated::Punctuated;
     use syn::token::{Comma, Where};

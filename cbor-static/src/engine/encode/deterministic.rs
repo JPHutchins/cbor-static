@@ -21,7 +21,6 @@ pub struct DeterministicOps {
     /// What a `LinearMap`'s frame encodes in place of its next key.
     #[cfg(any(feature = "heapless", feature = "alloc"))]
     pub(crate) select: &'static EncKind,
-    /// The order of two values' encodings.
     #[cfg(any(feature = "heapless", feature = "alloc"))]
     pub(crate) order: Order,
 }

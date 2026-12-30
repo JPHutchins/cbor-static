@@ -98,6 +98,25 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
+//! The derive knows an `Option` by its name, so it writes a trailing one behind an alias as null:
+//!
+//! ```
+//! type Label = Option<u32>;
+//!
+//! #[derive(cbor_static::Cbor, Debug, PartialEq)]
+//! #[cbor(array)]
+//! struct Point {
+//!     x: i32,
+//!     label: Label,
+//! }
+//!
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_slice(&Point { x: 1, label: None }, &mut out)?;
+//! assert_eq!(&out[..len], b"\x82\x01\xf6");
+//! assert_eq!(cbor_static::from_slice::<Point>(b"\x81\x01")?, Point { x: 1, label: None });
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
+//!
 //! Unit, newtype and tuple structs take serde's shapes: null, the field, and an array of every
 //! field:
 //!
@@ -175,8 +194,8 @@
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
-//! Integer-indexed and CBOR-tag-discriminated enums, whose positional variants'
-//! fields follow the discriminant ([`attributes::positional`]):
+//! Integer-indexed and CBOR-tag-discriminated enums, whose positional variants' fields follow the
+//! discriminant ([`attributes::positional`]):
 //!
 //! ```
 //! #[derive(cbor_static::Cbor, Debug, PartialEq)]
@@ -202,6 +221,9 @@
 //! assert_eq!(&out[..len], b"\x83\x02\x01\x20");
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
+//!
+//! An attribute macro that adds a `repr` to such an enum goes above the derive, which otherwise
+//! doesn't see the `repr`, and may write other discriminants than the enum has.
 //!
 //! A `repr(u8)` or `repr(C, u8)` enum with implicit discriminants decodes in place through
 //! tables, whose payload offsets come from shadow structs laid out as RFC 2195 lays out the
@@ -257,6 +279,22 @@
 //!
 //! let mut slot = core::mem::MaybeUninit::uninit();
 //! let _ = cbor_static::decode_into::<Ambiguous>(b"\x01", &mut slot);
+//! ```
+//!
+//! They do in an enum that is only encoded, which derives [`Encode`] alone:
+//!
+//! ```
+//! #[derive(cbor_static::Encode)]
+//! #[serde(untagged)]
+//! enum Ambiguous {
+//!     Small(u32),
+//!     Large(u64),
+//! }
+//!
+//! let mut out = [0u8; 8];
+//! let len = cbor_static::to_slice(&[Ambiguous::Small(1), Ambiguous::Large(2)], &mut out)?;
+//! assert_eq!(&out[..len], b"\x82\x01\x02");
+//! # Ok::<(), cbor_static::Error>(())
 //! ```
 //!
 //! The serde attributes beyond names and keys (`rename_all`, `default`, `skip`, `transparent`,

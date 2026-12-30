@@ -8,7 +8,6 @@ use cbor_static::{Cbor, Decode, Encode};
 use rstest::rstest;
 use serde::Serialize;
 
-/// `value` has the names that serde gives it, by which it is read again.
 fn named_as_by_serde<T>(value: &T)
 where
     T: Serialize + Encode + for<'de> Decode<'de> + Debug + PartialEq,

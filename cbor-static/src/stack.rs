@@ -183,7 +183,6 @@ pub const fn nests_within(nested: usize) -> bool {
     nested <= MAX_FRAMES
 }
 
-/// The frames `S` holds.
 pub(crate) const fn depth_of<S>() -> usize {
     size_of::<S>() / size_of::<Frame>()
 }

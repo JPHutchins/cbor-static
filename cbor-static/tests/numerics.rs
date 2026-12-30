@@ -227,8 +227,7 @@ fn an_empty_bignum_is_zero_or_minus_one() {
     assert_eq!(decode::<i128>(b"\xc3\x40"), Ok(-1));
 }
 
-/// A `u128` or `i128` bignum's digits are copied into it as they arrive, so they decode in
-/// any chunks, definite or indefinite.
+/// A bignum's digits are copied into the integer as they arrive.
 #[test]
 fn bignum_digits_decode_in_any_chunks_definite_or_indefinite() {
     let indefinite = b"\xc2\x5f\x41\x01\x40\x48\0\0\0\0\0\0\0\0\xff";
@@ -253,7 +252,6 @@ fn bignum_digits_decode_in_any_chunks_definite_or_indefinite() {
     );
 }
 
-/// `value` encodes as a bignum and decodes back in every chunk size.
 fn every_chunk<T>(value: T)
 where
     T: for<'de> Decode<'de> + Encode + Copy + PartialEq + Debug,

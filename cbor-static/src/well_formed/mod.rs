@@ -57,7 +57,6 @@ impl From<ErrorKind> for Class {
     }
 }
 
-/// `Tokens` over all of `bytes` as a CBOR sequence.
 fn tokens(bytes: &[u8]) -> Result<(), Class> {
     use crate::Tokens;
 
@@ -66,7 +65,6 @@ fn tokens(bytes: &[u8]) -> Result<(), Class> {
         .map_err(|e| e.kind.into())
 }
 
-/// The contiguous skip of the first item of `bytes`.
 fn skipped(bytes: &[u8]) -> Result<usize, Class> {
     use crate::engine::item_len;
 
@@ -95,7 +93,6 @@ fn streamed(bytes: &[u8], chunk: usize) -> Result<usize, ErrorKind> {
     decoder.finish().map(|_| 0).map_err(|e| e.kind)
 }
 
-/// Every chunk size up to `len`, or only the smallest and largest under Miri.
 fn chunk_sizes(len: usize) -> Vec<usize> {
     use std::vec;
 

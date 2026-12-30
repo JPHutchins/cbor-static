@@ -1,6 +1,4 @@
 #![deny(unsafe_code)]
-//! Bounds on a type's encoding, and the encode whose buffer the compiler sizes from
-//! them.
 
 use crate::engine::{Progress, Skipped};
 use crate::error::Error;
@@ -89,7 +87,9 @@ pub fn encode_into<T: Encode + MaxEncodedLen, const N: usize>(
 /// ```
 ///
 /// # Errors
-/// As [`crate::to_slice`].
+/// As [`crate::to_slice`], but for a buffer too small. In one-shot builds
+/// (`--cfg cbor_static_oneshot`), whose encoder moves some parts whole, such as a string with
+/// its head, [`crate::ErrorKind::BufferTooSmall`] for one longer than the small buffer (#122).
 pub fn encoded_len<T: Encode>(value: &T) -> Result<usize, Error> {
     use crate::engine::Encoder;
 
@@ -119,7 +119,6 @@ pub(crate) fn counted(
     }
 }
 
-/// The length of a head whose argument is `arg`, whatever its major type.
 #[doc(hidden)]
 #[must_use]
 pub const fn head_len(arg: u64) -> usize {
@@ -128,7 +127,6 @@ pub const fn head_len(arg: u64) -> usize {
     1 + preferred(arg).1
 }
 
-/// The longest encoding of a container of `count` items, each at most `each` bytes long.
 #[doc(hidden)]
 #[must_use]
 pub const fn container_len(count: usize, each: usize) -> usize {

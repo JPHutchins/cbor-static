@@ -270,8 +270,6 @@ impl DecKind {
         }
     }
 
-    /// A leaf's decoder.
-    ///
     /// # Panics
     /// At compile time, for a kind that is not a leaf.
     #[must_use]
@@ -293,8 +291,6 @@ impl DecKind {
         }
     }
 
-    /// This leaf, decoded by `decode` in place of its own decoder.
-    ///
     /// # Panics
     /// At compile time, for a kind that is not a leaf.
     #[must_use]
@@ -379,7 +375,6 @@ impl DecKind {
         }
     }
 
-    /// A struct's field kinds, which a struct flattening it takes in its own.
     #[must_use]
     pub const fn kinds(&self) -> &'static [&'static Self] {
         match self {
@@ -417,7 +412,6 @@ impl DecKind {
         }
     }
 
-    /// The layout of an enum's variant `index`'s payload, when it is a struct.
     #[must_use]
     pub const fn payload_layout(&self, index: usize) -> Option<&'static Layout> {
         match self {

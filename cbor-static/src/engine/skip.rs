@@ -203,9 +203,6 @@ pub fn item_len(bytes: &[u8]) -> Result<usize, ErrorKind> {
 }
 
 /// The length of the rest of the item `header` began, all of which `rest` must hold.
-///
-/// # Errors
-/// As [`item_len`].
 #[inline(never)]
 pub fn rest_len(header: Header, rest: &[u8]) -> Result<usize, ErrorKind> {
     let mut skip = Skip::started(1);
@@ -213,7 +210,6 @@ pub fn rest_len(header: Header, rest: &[u8]) -> Result<usize, ErrorKind> {
     walk(&mut skip, rest)
 }
 
-/// Feeds `bytes` to `skip` until it is done, returning how many it took.
 fn walk(skip: &mut Skip, bytes: &[u8]) -> Result<usize, ErrorKind> {
     use super::input::Input;
     use crate::wire::length;
@@ -361,7 +357,6 @@ mod proofs {
                 == u32::from(skip.walk.saved_len)
     }
 
-    /// Any state that satisfies the invariant.
     fn any_skip() -> Skip {
         use super::Walk;
         use crate::engine::text::Utf8;

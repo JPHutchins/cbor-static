@@ -302,7 +302,6 @@ impl<'a> Serializer<'a> {
         }
     }
 
-    /// A plain integer while the magnitude fits a `u64`, then bignum `tag` (RFC 8949 §3.4.3).
     #[inline(never)]
     fn bignum(&mut self, major: Major, tag: u64, magnitude: u128) -> Result<(), Error> {
         if let Ok(small) = u64::try_from(magnitude) {
@@ -329,7 +328,6 @@ impl<'a> Serializer<'a> {
 
 #[cfg(feature = "alloc")]
 impl Serializer<'static> {
-    /// A serializer that writes nothing, to learn an encoding's length.
     pub(crate) const fn measuring() -> Self {
         Self {
             sink: Sink::Measure,

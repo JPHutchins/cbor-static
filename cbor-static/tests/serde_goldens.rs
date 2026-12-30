@@ -7,7 +7,6 @@ use core::fmt::Debug;
 use cbor_static::{Decode, Encode};
 use serde::{Deserialize, Serialize};
 
-/// `value` is `bytes` through both layers, and `bytes` decodes to `value` through both.
 fn alike<'a, T>(value: &T, bytes: &'a [u8])
 where
     T: Serialize + Deserialize<'a> + Encode + Decode<'a> + PartialEq + Debug,
@@ -23,7 +22,6 @@ where
     );
 }
 
-/// `value` is `bytes` through the serde layer, both ways.
 fn serde_only<'a, T>(value: &T, bytes: &'a [u8])
 where
     T: Serialize + Deserialize<'a> + PartialEq + Debug,

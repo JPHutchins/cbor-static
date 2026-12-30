@@ -9,7 +9,6 @@ use crate::schema::{EncKind, Encode};
 use crate::stack::Frames;
 use crate::wire::ENCODED_CBOR;
 
-/// The descriptor of a wrapped `Option<T>`.
 pub struct WrappedOptionEncoding<T>(PhantomData<T>);
 
 impl<T: Encode> WrappedOptionEncoding<T> {

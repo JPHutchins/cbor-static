@@ -13,8 +13,7 @@ use crate::stack::Frame;
 
 pub static COUNTED: EncOps = ops::<ArrayHead, true>();
 
-/// How many elements the struct at `at` writes: every field but its absent omissible ones, or `None`
-/// unless those all follow its present omissible ones.
+/// `None` unless the absent omissible fields all follow the present omissible ones.
 #[expect(
     clippy::inline_always,
     reason = "each open counts its own fields without a call"

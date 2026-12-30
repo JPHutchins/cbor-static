@@ -43,7 +43,6 @@ pub struct Header {
     pub arg: u64,
 }
 
-/// An encoded header: at most 9 bytes.
 #[derive(Clone, Copy)]
 pub struct Head {
     bytes: [u8; 9],
@@ -79,12 +78,10 @@ impl Header {
         cfg!(not(feature = "lean-errors")) && self.is_break()
     }
 
-    /// The initial byte of the head it was read from.
     pub const fn initial(self) -> u8 {
         (self.major as u8) << 5 | self.info
     }
 
-    /// The length of the head it was read from, which its additional information fixes.
     pub const fn head_len(self) -> Result<usize, ErrorKind> {
         header_len(self.initial())
     }
@@ -162,8 +159,6 @@ pub fn length(len: u64) -> Result<usize, ErrorKind> {
     .map_err(|_| ErrorKind::LimitExceeded)
 }
 
-/// Length of the header that starts with `initial`.
-///
 /// # Errors
 /// [`ErrorKind::NotWellFormed`] for the reserved additional information 28–30.
 pub const fn header_len(initial: u8) -> Result<usize, ErrorKind> {

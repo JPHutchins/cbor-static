@@ -112,7 +112,6 @@ fn adjacent(state: &mut State, frames: &mut Frames, Child { kind, at }: Child) -
     open_tagged(state, frames, kind, at, variant)
 }
 
-/// The variant name, then the content key, then the payload as the external form writes it.
 fn adjacent_next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, ErrorKind> {
     use super::enums::next as payload_next;
 
@@ -140,7 +139,6 @@ fn adjacent_next(pending: &mut Pending, frame: &mut Frame) -> Result<Part, Error
     }
 }
 
-/// Writes the tag key and opens the frame that writes the variant name next.
 fn open_tagged(
     state: &mut State,
     frames: &mut Frames,
@@ -167,7 +165,6 @@ fn open_tagged(
     .map(|()| None)
 }
 
-/// The layout entry of the content key, after the variants and the tag key.
 fn content_key(variants: usize) -> Result<u8, ErrorKind> {
     u8::try_from(variants + 1).map_err(|_| ErrorKind::Unsupported)
 }

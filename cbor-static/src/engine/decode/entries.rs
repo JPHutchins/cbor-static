@@ -6,14 +6,12 @@ use crate::error::ErrorKind;
 use crate::stack::Frames;
 use crate::wire::{Header, UNTIL_BREAK};
 
-/// The next item of a frame's container: a header, the container's end, or not yet available.
 pub(super) enum Entry {
     Item(Header),
     End,
     Wait,
 }
 
-/// The top frame's next item, counted against its container's length.
 pub(super) fn next_entry(
     state: &mut State,
     frames: &mut Frames,
@@ -39,7 +37,6 @@ pub(super) fn next_entry(
     }
 }
 
-/// `named` for forms whose entries have no names.
 pub(super) fn unnamed(_: &mut State, _: &mut Frames, _: Option<u8>) -> Stepped {
     Err(ErrorKind::Unsupported)
 }

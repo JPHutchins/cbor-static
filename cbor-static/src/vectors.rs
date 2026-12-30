@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-//! Encoding into a vector the encoding itself sizes, behind feature `alloc`.
 
 use alloc::alloc::{Allocator, Global};
 use alloc::vec::Vec;
@@ -55,7 +54,7 @@ pub fn to_vec<T: Encode>(value: &T) -> Result<Vec<u8>, Error> {
 ///
 /// # Errors
 /// [`crate::ErrorKind::OutOfMemory`] when `alloc` refuses the vector, and otherwise as
-/// [`crate::to_slice`], but for a buffer too small.
+/// [`crate::encoded_len`].
 pub fn to_vec_in<T: Encode, A: Allocator>(value: &T, alloc: A) -> Result<Vec<u8, A>, Error> {
     use crate::sizes::encoded_len;
 
@@ -109,7 +108,7 @@ pub fn to_vec_indefinite<T: Encode>(value: &T) -> Result<Vec<u8>, Error> {
 ///
 /// # Errors
 /// [`crate::ErrorKind::OutOfMemory`] when `alloc` refuses the vector, and otherwise as
-/// [`crate::to_slice_indefinite`], but for a buffer too small.
+/// [`crate::to_slice_indefinite`], but for an `out` too small.
 pub fn to_vec_indefinite_in<T: Encode, A: Allocator>(
     value: &T,
     alloc: A,
@@ -144,8 +143,7 @@ pub fn to_sequence_vec<T: SequenceEncode>(value: &T) -> Result<Vec<u8>, Error> {
     to_vec(sequenced(value))
 }
 
-/// The length of `value`'s indefinite-length encoding, counted by an encoder that is gone before
-/// the encoding is written.
+/// The encoder that counts is gone before the encoding is written.
 fn indefinite_len<T: Encode>(value: &T) -> Result<usize, Error> {
     use crate::engine::IndefiniteEncoder;
     use crate::sizes::counted;
@@ -154,7 +152,6 @@ fn indefinite_len<T: Encode>(value: &T) -> Result<usize, Error> {
     counted(|out| encoder.resume(out))
 }
 
-/// A vector from `alloc` of `len` bytes, which `write` fills, cut to what it wrote.
 fn sized_in<A: Allocator>(
     len: usize,
     alloc: A,

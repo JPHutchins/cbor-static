@@ -100,8 +100,6 @@ fn next<const OTHER: bool>(pending: &mut Pending, frame: &mut Frame) -> Result<P
     )
 }
 
-/// How many entries the struct at `at` writes, its `other` field's captured ones counted in its
-/// place.
 fn with_captured(
     layout: &Layout,
     kinds: &[&EncKind],
@@ -123,7 +121,6 @@ fn with_captured(
     }
 }
 
-/// How many of the struct at `at`'s fields are written.
 pub(super) fn present_count(
     layout: &Layout,
     kinds: &[&EncKind],

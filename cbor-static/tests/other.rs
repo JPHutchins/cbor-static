@@ -425,7 +425,6 @@ mod repeated {
         }
     }
 
-    /// A text key that overflows the capture is reported past the whole key.
     #[test]
     fn an_overflowing_text_key_is_reported_past_it() {
         assert_eq!(
@@ -597,7 +596,6 @@ mod allocated {
         }
     }
 
-    /// The capture is unbounded, and checks each key against every key it holds before it.
     #[test]
     fn an_unbounded_capture_checks_each_key_against_every_earlier_one() {
         assert_eq!(
@@ -921,8 +919,6 @@ macro_rules! written_keys {
             }
         }
 
-        /// The refusal stops the encoding at the repeated key, the entries before it written: each
-        /// later resume returns it again and writes nothing.
         #[test]
         fn a_refused_encoding_stays_stopped() {
             let value = Labels {

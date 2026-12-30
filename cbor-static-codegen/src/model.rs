@@ -13,7 +13,8 @@ pub enum Directions {
     Both,
 }
 
-/// A type to be coded, which [`check`](crate::check) and [`emit`](crate::emit) know by this alone.
+/// A type to be coded, which [`check`](fn@crate::check) and [`emit`](fn@crate::emit) know by this
+/// alone.
 ///
 /// It must be true of the type's definition: its parameters, its `repr`, its fields and their types,
 /// and its variants in their order and their discriminants. The codec of a type that is defined
@@ -219,7 +220,6 @@ pub enum Payload {
 }
 
 impl Item {
-    /// The one lifetime the item may borrow input for.
     pub(crate) fn lifetime(&self) -> Option<&Lifetime> {
         use syn::GenericParam;
 
@@ -231,7 +231,6 @@ impl Item {
 }
 
 impl Shape {
-    /// The fields it holds, an enum's those of each variant in turn.
     pub(crate) fn fields(&self) -> Vec<&Field> {
         match self {
             Self::Struct { fields, .. } => fields.iter().collect(),
@@ -287,7 +286,6 @@ impl Field {
         }
     }
 
-    /// How its type is written: as its byte string under `bytes`, and checked by its bound.
     pub(crate) const fn coding(&self) -> (bool, Option<&Bound>) {
         (self.bytes, self.bound.as_ref())
     }
@@ -299,7 +297,6 @@ impl Field {
         self.skip_if_none || matches!(self.key, Key::Repeated)
     }
 
-    /// Whether its type says that it is absent, as `None`.
     pub(crate) fn absent_as_none(&self) -> bool {
         use crate::spelling::is_named;
 
@@ -325,7 +322,6 @@ impl Field {
         }
     }
 
-    /// Whether a map leaves out its entry when it is absent.
     pub(crate) const fn omitted_from_map(&self) -> bool {
         self.skip_if_none || matches!(self.key, Key::Skipped | Key::Other)
     }
@@ -342,7 +338,6 @@ impl Field {
     }
 }
 
-/// Whether each of `fields` is left out when it is absent, by a positional container or by a map.
 pub(crate) fn omitted(fields: &[Field], positional: bool) -> impl Iterator<Item = bool> {
     let counted = fields.iter().any(Field::counted);
     fields.iter().map(move |field| {

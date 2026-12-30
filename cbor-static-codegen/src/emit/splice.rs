@@ -77,8 +77,6 @@ pub fn splicing(
     }
 }
 
-/// The ops of a positional `form` in the direction `which`, as `counted` says whether its count
-/// decides its omissible fields.
 fn ops(form: StructForm, which: Trait, counted: &TokenStream) -> TokenStream {
     match (form, which) {
         (StructForm::Sequence, Trait::Encode) => sequence(counted, &quote!(ENCODE_SEQUENCE)),
@@ -92,7 +90,6 @@ fn ops(form: StructForm, which: Trait, counted: &TokenStream) -> TokenStream {
     }
 }
 
-/// A splicing sequence's `ops`, behind the assert that no field it splices is omissible.
 fn sequence(counted: &TokenStream, ops: &TokenStream) -> TokenStream {
     quote!({
         ::core::assert!(
@@ -103,9 +100,6 @@ fn sequence(counted: &TokenStream, ops: &TokenStream) -> TokenStream {
     })
 }
 
-/// An array-form struct's `ArrayForm` impls in each direction it derives: the shape of its elements,
-/// its flattened fields' in their places, and whether its count decides its omissible fields, its
-/// own or a flattened field's.
 pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
     use super::marker_impls;
     use crate::model::Key;
@@ -123,7 +117,6 @@ pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> Tok
     })
 }
 
-/// The storage of one `element` per element of `fields`, each flattened field's in its place.
 fn shape(fields: &[Field], direction: &TokenStream, element: &TokenStream) -> TokenStream {
     use super::flatten::storage;
 
@@ -146,8 +139,6 @@ fn counted(fields: &[Field], direction: &TokenStream) -> TokenStream {
     quote!((#own #(|| #children)*))
 }
 
-/// The checks on a splicing struct's built layout, the layout, its kinds in declaration order, and
-/// whether its count decides its omissible fields.
 struct Built {
     checks: TokenStream,
     layout: TokenStream,
@@ -155,9 +146,6 @@ struct Built {
     counted: TokenStream,
 }
 
-/// The layout and kinds of `fields` in the direction `which`. Each field of its own is omissible as its
-/// struct's count decides: a counted struct omits its `skip_serializing_if` and `skip`ped fields,
-/// any other its absent `Option`s at the end.
 fn built(fields: &[Field], site: Site, which: Trait) -> Built {
     use quote::ToTokens as _;
 

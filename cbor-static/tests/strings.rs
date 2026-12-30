@@ -207,7 +207,6 @@ mod bounded {
         }
     }
 
-    /// Whether `bytes` decode to `expected` in input chunks of every size.
     fn decodes_in_any_chunks(bytes: &[u8], expected: &Note) -> bool {
         (1..=bytes.len()).all(|chunk| {
             let mut slot = core::mem::MaybeUninit::uninit();

@@ -1,6 +1,4 @@
 #![deny(unsafe_code)]
-//! A value carried as the contents of a byte string, with no tag: CDDL's `bstr .cbor T`, or
-//! `<< T >>` (RFC 8610 §3.8.4, Appendix G.3).
 
 use crate::engine::{DecodeContents, DeterministicOps, EncodeContents};
 use crate::lead::Lead;
@@ -8,8 +6,8 @@ use crate::schema::{DecKind, Decode, EncKind, Encode, Order};
 use crate::stack::Level;
 
 /// A value encoded on its own and carried as the contents of a byte string, as [`crate::Embedded`]
-/// is but without tag 24: a COSE or CWT payload, for one. Decoding it needs contiguous input, and
-/// checks the contents under the decoder's own profile.
+/// is but without tag 24: CDDL's `bstr .cbor T` (RFC 8610 §3.8.4), such as a COSE or CWT payload.
+/// Decoding it needs contiguous input, and checks the contents under the decoder's own profile.
 ///
 /// ```
 /// use cbor_static::Wrapped;

@@ -18,8 +18,8 @@ use crate::streams::{Buffered, IoError, Resume};
 /// # Errors
 /// [`IoError::Io`] for the writer's error, [`std::io::ErrorKind::WriteZero`] included.
 /// [`IoError::Cbor`] as [`crate::Encoder::resume`]. In one-shot builds
-/// (`--cfg cbor_static_oneshot`), whose encoder moves an item whole,
-/// [`crate::ErrorKind::BufferTooSmall`] also for an item longer than the buffer it is encoded
+/// (`--cfg cbor_static_oneshot`), whose encoder moves some parts whole, such as a string with
+/// its head, [`crate::ErrorKind::BufferTooSmall`] also for one longer than the buffer it passes
 /// through on its way to `writer`.
 pub fn to_writer<T: Encode, W: Write>(
     value: &T,
@@ -42,7 +42,8 @@ pub fn to_writer<T: Encode, W: Write>(
 /// ```
 ///
 /// # Errors
-/// As [`to_writer`], and as [`crate::to_slice_indefinite`].
+/// As [`to_writer`], and as [`crate::to_slice_indefinite`], whose limit takes the place of the
+/// buffer's in one-shot builds.
 pub fn to_writer_indefinite<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
@@ -97,7 +98,9 @@ fn written<W: Write>(resume: &mut Resume<'_>, writer: &mut W) -> Result<usize, I
 /// [`IoError::Io`] for the reader's error, save [`std::io::ErrorKind::Interrupted`], which is
 /// retried. [`IoError::Cbor`] as [`crate::Decoder::feed`], or with
 /// [`crate::ErrorKind::UnexpectedEnd`] at the bytes read when the reader ends first, offset 0 for
-/// an empty stream. After an error, how much of the item `reader` has given up is unspecified.
+/// an empty stream. In one-shot builds (`--cfg cbor_static_oneshot`), `UnexpectedEnd` also for a
+/// head or a string split between two fills of `reader`'s buffer. After an error, how much of the
+/// item `reader` has given up is unspecified.
 pub fn from_reader<T: for<'de> Decode<'de>, R: BufRead>(
     reader: &mut R,
 ) -> Result<T, IoError<io::Error>> {

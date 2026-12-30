@@ -864,7 +864,8 @@ const fn reader() -> bool {
     true
 }
 
-/// Defaults named as the generated code's own locals are once were, which shadowed them.
+/// Its defaults have the names of what were once the generated code's own locals, which shadowed
+/// them.
 #[derive(Cbor, Debug)]
 #[cbor(array)]
 struct NamedLikeLocals {

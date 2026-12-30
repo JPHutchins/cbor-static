@@ -8,7 +8,6 @@ use super::shadows::{Placement, Shadow};
 use super::{Body, Only, Placed, Trait, forms, layout, params};
 use crate::model::{Directions, EnumForm, Field, Item, Mode, Offsets, Payload, Repr, Variant};
 
-/// An enum, as the impls and types the derive writes for it read it.
 struct Enum<'a> {
     variants: &'a [Variant],
     form: &'a EnumForm,

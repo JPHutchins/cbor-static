@@ -82,7 +82,6 @@ pub fn mirror(ident: &Ident, shadows: &[Option<Shadow>], params: &Params) -> Tok
     }
 }
 
-/// That the mirror is the enum's size, `placed_in` naming each's parameters.
 pub fn mirrored(ident: &Ident, placed_in: &TokenStream) -> TokenStream {
     quote!(::core::assert!(::core::mem::size_of::<__Mirror #placed_in>() == ::core::mem::size_of::<#ident #placed_in>());)
 }

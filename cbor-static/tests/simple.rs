@@ -93,7 +93,6 @@ fn strict_reads_a_two_byte_simple() {
     );
 }
 
-/// One test per value `Simple::try_from` refuses.
 macro_rules! refused {
     ($($test:ident: $value:literal),+ $(,)?) => {$(
         #[test]

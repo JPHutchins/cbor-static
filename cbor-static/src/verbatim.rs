@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-//! An item decoded as its type, beside its bytes as they came.
 
 use crate::engine::{ENCODE_RAW, RawCbor, VerbatimDecoding};
 use crate::error::Error;

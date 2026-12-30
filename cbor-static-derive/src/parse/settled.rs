@@ -92,7 +92,6 @@ fn skipped(given: &[Spanned<Attr>]) -> bool {
     in_cbor(given, |attr| matches!(attr, Attr::Skip))
 }
 
-/// `attrs` without those of `#[serde]` that are `unused`.
 pub fn without_serdes(
     attrs: Vec<Spanned<Attr>>,
     unused: impl Fn(&Attr) -> bool,
@@ -103,7 +102,6 @@ pub fn without_serdes(
         .collect()
 }
 
-/// Whether `#[cbor]` gives one of `attrs` that `chosen` names.
 pub fn in_cbor(attrs: &[Spanned<Attr>], chosen: impl Fn(&Attr) -> bool) -> bool {
     attrs.iter().any(|attr| attr.cbor && chosen(&attr.value))
 }
@@ -208,8 +206,8 @@ mod tests {
     }
 
     #[rstest]
-    #[case::beside_its_variant(r#"tag = "t""#)]
-    #[case::around_its_variant(r#"tag = "t", content = "c""#)]
+    #[case::tag_alone(r#"tag = "t""#)]
+    #[case::tag_with_content(r#"tag = "t", content = "c""#)]
     fn a_tag_beside_by_keys_is_whatever_serde_writes(#[case] said: &str) {
         assert_ignored(
             "#[serde(untagged)] #[cbor(by_keys)] @ enum T { A { a: u8 }, C { c: u8 } }",

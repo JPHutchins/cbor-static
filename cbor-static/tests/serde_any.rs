@@ -6,7 +6,6 @@
 use cbor_static::ErrorKind;
 use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
-/// What `deserialize_any` handed over.
 #[derive(Debug, PartialEq)]
 enum Seen<'de> {
     Unsigned(u64),

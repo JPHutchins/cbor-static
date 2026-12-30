@@ -1,7 +1,4 @@
 #![deny(unsafe_code)]
-//! `Bounded<T, N>`, a `T` whose `len()` is at most `N`, which encodes and decodes as `T` under
-//! `#[cbor(max_len = N)]`. It bounds a type wherever it is nested, where the attribute
-//! bounds only its own field.
 
 use core::ops::Deref;
 
@@ -11,7 +8,8 @@ use crate::schema::{ByteString, DecKind, Decode, EncKind, Encode, Order, sealed}
 use crate::sizes::{ByteCapacity, MaxEncodedLen};
 use crate::stack::Level;
 
-/// A `T` of at most `N` elements, bytes or entries.
+/// A `T` of at most `N` elements, bytes or entries, wherever it is nested, where `#[cbor(max_len =
+/// N)]` bounds only its own field.
 ///
 /// ```
 /// use cbor_static::{Bounded, ErrorKind, MaxEncodedLen};

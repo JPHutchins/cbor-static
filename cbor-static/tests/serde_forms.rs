@@ -9,7 +9,6 @@ use core::fmt::Debug;
 use cbor_static::{Decode, Encode, ErrorKind};
 use serde::{Deserialize, Serialize};
 
-/// `value` is `bytes` through both layers, and `bytes` decodes to `value` through both.
 fn golden<'de, T>(value: &T, bytes: &'de [u8])
 where
     T: Serialize + Encode + Deserialize<'de> + Decode<'de> + PartialEq + Debug,

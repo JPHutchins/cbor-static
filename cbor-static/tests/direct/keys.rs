@@ -381,6 +381,33 @@ fn a_streaming_map_stays_on_the_engine() {
     }
 }
 
+#[derive(Cbor, Debug)]
+#[cbor(deterministic)]
+struct Deterministic {
+    #[cbor(key = 0)]
+    id: u32,
+}
+
+#[derive(Cbor, Debug)]
+#[cbor(length_first)]
+struct LengthFirst {
+    #[cbor(key = 0)]
+    id: u32,
+}
+
+#[test]
+fn a_map_with_a_key_order_stays_on_the_engine() {
+    const {
+        assert!(
+            !<Deterministic as Decode<'_>>::DIRECT_DECODE
+                && !<Deterministic as Encode>::DIRECT_ENCODE
+        );
+        assert!(
+            !<LengthFirst as Decode<'_>>::DIRECT_DECODE && !<LengthFirst as Encode>::DIRECT_ENCODE
+        );
+    }
+}
+
 #[test]
 fn a_map_without_only_integer_keys_or_with_a_bound_stays_on_the_engine() {
     const {

@@ -13,7 +13,6 @@ pub enum Trait {
 }
 
 impl Trait {
-    /// Its path, as the impls the derive writes name it.
     pub fn path(self) -> TokenStream {
         match self {
             Self::Encode => quote!(::cbor_static::Encode),
@@ -21,7 +20,6 @@ impl Trait {
         }
     }
 
-    /// Its descriptors' type.
     pub fn kind(self) -> TokenStream {
         match self {
             Self::Encode => quote!(__p::EncKind),
@@ -29,7 +27,6 @@ impl Trait {
         }
     }
 
-    /// The type that names it as a parameter of the library's traits.
     pub fn marker(self) -> TokenStream {
         match self {
             Self::Encode => quote!(__p::Encoding),
@@ -45,13 +42,11 @@ impl Trait {
         }
     }
 
-    /// The layout of `ty`'s descriptor.
     pub fn layout(self, ty: &impl ToTokens) -> TokenStream {
         let (kind, descriptor) = (self.kind(), self.descriptor(ty));
         quote!(#kind::layout(#descriptor))
     }
 
-    /// The kinds of `ty`'s descriptor's fields.
     pub fn kinds(self, ty: &impl ToTokens) -> TokenStream {
         let (kind, descriptor) = (self.kind(), self.descriptor(ty));
         quote!(#kind::kinds(#descriptor))
@@ -81,7 +76,6 @@ pub fn marker_impls<const N: usize>(
     })
 }
 
-/// What `written` writes for each direction that `directions` derives.
 pub fn each(directions: Directions, written: impl FnMut(Trait) -> TokenStream) -> TokenStream {
     [Trait::Encode, Trait::Decode]
         .into_iter()
@@ -90,9 +84,8 @@ pub fn each(directions: Directions, written: impl FnMut(Trait) -> TokenStream) -
         .collect()
 }
 
-/// Whether `directions` derives `which`. Each derive expands alone, so an impl of a trait other than
-/// the codec traits goes with the one direction that uses it, or `#[derive(Encode, Decode)]` would
-/// implement it twice (E0119).
+/// Each derive expands alone, so an impl of a trait other than the codec traits goes with the one
+/// direction that uses it, or `#[derive(Encode, Decode)]` would implement it twice (E0119).
 pub const fn derives(directions: Directions, which: Trait) -> bool {
     matches!(
         (which, directions),

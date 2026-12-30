@@ -7,7 +7,6 @@ use crate::engine::{DECODE_RAW as RAW, Item, drop_fn};
 use crate::error::ErrorKind;
 use crate::schema::{DecKind, Decode};
 
-/// The descriptor of a wrapped `Option<T>`.
 pub struct WrappedOptionDecoding<'de, T>(PhantomData<(&'de (), T)>);
 
 impl<'de, T: Decode<'de>> WrappedOptionDecoding<'de, T> {

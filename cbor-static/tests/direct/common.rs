@@ -68,7 +68,6 @@ where
     corpus_agrees(values, |input| differs::<T>(input));
 }
 
-/// `agrees` for a type that borrows from its input.
 pub fn agrees_borrowed<T>(values: &[T])
 where
     T: Encode + Debug + for<'de> Borrowed<'de>,
@@ -105,7 +104,6 @@ macro_rules! borrowed {
     )+};
 }
 
-/// `bytes` decodes to `expected` on both paths.
 pub fn pinned<'de, T: Decode<'de> + Debug>(bytes: &'de [u8], expected: (ErrorKind, u16, u32)) {
     let mut slot = MaybeUninit::<T>::uninit();
     assert_eq!(

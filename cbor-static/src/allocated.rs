@@ -274,7 +274,6 @@ unsafe impl<'de, K: Decode<'de> + Encode + Ord, V: Decode<'de>> Decode<'de> for 
     const NESTED_DECODERS: usize = deeper(<K as Decode<'de>>::NESTED_DECODERS, V::NESTED_DECODERS);
 }
 
-/// A text of `MIN` to `MAX` bytes.
 pub(crate) const fn text<const MIN: usize, MAX: Bound>() -> DecKind {
     use crate::engine::append_text;
 
@@ -287,7 +286,6 @@ pub(crate) const fn text<const MIN: usize, MAX: Bound>() -> DecKind {
     }
 }
 
-/// A byte string of `MIN` to `MAX` bytes.
 pub(crate) const fn bytes<A: Allocator + Default, const MIN: usize, MAX: Bound>() -> DecKind {
     use crate::engine::append_bytes;
 
@@ -300,7 +298,6 @@ pub(crate) const fn bytes<A: Allocator + Default, const MIN: usize, MAX: Bound>(
     }
 }
 
-/// An array of `MIN` to `MAX` elements.
 pub(crate) const fn sequence<
     'de,
     T: Decode<'de>,
@@ -319,7 +316,6 @@ pub(crate) const fn sequence<
     }
 }
 
-/// A map of `MIN` to `MAX` entries.
 pub(crate) const fn map<
     'de,
     K: Decode<'de> + Encode + Ord,
@@ -339,7 +335,6 @@ pub(crate) const fn map<
     }
 }
 
-/// How a `BTreeMap<K, V>`'s entries decode into its shadow, whose slots `at` gives.
 const fn glue<K: Encode + Ord, V>(at: AtFn) -> MapGlue {
     use crate::engine::{assemble_btree, deferred, settle, shadow_fits_btree};
     use core::mem::offset_of;

@@ -93,7 +93,6 @@ mod linear_map {
     use cbor_static::ErrorKind;
     use heapless::LinearMap;
 
-    /// Whether `bytes` decode strictly as `T` in input chunks of every size.
     fn strict_in_any_chunks<T>(bytes: &[u8]) -> Result<(), ErrorKind>
     where
         T: for<'de> cbor_static::Decode<'de>,

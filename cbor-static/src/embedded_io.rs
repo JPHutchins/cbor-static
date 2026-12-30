@@ -24,7 +24,9 @@ use crate::streams::{Buffered, IoError, drained};
 /// # Errors
 /// [`IoError::Io`] for the writer's error. [`IoError::Cbor`] as [`crate::Encoder::resume`], or
 /// with [`crate::ErrorKind::BufferTooSmall`] for an empty `buf`, or for a writer that accepts none
-/// of a non-empty part, at the bytes written before it.
+/// of a non-empty part, at the bytes written before it. In one-shot builds
+/// (`--cfg cbor_static_oneshot`), whose encoder moves some parts whole, such as a string with
+/// its head, `BufferTooSmall` also for one longer than `buf`.
 pub fn to_writer<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
@@ -51,7 +53,8 @@ pub fn to_writer<T: Encode, W: Write>(
 /// ```
 ///
 /// # Errors
-/// As [`to_writer`], and as [`crate::to_slice_indefinite`].
+/// As [`to_writer`], and as [`crate::to_slice_indefinite`], whose limit takes the place of `buf`'s
+/// in one-shot builds.
 pub fn to_writer_indefinite<T: Encode, W: Write>(
     value: &T,
     writer: &mut W,
@@ -105,7 +108,8 @@ fn written_to<W: Write>(
 /// # Errors
 /// [`IoError::Io`] for the reader's error. [`IoError::Cbor`] as [`crate::Decoder::feed`], or with
 /// [`crate::ErrorKind::UnexpectedEnd`] at the bytes read when the reader ends first, offset 0 for
-/// an empty stream, or [`crate::ErrorKind::BufferTooSmall`] for an empty `buf`.
+/// an empty stream, or [`crate::ErrorKind::BufferTooSmall`] for an empty `buf`. In one-shot builds
+/// (`--cfg cbor_static_oneshot`), `UnexpectedEnd` also for a head or a string split between reads.
 pub fn from_reader<'b, T: for<'de> Decode<'de>, R: Read>(
     reader: &mut R,
     buf: &'b mut [u8],

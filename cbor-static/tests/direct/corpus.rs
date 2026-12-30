@@ -66,8 +66,8 @@ const UNKNOWN_KEYS: [&[u8]; 13] = [
 
 const RANDOM_EDITS: usize = if cfg!(miri) { 0 } else { 3000 };
 
-/// Every input derived from `valid`, each an encoding of the type under test whose outer item is
-/// an array.
+/// Each of `valid`, an encoding of the type under test, and what is derived from it: edits of its
+/// bytes and, where its outer item is an array or a map, of its structure.
 pub fn inputs(valid: &[Vec<u8>]) -> Vec<Vec<u8>> {
     let mut rng = 0x2545_f491_4f6c_dd1d_u64;
     valid

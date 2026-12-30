@@ -78,7 +78,6 @@ pub enum EncKind {
 }
 
 impl EncKind {
-    /// A struct's field kinds, which a struct flattening it takes in its own.
     #[must_use]
     pub const fn kinds(&self) -> &'static [&'static Self] {
         match self {
@@ -114,7 +113,6 @@ impl EncKind {
         }
     }
 
-    /// The layout of an enum's variant `index`'s payload, when it is a struct.
     #[must_use]
     pub const fn payload_layout(&self, index: usize) -> Option<&'static Layout> {
         match self {

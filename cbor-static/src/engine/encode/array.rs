@@ -31,8 +31,6 @@ impl Head for ArrayHead {
     }
 }
 
-/// A struct's fields by position after `H`: when `OMITS`, all but its absent omissible ones, else
-/// every one up to the last present.
 pub(super) const fn ops<H: Head, const OMITS: bool>() -> EncOps {
     EncOps {
         open: open::<H, OMITS>,
@@ -77,7 +75,6 @@ fn open<H: Head, const OMITS: bool>(
     .map(|()| None)
 }
 
-/// How many elements the struct at `at` writes: every field up to the last present one.
 #[expect(
     clippy::inline_always,
     reason = "each open counts its own fields without a call"

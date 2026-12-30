@@ -476,7 +476,6 @@ enum Outcome<R> {
     Failed(Failed),
 }
 
-/// `value` encodes as `bytes`, which decode back as it.
 fn round_trip(value: Outcome<Echo<'_>>, bytes: &[u8]) {
     let mut out = [0; 16];
     let len = to_slice(&value, &mut out).expect("encodes");

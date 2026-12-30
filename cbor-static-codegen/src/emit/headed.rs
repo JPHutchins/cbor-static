@@ -9,18 +9,12 @@ use quote::quote;
 use super::Trait;
 use crate::model::{Field, Key, StructForm};
 
-/// Why an element that splices a struct is refused.
 const SPLICES: &str = "cbor-static: a flattened collection's elements flatten no struct";
 
-/// Why an element of only omissible fields is refused: no item would tell where it starts.
+/// No item would tell where an element of only omissible fields starts.
 const UNWRITTEN: &str =
     "cbor-static: a flattened collection's elements need a field they always write";
 
-/// A struct's decode layout behind the statements it needs: a sequence with head-decided fields
-/// holds each field's lead in its names, behind the asserts that each such field dispatches before
-/// every field it may precede, and narrow unless such a lead holds a set of tag numbers, which
-/// narrow would widen to any tag and so change whether the field is present; any other keeps
-/// `layout`.
 pub fn decode_layout(
     form: StructForm,
     fields: &[Field],
@@ -48,14 +42,12 @@ pub fn decode_layout(
     }
 }
 
-/// A decode layout, and the statements it needs before it.
 pub struct Leads {
     pub prelude: TokenStream,
     pub layout: TokenStream,
 }
 
-/// An `array` struct's group consts in the direction `which`: its fields as consecutive items, only
-/// its `skip_serializing_if` fields omissible. Other forms have none.
+/// An `array` struct's fields as consecutive items.
 pub fn group(
     form: StructForm,
     fields: &[Field],
@@ -117,8 +109,8 @@ pub fn group(
     }
 }
 
-/// A splicing struct's group consts in the direction `which`, which refuse it as an element: its
-/// group would place its own fields, not the spliced ones. Other forms have none.
+/// An `array` struct that flattens another is refused as a flattened collection's element, since
+/// its group would place its own fields, not the spliced ones.
 pub fn spliced_group(form: StructForm, which: Trait) -> TokenStream {
     match (form, which) {
         (StructForm::Map { .. } | StructForm::Sequence, _) => TokenStream::new(),
@@ -179,8 +171,8 @@ fn reached<'a, T>(
         })
 }
 
-/// Whether the narrow forms of a sequence's `leads` tell its fields apart: no lead that decides
-/// whether a field is present holds a set of tag numbers.
+/// Whether no lead that decides if a field is present holds a set of tag numbers, which its narrow
+/// form would widen to any tag, and so change whether the field is present.
 pub fn narrow(fields: &[Field], leads: &[TokenStream]) -> TokenStream {
     let decided = fields
         .iter()
@@ -194,8 +186,6 @@ pub fn field_leads(fields: &[Field], path: &TokenStream) -> Vec<TokenStream> {
     fields.iter().map(|field| lead(field, path)).collect()
 }
 
-/// The heads a field's item can start with: a head-decided `Option`'s are its value's, and a
-/// flattened collection's are its elements' group's.
 fn lead(field: &Field, path: &TokenStream) -> TokenStream {
     use crate::spelling::first_argument;
 

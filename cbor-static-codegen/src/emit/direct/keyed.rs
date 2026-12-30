@@ -6,8 +6,7 @@ use quote::quote;
 
 use crate::model::{Field, Key};
 
-/// Fields read and written as map entries under integer keys, each at its index in the layout,
-/// which holds the keys: the keyed ones by key, the skipped ones defaulted.
+/// Each field with its index in the layout, which holds the keys.
 pub struct Keyed<'a> {
     fields: Vec<(u8, &'a Field)>,
     deny: bool,

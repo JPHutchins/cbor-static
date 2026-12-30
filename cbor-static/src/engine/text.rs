@@ -53,8 +53,9 @@ impl Utf8 {
         }
     }
 
-    /// RFC 3629 Table 3-7: the lead byte fixes how many continuation bytes follow and, to exclude
-    /// overlong forms, surrogates and code points above U+10FFFF, the range of the first one.
+    /// Table 3-7 of the Unicode Standard: the lead byte fixes how many continuation bytes follow
+    /// and, to exclude overlong forms, surrogates and code points above U+10FFFF, the range of the
+    /// first one.
     const fn next(self, byte: u8) -> Result<Self, ErrorKind> {
         match (self.owed, byte) {
             (0, 0x00..=0x7f) => Ok(self),
@@ -77,14 +78,12 @@ impl Utf8 {
     }
 }
 
-/// Validates a whole string.
 pub fn validate(bytes: &[u8]) -> Result<(), ErrorKind> {
     let mut utf8 = Utf8::new();
     utf8.feed(bytes);
     utf8.finish()
 }
 
-/// A whole string, once validated.
 pub fn utf8(bytes: &[u8]) -> Result<&str, ErrorKind> {
     validate(bytes).map(|()| unsafe { core::str::from_utf8_unchecked(bytes) })
 }
@@ -152,7 +151,7 @@ mod tests {
     use super::{Utf8, validate};
     use crate::error::ErrorKind;
 
-    /// Every edge of RFC 3629 Table 3-7, plus bytes that are never valid.
+    /// Every edge of Table 3-7 of the Unicode Standard, plus bytes that are never valid.
     const BOUNDARIES: [u8; 24] = [
         0x00, 0x7f, 0x80, 0x8f, 0x90, 0x9f, 0xa0, 0xbf, 0xc0, 0xc1, 0xc2, 0xdf, 0xe0, 0xe1, 0xec,
         0xed, 0xee, 0xef, 0xf0, 0xf1, 0xf3, 0xf4, 0xf5, 0xff,

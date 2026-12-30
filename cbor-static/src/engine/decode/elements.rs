@@ -74,7 +74,6 @@ fn close(frame: &mut Frame) -> Result<(), ErrorKind> {
     }
 }
 
-/// Drops exactly the elements decoded.
 fn drop(frame: &Frame) {
     if let DecKind::Array { elem, stride, .. } = desc(frame)
         && let Some(drop) = elem.drop_fn()

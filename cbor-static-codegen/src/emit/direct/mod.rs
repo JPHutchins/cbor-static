@@ -32,8 +32,6 @@ enum Arm<'a> {
     Keyed(Keyed<'a>),
 }
 
-/// Fields read and written as consecutive elements: the kept ones in order, the skipped ones
-/// defaulted.
 struct Positional<'a> {
     kept: Vec<&'a Field>,
     skipped: Vec<&'a Field>,
@@ -103,8 +101,6 @@ fn coded_alone(field: &Field) -> bool {
     !field.bytes && field.bound.is_none() && field.with_module.is_none()
 }
 
-/// The hooks `which` impl overrides for `item`, or none when the direct path does not cover it
-/// or the item is `streaming`.
 pub fn hooks(item: &Item, which: Trait) -> TokenStream {
     covered(item)
         .filter(|_| !item.streaming)
@@ -115,7 +111,6 @@ pub fn hooks(item: &Item, which: Trait) -> TokenStream {
 }
 
 impl Covered<'_> {
-    /// The type of every field read or written.
     fn types(&self) -> Vec<&syn::Type> {
         match self {
             Self::Array(fields) => fields.kept.iter().map(|field| &field.ty).collect(),
@@ -388,7 +383,6 @@ fn bindings(count: usize) -> Vec<TokenStream> {
         .collect()
 }
 
-/// What a field missing from its container holds: its type's value for absent, or its default.
 fn absent(field: &Field) -> TokenStream {
     let ty = &field.ty;
     match field.fallback() {
@@ -400,7 +394,6 @@ fn absent(field: &Field) -> TokenStream {
     }
 }
 
-/// A `skip`ped field's value: its default.
 fn skipped(field: &Field) -> TokenStream {
     match field.fallback() {
         Fallback::Type | Fallback::Default => quote!(::core::default::Default::default()),

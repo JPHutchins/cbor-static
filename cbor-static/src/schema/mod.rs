@@ -505,7 +505,6 @@ pub trait EnumGlue {
     fn field_ptr(&self, field: u8) -> *const u8;
 }
 
-/// Builds variant `V` from its decoded shadow.
 pub trait Assemble<const V: u8>: Sized {
     type Shadow;
     fn assemble(shadow: Self::Shadow) -> Self;

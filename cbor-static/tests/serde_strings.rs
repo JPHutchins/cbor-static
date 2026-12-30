@@ -5,7 +5,6 @@
 
 use cbor_static::ErrorKind;
 
-/// `bytes` gives the same value, or the same kind at the same offset, through both layers.
 fn alike<'a, T>(bytes: &'a [u8])
 where
     T: serde::Deserialize<'a> + cbor_static::Decode<'a> + PartialEq + core::fmt::Debug,
@@ -106,7 +105,6 @@ fn a_string_that_copies_through_deserialize_str_takes_chunks_too() {
     );
 }
 
-/// Whatever item comes, read through `deserialize_any`.
 struct Anything;
 
 impl<'de> serde::Deserialize<'de> for Anything {

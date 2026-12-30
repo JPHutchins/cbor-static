@@ -60,8 +60,6 @@ pub(super) fn open(state: &mut State, frames: &mut Frames, Child { kind, at }: C
     .map(|()| None)
 }
 
-/// The first of `entries` whose key a field of `parent`, their struct, claims, or an earlier entry
-/// holds.
 #[inline(never)]
 fn refused(entries: &[RawEntry<'_>], parent: &EncKind) -> Result<Option<usize>, ErrorKind> {
     use crate::engine::{distinct, distinct_from};

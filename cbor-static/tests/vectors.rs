@@ -42,7 +42,6 @@ struct Vector<'de> {
     roundtrip: bool,
 }
 
-/// Each file's number of tests.
 const COUNTS: [(&str, usize); 12] = [
     ("mt0", 11),
     ("mt1", 5),

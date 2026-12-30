@@ -67,7 +67,6 @@ impl Lead {
     pub const NONE: Self = Self::class(0);
     /// The most tag numbers a lead tells apart; a union holding more takes any tag.
     pub const TAG_SET_CAP: usize = 8;
-    /// The bytes [`Lead::to_wide_bytes`] writes.
     pub const WIDE_LEN: usize = 3 + 8 * Self::TAG_SET_CAP;
 
     const fn class(classes: u16) -> Self {
@@ -77,7 +76,6 @@ impl Lead {
         }
     }
 
-    /// The tag `number`, and no other.
     #[must_use]
     pub const fn tagged(number: u64) -> Self {
         Self {
@@ -254,7 +252,6 @@ const fn position(len: u8, numbers: &[u64; Lead::TAG_SET_CAP], number: u64, at: 
     }
 }
 
-/// `numbers` with `number` at `at`, the ones from there to `end` moved up one.
 const fn shifted_in(
     numbers: [u64; Lead::TAG_SET_CAP],
     number: u64,
@@ -298,7 +295,6 @@ const fn narrow_from(leads: &[Lead], at: usize) -> bool {
         || (!(leads[at].holds_tags() && another_tags(leads, at, 0)) && narrow_from(leads, at + 1))
 }
 
-/// Whether a lead of `leads` other than the `but`th, from the `at`th, takes tags.
 const fn another_tags(leads: &[Lead], but: usize, at: usize) -> bool {
     at < leads.len() && ((at != but && leads[at].has_tag()) || another_tags(leads, but, at + 1))
 }

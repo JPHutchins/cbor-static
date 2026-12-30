@@ -47,7 +47,6 @@ pub const fn map_keys(payload: Option<&DecKind>, lead: Lead, denies: bool) -> Ma
 }
 
 impl MapKeys {
-    /// Whether the variant starts with a map whose keys tell it apart.
     #[must_use]
     pub const fn keyed(self) -> bool {
         !matches!(self, Self::Unkeyed)
@@ -86,7 +85,6 @@ pub const fn keyed_names<const N: usize>(leads: &[u8], keys: &[MapKeys]) -> [u8;
 /// A variant as the derive sees it: what its map accepts, and its payload's decode kind.
 pub type Variant<'a> = (MapKeys, Option<&'a DecKind>);
 
-/// A map variant's keys.
 #[derive(Clone, Copy)]
 struct Keys {
     layout: &'static Layout,
@@ -106,7 +104,6 @@ const fn keys(variant: Variant<'_>) -> Option<Keys> {
     }
 }
 
-/// How many of `variants` start with a map whose keys tell it apart.
 #[must_use]
 pub const fn map_variants(variants: &[Variant<'_>]) -> usize {
     let (mut count, mut at) = (0, 0);

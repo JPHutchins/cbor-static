@@ -16,7 +16,6 @@ use crate::token::Tokens;
 /// The name of no field: serde's field names are text, and these bytes are not UTF-8.
 const NOT_UTF8: &[u8] = b"\xff";
 
-/// How deep arrays and maps may nest, unless a [`Deserializer`] is given its own limit.
 const DEFAULT_DEPTH: u8 = 32;
 
 /// A serde Deserializer over [`Tokens`], borrowing definite strings from its input. It applies the

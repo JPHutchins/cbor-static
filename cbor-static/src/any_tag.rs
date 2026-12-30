@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-//! A value in a CBOR tag whose number is known only at runtime.
 
 use core::mem::offset_of;
 
