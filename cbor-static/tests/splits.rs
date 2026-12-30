@@ -65,7 +65,6 @@ const ITEMS: [&[u8]; 22] = [
     b"\xfb\x3f\xf1\x99\x99\x99\x99\x99\x9a",
 ];
 
-/// `bytes` decoded at once, with its error's kind and field.
 fn whole<T: for<'de> Decode<'de>>(bytes: &[u8]) -> Outcome<T> {
     cbor_static::from_slice(bytes).map_err(|e| (e.kind, e.field))
 }
@@ -177,7 +176,6 @@ fn every_item_splits_as_it_decodes_whole_into_every_type() {
     }
 }
 
-/// An unknown entry's error names the `other` field whether one chunk holds the entry or not.
 #[test]
 fn an_unknown_entrys_malformed_value_names_the_other_field_in_any_chunks() {
     use common::lean::field;
@@ -205,8 +203,7 @@ enum Word {
     Ab,
 }
 
-/// Invalid text is refused at the end of its payload however the input is split: before the fix,
-/// a split just past the bad byte reported the end of the first chunk instead.
+/// A chunk that ends just past the bad byte is not where the error is.
 fn refused_at_the_same_offset_at_every_split<
     T: for<'de> Decode<'de> + Default + Debug + PartialEq,
 >(
@@ -229,7 +226,6 @@ fn refused_at_the_same_offset_at_every_split<
     }
 }
 
-/// The fuzzers' first finding: a text-named variant (`a\xffb`).
 #[test]
 fn invalid_text_naming_a_variant_is_refused_at_its_end_in_any_chunks() {
     refused_at_the_same_offset_at_every_split::<Option<Word>>(
@@ -276,7 +272,6 @@ fn an_owned_invalid_text_is_refused_at_its_end_in_any_chunks() {
     );
 }
 
-/// Text cut short is cut short, whether or not the bytes so far are valid.
 #[cfg(feature = "alloc")]
 #[test]
 fn invalid_text_cut_short_ends_early_in_any_chunks() {

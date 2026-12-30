@@ -17,7 +17,6 @@ fn config() -> ProptestConfig {
     }
 }
 
-/// `value`'s bytes, the same through both layers.
 fn encoded<T: Serialize + Encode>(value: &T) -> Vec<u8> {
     let native = cbor_static::to_vec(value).expect("native encode");
     assert_eq!(
@@ -28,7 +27,6 @@ fn encoded<T: Serialize + Encode>(value: &T) -> Vec<u8> {
     native
 }
 
-/// `bytes` decodes to `expected` through each layer, and re-encodes to `bytes` through the other.
 fn decoded<'de, T>(bytes: &'de [u8], expected: &T)
 where
     T: Serialize + Encode + Deserialize<'de> + Decode<'de> + PartialEq + Debug,
@@ -41,7 +39,6 @@ where
     assert_eq!(cbor_static::to_vec(&serde).as_deref(), Ok(bytes));
 }
 
-/// `value` through both layers both ways.
 fn alike<T>(value: &T)
 where
     T: Serialize + Encode + for<'de> Deserialize<'de> + for<'de> Decode<'de> + PartialEq + Debug,

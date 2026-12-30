@@ -25,12 +25,10 @@ macro_rules! twins {
     };
 }
 
-/// A label for `keys`.
 enum Label {
     KeyOps = 4,
 }
 
-/// `value` is `bytes` as consecutive items.
 fn golden_sequence<T>(value: &T, bytes: &[u8])
 where
     T: cbor_static::SequenceEncode

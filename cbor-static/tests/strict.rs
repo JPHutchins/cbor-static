@@ -34,12 +34,10 @@ fn strictly<'de, T: Decode<'de> + Copy + PartialEq + Debug>(
     }
 }
 
-/// Rejected under `Strict` only.
 fn rejected<'de, T: Decode<'de> + Copy + PartialEq + Debug>(bytes: &'de [u8], lenient: T) {
     strictly(bytes, Err(ErrorKind::NotDeterministic), Ok(lenient));
 }
 
-/// Accepted under both profiles.
 fn accepted<'de, T: Decode<'de> + Copy + PartialEq + Debug>(bytes: &'de [u8], value: T) {
     strictly(bytes, Ok(value), Ok(value));
 }

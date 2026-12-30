@@ -8,7 +8,6 @@ use cbor_static::serde::Deserializer;
 use cbor_static::{Decode, ErrorKind};
 use serde::Deserialize;
 
-/// `bytes` is refused as `T` by both layers alike, with `kind` at `offset`.
 fn refused<'a, T>(bytes: &'a [u8], kind: ErrorKind, offset: u32)
 where
     T: Deserialize<'a> + Decode<'a> + Debug,
@@ -33,7 +32,6 @@ fn serde_refused<'a, T: Deserialize<'a> + Debug>(bytes: &'a [u8], kind: ErrorKin
     );
 }
 
-/// `bytes` decodes as `T` to `value` through both layers.
 fn accepted<'a, T>(bytes: &'a [u8], value: &T)
 where
     T: Deserialize<'a> + Decode<'a> + PartialEq + Debug,
@@ -127,7 +125,6 @@ fn a_refused_item_fails_where_native_reports_it() {
     refused::<&str>(b"\x01", ErrorKind::TypeMismatch, 1);
 }
 
-/// One test per input: both layers refuse it with `$kind` at `$offset`.
 macro_rules! refused_alike {
     ($($name:ident: $ty:ty, $bytes:expr, $kind:ident, $offset:literal;)*) => {
         $(

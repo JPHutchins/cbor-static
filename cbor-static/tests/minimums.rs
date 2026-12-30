@@ -13,7 +13,6 @@ fn encode_kind<T: Encode>(value: &T) -> Result<usize, ErrorKind> {
     to_slice(value, &mut [0u8; 64]).map_err(|e| e.kind)
 }
 
-/// One test per input, decoded against the outcome.
 macro_rules! decodes {
     ($ty:ty: $($name:ident: $bytes:expr => $outcome:expr;)*) => {$(
         #[test]
@@ -23,7 +22,6 @@ macro_rules! decodes {
     )*};
 }
 
-/// One test per value, encoded against the outcome.
 macro_rules! encodes {
     ($($name:ident: $value:expr => $outcome:expr;)*) => {$(
         #[test]
@@ -160,7 +158,6 @@ mod bounded {
         golden_in_place(&shortest(), SHORTEST);
     }
 
-    /// The first error feeding `bytes` in `chunk`-byte pieces.
     fn refusal(bytes: &[u8], chunk: usize) -> Option<ErrorKind> {
         use cbor_static::Decoder;
 
@@ -171,7 +168,6 @@ mod bounded {
             .find_map(|piece| decoder.feed(piece).err().map(|e| e.kind))
     }
 
-    /// One test per input, refused alike whole and in one-byte chunks.
     macro_rules! refused {
         ($($name:ident: $bytes:expr => $kind:expr;)*) => {$(
             #[test]
@@ -242,7 +238,6 @@ mod bounded {
         b: Vec<u8, 4>,
     }
 
-    /// A minimum leaves the longest encoding as it was: the type's own, or `max_len`'s.
     #[test]
     fn a_minimum_leaves_the_longest_encoding_as_it_was() {
         use cbor_static::MaxEncodedLen;
@@ -354,7 +349,6 @@ mod allocated {
             .find_map(|piece| decoder.feed(piece).err().map(|e| e.kind))
     }
 
-    /// One test per input, refused alike whole and in one-byte chunks.
     macro_rules! refused {
         ($($name:ident: $bytes:expr => $kind:expr;)*) => {$(
             #[test]
@@ -409,7 +403,7 @@ mod allocated {
         map: BTreeMap<u8, String>,
     }
 
-    /// The one entry's owned value is dropped when the map is refused at its end.
+    /// The entry's value is owned, so refusing the map has to drop it.
     #[test]
     fn an_ordered_map_of_one_owned_entry_is_out_of_range() {
         assert_eq!(

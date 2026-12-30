@@ -84,7 +84,6 @@ fn encoding_past_the_limit_fails() {
     );
 }
 
-/// The error encoding `value` in `chunk`-byte pieces stops at, if any.
 fn chunked_encode_kind<T: Encode>(value: &T, chunk: usize) -> Option<ErrorKind> {
     use cbor_static::Progress;
 
@@ -99,8 +98,6 @@ fn chunked_encode_kind<T: Encode>(value: &T, chunk: usize) -> Option<ErrorKind> 
         .flatten()
 }
 
-/// An encoder stopped by a field over its limit stays stopped: every later resume returns the same
-/// error, its field and offset included, and writes nothing.
 #[test]
 fn an_encoder_stopped_at_the_limit_stays_stopped() {
     let value = Borrowed {
@@ -147,7 +144,6 @@ fn encoding_past_the_limit_fails_in_chunks() {
     }
 }
 
-/// An item of another type is the field's type mismatch, whatever its argument.
 #[test]
 fn another_type_is_a_mismatch_not_a_limit() {
     for bytes in [
@@ -164,8 +160,8 @@ fn another_type_is_a_mismatch_not_a_limit() {
     }
 }
 
-/// A borrowed field copies nothing, so its limit is checked once its payload is contiguous: input
-/// that ends inside it, or splits it, fails as any borrowed string does.
+/// A borrowed field copies nothing, so input that ends inside it, or splits it, fails as any
+/// borrowed string does.
 #[test]
 fn a_borrowed_field_is_checked_once_contiguous() {
     let over: &[u8] = b"\xa2\x64name\x65abcde\x63raw\x40";
@@ -345,7 +341,6 @@ mod bounded {
         }
     }
 
-    /// A capacity overflow is still `OutOfRange` where no `max_len` applies.
     #[test]
     fn capacity_overflow_is_still_out_of_range() {
         #[derive(cbor_static::Cbor, Debug, PartialEq)]

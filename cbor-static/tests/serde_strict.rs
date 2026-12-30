@@ -15,7 +15,6 @@ fn serde_strict<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> Result<T, (ErrorK
         .map_err(|e| (e.kind, e.offset))
 }
 
-/// `bytes` decodes alike through both layers' Strict, or is refused alike: `outcome`.
 fn alike<'de, T>(bytes: &'de [u8], outcome: Result<(), ErrorKind>)
 where
     T: Deserialize<'de> + cbor_static::Decode<'de> + Debug,
@@ -133,7 +132,6 @@ struct Last {
     z: u8,
 }
 
-/// A key out of order is refused whatever reads the value after it.
 #[test]
 fn a_key_out_of_order_is_refused_whatever_reads_its_value() {
     alike::<Nested>(b"\xa2\x61m\xa2\x61a\x01\x61b\x02\x61a\x00", NOT);
@@ -177,7 +175,7 @@ fn a_key_out_of_order_is_refused_when_any_reads_its_value() {
     );
 }
 
-/// A key out of order is refused even when it is a map itself, whose own keys rise.
+/// The key out of order is a map whose own keys are in order.
 #[cfg(feature = "alloc")]
 #[test]
 fn a_key_out_of_order_that_is_a_map_is_refused() {

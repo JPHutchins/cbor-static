@@ -89,7 +89,6 @@ fn adjacent(tag: &str, content: &str) -> EnumForm {
     }
 }
 
-/// A required `u32` called `name`.
 fn field(name: &str, key: Key) -> Field {
     Field::plain(
         Member::Named(format_ident!("{name}")),

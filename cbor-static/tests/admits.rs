@@ -14,7 +14,6 @@ fn written<'de, T: Encode + Decode<'de> + Copy + PartialEq + Debug>(value: T, by
     assert_eq!(decode::<T>(bytes), Ok(value), "decode");
 }
 
-/// The error encoding `value` stops with.
 fn refused<T: Encode>(value: &T) -> Result<usize, ErrorKind> {
     cbor_static::to_slice(value, &mut [0u8; 64]).map_err(|e| e.kind)
 }

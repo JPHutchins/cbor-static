@@ -156,7 +156,6 @@ fn parsed(source: &str) -> TokenStream {
     syn::parse_file(source).expect("parses").into_token_stream()
 }
 
-/// What `pick` finds in each file at `paths`.
 fn found_in<T>(
     paths: impl Iterator<Item = PathBuf>,
     pick: impl Fn(TokenStream) -> Vec<T>,

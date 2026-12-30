@@ -20,7 +20,6 @@ fn bounded<T: Encode + MaxEncodedLen>(value: &T) -> usize {
     written
 }
 
-/// `value` is one of its type's longest encodings.
 fn widest<T: Encode + MaxEncodedLen>(value: &T) {
     assert_eq!(bounded(value), T::MAX_ENCODED_LEN);
 }

@@ -217,7 +217,6 @@ mod counted {
         .concat()
     }
 
-    /// A text key one past the 16-bit limit, then its value.
     fn a_text_key_past_the_limit(complete: bool) -> Vec<u8> {
         [
             b"\xa1\x7a\x00\x01\x00\x00".as_slice(),

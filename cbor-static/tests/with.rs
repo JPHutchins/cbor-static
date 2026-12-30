@@ -373,7 +373,6 @@ struct Missing {
     id: u8,
 }
 
-/// An `Option<u8>` as its value or null.
 mod maybe {
     use cbor_static::{Error, Token, TokenWriter, Tokens};
 
@@ -573,7 +572,6 @@ fn a_with_newtype_payload_is_written_in_every_enum_form_that_takes_one_as_it_is(
     golden_contiguous(&CborTagged::Raw((1, 2)), b"\xd8\x28\x42\x01\x02");
 }
 
-/// A text borrowed from the input.
 mod borrowed {
     use cbor_static::{Error, Token, TokenWriter, Tokens};
 
@@ -607,7 +605,6 @@ fn a_module_may_borrow_from_the_input() {
     assert_eq!(encode(&Named { name: "abc" }), input);
 }
 
-/// Any typed value, handed to and from the engine.
 mod generic {
     use cbor_static::{Decode, Encode, Error, TokenWriter, Tokens};
 

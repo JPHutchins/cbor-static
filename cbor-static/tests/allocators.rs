@@ -82,7 +82,6 @@ unsafe impl Allocator for Refusing {
     }
 }
 
-/// What each pool did while `run` ran.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pooled {
     blocks_given: usize,

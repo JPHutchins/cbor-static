@@ -61,7 +61,6 @@ fn measured(budget: usize, run: impl FnOnce()) -> (usize, usize) {
     )
 }
 
-/// The most bytes live at once while `run` makes its value.
 fn peak<T>(run: impl FnOnce() -> T) -> usize {
     let before = LIVE.with(Cell::get);
     PEAK.with(|cell| cell.set(before));
@@ -112,7 +111,6 @@ fn pushed<T>(count: u8, item: impl Fn(u8) -> T) -> Vec<T> {
     items
 }
 
-/// Each integer from 0 up to `count`, encoded in two bytes.
 fn integers(count: u8) -> Vec<u8> {
     pushed(count, |at| [0x18, at]).concat()
 }
