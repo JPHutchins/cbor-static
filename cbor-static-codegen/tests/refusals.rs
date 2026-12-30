@@ -339,6 +339,7 @@ fn refuses_a_struct(#[case] item: Item, #[case] reason: &str) {
 }
 
 #[rstest]
+#[case::no_variants(choice(EnumForm::External, []), "an enum needs a variant")]
 #[case::more_than_64_variants(choice(EnumForm::External, many(65, unit)), "at most 64 variants")]
 #[case::name_shared(
     choice(

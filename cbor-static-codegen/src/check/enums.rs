@@ -13,6 +13,12 @@ pub fn enumeration(
     form: &EnumForm,
     (repr, offsets, order): (Repr, Offsets, Mode),
 ) -> syn::Result<()> {
+    if variants.is_empty() {
+        return Err(syn::Error::new(
+            ident.span(),
+            "cbor-static: an enum needs a variant, for without one it has no value to encode",
+        ));
+    }
     if variants.len() > MAX_VARIANTS {
         return Err(syn::Error::new(
             ident.span(),

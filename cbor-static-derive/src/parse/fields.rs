@@ -98,7 +98,10 @@ fn key(
         (keys, None, None) => Ok(match (naming.form, member, keys) {
             (StructForm::Map { .. }, Member::Named(ident), Some(label)) => Key::Label {
                 label: label.clone(),
-                variant: camel(ident),
+                variant: camel(ident).map_err(|_| {
+                    "cbor-static: `keys` names a label after each field, and this field's, in \
+                     `UpperCamelCase`, would be no identifier; rename the field"
+                })?,
             },
             (StructForm::Map { .. }, Member::Named(ident), None) => Key::Text(
                 naming
@@ -175,12 +178,9 @@ pub fn bare(attrs: &[Attribute], position: &str) -> syn::Result<()> {
 
 /// The `keys = Label` variant a field maps to: its name in `UpperCamelCase`, by Rust's naming
 /// rules, which change case for any letter, where serde's `rename_all` (`Case`) changes only ASCII.
-fn camel(field: &Ident) -> Ident {
-    use quote::format_ident;
-
-    format_ident!(
-        "{camel}",
-        camel = field
+fn camel(field: &Ident) -> syn::Result<Ident> {
+    syn::parse_str::<Ident>(
+        &field
             .unraw()
             .to_string()
             .split('_')
@@ -191,8 +191,8 @@ fn camel(field: &Ident) -> Ident {
                     .chain(word.chars().skip(1))
             })
             .collect::<String>(),
-        span = field.span()
     )
+    .map(|label| Ident::new(&label.to_string(), field.span()))
 }
 
 /// A `&[u8]` is a byte string natively, so serde's `serde_bytes` changes nothing there.

@@ -1,0 +1,11 @@
+error: cbor-static: an enum needs a variant, for without one it has no value to encode
+ --> tests/ui/enum_without_variants.rs:2:6
+  |
+2 | enum Never {}
+  |      ^^^^^
+
+error: cbor-static: an enum needs a variant, for without one it has no value to encode
+ --> tests/ui/enum_without_variants.rs:6:6
+  |
+6 | enum Untagged {}
+  |      ^^^^^^^^
