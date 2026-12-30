@@ -37,7 +37,7 @@ pub(crate) const MAX_FRAMES: usize = Depth::MAX as usize;
 #[repr(C)]
 pub struct Level<Children> {
     _frame: MaybeUninit<Frame>,
-    _children: MaybeUninit<Children>,
+    _children: Children,
 }
 
 #[repr(C)]
@@ -50,22 +50,8 @@ pub union Widest<A, B> {
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 #[repr(C)]
 pub struct Twice<S> {
-    _first: MaybeUninit<S>,
-    _second: MaybeUninit<S>,
-}
-
-/// A stack's levels below its first: those of a map-form struct's fields, which a struct that
-/// flattens it holds in its own frame's place.
-pub trait Unlevel {
-    type Children;
-}
-
-impl<Children> Unlevel for Level<Children> {
-    type Children = Children;
-}
-
-impl Unlevel for () {
-    type Children = ();
+    _first: S,
+    _second: S,
 }
 
 #[must_use]

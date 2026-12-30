@@ -158,6 +158,8 @@ pub struct Field {
     /// The field where it was described. A refusal points here, or at the part of the field that it
     /// is about, by the span of `member`, `ty` or `with_module`.
     pub span: Span,
+    /// It must name the item by its name: `Self` is another type in the structs that the codec
+    /// defines.
     pub ty: Type,
     pub key: Key,
     pub default: Fallback,

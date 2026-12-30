@@ -9,7 +9,7 @@ use super::Params;
 use crate::model::{Offsets, Repr, Variant};
 
 /// Per variant: the shadow (or mirror) type the payload is decoded through, if any, as it is named
-/// in `ty`. A Rust-repr newtype's is its field's type.
+/// in `ty`. A Rust-repr newtype's is laid out as its field.
 pub struct Shadow {
     pub ident: Ident,
     pub ty: TokenStream,
@@ -36,15 +36,12 @@ pub fn shadow(variant: &Variant, repr: Repr, params: &Params) -> Option<Shadow> 
     };
     let definition = match &variant.payload {
         Payload::Unit => return None,
-        Payload::Newtype(field) if repr == Repr::Rust => {
-            return Some(Shadow {
-                ident: name,
-                ty: field.ty.to_token_stream(),
-                definition: TokenStream::new(),
-            });
-        }
         Payload::Newtype(field) => {
             let ty = &field.ty;
+            let attrs = match repr {
+                Repr::Rust => quote!(#[repr(transparent)]),
+                Repr::U8 | Repr::CU8 => attrs,
+            };
             quote!(#attrs pub struct #name #declared #bounds { #tag pub f0: #ty, #marker })
         }
         Payload::Struct(fields) | Payload::Positional(fields) => {
