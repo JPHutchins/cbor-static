@@ -36,6 +36,34 @@
 //! }
 //! # Ok::<(), cbor_static::Error>(())
 //! ```
+//!
+//! Maps and some forms decode by looser rules than the native layer's. A map type inserts each entry
+//! it is handed, so a repeated key keeps its last value, unless [`Deserializer::new_strict`] finds
+//! the same bytes twice. serde's own code decodes untagged, internally tagged and flattened types, and
+//! the content of an adjacently tagged one that comes before its tag. It takes an integer for a
+//! float, for example.
+//!
+//! ```
+//! use std::collections::BTreeMap;
+//!
+//! let repeated = b"\xa2\x01\x02\x01\x03";
+//! assert_eq!(
+//!     cbor_static::serde::from_slice::<BTreeMap<u8, u8>>(repeated)?,
+//!     BTreeMap::from([(1, 3)])
+//! );
+//! assert_eq!(
+//!     cbor_static::serde::Deserializer::new_strict(repeated)
+//!         .decode::<BTreeMap<u8, u8>>()
+//!         .map_err(|e| e.kind),
+//!     Err(cbor_static::ErrorKind::NotDeterministic)
+//! );
+//! # #[cfg(feature = "alloc")]
+//! assert_eq!(
+//!     cbor_static::from_slice::<BTreeMap<u8, u8>>(repeated).map_err(|e| e.kind),
+//!     Err(cbor_static::ErrorKind::DuplicateKey)
+//! );
+//! # Ok::<(), cbor_static::Error>(())
+//! ```
 
 mod de;
 mod error;

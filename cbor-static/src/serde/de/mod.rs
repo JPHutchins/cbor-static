@@ -19,8 +19,9 @@ const NOT_UTF8: &[u8] = b"\xff";
 const DEFAULT_DEPTH: u8 = 32;
 
 /// A serde Deserializer over [`Tokens`], borrowing definite strings from its input. It applies the
-/// native decoder's type checks and nests at most 32 arrays and maps deep, or a limit of
-/// its own, past which a container is [`crate::ErrorKind::LimitExceeded`].
+/// native decoder's type checks, except inside the forms that serde's own code decodes, which
+/// [`crate::serde`] lists. It nests at most 32 arrays and maps deep, or a limit of its own, past
+/// which a container is [`crate::ErrorKind::LimitExceeded`].
 ///
 /// ```
 /// use cbor_static::serde::Deserializer;
@@ -98,9 +99,9 @@ impl<'de> Deserializer<'de> {
     /// [`crate::Decoder::new_strict`]: non-preferred heads and floats, bignums that a plain integer
     /// or fewer digits would hold, indefinite lengths and map keys out of bytewise order are
     /// [`crate::ErrorKind::NotDeterministic`], and an entry no field claims is
-    /// [`crate::ErrorKind::UnknownField`], as is any item read as serde's `IgnoredAny`. serde's
-    /// buffered forms (untagged, internally tagged, `flatten`) decode their entries with serde's
-    /// own code, so an unclaimed entry inside them passes.
+    /// [`crate::ErrorKind::UnknownField`], as is any item read as serde's `IgnoredAny`. An
+    /// unclaimed entry passes inside the forms that serde's own code decodes, which
+    /// [`crate::serde`] lists.
     ///
     /// ```
     /// use cbor_static::serde::Deserializer;

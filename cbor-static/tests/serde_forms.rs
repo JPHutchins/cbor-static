@@ -7,6 +7,7 @@
 use core::fmt::Debug;
 
 use cbor_static::{Decode, Encode, ErrorKind};
+use rstest::rstest;
 use serde::{Deserialize, Serialize};
 
 fn golden<'de, T>(value: &T, bytes: &'de [u8])
@@ -135,6 +136,50 @@ fn divergence_an_integer_decodes_into_a_float_through_serde() {
     );
 }
 
+#[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
+#[serde(tag = "t")]
+enum FloatBesideTag {
+    F { v: f64 },
+}
+
+#[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
+#[serde(tag = "t", content = "c")]
+enum FloatBeforeTag {
+    F(f64),
+}
+
+#[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
+struct Flattened {
+    #[serde(flatten)]
+    inner: Float,
+}
+
+#[derive(Deserialize, cbor_static::Decode, Debug, PartialEq)]
+struct Float {
+    v: f64,
+}
+
+#[rstest]
+#[case::internally_tagged(FloatBesideTag::F { v: 7.0 }, b"\xa2\x61t\x61F\x61v\x07")]
+#[case::adjacently_tagged(FloatBeforeTag::F(7.0), b"\xa2\x61c\x07\x61t\x61F")]
+#[case::flattened(Flattened { inner: Float { v: 7.0 } }, b"\xa1\x61v\x07")]
+fn divergence_a_buffered_integer_is_taken_for_a_float_through_serde<T>(
+    #[case] value: T,
+    #[case] bytes: &'static [u8],
+) where
+    T: Deserialize<'static> + Decode<'static> + PartialEq + Debug,
+{
+    assert_eq!(kinds::<T>(bytes), (Err(ErrorKind::TypeMismatch), Ok(value)));
+}
+
+#[test]
+fn an_integer_after_an_adjacent_tag_is_no_float() {
+    assert_eq!(
+        kinds::<FloatBeforeTag>(b"\xa2\x61t\x61F\x61c\x07"),
+        (Err(ErrorKind::TypeMismatch), Err(ErrorKind::TypeMismatch))
+    );
+}
+
 #[derive(Serialize, Deserialize, cbor_static::Cbor, Debug, PartialEq)]
 #[serde(tag = "t")]
 enum Labelled {
@@ -151,19 +196,25 @@ fn divergence_a_byte_string_decodes_into_a_string_through_serde() {
 }
 
 /// serde decodes a buffered struct's entries itself, so Strict never sees one go unclaimed.
-#[test]
-fn divergence_strict_finds_no_unknown_field_inside_a_buffered_form() {
-    let sorted = b"\xa3\x61r\x02\x61z\x00\x64type\x66Circle";
+#[rstest]
+#[case::internally_tagged(Internal::Circle { r: 2 }, b"\xa3\x61r\x02\x61z\x00\x64type\x66Circle")]
+#[case::adjacently_tagged(Adjacent::Span { from: -1 }, b"\xa2\x61c\xa2\x61z\x00\x64from\x20\x61t\x64Span")]
+fn divergence_strict_finds_no_unknown_field_inside_a_buffered_form<T>(
+    #[case] value: T,
+    #[case] sorted: &'static [u8],
+) where
+    T: Deserialize<'static> + Decode<'static> + PartialEq + Debug,
+{
     let mut slot = core::mem::MaybeUninit::uninit();
     assert_eq!(
-        cbor_static::decode_strict_into::<Internal>(sorted, &mut slot)
+        cbor_static::decode_strict_into::<T>(sorted, &mut slot)
             .map(|_| ())
             .map_err(|e| e.kind),
         Err(ErrorKind::UnknownField)
     );
     assert_eq!(
-        cbor_static::serde::Deserializer::new_strict(sorted).decode::<Internal>(),
-        Ok(Internal::Circle { r: 2 })
+        cbor_static::serde::Deserializer::new_strict(sorted).decode::<T>(),
+        Ok(value)
     );
 }
 
