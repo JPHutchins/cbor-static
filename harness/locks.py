@@ -16,6 +16,14 @@ class Package(BaseModel):
 	model_config = ConfigDict(extra="allow", frozen=True)
 	name: str
 	version: str
+	source: str | None = None
+
+	def __str__(self) -> str:
+		"""
+		>>> print(Package(name="cobs", version="0.3.0", source="registry+x"), Package(name="postcard", version="1.1.3"))
+		cobs at 0.3.0 from registry+x postcard at 1.1.3
+		"""
+		return f"{self.name} at {self.version}" + (f" from {self.source}" if self.source else "")
 
 
 class Lock(BaseModel):
@@ -26,8 +34,11 @@ class Lock(BaseModel):
 	def read(cls, path: Path) -> Lock:
 		return cls.model_validate(tomllib.loads(path.read_text()))
 
+	def named(self, crate: str) -> tuple[Package, ...]:
+		return tuple(package for package in self.package if package.name == crate)
+
 	def versions(self, crate: str) -> tuple[str, ...]:
-		return tuple(sorted(package.version for package in self.package if package.name == crate))
+		return tuple(sorted(package.version for package in self.named(crate)))
 
 	def version(self, crate: str) -> str:
 		"""
@@ -68,18 +79,27 @@ def workspace() -> Lock:
 
 
 def drifted(pinned: Lock, generated: Lock) -> tuple[str, ...]:
-	"""What `generated` holds at a version that `pinned` holds only others of. A crate may use one of
-	two pinned versions, and packages that `pinned` lacks.
+	"""What `generated` holds and `pinned` doesn't. A crate may use either of two pinned versions. A
+	package without a source is one that a path names: `pinned` may lack it, or hold its version from a source.
 
-	>>> pinned = Lock(package=(Package(name="syn", version="2.0.119"), Package(name="syn", version="3.0.10")))
-	>>> drifted(pinned, Lock(package=(Package(name="syn", version="3.0.10"), Package(name="cobs", version="0.3.0"))))
+	>>> pinned = Lock(package=(Package(name="syn", version="2.0.119", source="registry+x"), Package(name="syn", version="3.0.10", source="registry+x")))
+	>>> drifted(pinned, Lock(package=(Package(name="syn", version="3.0.10", source="registry+x"), Package(name="syn", version="2.0.119"), Package(name="postcard", version="1.1.3"))))
 	()
-	>>> drifted(pinned, Lock(package=(Package(name="syn", version="2.0.119"), Package(name="syn", version="3.0.11"))))
-	("syn at 3.0.11, not one of ('2.0.119', '3.0.10')",)
+	>>> drifted(pinned, Lock(package=(Package(name="syn", version="2.0.119", source="registry+x"), Package(name="syn", version="3.0.11", source="registry+x"))))
+	("syn at 3.0.11 from registry+x, not one of ('syn at 2.0.119 from registry+x', 'syn at 3.0.10 from registry+x')",)
+	>>> drifted(pinned, Lock(package=(Package(name="syn", version="3.0.10", source="git+x"),)))
+	("syn at 3.0.10 from git+x, not one of ('syn at 2.0.119 from registry+x', 'syn at 3.0.10 from registry+x')",)
+	>>> drifted(pinned, Lock(package=(Package(name="cobs", version="0.3.0", source="registry+x"),)))
+	("cobs at 0.3.0 from registry+x, which the workspace's lacks: pin it in cbor-static-conformance/Cargo.toml",)
 	"""
 	return tuple(
-		f"{crate} at {version}, not one of {pinned.versions(crate)}"
-		for crate in pinned.shared(generated)
-		for version in generated.versions(crate)
-		if version not in pinned.versions(crate)
+		f"{package}, not one of {tuple(map(str, held))}"
+		if held
+		else f"{package}, which the workspace's lacks: pin it in cbor-static-conformance/Cargo.toml"
+		for package in generated.package
+		for held in (pinned.named(package.name),)
+		if (held or package.source)
+		and not any(
+			(pin.version, pin.source) == (package.version, package.source or pin.source) for pin in held
+		)
 	)

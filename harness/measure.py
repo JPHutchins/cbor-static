@@ -66,7 +66,6 @@ def measure(backend: Backend, shape: str, target: str, profile: str, count: int)
 
 
 def write_crate(root: Path, files: dict[str, str]) -> Path:
-	"""Cargo needs the network to resolve again what a crate's own lock pins and the workspace's lacks."""
 	for relative, content in files.items():
 		(root / relative).parent.mkdir(parents=True, exist_ok=True)
 		if not (root / relative).is_file() or (root / relative).read_text() != content:
@@ -98,7 +97,7 @@ def cargo(
 ) -> None:
 	"""
 	Raises:
-		SystemExit: cargo failed, or resolved a package to a version the workspace holds only others of.
+		SystemExit: cargo failed, or left the crate's lock drifted from the workspace's.
 	"""
 	code = run_pinned(
 		crate,
