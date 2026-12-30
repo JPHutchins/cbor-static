@@ -1,0 +1,11 @@
+error[E0425]: cannot find type `Missing` in this scope
+ --> tests/ui/keys_without_an_enum.rs:2:15
+  |
+2 | #[cbor(keys = Missing)]
+  |               ^^^^^^^ not found in this scope
+
+error[E0425]: cannot find type `Missing` in this scope
+  --> tests/ui/keys_without_an_enum.rs:12:15
+   |
+12 | #[cbor(keys = Missing)]
+   |               ^^^^^^^ not found in this scope

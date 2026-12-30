@@ -133,7 +133,7 @@ fn entry(field: &Field) -> Option<(TokenStream, TokenStream)> {
         Key::Skipped | Key::Position | Key::Repeated => None,
         Key::Other => Some((quote!(0), bound(&quote!(#ty), field))),
         Key::Flattened => Some(flattened(&quote!(#ty), field)),
-        named @ (Key::Text(_) | Key::Int(_) | Key::Label { .. }) => {
+        named @ (Key::Text(_) | Key::Int(_) | Key::Label(_)) => {
             let key = key(named);
             let value = value(field);
             Some((quote!(1), quote!(__p::key_len(&#key) + #value)))
@@ -169,7 +169,7 @@ fn elements(fields: &[Field]) -> (Vec<TokenStream>, Vec<TokenStream>) {
             }
             Key::Text(_)
             | Key::Int(_)
-            | Key::Label { .. }
+            | Key::Label(_)
             | Key::Position
             | Key::Repeated
             | Key::Skipped

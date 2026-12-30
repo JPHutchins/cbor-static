@@ -2,22 +2,23 @@ use cbor_static_codegen::{Field, Key, StructForm};
 use proc_macro2::TokenStream;
 use syn::ext::IdentExt;
 use syn::spanned::Spanned as _;
-use syn::{Attribute, Fields, Ident, Member, Path, Type};
+use syn::{Attribute, Fields, Ident, Member, Type};
 
 use super::attrs::{self, Bytes, KeyLit};
 use super::case::Case;
 
 /// What a struct's own attributes say of its fields' keys.
-pub struct Naming<'a> {
+pub struct Naming {
     pub form: StructForm,
-    pub keys: Option<&'a Path>,
+    /// `keys = Label`: each is the enum's variant named as the field.
+    pub labelled: bool,
     pub rename_all: Option<Case>,
 }
 
-impl Naming<'_> {
+impl Naming {
     pub const BY_PLACE: Self = Self {
         form: StructForm::Array,
-        keys: None,
+        labelled: false,
         rename_all: None,
     };
 }
@@ -88,22 +89,21 @@ fn key(
     key: Option<KeyLit>,
     rename: Option<String>,
 ) -> Result<Key, &'static str> {
-    match (naming.keys, key, rename) {
-        (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {
+    match (naming.labelled, key, rename) {
+        (true, Some(_), _) | (true, _, Some(_)) => {
             Err("cbor-static: `keys` names every key; drop this field's `key` or `rename`")
         }
-        (None, Some(_), Some(_)) => Err("cbor-static: a field takes `key` or `rename`, not both"),
-        (None, Some(KeyLit::Int(int)), None) => Ok(Key::Int(int)),
-        (None, Some(KeyLit::Text(text)), None) | (None, None, Some(text)) => Ok(Key::Text(text)),
-        (keys, None, None) => Ok(match (naming.form, member, keys) {
-            (StructForm::Map { .. }, Member::Named(ident), Some(label)) => Key::Label {
-                label: label.clone(),
-                variant: camel(ident).map_err(|_| {
+        (false, Some(_), Some(_)) => Err("cbor-static: a field takes `key` or `rename`, not both"),
+        (false, Some(KeyLit::Int(int)), None) => Ok(Key::Int(int)),
+        (false, Some(KeyLit::Text(text)), None) | (false, None, Some(text)) => Ok(Key::Text(text)),
+        (labelled, None, None) => Ok(match (naming.form, member, labelled) {
+            (StructForm::Map { .. }, Member::Named(ident), true) => {
+                Key::Label(camel(ident).map_err(|_| {
                     "cbor-static: `keys` names a label after each field, and this field's, in \
                      `UpperCamelCase`, would be no identifier; rename the field"
-                })?,
-            },
-            (StructForm::Map { .. }, Member::Named(ident), None) => Key::Text(
+                })?)
+            }
+            (StructForm::Map { .. }, Member::Named(ident), false) => Key::Text(
                 naming
                     .rename_all
                     .unwrap_or(Case::Snake)

@@ -39,6 +39,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             fields,
             form: StructForm::Map { unknown },
             order,
+            ..
         } if fields.iter().any(flatten::flattened) => {
             flatten::flattening(item, fields, (*unknown, *order), directions)
         }
@@ -46,6 +47,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             fields,
             form: form @ (StructForm::Array | StructForm::Sequence),
             order,
+            ..
         } if fields.iter().any(flatten::flattened) => {
             splice::splicing(item, fields, (*form, *order), directions)
         }
@@ -53,6 +55,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             fields,
             form,
             order,
+            ..
         } => structs::structure(item, fields, (*form, *order), directions),
         Shape::Unit => structs::transparent(item, None, Mode::Declared, directions),
         Shape::Newtype { field, order } => {
@@ -66,6 +69,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
             order,
         } => enums::enumeration(item, variants, (*repr, *offsets, *order), form, directions),
     };
+    let labels = structs::labels(&item.shape);
     let calls = calls::calls(item, directions);
     let max_encoded_len = sizes::max_encoded_len(item, directions);
     let nests = nested::checked(item, directions);
@@ -74,6 +78,7 @@ pub fn emit(item: &Checked, directions: Directions) -> TokenStream {
         #[allow(non_camel_case_types, non_upper_case_globals, dead_code, clippy::all, clippy::pedantic)]
         const _: () = {
             use ::cbor_static::__private as __p;
+            #labels
             #body
             #calls
             #max_encoded_len
@@ -300,8 +305,8 @@ fn key(key: &Key) -> TokenStream {
     match key {
         Key::Text(text) => text_key(text),
         Key::Int(int) => quote!(__p::Key::Int(#int)),
-        Key::Label { label, variant } => {
-            quote_spanned!(located(variant)=> __p::label::<#label>(#label::#variant as ::core::primitive::i128))
+        Key::Label(variant) => {
+            quote_spanned!(located(variant)=> __p::label::<__Label>(__Label::#variant as ::core::primitive::i128))
         }
         Key::Position | Key::Flattened | Key::Repeated => quote!(__p::Key::None),
         Key::Other => quote!(__p::Key::Other),
@@ -467,7 +472,7 @@ fn field_stack(field: &Field, which: Trait) -> (TokenStream, TokenStream) {
             quote!(<#ty as #path>::MAX_DEPTH - 1),
         ),
         (Key::Repeated, _) => child(ty, &path),
-        (Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position, _) => {
+        (Key::Text(_) | Key::Int(_) | Key::Label(_) | Key::Position, _) => {
             field_child(ty, (field.bytes, field.with_module.is_some()), which)
         }
     }
@@ -503,14 +508,12 @@ fn field_encode(field: &Field, index: usize, site: Site) -> TokenStream {
             let captured = captured(field);
             quote!(<#captured>::ENCODE_OTHER)
         }
-        Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position | Key::Flattened => {
-            field_kind(
-                &field.ty,
-                field.coding(),
-                with(field, index, site),
-                Trait::Encode,
-            )
-        }
+        Key::Text(_) | Key::Int(_) | Key::Label(_) | Key::Position | Key::Flattened => field_kind(
+            &field.ty,
+            field.coding(),
+            with(field, index, site),
+            Trait::Encode,
+        ),
     }
 }
 

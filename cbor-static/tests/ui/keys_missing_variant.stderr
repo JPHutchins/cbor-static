@@ -4,8 +4,5 @@ error[E0599]: no variant, associated function, or constant named `KeyOps` found 
  2 | enum Label {
    | ---------- variant, associated function, or constant `KeyOps` not found for this enum
 ...
- 7 | #[cbor(keys = Label)]
- 8 | struct Key {
- 9 |     alg: i32,
 10 |     key_ops: u32,
    |     ^^^^^^^ variant, associated function, or constant not found in `Label`

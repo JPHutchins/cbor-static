@@ -55,6 +55,7 @@ fn variant(variant: &Variant) -> syn::Result<()> {
                 StructForm::Map {
                     unknown: Unknown::Skip,
                 },
+                false,
             )?;
             (
                 fields,
@@ -62,7 +63,7 @@ fn variant(variant: &Variant) -> syn::Result<()> {
             )
         }
         Payload::Positional(fields) => {
-            fields::fields(fields, StructForm::Array)?;
+            fields::fields(fields, StructForm::Array, false)?;
             (
                 fields,
                 "cbor-static: a positional variant's fields are not flattened; a newtype variant \

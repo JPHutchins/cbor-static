@@ -30,6 +30,7 @@
 //!             unknown: Unknown::Skip,
 //!         },
 //!         order: Mode::Declared,
+//!         labels: None,
 //!     },
 //!     max_encoded_len: false,
 //!     streaming: false,

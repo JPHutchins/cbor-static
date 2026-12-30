@@ -52,19 +52,9 @@ fn shown(key: &Key) -> Option<String> {
     match key {
         Key::Text(text) => Some(format!("{text:?}")),
         Key::Int(int) => Some(int.to_string()),
-        Key::Label { label, variant } => {
-            Some(format!("{label}::{variant}", label = shown_path(label)))
-        }
+        Key::Label(variant) => Some(variant.to_string()),
         Key::Position | Key::Skipped | Key::Flattened | Key::Repeated | Key::Other => None,
     }
-}
-
-pub fn shown_path(path: &syn::Path) -> String {
-    path.segments
-        .iter()
-        .map(|segment| segment.ident.to_string())
-        .collect::<Vec<_>>()
-        .join("::")
 }
 
 fn member(field: &Field) -> String {
@@ -89,16 +79,12 @@ mod tests {
     fn keys_are_shown_alike_exactly_when_they_are_alike() {
         use super::{Key, shown};
 
-        let label = |variant: &str| Key::Label {
-            label: syn::parse_quote!(crate::Label),
-            variant: syn::Ident::new(variant, proc_macro2::Span::call_site()),
-        };
+        let label =
+            |variant: &str| Key::Label(syn::Ident::new(variant, proc_macro2::Span::call_site()));
         assert_eq!(shown(&Key::Text("a-b".into())).as_deref(), Some("\"a-b\""));
         assert_eq!(shown(&Key::Int(-4)).as_deref(), Some("-4"));
-        assert_eq!(
-            shown(&label("KeyOps")).as_deref(),
-            Some("crate::Label::KeyOps")
-        );
+        assert_eq!(shown(&label("KeyOps")).as_deref(), Some("KeyOps"));
+        assert_ne!(shown(&Key::Text("A".into())), shown(&label("A")));
         assert_ne!(shown(&Key::Text("4".into())), shown(&Key::Int(4)));
         assert_ne!(shown(&label("A")), shown(&label("B")));
         for unnamed in [

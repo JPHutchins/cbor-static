@@ -47,11 +47,13 @@ fn covered(item: &Item) -> Option<Covered<'_>> {
             fields,
             form: StructForm::Array,
             order: Mode::Declared,
+            ..
         } => positional(fields).map(Covered::Array),
         Shape::Struct {
             fields,
             form: StructForm::Map { unknown },
             order: Mode::Declared,
+            ..
         } => keyed(fields, *unknown == Unknown::Deny).map(Covered::Map),
         Shape::Newtype {
             field,

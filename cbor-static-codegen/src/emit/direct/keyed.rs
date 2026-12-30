@@ -17,7 +17,7 @@ pub struct Keyed<'a> {
 pub fn keyed(fields: &[Field], deny: bool) -> Option<Keyed<'_>> {
     use super::coded_alone;
 
-    let integer = |field: &Field| matches!(field.key, Key::Int(_) | Key::Label { .. });
+    let integer = |field: &Field| matches!(field.key, Key::Int(_) | Key::Label(_));
     fields.iter().any(integer).then_some(())?;
     fields
         .iter()

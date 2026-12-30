@@ -87,7 +87,7 @@ fn part_order(field: &Field) -> Option<TokenStream> {
         _ if field.bytes => None,
         Key::Text(_)
         | Key::Int(_)
-        | Key::Label { .. }
+        | Key::Label(_)
         | Key::Position
         | Key::Flattened
         | Key::Repeated => Some(quote!(<#ty as ::cbor_static::Encode>::ORDER)),

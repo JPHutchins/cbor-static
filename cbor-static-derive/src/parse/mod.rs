@@ -37,6 +37,7 @@ pub fn item(ast: &DeriveInput) -> syn::Result<Item> {
                         fields: fields.into(),
                         form: StructForm::Array,
                         order,
+                        labels: None,
                     },
                     (Err(_), true) => return Err(not_one_field()),
                 }
@@ -116,13 +117,14 @@ fn structure(attrs: &[Attribute], fields: &Fields) -> syn::Result<Shape> {
             fields,
             &Naming {
                 form,
-                keys: attrs.keys.as_ref(),
+                labelled: attrs.keys.is_some(),
                 rename_all: attrs.rename_all,
             },
         )?
         .into(),
         form,
         order: attrs.order.unwrap_or_default(),
+        labels: attrs.keys,
     })
 }
 

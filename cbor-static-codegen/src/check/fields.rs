@@ -11,8 +11,9 @@ const REPEATED_LAST: &str = "cbor-static: a flattened `Vec` is a `sequence` stru
 /// Why a `range` is refused that is no range, or that lacks an end it needs.
 pub const TAKES_A_RANGE: &str = "cbor-static: `range` takes a range, such as `range = -24..=23`";
 
-/// A struct's or a variant's fields, which `form` lays out.
-pub fn fields(fields: &Fields, form: StructForm) -> syn::Result<()> {
+/// A struct's or a variant's fields, which `form` lays out, an enum's variants naming their keys if
+/// `labels`.
+pub fn fields(fields: &Fields, form: StructForm, labels: bool) -> syn::Result<()> {
     use proc_macro2::Span;
     use syn::Member;
 
@@ -31,7 +32,7 @@ pub fn fields(fields: &Fields, form: StructForm) -> syn::Result<()> {
             }
         })?;
     distinct::keys(fields)?;
-    one_label(fields)?;
+    labelled(fields, labels)?;
     fields
         .iter()
         .rev()
@@ -79,10 +80,7 @@ fn keyed(field: &Field, form: StructForm) -> syn::Result<()> {
             "cbor-static: a `sequence` struct reads an item into each field, so it takes no \
              `skip`ped field",
         ),
-        (
-            Key::Text(_) | Key::Int(_) | Key::Label { .. },
-            StructForm::Array | StructForm::Sequence,
-        ) => (
+        (Key::Text(_) | Key::Int(_) | Key::Label(_), StructForm::Array | StructForm::Sequence) => (
             field.span,
             "cbor-static: `array` and `sequence` fields are positional and take no `key` or \
              `rename`",
@@ -102,7 +100,7 @@ fn keyed(field: &Field, form: StructForm) -> syn::Result<()> {
         (Key::Flattened, _) if is_named(&field.ty, "Vec") => (field.ty.span(), REPEATED_LAST),
         (Key::Text(name), StructForm::Map { .. }) => return name_fits(name, field.span),
         (
-            Key::Int(_) | Key::Label { .. } | Key::Skipped | Key::Flattened | Key::Other,
+            Key::Int(_) | Key::Label(_) | Key::Skipped | Key::Flattened | Key::Other,
             StructForm::Map { .. },
         )
         | (Key::Position | Key::Skipped | Key::Flattened, StructForm::Array)
@@ -181,26 +179,23 @@ pub const fn alone(key: &Key) -> Option<&'static str> {
         Key::Other => {
             Some("cbor-static: an `other` field takes no other field attribute but `max_len`")
         }
-        Key::Text(_) | Key::Int(_) | Key::Label { .. } | Key::Position => None,
+        Key::Text(_) | Key::Int(_) | Key::Label(_) | Key::Position => None,
     }
 }
 
-/// A struct's labels name its whole map from one enum, so that the enum's variants without a field
-/// can be found.
-fn one_label(fields: &[Field]) -> syn::Result<()> {
+/// A struct's labels name every key of its own fields, or none, so that the enum's variants
+/// without a field can be found.
+fn labelled(fields: &[Field], labels: bool) -> syn::Result<()> {
     fields
         .iter()
-        .filter_map(|field| match &field.key {
-            Key::Label { label, .. } => Some((field, Some(distinct::shown_path(label)))),
-            Key::Text(_) | Key::Int(_) => Some((field, None)),
-            Key::Position | Key::Skipped | Key::Flattened | Key::Repeated | Key::Other => None,
+        .find(|field| match &field.key {
+            Key::Label(_) => !labels,
+            Key::Text(_) | Key::Int(_) | Key::Position => labels,
+            Key::Skipped | Key::Flattened | Key::Repeated | Key::Other => false,
         })
-        .collect::<Vec<_>>()
-        .windows(2)
-        .find(|pair| pair[0].1 != pair[1].1)
-        .map_or(Ok(()), |pair| {
+        .map_or(Ok(()), |field| {
             Err(syn::Error::new(
-                pair[1].0.span,
+                field.span,
                 "cbor-static: one enum's variants label every key of a struct, or none",
             ))
         })

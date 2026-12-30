@@ -29,8 +29,13 @@ impl Checked {
 /// The first thing found wrong with the type, where it points at.
 pub fn check(item: Item) -> syn::Result<Checked> {
     match &item.shape {
-        Shape::Struct { fields, form, .. } => {
-            fields::fields(fields, *form)?;
+        Shape::Struct {
+            fields,
+            form,
+            labels,
+            ..
+        } => {
+            fields::fields(fields, *form, labels.is_some())?;
             others(fields, *form)?;
         }
         Shape::Unit => {}

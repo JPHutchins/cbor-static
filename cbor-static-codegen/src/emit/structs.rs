@@ -5,7 +5,7 @@ use quote::quote;
 use syn::Ident;
 
 use super::{Body, Only, Placed, Site, Trait, admitted, codecs, joined, params, part_orders};
-use crate::model::{Directions, Field, Item, Mode, StructForm};
+use crate::model::{Directions, Field, Item, Mode, Shape, StructForm};
 
 pub fn structure(
     item: &Item,
@@ -119,7 +119,7 @@ fn placed(item: &Item, fields: &[Field], form: StructForm, (name, sort): (&Ident
     )
 }
 
-/// A struct's `keys = Label` check, and its form's `MapForm` and `Flat`, or `ArrayForm`, impls.
+/// A struct's form's `MapForm` and `Flat`, or `ArrayForm`, impls.
 fn form_impls(
     item: &Item,
     fields: &[Field],
@@ -129,8 +129,7 @@ fn form_impls(
     use super::splice::array_forms;
     use super::{flat, marker_impls};
 
-    let labels = labels(fields);
-    let impls = match form {
+    match form {
         StructForm::Map { .. } => marker_impls(item, directions, |_| {
             [
                 (quote!(MapForm), TokenStream::new()),
@@ -139,8 +138,7 @@ fn form_impls(
         }),
         StructForm::Array => array_forms(item, fields, directions),
         StructForm::Sequence => TokenStream::new(),
-    };
-    quote!(#labels #impls)
+    }
 }
 
 /// A unit struct, as `()`, or a newtype or `transparent` struct, as its `field`: the wrapped
@@ -224,7 +222,6 @@ pub fn aligned(item: &Item) -> Option<TokenStream> {
     use syn::{Index, Member};
 
     use super::{Params, located};
-    use crate::model::Shape;
 
     let ident = &item.ident;
     let Params {
@@ -316,25 +313,31 @@ pub fn written(layout: &TokenStream) -> TokenStream {
     );)
 }
 
-/// For `keys = Label`, a match over `Label` that names each field's variant once: a variant
-/// without a field is E0004, and a field without a variant E0599.
-fn labels(fields: &[Field]) -> Option<TokenStream> {
+/// For `keys = Label`, the enum as the struct's keys name it, and a match over it that names each
+/// field's variant once: a variant without a field is E0004, and a field without a variant E0599.
+pub fn labels(shape: &Shape) -> Option<TokenStream> {
     use crate::model::Key;
 
-    let (labels, variants): (Vec<_>, Vec<_>) = fields
-        .iter()
-        .filter_map(|field| match &field.key {
-            Key::Label { label, variant } => Some((label, variant)),
-            Key::Text(_)
-            | Key::Int(_)
-            | Key::Position
-            | Key::Skipped
-            | Key::Flattened
-            | Key::Repeated
-            | Key::Other => None,
-        })
-        .unzip();
-    labels.first().map(|label| {
-        quote!(const _: fn(#label) = |__label| match __label { #(#label::#variants)|* => {} };)
+    let Shape::Struct {
+        labels: Some(labels),
+        fields,
+        ..
+    } = shape
+    else {
+        return None;
+    };
+    let variants = fields.iter().filter_map(|field| match &field.key {
+        Key::Label(variant) => Some(variant),
+        Key::Text(_)
+        | Key::Int(_)
+        | Key::Position
+        | Key::Skipped
+        | Key::Flattened
+        | Key::Repeated
+        | Key::Other => None,
+    });
+    Some(quote! {
+        type __Label = #labels;
+        const _: fn(__Label) = |__label| match __label { #(__Label::#variants => {})* };
     })
 }
