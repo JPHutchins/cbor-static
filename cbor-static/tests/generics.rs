@@ -300,3 +300,20 @@ mod bounded {
         );
     }
 }
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+struct Held<T>(T);
+
+#[derive(Cbor, Debug, PartialEq, Clone, Copy)]
+struct Link<T> {
+    next: Option<Held<T>>,
+    id: u8,
+}
+
+type Links4<T> = Link<Link<Link<Link<T>>>>;
+type Links12<T> = Links4<Links4<Links4<T>>>;
+
+#[test]
+fn a_struct_that_holds_a_newtype_nests_twelve_deep_under_the_default_recursion_limit() {
+    golden::<Links12<u8>>(&Link { next: None, id: 1 }, b"\xa2\x64next\xf6\x62id\x01");
+}
