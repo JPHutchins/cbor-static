@@ -398,6 +398,7 @@ fn value(meta: &ParseNestedMeta, name: &str, cbor: bool) -> Result<Attr, Refusal
     use syn::LitInt;
     use syn::token::Paren;
 
+    use super::fields::borrowed_lifetimes;
     use super::unread::{About, default, only, refused};
 
     let by_direction = meta.input.peek(Paren);
@@ -416,14 +417,9 @@ fn value(meta: &ParseNestedMeta, name: &str, cbor: bool) -> Result<Attr, Refusal
             Attr::SkipIfNone
         }
         ("skip", _) => Attr::Skip,
-        ("borrow", _) if meta.input.peek(syn::Token![=]) => Attr::Borrow(
-            meta.value()?
-                .parse::<LitStr>()?
-                .value()
-                .split('+')
-                .map(|lifetime| lifetime.trim().to_owned())
-                .collect(),
-        ),
+        ("borrow", _) if meta.input.peek(syn::Token![=]) => {
+            Attr::Borrow(borrowed_lifetimes(&meta.value()?.parse()?)?)
+        }
         ("borrow", _) => Attr::Borrow(Vec::new()),
         ("transparent", _) => Attr::Transparent,
         ("flatten", _) => Attr::Flatten,

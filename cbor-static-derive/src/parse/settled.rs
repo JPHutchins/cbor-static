@@ -51,10 +51,12 @@ impl Settled {
         {
             return Err(unread.error);
         }
+        let skipped = skipped(&given);
         Ok((
             without_serdes(given, |attr| match attr {
                 Attr::Rename(_) => settled.itself,
                 Attr::RenameAll(_) => settled.within,
+                Attr::Bytes(_) | Attr::SkipIfNone | Attr::Borrow(_) | Attr::Flatten => skipped,
                 _ => false,
             }),
             settled,
@@ -224,6 +226,50 @@ mod tests {
         assert_ignored("struct T { #[cbor(skip)] @ a: u8 }", said);
     }
 
+    #[rstest]
+    fn a_skipped_field_is_whatever_serde_does_with_it(
+        #[values(
+            r#"with = "serde_bytes""#,
+            r#"skip_serializing_if = "Option::is_none""#,
+            "borrow",
+            r#"borrow = "'a""#,
+            r#"borrow = "'a + 'other""#,
+            "flatten"
+        )]
+        said: &str,
+    ) {
+        assert_ignored("struct T<'a> { #[cbor(skip)] @ a: Option<&'a [u8]> }", said);
+    }
+
+    #[test]
+    fn a_skipped_field_keeps_its_default() {
+        let in_cbor = derived("struct T { #[cbor(skip, default = \"f\")] @ a: u8 }", "");
+        assert!(in_cbor.is_ok(), "{in_cbor:?}");
+        assert_eq!(
+            derived(
+                "struct T { #[cbor(skip)] @ a: u8 }",
+                r#"#[serde(default = "f")]"#
+            ),
+            in_cbor
+        );
+    }
+
+    #[rstest]
+    #[case::coding(r#"with = "serde_bytes""#, "a skipped field takes only `default`")]
+    #[case::omission(
+        r#"skip_serializing_if = "Option::is_none""#,
+        "a skipped field takes only `default`"
+    )]
+    #[case::borrow("borrow", "a skipped field takes only `default`")]
+    #[case::flatten("flatten", "a field takes one of `skip`, `flatten` and `other`")]
+    fn serde_says_nothing_beside_its_own_skip(#[case] said: &str, #[case] reason: &str) {
+        assert_refused(
+            "struct T<'a> { @ a: Option<&'a [u8]> }",
+            &format!("#[serde(skip, {said})]"),
+            reason,
+        );
+    }
+
     #[test]
     fn a_settled_default_is_whatever_serde_makes() {
         assert_ignored(
@@ -367,6 +413,9 @@ mod tests {
     #[case::bound(r#"bound = "not a bound""#, "expected `:`")]
     #[case::bound_by_direction(r#"bound(serialize = "not a bound")"#, "expected `:`")]
     #[case::getter(r#"getter = "not a path""#, "unexpected token")]
+    #[case::borrow(r#"borrow = "not a lifetime""#, "expected lifetime")]
+    #[case::borrow_without_a_plus(r#"borrow = "'a 'b""#, "expected `+`")]
+    #[case::borrow_of_none(r#"borrow = """#, "`borrow` names at least one lifetime")]
     fn what_serde_does_not_know_is_refused_beside_skip(#[case] said: &str, #[case] reason: &str) {
         assert_refused(
             "struct T { #[cbor(skip)] @ a: u8 }",
