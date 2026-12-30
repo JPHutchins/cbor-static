@@ -95,7 +95,7 @@ impl Keyed<'_> {
             .map(|(_, value)| quote!(+ <::core::primitive::usize as ::core::convert::From<_>>::from(!::cbor_static::Encode::direct_absent(#value))));
         let writes = kept.iter().zip(values).map(|((index, field), value)| {
             let write = quote! {
-                __writer.key(#layout, #index)?;
+                __writer.name(#layout, #index)?;
                 ::cbor_static::Encode::direct_write(#value, __writer)?;
             };
             if field.omitted_from_map() {

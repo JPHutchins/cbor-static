@@ -99,8 +99,8 @@ impl<'o> Writer<'o> {
     }
 
     /// # Errors
-    /// [`ErrorKind::BufferTooSmall`].
-    pub fn variant(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {
+    /// [`ErrorKind::BufferTooSmall`], and [`ErrorKind::Unsupported`] without a layout.
+    pub fn name(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {
         self.item(layout.ok_or(ErrorKind::Unsupported)?.name_item(index), &[])
     }
 
@@ -127,12 +127,6 @@ impl<'o> Writer<'o> {
     #[inline(never)]
     pub fn map(&mut self, len: usize) -> Result<(), ErrorKind> {
         self.head(Major::Map, argument(len), &[])
-    }
-
-    /// # Errors
-    /// [`ErrorKind::BufferTooSmall`].
-    pub fn key(&mut self, layout: Option<&Layout>, index: u8) -> Result<(), ErrorKind> {
-        self.item(layout.ok_or(ErrorKind::Unsupported)?.name_item(index), &[])
     }
 
     /// # Errors

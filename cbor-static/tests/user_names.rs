@@ -502,8 +502,8 @@ mod hostile {
     taken!(
         admits array cast contains direct_absent direct_read direct_write dispatches_before
         dropped_by field fields finish
-        finish_before_skipped get holds_other_tags holds_tags is_none_or join key keyed kinds layout len
-        map or_absent payload payload_layout union value variant variant_array;
+        finish_before_skipped get holds_other_tags holds_tags is_none_or join keyed kinds layout len
+        map name or_absent payload payload_layout union value variant variant_array;
         CAPACITY CHOICE CONTIGUOUS COUNTED DECODE DECODE_BYTES DENIES_UNKNOWN DIRECT_DECODE
         DIRECT_ENCODE ENCODE ENCODE_BYTES GROUP_LEAD LEAD MAX_DEPTH MAX_ENCODED_LEN NESTED_DECODERS
         ORDER SKIPS SPLICED_DECODE SPLICED_ENCODE
