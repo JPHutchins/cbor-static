@@ -66,7 +66,6 @@ def measure(backend: Backend, shape: str, target: str, profile: str, count: int)
 
 
 def write_crate(root: Path, files: dict[str, str]) -> Path:
-	"""Cargo needs the network to resolve again what a crate's own lock pins and the workspace's lacks."""
 	for relative, content in files.items():
 		(root / relative).parent.mkdir(parents=True, exist_ok=True)
 		if not (root / relative).is_file() or (root / relative).read_text() != content:
@@ -98,7 +97,7 @@ def cargo(
 ) -> None:
 	"""
 	Raises:
-		SystemExit: cargo failed, or resolved a package to a version the workspace holds only others of.
+		SystemExit: cargo failed, or left the crate's lock drifted from the workspace's.
 	"""
 	code = run_pinned(
 		crate,
@@ -129,15 +128,10 @@ def elf_path(target_dir: Path, target: str, profile: str, name: str) -> Path:
 
 def elf_label(elf: Path) -> str:
 	"""
-	>>> from pathlib import Path
-	>>> elf_label(Path("/t/thumbv7m-none-eabi/release-s/cs-flat-cbor-static-n1"))
-	'release-s/cs-flat-cbor-static-n1'
+	>>> elf_label(elf_path(HARNESS / "features" / "none", GATE_TARGET, "release-s", "feature-struct-n1"))
+	'features/none/thumbv7m-none-eabi/release-s/feature-struct-n1'
 	"""
-	return f"{elf.parent.name}/{elf.name}"
-
-
-def measured_elf(m: Measurement) -> Path:
-	return swept_elf(BACKENDS[m.backend], m.shape, m.target, m.profile, m.message_count)
+	return elf.relative_to(HARNESS).as_posix()
 
 
 def swept(backends: tuple[Backend, ...], targets: tuple[str, ...]) -> tuple[Path, ...]:
@@ -160,6 +154,25 @@ def swept_elf(backend: Backend, shape: str, target: str, profile: str, count: in
 	return elf_path(
 		target_dir(backend.name, shape, target), target, profile, crate_name(shape, backend, count)
 	)
+
+
+def refuse_missing(elfs: tuple[Path, ...], built_by: str) -> tuple[Path, ...]:
+	"""
+	>>> refuse_missing((ROOT / "Cargo.toml",), "harness.sweep") == (ROOT / "Cargo.toml",)
+	True
+	>>> refuse_missing((ROOT / "Cargo.toml", HARNESS / "features" / "no-such-elf"), "harness.sweep")
+	Traceback (most recent call last):
+	SystemExit: 1 of the 2 ELFs to read are missing, such as features/no-such-elf: build them with `camas harness.sweep`
+
+	Raises:
+		SystemExit: a declared ELF was never built.
+	"""
+	if missing := tuple(elf for elf in elfs if not elf.is_file()):
+		raise SystemExit(
+			f"{len(missing)} of the {len(elfs)} ELFs to read are missing, such as {elf_label(missing[0])}: "
+			f"build them with `camas {built_by}`"
+		)
+	return elfs
 
 
 def target_dir(backend: str, shape: str, target: str) -> Path:

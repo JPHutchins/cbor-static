@@ -29,11 +29,13 @@ DECODER: Final = (
 	"cbor_static::engine::capacity::at",
 	"cbor_static::engine::capacity::assemble",
 	"cbor_static::engine::strings::DEC_",
+	"cbor_static::direct::map::",
+	"cbor_static::direct::read::",
 )
 
 
 class Direction(NamedTuple):
-	"""A firmware's derive and what its entry point does with one `Message`."""
+	"""A firmware's derive and what its entry point does."""
 
 	name: str
 	derive: str
@@ -44,7 +46,9 @@ ENCODE_ONLY: Final = Direction(
 	"encode-only",
 	"cbor_static::Encode",
 	"    let value: &Message = unsafe { &*(black_box(0x2000_2000usize) as *const Message) };\n"
-	"    black_box(cbor_static::to_slice(value, out).ok());",
+	"    black_box(cbor_static::to_slice(value, out).ok());\n"
+	"    let settings: &Settings = unsafe { &*(black_box(0x2000_3000usize) as *const Settings) };\n"
+	"    black_box(cbor_static::to_slice(settings, out).ok());",
 )
 CONTROL: Final = Direction(
 	"encode-decode-control",
@@ -53,6 +57,9 @@ CONTROL: Final = Direction(
 	"    let mut slot = core::mem::MaybeUninit::<Message>::uninit();\n"
 	"    if let Ok(value) = cbor_static::decode_strict_into(input, &mut slot) {\n"
 	"        black_box(cbor_static::to_slice(&*value, out).ok());\n"
+	"    }\n"
+	"    if let Ok(settings) = cbor_static::from_slice::<Settings>(input) {\n"
+	"        black_box(cbor_static::to_slice(&settings, out).ok());\n"
 	"    }",
 )
 
@@ -78,12 +85,12 @@ def table(leaked: Sequence[str], unlinked: Sequence[str]) -> str:
 	>>> print(table((), ()))
 	| check | result |
 	|---|---|
-	| 10 decoder symbol patterns in the encode-only firmware | none ✅ |
-	| the same in the control, which also decodes | all 10 ✅ |
+	| 12 decoder symbol patterns in the encode-only firmware | none ✅ |
+	| the same in the control, which also decodes | all 12 ✅ |
 	>>> print(table(("dec_u32", "Decoder"), ["dec_map"]))
 	| check | result |
 	|---|---|
-	| 10 decoder symbol patterns in the encode-only firmware | dec_u32, Decoder |
+	| 12 decoder symbol patterns in the encode-only firmware | dec_u32, Decoder |
 	| the same in the control, which also decodes | missing dec_map |
 	"""
 	return markdown.table(

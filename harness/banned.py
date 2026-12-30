@@ -29,6 +29,7 @@ from harness.measure import (
 	build,
 	elf_label,
 	elf_path,
+	refuse_missing,
 	swept,
 	write_crate,
 )
@@ -253,7 +254,7 @@ def main(rule: Rule) -> int:
 			SERDE: swept((CBOR_STATIC_SERDE,), rule.targets),
 		}
 	)
-	refuse_missing(tuple(elf for elfs in prebuilt.values() for elf in elfs))
+	refuse_missing(tuple(elf for elfs in prebuilt.values() for elf in elfs), "harness.firmware")
 	groups = prebuilt | rule.reads(
 		{
 			"scalar and number fixtures": tuple(
@@ -299,7 +300,7 @@ def main(rule: Rule) -> int:
 	blind = sorted(elf_label(elf) for elf in unmatched - set(groups.get(DIRECT, ())))
 	inlined = sorted(elf_label(elf) for elf in unmatched & set(groups.get(DIRECT, ())))
 	controls = {
-		f"{target}/{elf_label(elf)}": sorted(filter(rule.banned, names(elf)))
+		elf_label(elf): sorted(filter(rule.banned, names(elf)))
 		for target in rule.targets
 		for control in rule.controls
 		for elf in controls_of(control, target)
@@ -331,23 +332,6 @@ def main(rule: Rule) -> int:
 	(HARNESS / f"{rule.report}.md").write_text(text + "\n")
 	print(text)
 	return 0 if passed else 1
-
-
-def refuse_missing(elfs: Sequence[Path]) -> None:
-	"""
-	>>> refuse_missing((HARNESS.parents[1] / "Cargo.toml",))
-	>>> refuse_missing((HARNESS.parents[1] / "Cargo.toml", HARNESS / "features" / "no-such-elf"))
-	Traceback (most recent call last):
-	SystemExit: banned: 1 of the 2 ELFs to read are missing, such as features/no-such-elf: build them with `camas harness.firmware`
-
-	Raises:
-		SystemExit: a declared ELF was never built.
-	"""
-	if missing := tuple(elf for elf in elfs if not elf.is_file()):
-		raise SystemExit(
-			f"banned: {len(missing)} of the {len(elfs)} ELFs to read are missing, such as {missing[0].relative_to(HARNESS)}: "
-			"build them with `camas harness.firmware`"
-		)
 
 
 def exempt_elfs(template: str) -> tuple[Path, ...]:
