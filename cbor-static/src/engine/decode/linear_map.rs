@@ -90,8 +90,7 @@ fn entry(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
     ))
 }
 
-/// Under `Strict`, whether the key's encoding sorts after the previous key's, which makes it unique
-/// too.
+/// Keys that are equal can still have encodings that rise, as 0.0 and -0.0 do.
 fn distinct(
     state: &State,
     frames: &mut Frames,
@@ -100,18 +99,22 @@ fn distinct(
     entry: *mut u8,
     seen: u64,
 ) -> Result<(), ErrorKind> {
-    match state.strict {
-        Some(strict) if seen > 0 => (strict.keys)(
+    if let Some(strict) = state.strict
+        && seen > 0
+    {
+        (strict.keys)(
             glue.key_encode,
             entry.wrapping_sub(glue.stride).wrapping_add(glue.key_at),
             entry.wrapping_add(glue.key_at),
             frames
                 .get_mut(usize::from(state.depth)..)
                 .unwrap_or(&mut []),
-        ),
-        Some(_) => Ok(()),
-        None if unsafe { (glue.fresh)(base, index(seen)) } => Ok(()),
-        None => Err(ErrorKind::DuplicateKey),
+        )?;
+    }
+    if unsafe { (glue.fresh)(base, index(seen)) } {
+        Ok(())
+    } else {
+        Err(ErrorKind::DuplicateKey)
     }
 }
 
