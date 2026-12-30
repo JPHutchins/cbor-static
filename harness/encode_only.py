@@ -24,6 +24,7 @@ DECODER: Final = (
 	"cbor_static::engine::strict::",
 	"cbor_static::engine::skip::",
 	"<cbor_static::engine::input::Carry>",
+	"<cbor_static::engine::input::Input>::take_head",
 	"cbor_static::engine::text::",
 	"cbor_static::engine::raw::codec::store_",
 	"cbor_static::engine::capacity::at",
@@ -31,6 +32,7 @@ DECODER: Final = (
 	"cbor_static::engine::strings::DEC_",
 	"cbor_static::direct::map::",
 	"cbor_static::direct::read::",
+	"cbor_static::wire::parse",
 )
 
 
@@ -85,12 +87,12 @@ def table(leaked: Sequence[str], unlinked: Sequence[str]) -> str:
 	>>> print(table((), ()))
 	| check | result |
 	|---|---|
-	| 12 decoder symbol patterns in the encode-only firmware | none ✅ |
-	| the same in the control, which also decodes | all 12 ✅ |
+	| 14 decoder symbol patterns in the encode-only firmware | none ✅ |
+	| the same in the control, which also decodes | all 14 ✅ |
 	>>> print(table(("dec_u32", "Decoder"), ["dec_map"]))
 	| check | result |
 	|---|---|
-	| 12 decoder symbol patterns in the encode-only firmware | dec_u32, Decoder |
+	| 14 decoder symbol patterns in the encode-only firmware | dec_u32, Decoder |
 	| the same in the control, which also decodes | missing dec_map |
 	"""
 	return markdown.table(
