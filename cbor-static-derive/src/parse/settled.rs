@@ -16,8 +16,12 @@ pub struct Settled {
 
 impl Settled {
     /// The attributes in `attrs` but those unused, and what they settle beyond what is settled
-    /// around them.
-    pub fn parse(self, attrs: &[Attribute]) -> syn::Result<(Vec<Spanned<Attr>>, Self)> {
+    /// around them. `with` says which can go there at all.
+    pub fn parse<T: Default>(
+        self,
+        attrs: &[Attribute],
+        with: impl Fn(T, Spanned<Attr>) -> syn::Result<T>,
+    ) -> syn::Result<(Vec<Spanned<Attr>>, Self)> {
         use super::attrs::{Parsed, parse};
 
         let Parsed {
@@ -42,14 +46,15 @@ impl Settled {
                             | Attr::Transparent
                             | Attr::Index
                             | Attr::Untagged
+                            | Attr::ByKeys
                     )
                 }),
         };
         if let Some(unread) = unread
             .into_iter()
-            .find(|unread| !settled.leaves_unused(unread.about, &given))
+            .find(|unread| unread.cbor || !settled.leaves_unused(unread.value.about, &given))
         {
-            return Err(unread.error);
+            return Err(unread.refusal(with));
         }
         let skipped = skipped(&given);
         Ok((
@@ -146,10 +151,13 @@ mod tests {
             r#"enum T { #[cbor(rename = "c")] @ A }"#,
             "enum T { @ #[cbor(cbor_tag = 1)] A(u8) }",
             "#[cbor(index)] enum T { @ A }",
-            "#[cbor(untagged)] enum T { @ A }"
+            "#[cbor(untagged)] enum T { @ A }",
+            "#[cbor(untagged, by_keys)] enum T { @ A { a: u8 }, C { c: u8 } }",
+            "#[serde(untagged)] #[cbor(by_keys)] enum T { @ A { a: u8 }, C { c: u8 } }"
         )]
         item: &str,
         #[values(
+            r#"rename = "x""#,
             r#"rename(serialize = "x")"#,
             r#"rename(serialize = "x"), rename(deserialize = "y")"#,
             r#"alias = "x""#,
@@ -172,17 +180,41 @@ mod tests {
             r#"#[cbor(rename_all = "camelCase")] @ enum T { AbC }"#,
             "#[cbor(index)] @ enum T { AbC }",
             "#[cbor(untagged)] @ enum T { AbC }",
+            "#[cbor(untagged, by_keys)] @ enum T { AbC { a: u8 }, C { c: u8 } }",
+            "#[serde(untagged)] #[cbor(by_keys)] @ enum T { AbC { a: u8 }, C { c: u8 } }",
             "@ enum T { #[cbor(cbor_tag = 1)] AbC(u8) }",
             "enum T { #[cbor(array)] @ AbC { a_b: u8 } }"
         )]
         item: &str,
         #[values(
+            r#"rename_all = "UPPERCASE""#,
             r#"rename_all(serialize = "UPPERCASE")"#,
             r#"rename_all(serialize = "UPPERCASE", deserialize = "lowercase")"#
         )]
         said: &str,
     ) {
         assert_ignored(item, said);
+    }
+
+    #[test]
+    fn by_keys_is_the_same_beside_either_untagged() {
+        let item = r#"@ enum T { #[serde(rename = "x")] A { a: u8 }, C { c: u8 } }"#;
+        let in_cbor = derived(item, "#[cbor(untagged, by_keys)]");
+        assert!(in_cbor.is_ok(), "{in_cbor:?}");
+        assert_eq!(
+            derived(item, "#[serde(untagged)] #[cbor(by_keys)]"),
+            in_cbor
+        );
+    }
+
+    #[rstest]
+    #[case::beside_its_variant(r#"tag = "t""#)]
+    #[case::around_its_variant(r#"tag = "t", content = "c""#)]
+    fn a_tag_beside_by_keys_is_whatever_serde_writes(#[case] said: &str) {
+        assert_ignored(
+            "#[serde(untagged)] #[cbor(by_keys)] @ enum T { A { a: u8 }, C { c: u8 } }",
+            said,
+        );
     }
 
     #[rstest]
@@ -315,10 +347,10 @@ mod tests {
         r#"rename_all(serialize = "camelCase")"#,
         NAMES
     )]
-    #[case::rename_all_in_an_indexed_variant(
-        "#[cbor(index)] enum T { @ A { a: u8 } }",
-        r#"rename_all(serialize = "camelCase")"#,
-        NAMES
+    #[case::rename_of_an_untagged_variant(
+        "#[serde(untagged)] enum T { @ A }",
+        r#"rename(serialize = "x")"#,
+        NAME
     )]
     #[case::rename_all_fields(
         "#[cbor(index)] @ enum T { #[cbor(array)] A { a: u8 } }",
@@ -326,12 +358,6 @@ mod tests {
         "`rename_all_fields` is an unsupported attribute"
     )]
     #[case::alias_of_a_unit_struct("@ struct T;", r#"alias = "x""#, ALIAS)]
-    #[case::rename_of_a_unit_struct("@ struct T;", r#"rename(serialize = "x")"#, NAME)]
-    #[case::rename_all_of_a_unit_struct(
-        "@ struct T;",
-        r#"rename_all(serialize = "camelCase")"#,
-        NAMES
-    )]
     #[case::with("struct T { @ a: u8 }", r#"with = "hex""#, WITH)]
     #[case::with_beside_key("struct T { #[cbor(key = 1)] @ a: u8 }", r#"with = "hex""#, WITH)]
     #[case::with_beside_flatten("struct T { #[cbor(flatten)] @ a: U }", r#"with = "hex""#, WITH)]
@@ -390,6 +416,66 @@ mod tests {
         #[case] reason: &str,
     ) {
         assert_refused(item, &format!("#[serde({said})]"), reason);
+    }
+
+    fn assert_refused_alike(item: &str, attribute: &str, plain: &str) {
+        assert!(derived(item, "").is_ok());
+        let refusal = derived(item, attribute);
+        assert!(refusal.is_err(), "{refusal:?}");
+        assert_eq!(refusal, derived(item, plain));
+    }
+
+    #[rstest]
+    fn a_name_by_direction_is_refused_as_a_name_is_where_none_goes(
+        #[values(
+            "@ struct T { a: u8 }",
+            "@ struct T(u8);",
+            "@ struct T;",
+            "@ enum T { A }"
+        )]
+        item: &str,
+        #[values("cbor", "serde")] by: &str,
+    ) {
+        assert_refused_alike(
+            item,
+            &format!(r#"#[{by}(rename(serialize = "x"))]"#),
+            &format!(r#"#[{by}(rename = "x")]"#),
+        );
+    }
+
+    #[rstest]
+    fn a_rule_by_direction_is_refused_as_a_rule_is_where_none_goes(
+        #[values(
+            "@ struct T(u8);",
+            "@ struct T;",
+            "enum T { @ A { a: u8 } }",
+            "#[cbor(index)] enum T { @ A { a: u8 } }",
+            "struct T { @ a: u8 }"
+        )]
+        item: &str,
+        #[values("cbor", "serde")] by: &str,
+    ) {
+        assert_refused_alike(
+            item,
+            &format!(r#"#[{by}(rename_all(serialize = "camelCase"))]"#),
+            &format!(r#"#[{by}(rename_all = "camelCase")]"#),
+        );
+    }
+
+    #[rstest]
+    fn half_a_skip_is_refused_as_a_skip_is_where_none_goes(
+        #[values(
+            "@ struct T { a: u8 }",
+            "@ struct T(u8);",
+            "@ struct T;",
+            "@ enum T { A }",
+            "enum T { @ A }"
+        )]
+        item: &str,
+        #[values("skip_serializing", "skip_deserializing")] half: &str,
+        #[values("cbor", "serde")] by: &str,
+    ) {
+        assert_refused_alike(item, &format!("#[{by}({half})]"), &format!("#[{by}(skip)]"));
     }
 
     #[rstest]

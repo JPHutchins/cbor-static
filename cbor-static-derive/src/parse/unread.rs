@@ -4,11 +4,29 @@
 use syn::meta::ParseNestedMeta;
 use syn::{ExprPath, LitStr, Path};
 
-/// A `#[serde]` attribute that the derive can't read: an `error`, unless `#[cbor]` settles what it
-/// is `about`.
+use super::attrs::{Attr, Spanned};
+
+/// An attribute that the derive can't read: an `error`, unless it is `#[serde]`'s and `#[cbor]`
+/// settles what it is `about`.
 pub struct Unread {
     pub about: About,
-    pub error: syn::Error,
+    /// An attribute that goes where this one would, if the derive reads one.
+    like: Option<Attr>,
+    error: syn::Error,
+}
+
+impl Spanned<Unread> {
+    /// Its error, or `with`'s, if that takes no attribute like it.
+    pub fn refusal<T: Default>(
+        self,
+        with: impl Fn(T, Spanned<Attr>) -> syn::Result<T>,
+    ) -> syn::Error {
+        let Self { value, span, cbor } = self;
+        value
+            .like
+            .and_then(|value| with(T::default(), Spanned { value, span, cbor }).err())
+            .unwrap_or(value.error)
+    }
 }
 
 /// What an attribute says something about.
@@ -145,6 +163,21 @@ fn predicates(bound: &LitStr) -> syn::Result<()> {
 fn unread(meta: &ParseNestedMeta, about: About, message: &str) -> Refusal {
     Refusal::Unread(Unread {
         about,
+        like: like(&meta.path),
         error: meta.error(format!("cbor-static: {message}")),
     })
+}
+
+fn like(path: &Path) -> Option<Attr> {
+    use super::case::Case;
+
+    if path.is_ident("rename") {
+        Some(Attr::Rename(String::new()))
+    } else if path.is_ident("rename_all") {
+        Some(Attr::RenameAll(Case::Snake))
+    } else if path.is_ident("skip_serializing") || path.is_ident("skip_deserializing") {
+        Some(Attr::Skip)
+    } else {
+        None
+    }
 }

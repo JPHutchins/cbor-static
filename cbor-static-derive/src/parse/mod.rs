@@ -78,7 +78,7 @@ fn structure(attrs: &[Attribute], fields: &Fields) -> syn::Result<Shape> {
     use attrs::{Attr, Positional};
     use settled::{in_cbor, without_serdes};
 
-    let (given, settled) = Settled::default().parse(attrs)?;
+    let (given, settled) = Settled::default().parse(attrs, StructAttrs::with)?;
     let placed = in_cbor(&given, |attr| matches!(attr, Attr::Array | Attr::Sequence));
     let attrs = without_serdes(given, |attr| {
         placed && matches!(attr, Attr::DenyUnknownFields)
@@ -168,7 +168,17 @@ fn transparent(attrs: &StructAttrs, fields: &Fields, naming: &Naming) -> syn::Re
 
 /// A tuple struct takes `transparent`, which it already is when it has one field, or a key order.
 fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Mode, Naming)> {
-    let (given, settled) = Settled::default().parse(attrs)?;
+    let refused = || {
+        syn::Error::new(
+            Span::call_site(),
+            "cbor-static: a tuple struct takes only `transparent`, `deterministic`, \
+             `length_first`, `max_encoded_len` or `streaming`",
+        )
+    };
+    let (given, settled) = Settled::default().parse(attrs, |taken, attr| match attr.value {
+        attrs::Attr::RenameAll(_) => Err(refused()),
+        _ => StructAttrs::with(taken, attr),
+    })?;
     match given
         .into_iter()
         .try_fold(StructAttrs::default(), StructAttrs::with)?
@@ -185,11 +195,7 @@ fn tuple_attrs(attrs: &[Attribute]) -> syn::Result<(bool, Mode, Naming)> {
             order.unwrap_or_default(),
             Naming::by_place(settled.within),
         )),
-        _ => Err(syn::Error::new(
-            Span::call_site(),
-            "cbor-static: a tuple struct takes only `transparent`, `deterministic`, \
-             `length_first`, `max_encoded_len` or `streaming`",
-        )),
+        _ => Err(refused()),
     }
 }
 
