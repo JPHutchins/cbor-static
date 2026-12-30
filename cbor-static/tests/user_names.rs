@@ -456,6 +456,86 @@ fn a_variant_may_be_named_as_an_associated_type() {
     golden(&Associated::Shadow { a: 1 }, b"\xa1\x66Shadow\xa1\x61a\x01");
 }
 
+#[test]
+fn a_field_may_be_named_tag_beside_a_repr() {
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    #[repr(u8)]
+    enum Command {
+        Set { tag: u8, value: u8 },
+    }
+
+    golden(
+        &Command::Set { tag: 1, value: 2 },
+        b"\xa1\x63Set\xa2\x63tag\x01\x65value\x02",
+    );
+}
+
+#[test]
+fn variants_may_differ_in_case_alone() {
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    #[repr(C, u8)]
+    enum Cased {
+        Ab(u8),
+        AB(u16),
+    }
+
+    golden(&Cased::Ab(1), b"\xa1\x62Ab\x01");
+    golden(&Cased::AB(2), b"\xa1\x62AB\x02");
+}
+
+#[test]
+fn a_variant_may_be_named_as_a_type_of_the_derives() {
+    use common::golden_contiguous;
+
+    #[expect(
+        non_camel_case_types,
+        reason = "the names that the derive gave its types"
+    )]
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    enum Named {
+        A {
+            #[serde(default = "nine")]
+            a: u8,
+            #[cbor(with = pair)]
+            b: (u8, u8),
+        },
+        ADefault0(u8),
+        AWithEncode_b {
+            c: u8,
+        },
+        AWithDecode_b {
+            c: u8,
+        },
+    }
+
+    const fn nine() -> u8 {
+        9
+    }
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    #[repr(C, u8)]
+    enum Mirrored {
+        __Mirror(u8),
+        __Payload(u8),
+    }
+
+    golden_contiguous(
+        &Named::A { a: 1, b: (2, 3) },
+        b"\xa1\x61A\xa2\x61a\x01\x61b\x42\x02\x03",
+    );
+    golden_contiguous(&Named::ADefault0(1), b"\xa1\x69ADefault0\x01");
+    golden_contiguous(
+        &Named::AWithEncode_b { c: 1 },
+        b"\xa1\x6dAWithEncode_b\xa1\x61c\x01",
+    );
+    golden_contiguous(
+        &Named::AWithDecode_b { c: 1 },
+        b"\xa1\x6dAWithDecode_b\xa1\x61c\x01",
+    );
+    golden(&Mirrored::__Mirror(1), b"\xa1\x68__Mirror\x01");
+    golden(&Mirrored::__Payload(1), b"\xa1\x69__Payload\x01");
+}
+
 mod pair {
     use cbor_static::{Error, Token, TokenWriter, Tokens};
 
