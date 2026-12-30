@@ -154,7 +154,7 @@ unsafe impl<K: Encode + Eq, V: Encode, const N: usize> Encode for LinearMap<K, V
 }
 
 /// A map of up to `N` entries, in input order, whose keys differ. Under `Strict`, each key's
-/// encoding must sort after the one before it: comparing them encodes both keys, on room the
+/// encoding must also sort after the one before it: comparing them encodes both keys, on room the
 /// map's own stack keeps for two of `K`'s encoders, which is none for a scalar or string key.
 ///
 /// ```
@@ -167,6 +167,27 @@ unsafe impl<K: Encode + Eq, V: Encode, const N: usize> Encode for LinearMap<K, V
 /// let mut slot = core::mem::MaybeUninit::<LinearMap<u8, bool, 4>>::uninit();
 /// assert_eq!(
 ///     cbor_static::decode_into(b"\xa2\x01\xf5\x01\xf4", &mut slot).map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::DuplicateKey)
+/// );
+///
+/// assert_eq!(
+///     cbor_static::decode_strict_into(b"\xa2\x01\xf5\x01\xf4", &mut slot).map_err(|e| e.kind),
+///     Err(cbor_static::ErrorKind::NotDeterministic)
+/// );
+/// # Ok::<(), cbor_static::Error>(())
+/// ```
+///
+/// As [`crate::RawCbor`], 0.0 and -0.0 are equal, though their encodings rise:
+///
+/// ```
+/// use cbor_static::RawCbor;
+/// use heapless::LinearMap;
+///
+/// let mut slot = core::mem::MaybeUninit::<LinearMap<RawCbor, bool, 4>>::uninit();
+/// assert_eq!(
+///     cbor_static::decode_strict_into(b"\xa2\xf9\x00\x00\xf5\xf9\x80\x00\xf4", &mut slot)
+///         .map(|_| ())
+///         .map_err(|e| e.kind),
 ///     Err(cbor_static::ErrorKind::DuplicateKey)
 /// );
 /// # Ok::<(), cbor_static::Error>(())

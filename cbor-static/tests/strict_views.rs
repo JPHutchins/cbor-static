@@ -1,6 +1,6 @@
 //! `Strict` over raw items and fixed-capacity maps: a raw item's every head is
 //! deterministic and its every map's keys rise bytewise, at any depth, and a `LinearMap`'s decoded
-//! keys rise bytewise by their encodings, chunk by chunk.
+//! keys differ and rise bytewise by their encodings, chunk by chunk.
 
 mod common;
 
@@ -90,8 +90,9 @@ fn a_map_ref_needs_rising_keys_under_strict() {
 
 #[cfg(feature = "heapless")]
 mod linear_map {
-    use cbor_static::ErrorKind;
+    use cbor_static::{ErrorKind, RawCbor};
     use heapless::LinearMap;
+    use rstest::rstest;
 
     fn strict_in_any_chunks<T>(bytes: &[u8]) -> Result<(), ErrorKind>
     where
@@ -152,6 +153,99 @@ mod linear_map {
                 .map(|map| map.len())
                 .map_err(|e| e.kind),
             Ok(2)
+        );
+    }
+
+    /// How many entries a map keeps, or its error's kind and offset.
+    type Kept = Result<usize, (ErrorKind, u32)>;
+
+    fn kept(decoded: Result<&LinearMap<RawCbor<'_>, u8, 6>, cbor_static::Error>) -> Kept {
+        decoded.map(LinearMap::len).map_err(|e| (e.kind, e.offset))
+    }
+
+    fn by_default(bytes: &[u8]) -> Kept {
+        kept(cbor_static::from_slice(bytes).as_ref().map_err(|e| *e))
+    }
+
+    fn strictly_into(bytes: &[u8]) -> Kept {
+        let mut slot = core::mem::MaybeUninit::uninit();
+        kept(cbor_static::decode_strict_into(bytes, &mut slot).map(|map| &*map))
+    }
+
+    fn strictly_partial(bytes: &[u8]) -> Kept {
+        kept(
+            cbor_static::from_slice_partial_strict(bytes)
+                .as_ref()
+                .map(|(map, _)| map)
+                .map_err(|e| *e),
+        )
+    }
+
+    fn strictly_by_item(bytes: &[u8]) -> Kept {
+        use cbor_static::{Decoder, from_slice_partial};
+
+        let mut slot = core::mem::MaybeUninit::uninit();
+        let mut decoder = Decoder::new_strict(&mut slot);
+        kept(
+            core::iter::successors(Some(bytes.split_at(1)), |&(_, rest)| {
+                from_slice_partial::<RawCbor>(rest)
+                    .ok()
+                    .map(|(item, rest)| (item.as_bytes(), rest))
+            })
+            .try_for_each(|(item, _)| decoder.feed(item).map(|_| ()))
+            .and_then(|()| decoder.finish().map(|map| &*map)),
+        )
+    }
+
+    #[rstest]
+    #[case::neighbours(b"\xa2\xf9\x00\x00\x00\xf9\x80\x00\x01", 8)]
+    #[case::one_apart(b"\xa3\xf9\x00\x00\x00\xf9\x3c\x00\x01\xf9\x80\x00\x02", 12)]
+    #[case::in_arrays(b"\xa2\x81\xf9\x00\x00\x00\x81\xf9\x80\x00\x01", 10)]
+    #[case::in_arrays_one_apart(
+        b"\xa3\x81\xf9\x00\x00\x00\x81\xf9\x3c\x00\x01\x81\xf9\x80\x00\x02",
+        15
+    )]
+    fn zeros_of_both_signs_are_one_key_though_their_encodings_rise(
+        #[values(strictly_into, strictly_partial, strictly_by_item)] strictly: fn(&[u8]) -> Kept,
+        #[case] bytes: &[u8],
+        #[case] offset: u32,
+    ) {
+        let refused = Err((ErrorKind::DuplicateKey, offset));
+        assert_eq!((strictly(bytes), by_default(bytes)), (refused, refused));
+    }
+
+    #[rstest]
+    fn different_keys_whose_encodings_rise_are_all_kept(
+        #[values(strictly_into, strictly_partial, strictly_by_item)] strictly: fn(&[u8]) -> Kept,
+    ) {
+        assert_eq!(
+            strictly(b"\xa3\xf9\x00\x00\x00\xf9\x3c\x00\x01\xf9\x40\x00\x02"),
+            Ok(3)
+        );
+    }
+
+    #[derive(cbor_static::Cbor, Debug, PartialEq)]
+    struct Number(f64);
+
+    impl Eq for Number {}
+
+    #[rstest]
+    #[case::neighbours(b"\xa2\xf9\x00\x00\x00\xf9\x80\x00\x01")]
+    #[case::one_apart(b"\xa3\xf9\x00\x00\x00\xf9\x3c\x00\x01\xf9\x80\x00\x02")]
+    fn a_users_equal_keys_are_one_in_any_chunks(
+        #[values(1, 2, 3, 13)] chunk: usize,
+        #[case] bytes: &[u8],
+    ) {
+        use cbor_static::Decoder;
+
+        let mut slot = core::mem::MaybeUninit::<LinearMap<Number, u8, 4>>::uninit();
+        let mut decoder = Decoder::new_strict(&mut slot);
+        assert_eq!(
+            bytes
+                .chunks(chunk)
+                .try_for_each(|piece| decoder.feed(piece).map(|_| ()))
+                .map_err(|e| e.kind),
+            Err(ErrorKind::DuplicateKey)
         );
     }
 }
