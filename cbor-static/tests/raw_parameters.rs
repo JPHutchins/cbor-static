@@ -6,6 +6,7 @@ mod common;
 
 use cbor_static::{ArrayRef, Cbor, Decode, ErrorKind, TooDeep, from_slice};
 use common::encode;
+use rstest::rstest;
 
 #[derive(Cbor)]
 #[cbor(array)]
@@ -63,6 +64,60 @@ fn a_type_nested_deeper_through_a_view_is_limit_exceeded() {
             .map(|_| ())
             .map_err(|e| e.kind),
         Err(ErrorKind::LimitExceeded)
+    );
+}
+
+#[test]
+fn the_place_of_an_item_too_deep_is_the_outermost_views() {
+    use common::lean::field;
+
+    #[derive(Cbor)]
+    #[cbor(array)]
+    struct Forest<'a, Tree> {
+        name: u8,
+        age: u8,
+        trees: ArrayRef<'a, Tree>,
+    }
+
+    assert_eq!(
+        from_slice::<Forest<Two>>(b"\x83\x01\x02\x81\x82\x01\x81\x82\x02\x81\x82\x03\x80")
+            .map(|_| ())
+            .map_err(|e| (e.kind, e.field)),
+        Err((ErrorKind::LimitExceeded, field(2)))
+    );
+}
+
+/// Each view but the innermost is an indefinite-length array, and its struct still owes `value`.
+#[rstest]
+#[case::as_the_input_walk_allows(10, Ok(()))]
+#[case::deeper_than_the_input_walk_allows(11, Err(ErrorKind::LimitExceeded))]
+fn a_type_sixteen_deep_through_views(
+    #[case] depth: usize,
+    #[case] expected: Result<(), ErrorKind>,
+) {
+    #[derive(Cbor)]
+    #[cbor(array)]
+    struct Headed<'a, Inner> {
+        children: ArrayRef<'a, Inner>,
+        value: u8,
+    }
+
+    type By2<'a, T> = Headed<'a, Headed<'a, T>>;
+    type By4<'a, T> = By2<'a, By2<'a, T>>;
+    type By8<'a, T> = By4<'a, By4<'a, T>>;
+
+    assert_eq!(
+        from_slice::<By8<By8<TooDeep>>>(
+            &[
+                b"\x82\x9f".repeat(depth - 1),
+                b"\x82\x80\x01".to_vec(),
+                b"\xff\x01".repeat(depth - 1),
+            ]
+            .concat()
+        )
+        .map(|_| ())
+        .map_err(|e| e.kind),
+        expected
     );
 }
 

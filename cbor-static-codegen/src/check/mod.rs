@@ -101,7 +101,7 @@ fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
                 field.ty.span(),
                 format!(
                     "cbor-static: `{ident}` holds itself; a recursive type takes a type parameter \
-                     at the recursive field, in an owned container such as `Option` or a `Vec`, \
+                     at the recursive field, in a container such as `Option`, `Vec` or `ArrayRef`, \
                      nested to the depth it allows and ended by `cbor_static::TooDeep`"
                 ),
             ))
