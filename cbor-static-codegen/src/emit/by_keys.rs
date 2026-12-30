@@ -20,12 +20,12 @@ pub fn denies(shape: &Shape) -> Option<TokenStream> {
             },
             ..
         } => Some(quote!(
-            const DENIES_UNKNOWN: bool = true;
+            const DENIES_UNKNOWN: ::core::primitive::bool = true;
         )),
         Shape::Newtype { field, .. } if field.with_module.is_none() && !field.bytes => {
             let ty = &field.ty;
             Some(quote!(
-                const DENIES_UNKNOWN: bool = <#ty as ::cbor_static::Decode<'de>>::DENIES_UNKNOWN;
+                const DENIES_UNKNOWN: ::core::primitive::bool = <#ty as ::cbor_static::Decode<'de>>::DENIES_UNKNOWN;
             ))
         }
         Shape::Struct { .. } | Shape::Newtype { .. } | Shape::Unit | Shape::Enum { .. } => None,
@@ -55,7 +55,7 @@ pub fn walk(
             a = a.ident,
             b = b.ident
         );
-        quote!(assert!(#a_lead.dispatches_before(#b_lead) || (__keyed[#a_at].0.keyed() && __keyed[#b_at].0.keyed()), #message);)
+        quote!(::core::assert!(#a_lead.dispatches_before(#b_lead) || (__keyed[#a_at].0.keyed() && __keyed[#b_at].0.keyed()), #message);)
     });
     let reached = pairs(variants).map(|((a, a_at), (b, b_at))| {
         let message = format!(
@@ -63,14 +63,14 @@ pub fn walk(
             a = a.ident,
             b = b.ident
         );
-        quote!(assert!(!__p::shadows(__keyed[#a_at], __keyed[#b_at]), #message);)
+        quote!(::core::assert!(!__p::shadows(__keyed[#a_at], __keyed[#b_at]), #message);)
     });
     let unchosen = variants.iter().enumerate().map(|(at, variant)| {
         let message = format!(
             "cbor-static: `by_keys` variant `{v}`'s payload flattens a keyed enum, whose keys are one of a group",
             v = variant.ident
         );
-        quote!(assert!(!__p::holds_chosen(__keyed[#at]), #message);)
+        quote!(::core::assert!(!__p::holds_chosen(__keyed[#at]), #message);)
     });
     let count = variants.len();
     let lead_names =
@@ -81,7 +81,7 @@ pub fn walk(
         prelude: quote! {
             let __keyed = [#((#keys, #payloads)),*];
             #(#disjoint)*
-            assert!(__p::map_variants(&__keyed) >= 2, "cbor-static: `by_keys` tells apart two map variants or more");
+            ::core::assert!(__p::map_variants(&__keyed) >= 2, "cbor-static: `by_keys` tells apart two map variants or more");
             #(#reached)*
             #(#unchosen)*
             let __narrow = __p::Lead::narrow_enough(&[#(#leads),*]);
@@ -158,7 +158,7 @@ pub fn encoded(
     let leads = variant_leads(variants, &quote!(::cbor_static::Decode<'static>));
     Encoded {
         prelude: quote! {
-            assert!(!(false #(|| #leads.holds_other_tags())*), "cbor-static: a `by_keys` enum's variants hold no `AnyTag`");
+            ::core::assert!(!(false #(|| #leads.holds_other_tags())*), "cbor-static: a `by_keys` enum's variants hold no `AnyTag`");
             let __narrow = __p::Lead::narrow_enough(&[#(#leads),*]);
         },
         ops: quote!(if __narrow {

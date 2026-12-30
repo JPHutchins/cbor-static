@@ -13,7 +13,7 @@ pub fn ranged(ty: &impl ToTokens, range: &ExprRange) -> TokenStream {
     let occupied = occupied(ty, range);
     quote! {
         #occupied
-        __p::ranged(__value).is_none_or(|__leaf| (#range).contains(__leaf))
+        __p::ranged(__value).is_none_or(|__leaf| ::core::ops::RangeBounds::contains(&(#range), __leaf))
     }
 }
 
@@ -91,7 +91,7 @@ pub fn admitted(
     let pattern = quote! {
         struct __Pattern;
         impl<'__l> __p::Admits<#admitting> for __Pattern {
-            fn admits(__value: &#admitting) -> bool {
+            fn admits(__value: &#admitting) -> ::core::primitive::bool {
                 #check
             }
         }

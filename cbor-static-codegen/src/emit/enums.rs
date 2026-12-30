@@ -170,7 +170,7 @@ fn glue(
                         Mode::Declared => quote!((Self::#name { #member: __value @ _, .. }, #index) => ::core::ptr::from_ref(__value).cast()),
                         Mode::Bytewise | Mode::LengthFirst => {
                             let order = sorted(&layout_ident(name));
-                            quote!((Self::#name { #member: __value @ _, .. }, __field) if #order.get(usize::from(__field)) == Some(&#index) => ::core::ptr::from_ref(__value).cast())
+                            quote!((Self::#name { #member: __value @ _, .. }, __field) if <[_]>::get(&#order, <::core::primitive::usize as ::core::convert::From<_>>::from(__field)) == ::core::option::Option::Some(&#index) => ::core::ptr::from_ref(__value).cast())
                         }
                     }
                 })
@@ -207,8 +207,8 @@ fn glue(
         quote! {
             #[automatically_derived]
             impl #declared __p::EnumGlue for #ident #named #bounds {
-                fn variant_index(&self) -> u8 { match self { #(#indices),* } }
-                fn field_ptr(&self, __field: u8) -> *const u8 {
+                fn variant_index(&self) -> ::core::primitive::u8 { match self { #(#indices),* } }
+                fn field_ptr(&self, __field: ::core::primitive::u8) -> *const ::core::primitive::u8 {
                     match (self, __field) { #(#pointers,)* _ => ::core::ptr::null() }
                 }
             }
@@ -239,10 +239,10 @@ impl Enum<'_> {
         let (index, field_ptr) = if repr == Repr::Rust {
             (
                 quote!(__p::index_of::<Self>),
-                quote!(Some(__p::field_ptr_of::<Self>)),
+                quote!(::core::option::Option::Some(__p::field_ptr_of::<Self>)),
             )
         } else {
-            (quote!(__p::index_tag), quote!(None))
+            (quote!(__p::index_tag), quote!(::core::option::Option::None))
         };
         let payloads = self.payloads(layouts, Trait::Encode, &quote!(field_ptr: #field_ptr));
         let (stack, depth) = stack(variants, Trait::Encode, false);
@@ -302,7 +302,11 @@ impl Enum<'_> {
             repr,
             ..
         } = *self;
-        let payloads = self.payloads(layouts, Trait::Decode, &quote!(drop: None));
+        let payloads = self.payloads(
+            layouts,
+            Trait::Decode,
+            &quote!(drop: ::core::option::Option::None),
+        );
         let entries = payloads.iter().enumerate().map(|(index, payload)| {
             let index = Literal::u8_unsuffixed(u8::try_from(index).unwrap_or(u8::MAX));
             let assemble = match repr {
@@ -319,7 +323,7 @@ impl Enum<'_> {
             .map(|s| {
                 let shadow = &s.ty;
                 quote! {
-                    assert!(
+                    ::core::assert!(
                         ::core::mem::size_of::<#shadow>() <= ::core::mem::size_of::<Self>()
                             && ::core::mem::align_of::<#shadow>()
                                 <= ::core::mem::align_of::<Self>(),
@@ -445,7 +449,7 @@ impl Enum<'_> {
                         fields_order(&variant.payload, self.mode),
                         &field_kinds(fields, site, which),
                     );
-                    quote!(Some(&#kind::Struct {
+                    quote!(::core::option::Option::Some(&#kind::Struct {
                         ops: #ops,
                         layout: #layout,
                         kinds: #kinds,
@@ -461,7 +465,7 @@ impl Enum<'_> {
                             via(field, site, which).as_ref(),
                             which,
                         );
-                        quote!(Some({ #check #kind }))
+                        quote!(::core::option::Option::Some({ #check #kind }))
                     }
                     (Payload::Struct(fields), Some(Placed { reference, .. })) => {
                         described(fields, reference, map_ops(reference, which))
@@ -470,7 +474,7 @@ impl Enum<'_> {
                         described(fields, reference, self.positional_ops(fields, which))
                     }
                     (Payload::Unit, _) | (Payload::Struct(_) | Payload::Positional(_), None) => {
-                        quote!(None)
+                        quote!(::core::option::Option::None)
                     }
                 }
             })

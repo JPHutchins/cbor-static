@@ -5,7 +5,7 @@
     non_upper_case_globals,
     reason = "the names that the derive gave its constants and bindings"
 )]
-//! Constants of the user's, named as the derive once named its own constants and bindings: each type
+//! Names of the user's that derived code gives, or once gave, its own or the prelude's: each type
 //! codes as it does without them.
 
 mod common;
@@ -308,6 +308,98 @@ mod beside_a_text {
 
         assert_eq!(encode(&msg), bytes);
         assert_eq!(from_slice(bytes), Ok(msg));
+    }
+}
+
+/// Variants, macros and methods of the user's that have the names of the prelude's.
+#[allow(
+    dead_code,
+    unused_imports,
+    unused_macros,
+    reason = "derived code would find them if it named the prelude's without a path"
+)]
+mod named_as_the_preludes {
+    use cbor_static::Cbor;
+
+    use super::common::golden;
+
+    use Level::{Copy, None, Some};
+    use {refused as assert, refused as panic};
+
+    macro_rules! refused {
+        ($($_:tt)*) => {
+            compile_error!("the user's macro")
+        };
+    }
+    use refused;
+
+    enum Level {
+        None,
+        Some,
+        Copy,
+    }
+
+    trait Method: Sized {
+        fn contains(self) {}
+        fn field(self) {}
+        fn fields(self) {}
+        fn get(self) {}
+        fn len(self) {}
+        fn payload(self) {}
+    }
+
+    impl<T> Method for T {}
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    struct Newtype(u8);
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    #[cbor(array)]
+    struct Row {
+        a: u8,
+        #[cbor(range = 1..=9)]
+        b: u8,
+    }
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    struct Keyed {
+        #[cbor(key = 1)]
+        a: u8,
+    }
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    struct Holder {
+        a: u8,
+        #[serde(flatten)]
+        inner: Keyed,
+    }
+
+    #[derive(Cbor, Clone, Copy, Debug, PartialEq)]
+    #[cbor(deterministic)]
+    enum Choice {
+        Unit,
+        Newtype(u8),
+        Struct { b: u8, a: u8 },
+    }
+
+    #[test]
+    fn every_shape_codes_as_beside_the_preludes() {
+        golden(&Newtype(1), b"\x01");
+        golden(&Row { a: 1, b: 2 }, b"\x82\x01\x02");
+        golden(&Keyed { a: 1 }, b"\xa1\x01\x01");
+        golden(
+            &Holder {
+                a: 1,
+                inner: Keyed { a: 2 },
+            },
+            b"\xa2\x61a\x01\x01\x02",
+        );
+        golden(&Choice::Unit, b"\x64Unit");
+        golden(&Choice::Newtype(1), b"\xa1\x67Newtype\x01");
+        golden(
+            &Choice::Struct { b: 1, a: 2 },
+            b"\xa1\x66Struct\xa2\x61a\x02\x61b\x01",
+        );
     }
 }
 

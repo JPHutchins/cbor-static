@@ -69,7 +69,7 @@ impl Keyed<'_> {
         quote! {
             let mut __entries = __reader.map()?;
             #(let mut #slots = ::core::option::Option::None;)*
-            while let ::core::option::Option::Some(__field @ _) = __entries.field::<#deny>(__reader, #layout)? {
+            while let ::core::option::Option::Some(__field @ _) = (&mut __entries).field::<#deny>(__reader, #layout)? {
                 match __field {
                     #(#arms)*
                     _ => {}
@@ -93,7 +93,7 @@ impl Keyed<'_> {
             .iter()
             .zip(values)
             .filter(|((_, field), _)| field.omitted_from_map())
-            .map(|(_, value)| quote!(+ usize::from(!::cbor_static::Encode::direct_absent(#value))));
+            .map(|(_, value)| quote!(+ <::core::primitive::usize as ::core::convert::From<_>>::from(!::cbor_static::Encode::direct_absent(#value))));
         let writes = kept.iter().zip(values).map(|((index, field), value)| {
             let write = quote! {
                 __writer.key(#layout, #index)?;

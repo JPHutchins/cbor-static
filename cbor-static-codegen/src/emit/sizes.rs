@@ -60,7 +60,7 @@ pub fn max_encoded_len(item: &Item, directions: Directions) -> TokenStream {
     quote! {
         #[automatically_derived]
         impl #generics ::cbor_static::MaxEncodedLen for #ident #named #bounds {
-            const MAX_ENCODED_LEN: usize = #len;
+            const MAX_ENCODED_LEN: ::core::primitive::usize = #len;
         }
     }
 }
@@ -72,7 +72,7 @@ fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenS
     let payload = match (form, &variant.payload) {
         (EnumForm::Index, Payload::Positional(fields)) => {
             let (counts, written) = elements(fields);
-            return quote!(__p::head_len((1 #(+ #counts)*) as u64) + #name #(+ #written)*);
+            return quote!(__p::head_len((1 #(+ #counts)*) as ::core::primitive::u64) + #name #(+ #written)*);
         }
         (_, Payload::Unit) => None,
         (_, Payload::Newtype(field)) => Some(value(field)),
@@ -109,7 +109,7 @@ fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenS
                 Payload::Newtype(field) => {
                     let ty = &field.ty;
                     let (count, entries) = flattened(&quote!(#ty), field);
-                    quote!(__p::head_len((1 + #count) as u64) + #tagged + #entries)
+                    quote!(__p::head_len((1 + #count) as ::core::primitive::u64) + #tagged + #entries)
                 }
             }
         }
@@ -121,7 +121,7 @@ fn variant_len(form: &EnumForm, variant: &Variant, name: &TokenStream) -> TokenS
 fn map(fields: &[Field], leading: &[TokenStream]) -> TokenStream {
     let (counts, entries): (Vec<_>, Vec<_>) = fields.iter().filter_map(entry).unzip();
     let count = leading.len();
-    quote!(__p::head_len((#count #(+ #counts)*) as u64) #(+ #leading)* #(+ #entries)*)
+    quote!(__p::head_len((#count #(+ #counts)*) as ::core::primitive::u64) #(+ #leading)* #(+ #entries)*)
 }
 
 /// A field's entries in its struct's map: how many, and their longest encoding.
@@ -154,7 +154,7 @@ fn flattened(ty: &TokenStream, field: &Field) -> (TokenStream, TokenStream) {
 /// An array of `fields`' elements, each flattened field's in its place.
 fn array(fields: &[Field]) -> TokenStream {
     let (counts, written) = elements(fields);
-    quote!(__p::head_len((0 #(+ #counts)*) as u64) #(+ #written)*)
+    quote!(__p::head_len((0 #(+ #counts)*) as ::core::primitive::u64) #(+ #written)*)
 }
 
 /// How many elements each written field of `fields` takes, and their longest encoding.

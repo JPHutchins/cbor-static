@@ -104,7 +104,7 @@ pub const fn derives(directions: Directions, which: Trait) -> bool {
 /// The `Flat` impl's items of a type whose map has the `count` entries its own layout names.
 pub fn flat(count: usize) -> TokenStream {
     quote! {
-        type Entries<__CborX: Copy + 'static> = [__CborX; #count];
-        type Names = [u8; __LAYOUT_NAMES.len()];
+        type Entries<__CborX: ::core::marker::Copy + 'static> = [__CborX; #count];
+        type Names = [::core::primitive::u8; <[_]>::len(&__LAYOUT_NAMES)];
     }
 }

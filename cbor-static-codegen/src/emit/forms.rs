@@ -59,16 +59,17 @@ pub fn variant_keys(form: &EnumForm, (variants, repr): (&[Variant], Repr)) -> Ve
 /// linearly with the variants.
 fn discriminants(variants: &[Variant], repr: Repr) -> Vec<TokenStream> {
     let ty = match repr {
-        Repr::Rust => quote!(isize),
-        Repr::U8 | Repr::CU8 => quote!(u8),
+        Repr::Rust => quote!(::core::primitive::isize),
+        Repr::U8 | Repr::CU8 => quote!(::core::primitive::u8),
     };
     variants
         .iter()
         .scan(None, |last: &mut Option<(TokenStream, i64)>, variant| {
             let (base, after) = match (&variant.discriminant, last.take()) {
-                (Some(written), _) => {
-                    (quote!(::core::convert::identity::<#ty>(#written) as i64), 0)
-                }
+                (Some(written), _) => (
+                    quote!(::core::convert::identity::<#ty>(#written) as ::core::primitive::i64),
+                    0,
+                ),
                 (None, Some((base, after))) => (base, after + 1),
                 (None, None) => (quote!(0), 0),
             };
@@ -104,8 +105,8 @@ pub fn newtype_check(form: &EnumForm, ty: &Type, which: Trait) -> Option<TokenSt
         format!("cbor-static: a field of the payload is keyed like the enum's tag, `{tag}`");
     Some(quote! {
         __p::map_form::<#ty, #direction>();
-        assert!(!__p::names_text(#layout, #tag), #message);
-        assert!(!__p::holds_other(#layout), "cbor-static: an internally tagged enum's payload takes no `other` field");
+        ::core::assert!(!__p::names_text(#layout, #tag), #message);
+        ::core::assert!(!__p::holds_other(#layout), "cbor-static: an internally tagged enum's payload takes no `other` field");
     })
 }
 
@@ -180,7 +181,7 @@ pub fn decode_walk(
             a = a.ident,
             b = b.ident
         );
-        quote!(assert!(#a_lead.dispatches_before(#b_lead), #message);)
+        quote!(::core::assert!(#a_lead.dispatches_before(#b_lead), #message);)
     });
     Walked {
         prelude: quote! {

@@ -179,7 +179,7 @@ fn decode(covered: &Covered) -> TokenStream {
                     Arm::Newtype(Field { member, ty, .. }) => quote! {
                         __p::direct::Variant::Payload(#index, mut __items) => {
                             let __value = Self::#ident {
-                                #member: __items.payload(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read)?,
+                                #member: (&mut __items).payload(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read)?,
                             };
                             __items.finish(__reader)?;
                             ::core::result::Result::Ok(__value)
@@ -188,11 +188,11 @@ fn decode(covered: &Covered) -> TokenStream {
                     Arm::Keyed(fields) => {
                         let read = fields.read(
                             &quote!(Self::#ident),
-                            &quote!(const { <Self as ::cbor_static::Decode<'de>>::DECODE.payload_layout(#index as usize) }),
+                            &quote!(const { <Self as ::cbor_static::Decode<'de>>::DECODE.payload_layout(#index as ::core::primitive::usize) }),
                         );
                         quote! {
                             __p::direct::Variant::Payload(#index, mut __items) => {
-                                let __value = __items.payload(__reader, |__reader| { #read })?;
+                                let __value = (&mut __items).payload(__reader, |__reader| { #read })?;
                                 __items.finish(__reader)?;
                                 ::core::result::Result::Ok(__value)
                             }
@@ -202,7 +202,7 @@ fn decode(covered: &Covered) -> TokenStream {
                         let read = fields.read(&quote!(Self::#ident), &format_ident!("__fields"));
                         quote! {
                             __p::direct::Variant::Payload(#index, mut __items) => {
-                                let mut __fields = __items.fields(__reader);
+                                let mut __fields = (&mut __items).fields(__reader);
                                 #read
                                 __items.finish(__reader)?;
                                 ::core::result::Result::Ok(__value)
@@ -223,7 +223,7 @@ fn decode(covered: &Covered) -> TokenStream {
         }
     };
     quote! {
-        const DIRECT_DECODE: bool = true #(&& <#tys as ::cbor_static::Decode<'de>>::DIRECT_DECODE)*;
+        const DIRECT_DECODE: ::core::primitive::bool = true #(&& <#tys as ::cbor_static::Decode<'de>>::DIRECT_DECODE)*;
         fn direct_read(__reader: &mut __p::direct::Reader<'de>) -> ::core::result::Result<Self, ::cbor_static::ErrorKind> {
             #body
         }
@@ -258,7 +258,7 @@ fn encode(covered: &Covered) -> TokenStream {
         Covered::Newtype(Field { member, .. }) => (
             quote!(::cbor_static::Encode::direct_write(&self.#member, __writer)),
             quote! {
-                fn direct_absent(&self) -> bool {
+                fn direct_absent(&self) -> ::core::primitive::bool {
                     ::cbor_static::Encode::direct_absent(&self.#member)
                 }
             },
@@ -287,7 +287,7 @@ fn encode(covered: &Covered) -> TokenStream {
                         let bindings = bindings(members.len());
                         let write = fields.write(
                             &bindings,
-                            &quote!(const { <Self as ::cbor_static::Encode>::ENCODE.payload_layout(#index as usize) }),
+                            &quote!(const { <Self as ::cbor_static::Encode>::ENCODE.payload_layout(#index as ::core::primitive::usize) }),
                         );
                         quote! {
                             Self::#ident { #(#members: #bindings,)* .. } => {
@@ -310,7 +310,7 @@ fn encode(covered: &Covered) -> TokenStream {
         }
     };
     quote! {
-        const DIRECT_ENCODE: bool = true #(&& <#tys as ::cbor_static::Encode>::DIRECT_ENCODE)*;
+        const DIRECT_ENCODE: ::core::primitive::bool = true #(&& <#tys as ::cbor_static::Encode>::DIRECT_ENCODE)*;
         fn direct_write(&self, __writer: &mut __p::direct::Writer<'_>) -> ::core::result::Result<(), ::cbor_static::ErrorKind> {
             #body
         }
@@ -324,7 +324,7 @@ impl Positional<'_> {
         let reads = self.kept.iter().map(|field| {
             let Field { member, ty, .. } = field;
             let absent = absent(field);
-            quote!(#member: #items.field(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?)
+            quote!(#member: (&mut #items).field(__reader, <#ty as ::cbor_static::Decode<'de>>::direct_read, #absent)?)
         });
         let defaults = self.skipped.iter().map(|field| {
             let member = &field.member;
@@ -368,7 +368,7 @@ impl Positional<'_> {
             }
         });
         quote! {
-            let __len: usize = #(#lengths)* { #fixed };
+            let __len: ::core::primitive::usize = #(#lengths)* { #fixed };
             #head
             #(#writes)*
             ::core::result::Result::Ok(())

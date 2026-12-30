@@ -74,7 +74,7 @@ pub fn choice(form: &EnumForm, variants: &[Variant], own: &Placed, which: Trait)
     let optionals = indices.map(|index| quote!(#glue, #index>::#optional));
     quote! {
         const CHOICE: ::core::option::Option<__p::Choice<#kind>> = ::core::option::Option::Some({
-            assert!(::core::mem::size_of::<Self>() != 0, "cbor-static: a flattened enum is not zero-sized, since its variants' entries are told apart by its place");
+            ::core::assert!(::core::mem::size_of::<Self>() != 0, "cbor-static: a flattened enum is not zero-sized, since its variants' entries are told apart by its place");
             __p::Choice {
             layout: &const {
                 __p::Layout {

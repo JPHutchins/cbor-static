@@ -29,7 +29,7 @@ pub fn shadow(ident: &Ident, variant: &Variant, repr: Repr, params: &Params) -> 
     let name = format_ident!("__{ident}{variant}", ident = ident, variant = variant.ident);
     let (attrs, tag) = match repr {
         Repr::Rust => (quote!(), quote!()),
-        Repr::U8 => (quote!(#[repr(C)]), quote!(pub tag: u8,)),
+        Repr::U8 => (quote!(#[repr(C)]), quote!(pub tag: ::core::primitive::u8,)),
         Repr::CU8 => (quote!(#[repr(C)]), quote!()),
     };
     let definition = match &variant.payload {
@@ -91,14 +91,14 @@ pub fn mirror(ident: &Ident, shadows: &[Option<Shadow>], params: &Params) -> Tok
         .map(|_| quote!(pub __marker: ::core::mem::ManuallyDrop<::core::marker::PhantomData<fn() -> #ident #named>>,));
     quote! {
         #[repr(C)] pub union #payload_union #declared #bounds { #(#arms)* #marker pub __unit: () }
-        #[repr(C)] pub struct #mirror #declared #bounds { pub tag: u8, pub payload: #payload_union #named }
+        #[repr(C)] pub struct #mirror #declared #bounds { pub tag: ::core::primitive::u8, pub payload: #payload_union #named }
     }
 }
 
 /// That the mirror is the enum's size, `placed_in` naming each's parameters.
 pub fn mirrored(ident: &Ident, placed_in: &TokenStream) -> TokenStream {
     let mirror = mirror_ident(ident);
-    quote!(assert!(::core::mem::size_of::<#mirror #placed_in>() == ::core::mem::size_of::<#ident #placed_in>());)
+    quote!(::core::assert!(::core::mem::size_of::<#mirror #placed_in>() == ::core::mem::size_of::<#ident #placed_in>());)
 }
 
 /// The mirror's name, which no variant's shadow, `__{Enum}{Variant}`, can take.

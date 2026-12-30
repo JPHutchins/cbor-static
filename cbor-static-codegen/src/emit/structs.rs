@@ -59,7 +59,7 @@ pub fn structure(
                 let checks = admitted(mode, parts.clone());
                 Body {
                     group,
-                    kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: None } }),
+                    kind: quote!(&{ #checks #claims_prelude __p::EncKind::Struct { ops: #claimed_ops, layout: #claimed_layout, kinds: #kinds, field_ptr: ::core::option::Option::None } }),
                     stack,
                     depth,
                     only: Only::Encode(match form {
@@ -177,7 +177,7 @@ pub fn transparent(
     let with = field.is_some_and(|field| field.with_module.is_some());
     let params = params(item);
     let site = Site::new(&item.ident, &params.named);
-    let wraps = quote!(assert!(
+    let wraps = quote!(::core::assert!(
         __p::wraps::<Self, #ty>(#offset),
         "cbor-static: a unit or newtype struct must be laid out as what it wraps"
     ););
@@ -326,7 +326,7 @@ fn forms(form: StructForm, counted: bool, layout: &TokenStream) -> Forms {
 /// The assert that a sequence's `layout` holds a field it always writes: else its encoding may be
 /// no bytes at all, which no decoder reads unless the next item's head decides every field.
 pub fn written(layout: &TokenStream) -> TokenStream {
-    quote!(assert!(
+    quote!(::core::assert!(
         __p::holds_written(#layout),
         "cbor-static: a `sequence` struct needs a field it always writes, or its encoding may be empty"
     );)

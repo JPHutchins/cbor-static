@@ -143,7 +143,7 @@ fn codec(item: &Item, body: Body) -> TokenStream {
                     unsafe impl #generics ::cbor_static::SequenceEncode for #ty #bounds {
                         const ENCODE: &'static __p::EncKind = #kind;
                         type Stack = #stack;
-                        const MAX_DEPTH: usize = #depth;
+                        const MAX_DEPTH: ::core::primitive::usize = #depth;
                         #order
                         #selects
                     }
@@ -158,7 +158,7 @@ fn codec(item: &Item, body: Body) -> TokenStream {
                 unsafe impl #generics ::cbor_static::Encode for #ty #bounds {
                     const ENCODE: &'static __p::EncKind = #kind;
                     type Stack = #stack;
-                    const MAX_DEPTH: usize = #depth;
+                    const MAX_DEPTH: ::core::primitive::usize = #depth;
                     #order
                     #selects
                     #group #direct
@@ -173,8 +173,8 @@ fn codec(item: &Item, body: Body) -> TokenStream {
                     unsafe impl #generics ::cbor_static::SequenceDecode<'de> for #ty #bounds {
                         const DECODE: &'static __p::DecKind = #kind;
                         type Stack = #stack;
-                        const MAX_DEPTH: usize = #depth;
-                        const NESTED_DECODERS: usize = #nested;
+                        const MAX_DEPTH: ::core::primitive::usize = #depth;
+                        const NESTED_DECODERS: ::core::primitive::usize = #nested;
                     }
                     #[automatically_derived]
                     unsafe impl #generics __p::DecodeContents<'de> for #ty #bounds {
@@ -189,11 +189,11 @@ fn codec(item: &Item, body: Body) -> TokenStream {
                 unsafe impl #generics ::cbor_static::Decode<'de> for #ty #bounds {
                     const DECODE: &'static __p::DecKind = #kind;
                     type Stack = #stack;
-                    const MAX_DEPTH: usize = #depth;
+                    const MAX_DEPTH: ::core::primitive::usize = #depth;
                     type OptionStack = __p::Level<Self::Stack>;
                     const LEAD: __p::Lead = #lead;
-                    const CONTIGUOUS: bool = #contiguous;
-                    const NESTED_DECODERS: usize = #nested;
+                    const CONTIGUOUS: ::core::primitive::bool = #contiguous;
+                    const NESTED_DECODERS: ::core::primitive::usize = #nested;
                     #group
                     #denies #direct
                 }
@@ -236,7 +236,7 @@ fn layout(
         .unzip();
     let blob = quote! {
         const #keys: &[__p::Key] = &[#(#entry_keys),*];
-        const #names: [u8; const { __p::names_len(#keys) }] = const { __p::names(#keys) };
+        const #names: [::core::primitive::u8; const { __p::names_len(#keys) }] = const { __p::names(#keys) };
     };
     let order = sorted(name);
     let count = fields.len();
@@ -247,7 +247,7 @@ fn layout(
         Mode::Bytewise | Mode::LengthFirst => (
             quote! {
                 #blob
-                const #order: [u8; #count] = __p::sorted(&#names, &[#(#unplaced),*], #length_first);
+                const #order: [::core::primitive::u8; #count] = __p::sorted(&#names, &[#(#unplaced),*], #length_first);
             },
             quote!(&__p::permuted(#declared, &#order)),
         ),
@@ -299,7 +299,7 @@ fn key(key: &Key) -> TokenStream {
         Key::Text(text) => text_key(text),
         Key::Int(int) => quote!(__p::Key::Int(#int)),
         Key::Label { label, variant } => {
-            quote_spanned!(located(variant)=> __p::label::<#label>(#label::#variant as i128))
+            quote_spanned!(located(variant)=> __p::label::<#label>(#label::#variant as ::core::primitive::i128))
         }
         Key::Position | Key::Flattened | Key::Repeated => quote!(__p::Key::None),
         Key::Other => quote!(__p::Key::Other),

@@ -59,7 +59,7 @@ pub fn admitted(mode: Mode, parts: impl Iterator<Item = (String, TokenStream)>) 
     parts
         .map(|(name, part)| {
             let message = format!("cbor-static: `{name}` does not sort its map keys the same way");
-            quote!(assert!(#order.admits(#part), #message);)
+            quote!(::core::assert!(#order.admits(#part), #message);)
         })
         .collect()
 }
