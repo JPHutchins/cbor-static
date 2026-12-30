@@ -6,11 +6,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::by_keys;
-use super::forms::variant_leads;
-use super::headed::{field_leads, narrow};
-use super::params::generic;
-use super::static_type;
-use crate::model::{Directions, EnumForm, Field, Item, Key, Payload, Shape, StructForm, Variant};
+use crate::model::{Directions, EnumForm, Field, Item, StructForm, Variant};
 
 /// Why an untagged enum that only encodes, or has type parameters, holds no `AnyTag` after its
 /// first variant.
@@ -44,6 +40,10 @@ pub struct Encoded {
 impl Claims {
     /// The claims `item`'s encoding can check: through its `'static` self's `decoder` trait.
     pub fn of(item: &Item, directions: Directions, decoder: &TokenStream) -> Self {
+        use super::params::generic;
+        use super::static_type;
+        use crate::model::Shape;
+
         if let (
             Shape::Enum {
                 form: EnumForm::Untagged { by_keys: true },
@@ -76,6 +76,9 @@ pub fn untagged(
     claims: &Claims,
     (ops, layout): (&TokenStream, &TokenStream),
 ) -> Encoded {
+    use super::forms::variant_leads;
+    use crate::model::Payload;
+
     match (form, claims) {
         (EnumForm::Untagged { by_keys: true }, Claims::Keyed { decoder }) => {
             by_keys::encoded(variants, decoder, (ops, layout))
@@ -141,6 +144,8 @@ pub fn sequence(
     claims: &Claims,
     (ops, layout): (&TokenStream, &TokenStream),
 ) -> Encoded {
+    use super::headed::{field_leads, narrow};
+
     let decided = fields.iter().any(Field::counted);
     match (form, claims) {
         (StructForm::Sequence, Claims::Decoded { decoder }) if decided => {
@@ -179,6 +184,8 @@ pub fn sequence(
 
 /// Refuses an `AnyTag` among `fields` at compile time.
 pub fn unchecked<'a>(fields: impl Iterator<Item = &'a Field>, message: &str) -> TokenStream {
+    use crate::model::Key;
+
     fields
         .filter(|field| {
             field.with_module.is_none() && !field.bytes && !matches!(field.key, Key::Skipped)

@@ -6,7 +6,7 @@ use quote::{ToTokens, format_ident, quote};
 use syn::{Ident, Member};
 
 use super::Params;
-use crate::model::{Field, Offsets, Payload, Repr, Variant};
+use crate::model::{Offsets, Repr, Variant};
 
 /// Per variant: the shadow (or mirror) type the payload is decoded through, if any, as it is named
 /// in `ty`, and the types its fields' `default = "path"` need. A Rust-repr newtype's is its field's
@@ -18,6 +18,8 @@ pub struct Shadow {
 }
 
 pub fn shadow(ident: &Ident, variant: &Variant, repr: Repr, params: &Params) -> Option<Shadow> {
+    use crate::model::Payload;
+
     let Params {
         declared,
         named,
@@ -45,6 +47,7 @@ pub fn shadow(ident: &Ident, variant: &Variant, repr: Repr, params: &Params) -> 
         }
         Payload::Struct(fields) | Payload::Positional(fields) => {
             use super::makers;
+            use crate::model::Field;
 
             let makers = makers(&owner(ident, variant), fields, params);
             let fields = fields.declared().map(|Field { member, ty, .. }| {

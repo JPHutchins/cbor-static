@@ -7,9 +7,7 @@ use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
 use super::Trait;
-use crate::model::{
-    EnumForm, Fallback, Field, Item, Key, Mode, Payload, Shape, StructForm, Unknown, Variant,
-};
+use crate::model::{Fallback, Field, Item, Key, Payload, Variant};
 use keyed::{Keyed, keyed};
 
 /// What the direct path reads and writes for an item.
@@ -42,6 +40,8 @@ struct Positional<'a> {
 }
 
 fn covered(item: &Item) -> Option<Covered<'_>> {
+    use crate::model::{EnumForm, Mode, Shape, StructForm, Unknown};
+
     match &item.shape {
         Shape::Struct {
             fields,

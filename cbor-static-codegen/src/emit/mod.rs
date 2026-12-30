@@ -26,7 +26,7 @@ use crate::check::Checked;
 use crate::model::{Bound, Directions, Fallback, Field, Item, Key, Len, Mode, Shape, StructForm};
 use direction::{Trait, derives, each, flat, marker_impls};
 use order::{Order, admitted, joined, ordered, part_orders};
-use params::{Params, codec_generics, generic, params};
+use params::{Params, generic, params};
 use withs::{Site, via, withs};
 
 /// The impls of the codec traits that `directions` names, and what they need beside them.
@@ -105,6 +105,8 @@ fn codecs(item: &Item, directions: Directions, body: impl Fn(Trait) -> Body) -> 
 }
 
 fn codec(item: &Item, body: Body) -> TokenStream {
+    use params::codec_generics;
+
     let Body {
         kind,
         stack,

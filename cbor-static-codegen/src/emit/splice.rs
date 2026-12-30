@@ -4,16 +4,11 @@
 //! implements `ArrayForm`, which names the shapes those copies take.
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
+use quote::quote;
 
-use super::flatten::{child_layout, flattened, kind_runs, runs, storage};
-use super::headed::spliced_group;
-use super::structs::written;
-use super::{
-    Body, Only, Site, Trait, admitted, codecs, fields_level, helpers, joined, marker_impls, params,
-    part_orders,
-};
-use crate::model::{Directions, Field, Item, Key, Mode, StructForm};
+use super::flatten::flattened;
+use super::{Site, Trait};
+use crate::model::{Directions, Field, Item, Mode, StructForm};
 
 pub fn splicing(
     item: &Item,
@@ -21,6 +16,10 @@ pub fn splicing(
     (form, mode): (StructForm, Mode),
     directions: Directions,
 ) -> TokenStream {
+    use super::headed::spliced_group;
+    use super::structs::written;
+    use super::{Body, Only, admitted, codecs, fields_level, helpers, joined, params, part_orders};
+
     let written = (form == StructForm::Sequence).then(|| written(&quote!(__layout)));
     let own_keys = fields
         .iter()
@@ -112,6 +111,9 @@ fn sequence(counted: &TokenStream, ops: &TokenStream) -> TokenStream {
 /// its flattened fields' in their places, and whether its count decides its omissible fields, its
 /// own or a flattened field's.
 pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> TokenStream {
+    use super::marker_impls;
+    use crate::model::Key;
+
     marker_impls(item, directions, |direction| {
         let entries = shape(fields, direction, &quote!(__CborX));
         let counted = counted(fields, direction);
@@ -127,6 +129,8 @@ pub fn array_forms(item: &Item, fields: &[Field], directions: Directions) -> Tok
 
 /// The storage of one `element` per element of `fields`, each flattened field's in its place.
 fn shape(fields: &[Field], direction: &TokenStream, element: &TokenStream) -> TokenStream {
+    use super::flatten::storage;
+
     if fields.iter().any(flattened) {
         storage(fields, &quote!(__p::ArrayForm<#direction>), element)
     } else {
@@ -159,6 +163,10 @@ struct Built {
 /// struct's count decides: a counted struct omits its `skip_serializing_if` and `skip`ped fields,
 /// any other its absent `Option`s at the end.
 fn built(fields: &[Field], site: Site, which: Trait) -> Built {
+    use quote::ToTokens as _;
+
+    use super::flatten::{child_layout, kind_runs, runs};
+
     let (direction, kind) = (&which.marker(), which.kind());
     let reference = quote!(&'static #kind);
     let own = fields.iter().any(Field::counted);

@@ -1,6 +1,6 @@
 //! How a type or an expression is spelled, which is all that code without rustc's types can read.
 
-use syn::{Expr, GenericArgument, PathArguments, PathSegment, Type};
+use syn::{Expr, PathSegment, Type};
 
 /// `expr` out of its parentheses, which a lint would refuse around a constant's whole value, and of
 /// the invisible groups a macro passes an `expr` in.
@@ -31,6 +31,8 @@ pub fn is_named(ty: &Type, name: &str) -> bool {
 
 /// The first type argument of `ty`: the `T` of `Option<T>` or of `Vec<T, N>`.
 pub fn first_argument(ty: &Type) -> Option<&Type> {
+    use syn::{GenericArgument, PathArguments};
+
     match &last_segment(ty)?.arguments {
         PathArguments::AngleBracketed(arguments) => match arguments.args.first()? {
             GenericArgument::Type(inner) => Some(inner),

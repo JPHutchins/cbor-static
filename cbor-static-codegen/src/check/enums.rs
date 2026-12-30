@@ -2,8 +2,8 @@ use proc_macro2::Span;
 use syn::Ident;
 use syn::spanned::Spanned as _;
 
-use super::{distinct, fields, name_fits};
-use crate::model::{EnumForm, Key, Mode, Offsets, Payload, Repr, StructForm, Variant};
+use super::{distinct, name_fits};
+use crate::model::{EnumForm, Key, Mode, Offsets, Payload, Repr, Variant};
 
 const MAX_VARIANTS: usize = 64;
 
@@ -36,7 +36,8 @@ pub fn enumeration(
 }
 
 fn variant(variant: &Variant) -> syn::Result<()> {
-    use crate::model::Unknown;
+    use super::fields;
+    use crate::model::{StructForm, Unknown};
 
     name_fits(&variant.name, variant.span)?;
     let (fields, message) = match &variant.payload {

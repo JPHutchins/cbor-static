@@ -4,7 +4,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::model::{Field, Key, Mode};
+use crate::model::{Field, Mode};
 
 /// What an `Encode` impl says about key order: the `Order` its type commits to, unless it
 /// is the trait's `Any`, and the deterministic ops a root of this type selects.
@@ -78,6 +78,8 @@ pub fn part_orders(fields: &[Field]) -> impl Iterator<Item = (String, TokenStrea
 /// A field's `Order` as a part of its container: a `skip`ped field is never written, a
 /// `#[cbor(bytes)]` field is a byte string, and a `with` field's module commits to no order.
 fn part_order(field: &Field) -> Option<TokenStream> {
+    use crate::model::Key;
+
     let ty = &field.ty;
     match field.key {
         Key::Skipped => None,

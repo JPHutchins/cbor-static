@@ -11,7 +11,6 @@ use syn::{Generics, Ident, Type};
 
 use crate::model::{Field, Item, Key, Shape, StructForm};
 pub use fields::{TAKES_A_RANGE, alone};
-use holds::holds;
 
 /// An [`Item`] that [`check`] found nothing wrong with, the only one that [`emit`](crate::emit)
 /// takes.
@@ -84,6 +83,8 @@ fn others(fields: &[Field], form: StructForm) -> syn::Result<()> {
 /// `ArrayRef`, E0391 on its count of nested decoders. A `skip`ped field is never coded and a
 /// `with` field's module codes it, so either may hold the type behind a heap pointer.
 fn holds_not_itself(ident: &Ident, shape: &Shape) -> syn::Result<()> {
+    use holds::holds;
+
     shape
         .fields()
         .into_iter()
