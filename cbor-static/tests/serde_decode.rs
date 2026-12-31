@@ -120,8 +120,6 @@ fn tags_and_simple_values_mismatch() {
 #[test]
 fn a_refused_item_fails_where_native_reports_it() {
     refused::<u32>(b"\x65hello", ErrorKind::TypeMismatch, 1);
-    refused::<&[u8]>(b"\x62ab", ErrorKind::TypeMismatch, 3);
-    refused::<&str>(b"\x42ab", ErrorKind::TypeMismatch, 3);
     refused::<&str>(b"\x01", ErrorKind::TypeMismatch, 1);
 }
 
@@ -154,7 +152,6 @@ refused_alike! {
     invalid_text_into_an_array: [u8; 1], b"\x63a\xffb", TypeMismatch, 1;
     invalid_text_into_a_map: Point, b"\x62\xc3\x28", TypeMismatch, 1;
     a_fields_invalid_text: Point, b"\xa1\x61x\x62\xc3\x28", TypeMismatch, 4;
-    invalid_text_into_bytes_past_its_payload: &[u8], b"\x62\xc3\x28", TypeMismatch, 3;
     bytes_into_a_char_at_their_head: char, b"\x41\xff", TypeMismatch, 1;
     bytes_cut_short_into_a_char_at_their_head: char, b"\x42a", TypeMismatch, 1;
     invalid_text_as_bignum_digits_at_its_head: u128, b"\xc2\x62\xc3\x28", TypeMismatch, 2;
@@ -162,7 +159,6 @@ refused_alike! {
     an_invalid_indefinite_text_into_a_u32: u32, b"\x7f\x62\xc3\x28\xff", TypeMismatch, 1;
     an_indefinite_text_cut_short_into_a_u32: u32, b"\x7f\x61", TypeMismatch, 1;
     an_indefinite_byte_string_cut_short_into_a_u32: u32, b"\x5f\x41", TypeMismatch, 1;
-    bytes_into_text_past_their_payload: &str, b"\x42\xc3\x28", TypeMismatch, 3;
     invalid_text_into_a_char: char, b"\x62\xc3\x28", InvalidUtf8, 3;
     bytes_cut_short_as_bignum_digits: u128, b"\xc2\x43ab", UnexpectedEnd, 4;
     a_map_counted_past_2_63_into_a_u32: u32, b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63", TypeMismatch, 9;

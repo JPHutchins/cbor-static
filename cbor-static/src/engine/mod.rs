@@ -124,10 +124,8 @@ pub(crate) use leaf::{
 pub(crate) use least::at_least;
 #[cfg(any(feature = "heapless", feature = "alloc"))]
 pub(crate) use least::finish_at_least;
-#[cfg(any(feature = "heapless", feature = "alloc"))]
-pub(crate) use limited::Bound;
 pub use limited::limited;
-pub(crate) use limited::{AtMost, Unbounded, dec_within};
+pub(crate) use limited::{AtMost, Bound, Unbounded, dec_within};
 pub use pending::Pending;
 pub use raw::{
     ArrayIter, ArrayRef, MapIter, MapRef, RawCbor, RawEntry, Skipped, WithDecode, WithDecoding,

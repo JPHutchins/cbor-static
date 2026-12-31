@@ -392,7 +392,7 @@ fn a_missing_field_is_reported_at_its_own_index() {
 fn a_nested_struct_reports_its_own_fields_then_restores_its_containers() {
     pinned::<Nested<'_>>(
         b"\x83\xf5\x82\x01\x41\x00",
-        (ErrorKind::TypeMismatch, field(1), 6),
+        (ErrorKind::TypeMismatch, field(1), 5),
     );
     pinned::<Nested<'_>>(
         b"\x83\xf5\x82\x01\x61a\x00",

@@ -200,7 +200,7 @@ pub(super) mod captured {
             decode: capture::<N, L>,
             default: Some(write_default::<Self>),
             drop: drop_fn::<Self>(),
-            payload: Payload::Taken,
+            payload: Payload::Entry,
         };
         const ORDER: Order = Order::Conflict;
         type Stack = Level<()>;
@@ -277,7 +277,7 @@ pub(super) mod allocated {
             decode: capture::<A>,
             default: Some(new_in::<RawEntry<'de>, A>),
             drop: drop_fn::<Self>(),
-            payload: Payload::Taken,
+            payload: Payload::Entry,
         };
         const ORDER: Order = Order::Conflict;
         type Stack = Level<()>;

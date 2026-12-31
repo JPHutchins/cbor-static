@@ -1,7 +1,7 @@
 #![cfg(all(feature = "serde", feature = "alloc"))]
-//! Where the serde layer knowingly refuses an input otherwise than the native decoder: serde's
-//! Deserializer is not told what the native leaf knows, so it decides later, and each pin breaks
-//! if either layer changes.
+//! Where the serde layer knowingly refuses an input otherwise than the native decoder. Its
+//! Deserializer is not always told what the native leaf knows, and it reads a string of the wrong
+//! kind whole, so that a visitor can go on past it. Each pin breaks if either layer changes.
 
 use cbor_static::{Decode, ErrorKind};
 use rstest::rstest;
@@ -69,6 +69,11 @@ refused_apart! {
     an_empty_indefinite_byte_string_into_borrowed_bytes: Borrowed, b"\xa1\x61b\x5f\xff", IndefiniteString @ 4, TypeMismatch @ 5;
     an_indefinite_byte_string_cut_short_into_borrowed_bytes: Borrowed, b"\xa1\x61b\x5f", IndefiniteString @ 4, UnexpectedEnd @ 4;
     a_nested_indefinite_chunk_into_borrowed_bytes: Borrowed, b"\xa1\x61b\x5f\x5f\xff\xff", IndefiniteString @ 4, NotWellFormed @ 5;
+    text_into_borrowed_bytes: &[u8], b"\x62ab", TypeMismatch @ 1, TypeMismatch @ 3;
+    invalid_text_into_borrowed_bytes: &[u8], b"\x62\xc3\x28", TypeMismatch @ 1, TypeMismatch @ 3;
+    text_cut_short_into_borrowed_bytes: &[u8], b"\x63ab", TypeMismatch @ 1, UnexpectedEnd @ 1;
+    bytes_into_a_borrowed_str: &str, b"\x42ab", TypeMismatch @ 1, TypeMismatch @ 3;
+    bytes_cut_short_into_a_borrowed_str: &str, b"\x43ab", TypeMismatch @ 1, UnexpectedEnd @ 1;
     a_map_counted_past_2_63_into_a_struct: Point, b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63", UnexpectedEnd @ 9, LimitExceeded @ 9;
     a_map_counted_past_2_63_with_an_invalid_key_into_a_struct: Point, b"\xbb\xfa\x67\x17\x18\x03\x2d\x72\x63\x61\xff\x00", InvalidUtf8 @ 11, LimitExceeded @ 9;
     an_array_counted_2_64_minus_2_into_a_vec: Field<Vec<u32>>, b"\xa2\x61x\x9b\xff\xff\xff\xff\xff\xff\xff\xfe", UnexpectedEnd @ 12, LimitExceeded @ 12;

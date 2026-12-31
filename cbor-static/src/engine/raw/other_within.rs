@@ -150,7 +150,7 @@ mod captured {
                 decode: capture_within::<CAP, L, N>,
                 default: Some(write_default::<Vec<RawEntry<'de>, CAP, L>>),
                 drop: drop_fn::<Vec<RawEntry<'de>, CAP, L>>(),
-                payload: Payload::Taken,
+                payload: Payload::Entry,
             }
         };
     }
@@ -215,7 +215,7 @@ mod allocated {
             decode: capture_within::<A, N>,
             default: Some(new_in::<RawEntry<'de>, A>),
             drop: drop_fn::<Vec<RawEntry<'de>, A>>(),
-            payload: Payload::Taken,
+            payload: Payload::Entry,
         };
     }
 

@@ -142,9 +142,9 @@ fn a_string_cut_short_ends_the_input_after_its_head() {
 }
 
 #[test]
-fn a_string_leaf_takes_the_other_strings_payload_before_refusing_it() {
-    decoded::<&str>(b"\x42\x00\x00", &error(ErrorKind::TypeMismatch, 0, 3));
-    decoded::<&[u8]>(b"\x62ab", &error(ErrorKind::TypeMismatch, 0, 3));
+fn a_string_leaf_refuses_the_other_string_at_its_head() {
+    decoded::<&str>(b"\x42\x00\x00", &error(ErrorKind::TypeMismatch, 0, 1));
+    decoded::<&[u8]>(b"\x62ab", &error(ErrorKind::TypeMismatch, 0, 1));
 }
 
 #[test]
@@ -169,7 +169,7 @@ fn trailing_input_is_refused_where_the_item_ends() {
 
 #[test]
 fn an_option_of_a_framed_kind_names_field_one_while_its_value_is_read() {
-    decoded::<Option<&str>>(b"\x41\x00", &error(ErrorKind::TypeMismatch, field(1), 2));
+    decoded::<Option<&str>>(b"\x41\x00", &error(ErrorKind::TypeMismatch, field(1), 1));
 }
 
 #[test]

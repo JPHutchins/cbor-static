@@ -65,11 +65,12 @@ impl Chunk for str {}
 impl Chunk for [u8] {}
 
 pub(super) mod sealed {
-    use super::{EncKind, Lead, Major};
+    use super::{EncKind, Lead, Major, Payload};
     use crate::engine::{BYTE_CHUNKS, TEXT_CHUNKS};
 
     pub trait Chunk {
         const MAJOR: Major;
+        const PAYLOAD: Payload;
         const LEAD: Lead;
         const ENCODE: &'static EncKind;
 
@@ -80,6 +81,7 @@ pub(super) mod sealed {
 
     impl Chunk for str {
         const MAJOR: Major = Major::Text;
+        const PAYLOAD: Payload = Payload::Text;
         const LEAD: Lead = Lead::TEXT;
         const ENCODE: &'static EncKind = &EncKind::Chunks { ops: &TEXT_CHUNKS };
 
@@ -90,6 +92,7 @@ pub(super) mod sealed {
 
     impl Chunk for [u8] {
         const MAJOR: Major = Major::Bytes;
+        const PAYLOAD: Payload = Payload::Bytes;
         const LEAD: Lead = Lead::BYTES;
         const ENCODE: &'static EncKind = &EncKind::Chunks { ops: &BYTE_CHUNKS };
 
@@ -213,7 +216,7 @@ unsafe impl<'de: 'a, 'a, T: ?Sized + Chunk> Decode<'de> for Chunks<'a, T> {
         decode: decode::<T>,
         default: None,
         drop: None,
-        payload: Payload::Taken,
+        payload: <T as sealed::Chunk>::PAYLOAD,
     };
     type Stack = ();
     const MAX_DEPTH: usize = 0;

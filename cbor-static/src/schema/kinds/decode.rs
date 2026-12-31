@@ -123,11 +123,14 @@ pub struct MapGlue {
     pub key_encode: &'static EncKind,
 }
 
-/// Whether a leaf takes a text or byte string's payload, or no string is a value of its type.
+/// What a leaf keeps of its item past the head: nothing, one kind of string's payload, or, for an
+/// `other` capture, the whole entry its map hands it.
 #[derive(Clone, Copy)]
 pub enum Payload {
     Refused,
-    Taken,
+    Text,
+    Bytes,
+    Entry,
 }
 
 #[derive(Clone, Copy)]
@@ -443,7 +446,7 @@ impl DecKind {
     pub const fn takes_payload(&self) -> bool {
         match self {
             Self::Leaf {
-                payload: Payload::Taken,
+                payload: Payload::Text | Payload::Bytes | Payload::Entry,
                 ..
             }
             | Self::Raw { .. } => true,

@@ -167,7 +167,7 @@ fn claim(
             &Item {
                 header: key,
                 payload: match payload {
-                    Payload::Taken => entry,
+                    Payload::Text | Payload::Bytes | Payload::Entry => entry,
                     Payload::Refused => &[],
                 },
                 strict: state.strict,

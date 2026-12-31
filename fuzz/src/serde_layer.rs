@@ -82,10 +82,12 @@ pub fn agree(
 }
 
 /// Whether the layers refuse `input` apart as one of cbor-static's `serde_divergences` pins
-/// does, where serde's Deserializer is not told what the native leaf knows.
+/// does.
 #[must_use]
 pub fn refused_apart(input: &[u8], native: Refused, serde: Refused) -> bool {
-    assembled_borrowed_string(native, serde) || tokens_pending_overflow(input, native, serde)
+    assembled_borrowed_string(native, serde)
+        || other_string_cut_short(input, native, serde)
+        || tokens_pending_overflow(input, native, serde)
 }
 
 /// [`refused_apart`], for a type that holds an array.
@@ -99,6 +101,22 @@ pub fn arrays_refused_apart(input: &[u8], native: Refused, serde: Refused) -> bo
 /// `deserialize_str` cannot tell whether the visitor borrows.
 fn assembled_borrowed_string(native: Refused, serde: Refused) -> bool {
     native.kind == ErrorKind::IndefiniteString && serde.offset >= native.offset
+}
+
+/// `text_cut_short_into_borrowed_bytes` and `bytes_cut_short_into_a_borrowed_str`: the native
+/// borrowed leaf refuses the other kind of string at its head, where the serde layer reads its
+/// payload first.
+fn other_string_cut_short(input: &[u8], native: Refused, serde: Refused) -> bool {
+    use cbor_static::Tokens;
+
+    native.kind == ErrorKind::TypeMismatch
+        && serde.kind == ErrorKind::UnexpectedEnd
+        && serde.offset == native.offset
+        && Tokens::new(input)
+            .find_map(Result::err)
+            .filter(|error| error.kind == ErrorKind::UnexpectedEnd)
+            .and_then(|error| head(input, error.offset, native.offset))
+            .is_some_and(|(major, _)| matches!(major, BYTES | TEXT))
 }
 
 /// `a_map_counted_past_2_63_into_a_struct`, `an_array_counted_2_64_minus_2_into_a_vec` and their
@@ -133,6 +151,8 @@ fn opened(input: &[u8]) -> u128 {
         .sum()
 }
 
+const BYTES: u8 = 2;
+const TEXT: u8 = 3;
 const ARRAY: u8 = 4;
 const MAP: u8 = 5;
 
@@ -158,17 +178,17 @@ fn array_counted_2_64_minus_1(input: &[u8], native: Refused, serde: Refused) -> 
             == Some((ARRAY, u64::MAX))
 }
 
-/// The major type and the argument of the definite head from `start` to `end`.
+/// The major type and the argument of the definite head that spans `start` to `end` exactly.
 fn head(input: &[u8], start: u32, end: u32) -> Option<(u8, u64)> {
     let (&initial, argument) = input
         .get(usize::try_from(start).ok()?..usize::try_from(end).ok()?)?
         .split_first()?;
-    let count = match initial & 0x1f {
-        31 => return None,
-        count @ ..24 => u64::from(count),
-        _ => argument
+    let count = match (initial & 0x1f, argument.len()) {
+        (count @ ..24, 0) => u64::from(count),
+        (24, 1) | (25, 2) | (26, 4) | (27, 8) => argument
             .iter()
             .fold(0, |sum, &byte| sum << 8 | u64::from(byte)),
+        _ => return None,
     };
     Some((initial >> 5, count))
 }
@@ -245,7 +265,15 @@ mod tests {
         a_huge_array_into_a_type_that_holds_none_is_not_apart: HUGE_ARRAY, refused(ErrorKind::LimitExceeded, 9), refused(ErrorKind::TypeMismatch, 9), false;
         an_indefinite_string_into_a_borrowed_one: b"\x7f\xff", refused(ErrorKind::IndefiniteString, 1), refused(ErrorKind::TypeMismatch, 2), true;
         serde_refusing_before_an_indefinite_strings_head_is_not_apart: b"\x7f\xff", refused(ErrorKind::IndefiniteString, 1), refused(ErrorKind::UnexpectedEnd, 0), false;
-        a_string_cut_short_is_not_apart: b"\x41", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::UnexpectedEnd, 1), false;
+        bytes_cut_short: b"\xa1\x61x\x43ab", refused(ErrorKind::TypeMismatch, 4), refused(ErrorKind::UnexpectedEnd, 4), true;
+        text_cut_short_past_a_long_head: b"\x7b\xff\xff\xff\xff\xff\xff\xff\xffab", refused(ErrorKind::TypeMismatch, 9), refused(ErrorKind::UnexpectedEnd, 9), true;
+        a_string_cut_short_refused_at_two_offsets_is_not_apart: b"\x43ab", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::UnexpectedEnd, 3), false;
+        a_string_cut_short_refused_past_its_head_is_not_apart: b"\x43ab", refused(ErrorKind::TypeMismatch, 3), refused(ErrorKind::UnexpectedEnd, 3), false;
+        a_string_cut_short_refused_past_its_long_head_is_not_apart: b"\x58\x03ab", refused(ErrorKind::TypeMismatch, 4), refused(ErrorKind::UnexpectedEnd, 4), false;
+        a_string_cut_short_refused_otherwise_natively_is_not_apart: b"\x43ab", refused(ErrorKind::OutOfRange, 1), refused(ErrorKind::UnexpectedEnd, 1), false;
+        a_string_cut_short_refused_otherwise_by_serde_is_not_apart: b"\x43ab", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::NotWellFormed, 1), false;
+        invalid_text_is_not_cut_short: b"\x62\xc3\x28", refused(ErrorKind::TypeMismatch, 1), refused(ErrorKind::UnexpectedEnd, 1), false;
+        an_integer_cut_short_is_not_apart: b"\x19\x01", refused(ErrorKind::TypeMismatch, 2), refused(ErrorKind::UnexpectedEnd, 2), false;
     }
 
     apart! {

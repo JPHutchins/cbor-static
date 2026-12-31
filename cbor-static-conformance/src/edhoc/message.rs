@@ -16,7 +16,7 @@ use super::sequence::{EAD_ITEMS, Ead};
 /// assert_eq!(&out[..len], written);
 /// assert_eq!(
 ///     cbor_static::from_sequence::<Message1>(b"\x03\x02\x61a\x0e").map_err(|e| (e.kind, e.offset)),
-///     Err((cbor_static::ErrorKind::TypeMismatch, 4))
+///     Err((cbor_static::ErrorKind::TypeMismatch, 3))
 /// );
 /// # Ok::<(), cbor_static::Error>(())
 /// ```

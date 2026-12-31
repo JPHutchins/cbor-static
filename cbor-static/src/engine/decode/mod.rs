@@ -298,11 +298,15 @@ fn value(state: &mut State, frames: &mut Frames, input: &mut Input) -> Stepped {
             ..
         } => {
             let payload = match (strings, header.major, header.indefinite()) {
-                (Payload::Taken, Major::Bytes | Major::Text, true) => input.rest(),
-                (Payload::Taken, Major::Bytes | Major::Text, false) => input
-                    .take_exact(length(header.arg)?)
-                    .ok_or(ErrorKind::NeedContiguous)?,
-                (Payload::Refused | Payload::Taken, ..) => &[],
+                (Payload::Text, Major::Text, true) | (Payload::Bytes, Major::Bytes, true) => {
+                    input.rest()
+                }
+                (Payload::Text, Major::Text, false) | (Payload::Bytes, Major::Bytes, false) => {
+                    input
+                        .take_exact(length(header.arg)?)
+                        .ok_or(ErrorKind::NeedContiguous)?
+                }
+                (Payload::Refused | Payload::Text | Payload::Bytes | Payload::Entry, ..) => &[],
             };
             match (
                 unsafe {

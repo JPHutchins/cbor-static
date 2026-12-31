@@ -21,7 +21,7 @@ pub static DEC_STR: DecKind = DecKind::Leaf {
     decode: dec_str,
     default: None,
     drop: None,
-    payload: Payload::Taken,
+    payload: Payload::Text,
 };
 pub static ENC_BYTES: EncKind = EncKind::Leaf {
     encode: enc_bytes,
@@ -31,7 +31,7 @@ pub static DEC_BYTES: DecKind = DecKind::Leaf {
     decode: dec_bytes,
     default: None,
     drop: None,
-    payload: Payload::Taken,
+    payload: Payload::Bytes,
 };
 pub static ENC_SKIPPED: EncKind = EncKind::Leaf {
     encode: enc_nothing,
