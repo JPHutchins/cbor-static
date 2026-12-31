@@ -271,7 +271,7 @@ fn encode(covered: &Covered) -> TokenStream {
                 let head_two = head(quote!(2));
                 match arm {
                     Arm::Unit => quote! {
-                        Self::#ident => __writer.variant(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index),
+                        Self::#ident => __writer.name(const { <Self as ::cbor_static::Encode>::ENCODE.layout() }, #index),
                     },
                     Arm::Newtype(Field { member, .. }) => quote! {
                         Self::#ident { #member: __value } => {
