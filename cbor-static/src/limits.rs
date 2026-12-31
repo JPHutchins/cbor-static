@@ -4,7 +4,7 @@
 
 use core::marker::PhantomData;
 
-use crate::engine::{AtMost, DecodeFn, dec_within};
+use crate::engine::{AtMost, Bound};
 use crate::schema::{DecKind, Decode, EncKind};
 use crate::sizes::{MaxEncodedLen, container_len, larger};
 
@@ -87,11 +87,11 @@ impl<T: Limit> Limit for Option<T> {
 }
 
 impl<'de: 'a, 'a, const N: usize> LimitedDecode<'de> for Limited<&'a str, N> {
-    const DECODE: &'static DecKind = &borrowed(dec_within::<true, 0, AtMost<N>>);
+    const DECODE: &'static DecKind = &borrowed::<true, 0, AtMost<N>>();
 }
 
 impl<'de: 'a, 'a, const N: usize> LimitedDecode<'de> for Limited<&'a [u8], N> {
-    const DECODE: &'static DecKind = &borrowed(dec_within::<false, 0, AtMost<N>>);
+    const DECODE: &'static DecKind = &borrowed::<false, 0, AtMost<N>>();
 }
 
 impl<'de, T: Decode<'de>, const N: usize> LimitedDecode<'de> for Limited<Option<T>, N>
@@ -119,14 +119,15 @@ where
     );
 }
 
-pub(crate) const fn borrowed(decode: DecodeFn) -> DecKind {
+pub(crate) const fn borrowed<const TEXT: bool, const MIN: usize, MAX: Bound>() -> DecKind {
+    use crate::engine::dec_within;
     use crate::schema::Payload;
 
     DecKind::Leaf {
-        decode,
+        decode: dec_within::<TEXT, MIN, MAX>,
         default: None,
         drop: None,
-        payload: Payload::Taken,
+        payload: if TEXT { Payload::Text } else { Payload::Bytes },
     }
 }
 

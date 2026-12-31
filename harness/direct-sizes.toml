@@ -1,97 +1,97 @@
 rustc = "rustc 1.100.0 (0ef1bc386 2026-11-09)"
 
 [cbor-static-array-slice.flat.release]
-n1 = 1676
-n2 = 2194
-n4 = 3472
-n8 = 4614
-n16 = 6958
-n32 = 11434
+n1 = 1636
+n2 = 2158
+n4 = 3438
+n8 = 4580
+n16 = 6924
+n32 = 11400
 
 [cbor-static-array-slice.flat.release-s]
-n1 = 2416
-n2 = 2986
-n4 = 4451
-n8 = 5959
-n16 = 9099
-n32 = 15287
+n1 = 2392
+n2 = 2962
+n4 = 4419
+n8 = 5927
+n16 = 9067
+n32 = 15255
 
 [cbor-static-array-slice.rich.release]
-n1 = 2076
-n2 = 3574
-n4 = 4580
-n8 = 7926
-n16 = 12834
-n32 = 20804
+n1 = 2042
+n2 = 3540
+n4 = 4546
+n8 = 7890
+n16 = 12798
+n32 = 20768
 
 [cbor-static-array-slice.rich.release-s]
-n1 = 2899
-n2 = 3777
-n4 = 5001
-n8 = 9056
-n16 = 14608
-n32 = 25042
+n1 = 2867
+n2 = 3745
+n4 = 4969
+n8 = 9024
+n16 = 14576
+n32 = 25010
 
 [cbor-static-intkeys-deny-slice.flat.release]
-n1 = 2322
-n2 = 3918
-n4 = 5480
-n8 = 7672
-n16 = 12196
-n32 = 20580
+n1 = 2286
+n2 = 3886
+n4 = 5444
+n8 = 7636
+n16 = 12160
+n32 = 20544
 
 [cbor-static-intkeys-deny-slice.flat.release-s]
-n1 = 3048
-n2 = 3948
-n4 = 5708
-n8 = 8184
-n16 = 13418
-n32 = 23552
+n1 = 3020
+n2 = 3916
+n4 = 5676
+n8 = 8152
+n16 = 13386
+n32 = 23520
 
 [cbor-static-intkeys-deny-slice.rich.release]
-n1 = 2668
-n2 = 4588
-n4 = 6060
-n8 = 11894
-n16 = 20090
-n32 = 33720
+n1 = 2630
+n2 = 4552
+n4 = 6024
+n8 = 11858
+n16 = 20054
+n32 = 33684
 
 [cbor-static-intkeys-deny-slice.rich.release-s]
-n1 = 3506
-n2 = 4726
-n4 = 6414
-n8 = 13136
-n16 = 23346
-n32 = 40164
+n1 = 3474
+n2 = 4694
+n4 = 6382
+n8 = 13104
+n16 = 23314
+n32 = 40132
 
 [cbor-static-intkeys-slice.flat.release]
-n1 = 3458
-n2 = 5092
-n4 = 6444
-n8 = 8636
-n16 = 13160
-n32 = 21544
+n1 = 3422
+n2 = 5058
+n4 = 6412
+n8 = 8604
+n16 = 13124
+n32 = 21508
 
 [cbor-static-intkeys-slice.flat.release-s]
-n1 = 4276
-n2 = 5250
-n4 = 6760
-n8 = 9236
-n16 = 14470
-n32 = 24604
+n1 = 4248
+n2 = 5222
+n4 = 6728
+n8 = 9204
+n16 = 14438
+n32 = 24572
 
 [cbor-static-intkeys-slice.rich.release]
-n1 = 3608
-n2 = 5552
-n4 = 7024
-n8 = 11706
-n16 = 19902
-n32 = 33536
+n1 = 3566
+n2 = 5520
+n4 = 6992
+n8 = 11670
+n16 = 19866
+n32 = 33500
 
 [cbor-static-intkeys-slice.rich.release-s]
-n1 = 4520
-n2 = 5778
-n4 = 7466
-n8 = 12928
-n16 = 23138
-n32 = 39956
+n1 = 4488
+n2 = 5746
+n4 = 7434
+n8 = 12896
+n16 = 23106
+n32 = 39924

@@ -152,7 +152,7 @@ fn a_missing_item_is_a_missing_field() {
 fn an_item_of_the_wrong_type_is_a_type_mismatch() {
     assert_eq!(
         from_sequence::<Info>(b"\x0a\x61a\x18\x20").map_err(|e| (e.kind, e.offset)),
-        Err((ErrorKind::TypeMismatch, 3))
+        Err((ErrorKind::TypeMismatch, 2))
     );
 }
 

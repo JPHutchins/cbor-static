@@ -68,7 +68,7 @@ unsafe impl Decode<'_> for Naive {
         decode: decode_naive,
         default: None,
         drop: None,
-        payload: Payload::Taken,
+        payload: Payload::Text,
     };
     type Stack = ();
     const MAX_DEPTH: usize = 0;
@@ -82,7 +82,7 @@ unsafe impl Decode<'_> for Greedy {
         decode: decode_greedy,
         default: None,
         drop: None,
-        payload: Payload::Taken,
+        payload: Payload::Text,
     };
     type Stack = ();
     const MAX_DEPTH: usize = 0;

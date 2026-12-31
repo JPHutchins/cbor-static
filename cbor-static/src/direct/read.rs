@@ -81,22 +81,17 @@ impl<'de> Reader<'de> {
         }
     }
 
-    /// The payload of a string of `major`, which, as the engine takes a string leaf's payload
-    /// before its decoder looks at the head, is taken whichever string it is.
+    /// The payload of a string of `major`, as the engine takes a string leaf's: any other item is
+    /// refused at its head.
     fn taken(&mut self, major: Major) -> Result<&'de [u8], ErrorKind> {
         use crate::wire::length;
 
         let header = self.item()?;
-        let indefinite = header.indefinite();
-        let payload = match (header.major, indefinite) {
-            (Major::Bytes | Major::Text, false) => self
+        match (header.major == major, header.indefinite()) {
+            (true, false) => self
                 .input
                 .take_exact(length(header.arg)?)
-                .ok_or(ErrorKind::UnexpectedEnd)?,
-            _ => &[],
-        };
-        match (header.major == major, indefinite) {
-            (true, false) => Ok(payload),
+                .ok_or(ErrorKind::UnexpectedEnd),
             (true, true) => Err(ErrorKind::IndefiniteString),
             (false, _) => Err(ErrorKind::TypeMismatch),
         }

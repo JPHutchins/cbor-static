@@ -9,8 +9,9 @@ mod common;
 use core::fmt::Debug;
 use core::mem::MaybeUninit;
 
-use cbor_static::{Decode, Decoder, ErrorKind};
+use cbor_static::{Chunks, Decode, Decoder, Error, ErrorKind, Nullable};
 use proptest::prelude::*;
+use rstest::rstest;
 
 type Outcome<T> = Result<T, (ErrorKind, u16)>;
 
@@ -384,6 +385,89 @@ fn a_wrong_type_item_is_reported_just_past_its_head_in_any_chunks() {
             );
         }
     }
+}
+
+#[derive(Decode)]
+#[serde(transparent)]
+struct SomeText<'a>(#[cbor(min_len = 1)] &'a str);
+
+#[derive(Decode)]
+#[serde(transparent)]
+struct SomeBytes<'a>(#[cbor(min_len = 1)] &'a [u8]);
+
+#[derive(Decode)]
+#[serde(transparent)]
+struct Four(#[cbor(bytes)] [u8; 4]);
+
+#[cfg(feature = "alloc")]
+#[derive(Decode)]
+#[serde(transparent)]
+struct Allocated(#[cbor(bytes)] Vec<u8>);
+
+#[cfg(feature = "heapless")]
+#[derive(Decode)]
+#[serde(transparent)]
+struct Held(#[cbor(bytes)] heapless::Vec<u8, 9>);
+
+type Refusals = (Option<Error>, Vec<Option<Error>>);
+
+/// How `bytes` is refused from a slice, and split into two feeds at each place in turn.
+fn refusals<T: Decode<'static>>(bytes: &'static [u8]) -> Refusals {
+    (
+        cbor_static::from_slice::<T>(bytes).err(),
+        (0..=bytes.len())
+            .map(|at| {
+                let (head, tail) = bytes.split_at(at);
+                let mut slot = MaybeUninit::<T>::uninit();
+                let mut decoder = Decoder::new(&mut slot);
+                decoder.feed(head).and_then(|_| decoder.feed(tail)).err()
+            })
+            .collect(),
+    )
+}
+
+fn refused_just_past_the_head((whole, split): Refusals, head: u32) {
+    assert_eq!(
+        whole.map(|error| (error.kind, error.offset)),
+        Some((ErrorKind::TypeMismatch, head))
+    );
+    assert!(split.iter().all(|error| *error == whole), "{split:?}");
+}
+
+#[rstest]
+#[case::str(refusals::<&str>)]
+#[case::option(refusals::<Option<&str>>)]
+#[case::nullable(refusals::<Nullable<&str>>)]
+#[cfg_attr(feature = "alloc", case::bounded(refusals::<cbor_static::Bounded<&str, 9>>))]
+#[case::min_len(refusals::<SomeText>)]
+#[case::chunks(refusals::<Chunks<str>>)]
+#[case::char(refusals::<char>)]
+#[cfg_attr(feature = "alloc", case::string(refusals::<String>))]
+#[cfg_attr(feature = "heapless", case::heapless_string(refusals::<heapless::String<9>>))]
+fn bytes_into_text_are_refused_just_past_their_head(
+    #[case] refusals: fn(&'static [u8]) -> Refusals,
+    #[values((b"\x44abcd".as_slice(), 1), (b"\x44ab".as_slice(), 1), (b"\x58\x04abcd".as_slice(), 2))]
+    (bytes, head): (&'static [u8], u32),
+) {
+    refused_just_past_the_head(refusals(bytes), head);
+}
+
+#[rstest]
+#[case::slice(refusals::<&[u8]>)]
+#[case::option(refusals::<Option<&[u8]>>)]
+#[case::nullable(refusals::<Nullable<&[u8]>>)]
+#[cfg_attr(feature = "alloc", case::bounded(refusals::<cbor_static::Bounded<&[u8], 9>>))]
+#[case::min_len(refusals::<SomeBytes>)]
+#[case::chunks(refusals::<Chunks<[u8]>>)]
+#[case::array(refusals::<Four>)]
+#[cfg_attr(feature = "alloc", case::vec(refusals::<Allocated>))]
+#[cfg_attr(feature = "heapless", case::heapless_vec(refusals::<Held>))]
+fn text_into_bytes_is_refused_just_past_its_head(
+    #[case] refusals: fn(&'static [u8]) -> Refusals,
+    #[values((b"\x64abcd".as_slice(), 1), (b"\x64ab".as_slice(), 1), (b"\x78\x04abcd".as_slice(), 2))]
+    (text, head): (&'static [u8], u32),
+) {
+    refused_just_past_the_head(refusals(text), head);
 }
 
 #[test]

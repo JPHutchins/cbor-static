@@ -145,7 +145,7 @@ struct WithModule {
 #[case::a_field_of_the_wrong_type(refused::<Reading>, b"\x82\x01\x01", (ErrorKind::TypeMismatch, 1, 3))]
 #[case::a_missing_field(refused::<Reading>, b"\x81\x01", (ErrorKind::MissingField, 1, 2))]
 #[case::a_nested_structs_field(refused::<Outer>, b"\x82\x00\x82\x01\x01", (ErrorKind::TypeMismatch, 1, 5))]
-#[case::an_option_of_a_framed_kind(refused::<Option<&str>>, b"\x41\x00", (ErrorKind::TypeMismatch, 1, 2))]
+#[case::an_option_of_a_framed_kind(refused::<Option<&str>>, b"\x41\x00", (ErrorKind::TypeMismatch, 1, 1))]
 #[case::a_variants_payload(refused::<Index>, b"\x82\x01\x01", (ErrorKind::TypeMismatch, 1, 3))]
 #[case::a_map_entry(refused::<Keyed>, b"\xa1\x02\x01", (ErrorKind::TypeMismatch, 1, 3))]
 fn a_decode_error_names_its_field_but_under_lean_errors(

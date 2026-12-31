@@ -5,7 +5,7 @@
 
 use core::marker::PhantomData;
 
-use crate::engine::{AtMost, Unbounded, at_least, dec_within};
+use crate::engine::{AtMost, Unbounded, at_least};
 use crate::limits::{Limit, Limited, borrowed, optional};
 use crate::schema::{DecKind, Decode, EncKind};
 
@@ -59,14 +59,14 @@ const fn between<T: Limit, const M: usize, const N: usize>() {
 impl<'de: 'a, 'a, const M: usize> AtLeastDecode<'de> for AtLeast<&'a str, M> {
     const DECODE: &'static DecKind = &{
         reachable::<&str, M>();
-        borrowed(dec_within::<true, M, Unbounded>)
+        borrowed::<true, M, Unbounded>()
     };
 }
 
 impl<'de: 'a, 'a, const M: usize> AtLeastDecode<'de> for AtLeast<&'a [u8], M> {
     const DECODE: &'static DecKind = &{
         reachable::<&[u8], M>();
-        borrowed(dec_within::<false, M, Unbounded>)
+        borrowed::<false, M, Unbounded>()
     };
 }
 
@@ -75,7 +75,7 @@ impl<'de: 'a, 'a, const M: usize, const N: usize> AtLeastDecode<'de>
 {
     const DECODE: &'static DecKind = &{
         between::<&str, M, N>();
-        borrowed(dec_within::<true, M, AtMost<N>>)
+        borrowed::<true, M, AtMost<N>>()
     };
 }
 
@@ -84,7 +84,7 @@ impl<'de: 'a, 'a, const M: usize, const N: usize> AtLeastDecode<'de>
 {
     const DECODE: &'static DecKind = &{
         between::<&[u8], M, N>();
-        borrowed(dec_within::<false, M, AtMost<N>>)
+        borrowed::<false, M, AtMost<N>>()
     };
 }
 
