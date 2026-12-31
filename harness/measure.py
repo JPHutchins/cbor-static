@@ -18,7 +18,7 @@ from harness.locks import Lock
 from harness.model import SHAPES
 
 if TYPE_CHECKING:
-	from collections.abc import Mapping
+	from collections.abc import Iterator, Mapping
 	from pathlib import Path
 
 	from harness.backends.backend import Backend
@@ -48,11 +48,7 @@ class Measurement(NamedTuple):
 
 
 def measure(backend: Backend, shape: str, target: str, profile: str, count: int) -> Measurement:
-	name = crate_name(shape, backend, count)
-	crate = write_crate(CRATES / target / name, render_crate(backend, count, shape))
-	built = target_dir(backend.name, shape, target)
-	build(crate, target, profile, backend.rustflags, built)
-	measured = sizes(elf_path(built, target, profile, name))
+	measured = sizes(built(backend, shape, target, profile, count))
 	return Measurement(
 		backend=backend.name,
 		shape=shape,
@@ -61,8 +57,24 @@ def measure(backend: Backend, shape: str, target: str, profile: str, count: int)
 		message_count=count,
 		flash=measured.flash,
 		research=measured.research,
-		rustc=rustc(crate, "-V"),
+		rustc=rustc(crate_dir(backend, shape, target, count), "-V"),
 	)
+
+
+def built(backend: Backend, shape: str, target: str, profile: str, count: int) -> Path:
+	"""The ELF of one swept firmware, which cargo builds again if anything it is made from changed."""
+	build(
+		write_crate(crate_dir(backend, shape, target, count), render_crate(backend, count, shape)),
+		target,
+		profile,
+		backend.rustflags,
+		target_dir(backend.name, shape, target),
+	)
+	return swept_elf(backend, shape, target, profile, count)
+
+
+def crate_dir(backend: Backend, shape: str, target: str, count: int) -> Path:
+	return CRATES / target / crate_name(shape, backend, count)
 
 
 def write_crate(root: Path, files: dict[str, str]) -> Path:
@@ -70,9 +82,18 @@ def write_crate(root: Path, files: dict[str, str]) -> Path:
 		(root / relative).parent.mkdir(parents=True, exist_ok=True)
 		if not (root / relative).is_file() or (root / relative).read_text() != content:
 			(root / relative).write_text(content)
-	if not (root / "Cargo.lock").is_file() or not (root / "Cargo.lock").stat().st_size or drifted(root):
+	if not usable_lock(root):
 		seed(root)
 	return root
+
+
+def usable_lock(crate: Path) -> bool:
+	"""Whether the crate's lock is there, can be read, and agrees with the workspace's."""
+	pinned = locks.workspace()
+	try:
+		return not locks.drifted(pinned, Lock.read(crate / "Cargo.lock"))
+	except FileNotFoundError, ValueError:
+		return False
 
 
 def seed(crate: Path) -> None:
@@ -139,8 +160,19 @@ def swept(backends: tuple[Backend, ...], targets: tuple[str, ...]) -> tuple[Path
 	>>> [len(swept((CBOR_STATIC, BACKENDS["postcard"]), (target,))) for target in SWEPT]
 	[48, 24]
 	"""
-	return tuple(
-		swept_elf(backend, shape, target, profile, count)
+	return tuple(swept_elf(*cell) for cell in cells(backends, targets))
+
+
+def swept_built(backends: tuple[Backend, ...], targets: tuple[str, ...]) -> tuple[Path, ...]:
+	"""What `swept` lists, built first."""
+	return tuple(built(*cell) for cell in cells(backends, targets))
+
+
+def cells(
+	backends: tuple[Backend, ...], targets: tuple[str, ...]
+) -> Iterator[tuple[Backend, str, str, str, int]]:
+	return (
+		(backend, shape, target, profile, count)
 		for target in targets
 		for backend in backends
 		if backend.name in SWEPT[target]

@@ -11,6 +11,8 @@ from harness.encode_only import CONTROL, DECODER, Direction
 	[
 		("<cbor_static::direct::map::Entries>::field::<false>", 1),
 		("<cbor_static::direct::read::Reader>::ended", 1),
+		("<cbor_static::engine::input::Input>::take_head", 1),
+		("cbor_static::wire::parse", 1),
 		("<cbor_static::direct::write::Writer>::head", 0),
 	],
 )

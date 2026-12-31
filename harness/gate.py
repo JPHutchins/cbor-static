@@ -5,6 +5,7 @@ import sys
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from harness import markdown
+from harness.backends import BACKENDS
 from harness.backends.backend import ROOT
 from harness.backends.cbor_static import CBOR_STATIC, CBOR_STATIC_ONESHOT, CBOR_STATIC_REPR
 from harness.backends.cbor_static_serde import CBOR_STATIC_SERDE
@@ -21,7 +22,10 @@ from harness.measure import (
 	PROFILES,
 	SWEPT,
 	Measurement,
+	elf_label,
 	elf_path,
+	swept,
+	swept_elf,
 	target_dir,
 )
 from harness.model import SHAPES
@@ -124,7 +128,7 @@ class Flashes(NamedTuple):
 
 
 def main() -> int:
-	text, passed = report(load(), lambda m: m.flash)
+	text, passed = report(complete(load()), lambda m: m.flash)
 	(HARNESS / "report.md").write_text(text + "\n")
 	print(text)
 	return 0 if passed else 1
@@ -151,6 +155,24 @@ def load(results: Path = RESULTS) -> list[Measurement]:
 		if path.is_file()
 		for row in csv.DictReader(path.read_text().splitlines())
 	]
+
+
+def complete(rows: list[Measurement]) -> list[Measurement]:
+	"""The rows of every firmware that the sweeps declare, the informational target's only if it has any.
+
+	Raises:
+		SystemExit: a declared firmware has no row.
+	"""
+	declared = swept(
+		tuple(BACKENDS.values()), tuple({GATE_TARGET: None} | dict.fromkeys(m.target for m in rows))
+	)
+	measured = {swept_elf(BACKENDS[m.backend], m.shape, m.target, m.profile, m.message_count) for m in rows}
+	if missing := tuple(elf for elf in declared if elf not in measured):
+		raise SystemExit(
+			f"{len(missing)} of the {len(declared)} results to read are missing, such as {elf_label(missing[0])}'s: "
+			"measure them with `camas harness.firmware`"
+		)
+	return rows
 
 
 def report(rows: list[Measurement], measure: Callable[[Measurement], int]) -> tuple[str, bool]:

@@ -10,7 +10,7 @@ from harness import markdown
 from harness.feature_rows import FEATURES
 from harness.features import load as load_costs
 from harness.fit import fits
-from harness.gate import FIXED_ALLOWANCE, PROFILE_LABELS, Missing, Verdict, load, verdicts
+from harness.gate import FIXED_ALLOWANCE, PROFILE_LABELS, Missing, Verdict, complete, load, verdicts
 from harness.markdown import Align, Column
 from harness.measure import GATE_TARGET, HARNESS, PROFILES
 from harness.unused import check
@@ -26,7 +26,7 @@ ENGINE: Final = "cbor_static::engine::"
 
 
 def main() -> int:
-	results = verdicts(fits(load(), lambda m: m.flash), GATE_TARGET)
+	results = verdicts(fits(complete(load()), lambda m: m.flash), GATE_TARGET)
 	unused = check()
 	passed = all(map(roomy, results)) and unused.passed
 	text = "\n\n".join(

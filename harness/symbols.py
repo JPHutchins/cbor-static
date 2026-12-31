@@ -17,8 +17,7 @@ from harness.measure import (
 	build,
 	elf_label,
 	elf_path,
-	refuse_missing,
-	swept,
+	swept_built,
 	write_crate,
 )
 from harness.templates import render
@@ -58,7 +57,7 @@ FIXTURES: Final = {
 
 
 def machinery() -> int:
-	elfs = refuse_missing(swept((CBOR_STATIC,), (GATE_TARGET,)), "harness.sweep")
+	elfs = swept_built((CBOR_STATIC,), (GATE_TARGET,))
 	failures = [
 		f"{elf_label(elf)} lacks {', '.join(lacked)}"
 		for elf in elfs

@@ -95,44 +95,51 @@ mod linear_map {
     use proptest::prelude::*;
     use rstest::rstest;
 
-    fn strict_in_any_chunks<T>(bytes: &[u8]) -> Result<(), ErrorKind>
+    type KindAndOffset = (ErrorKind, u32);
+
+    fn strict_in_chunks<T>(chunk: usize, bytes: &[u8]) -> Result<(), KindAndOffset>
     where
         T: for<'de> cbor_static::Decode<'de>,
     {
         use cbor_static::Decoder;
 
-        (1..=bytes.len()).try_for_each(|chunk| {
-            let mut slot = core::mem::MaybeUninit::<T>::uninit();
-            let mut decoder = Decoder::new_strict(&mut slot);
-            bytes
-                .chunks(chunk)
-                .try_for_each(|piece| decoder.feed(piece).map(|_| ()))
-                .and_then(|()| decoder.finish().map(|_| ()))
-                .map_err(|e| e.kind)
-        })
+        let mut slot = core::mem::MaybeUninit::<T>::uninit();
+        let mut decoder = Decoder::new_strict(&mut slot);
+        bytes
+            .chunks(chunk)
+            .try_for_each(|piece| decoder.feed(piece).map(|_| ()))
+            .and_then(|()| decoder.finish().map(|_| ()))
+            .map_err(|e| (e.kind, e.offset))
     }
 
-    #[test]
-    fn its_keys_rise_by_their_encoding_in_any_chunks() {
-        use heapless::String;
+    type Ints = LinearMap<i32, bool, 4>;
+    type Texts = LinearMap<heapless::String<4>, u8, 4>;
 
-        type Ints = LinearMap<i32, bool, 4>;
-        type Texts = LinearMap<String<4>, u8, 4>;
-        for (bytes, expected) in [
-            (b"\xa3\x01\xf5\x18\x18\xf4\x20\xf5".as_slice(), Ok(())),
-            (b"\xa2\x20\xf5\x01\xf4", Err(ErrorKind::NotDeterministic)),
-            (b"\xa2\x01\xf5\x01\xf4", Err(ErrorKind::NotDeterministic)),
-        ] {
-            assert_eq!(strict_in_any_chunks::<Ints>(bytes), expected, "{bytes:x?}");
-        }
-        assert_eq!(
-            strict_in_any_chunks::<Texts>(b"\xa2\x61b\x01\x62aa\x02"),
-            Ok(())
-        );
-        assert_eq!(
-            strict_in_any_chunks::<Texts>(b"\xa2\x62aa\x02\x61b\x01"),
-            Err(ErrorKind::NotDeterministic)
-        );
+    #[rstest]
+    #[case::rising_ints(strict_in_chunks::<Ints>, b"\xa3\x01\xf5\x18\x18\xf4\x20\xf5", Ok(()))]
+    #[case::falling_ints(
+        strict_in_chunks::<Ints>,
+        b"\xa2\x20\xf5\x01\xf4",
+        Err((ErrorKind::NotDeterministic, 4))
+    )]
+    #[case::equal_ints(
+        strict_in_chunks::<Ints>,
+        b"\xa2\x01\xf5\x01\xf4",
+        Err((ErrorKind::NotDeterministic, 4))
+    )]
+    #[case::rising_texts(strict_in_chunks::<Texts>, b"\xa2\x61b\x01\x62aa\x02", Ok(()))]
+    #[case::falling_texts(
+        strict_in_chunks::<Texts>,
+        b"\xa2\x62aa\x02\x61b\x01",
+        Err((ErrorKind::NotDeterministic, 7))
+    )]
+    fn its_keys_rise_by_their_encoding_in_any_chunks(
+        #[values(1, 2, 3, 4, 5, 6, 7, 8)] chunk: usize,
+        #[case] strictly: fn(usize, &[u8]) -> Result<(), KindAndOffset>,
+        #[case] bytes: &[u8],
+        #[case] expected: Result<(), KindAndOffset>,
+    ) {
+        assert_eq!(strictly(chunk, bytes), expected);
     }
 
     #[test]

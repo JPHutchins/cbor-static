@@ -20,8 +20,7 @@ from harness.measure import (
 	build,
 	elf_label,
 	elf_path,
-	refuse_missing,
-	swept,
+	swept_built,
 	write_crate,
 )
 from harness.symbols import linked, names
@@ -140,8 +139,8 @@ def check() -> Unused:
 
 
 def gate() -> tuple[Path, ...]:
-	"""Every swept cbor-static ELF of the gate's target."""
-	return refuse_missing(swept(VARIANTS, (GATE_TARGET,)), "harness.sweep")
+	"""Every swept cbor-static ELF of the gate's target, built first."""
+	return swept_built(VARIANTS, (GATE_TARGET,))
 
 
 def control(nightly: bool, excluded: frozenset[str] = frozenset()) -> Path:
